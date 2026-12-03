@@ -1,0 +1,28 @@
+name: Release
+
+# On every push to main, release-please keeps a release PR up to date (version bump in
+# app/build.gradle.kts + CHANGELOG.md from conventional commits). Merging that PR tags the
+# release and creates the GitHub release.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

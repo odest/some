@@ -3,6 +3,17 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Updated by release-please on each release PR.
+val appVersionName = "0.0.0" // x-release-please-version
+
+// MAJOR.MINOR.PATCH -> MAJOR * 1_000_000 + MINOR * 1_000 + PATCH, so every release installs over the previous one.
+val appVersionCode = appVersionName
+    .substringBefore("-")
+    .split(".")
+    .map(String::toInt)
+    .let { (major, minor, patch) -> major * 1_000_000 + minor * 1_000 + patch }
+    .coerceAtLeast(1)
+
 android {
     namespace = "dev.odest.remedia"
     compileSdk {
@@ -13,8 +24,8 @@ android {
         applicationId = "dev.odest.remedia"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
