@@ -22,6 +22,15 @@ class TrackOption(val group: Tracks.Group, val index: Int) {
 }
 
 /**
+ * One selectable video quality, backed by the highest-bitrate track with that resolution and
+ * frame rate. Tracks that differ only in codec collapse into one quality.
+ *
+ * @property resolution The shorter side in pixels, as in "720p".
+ * @property frameRate Rounded frames per second, or 0 if unknown.
+ */
+class VideoQuality(val resolution: Int, val frameRate: Int, internal val option: TrackOption)
+
+/**
  * Remembers a [TrackSelectionState] for [player] and keeps it in sync with the player's tracks.
  */
 @Composable
@@ -32,14 +41,23 @@ fun rememberTrackSelectionState(player: Player): TrackSelectionState {
 }
 
 /**
- * Exposes the audio and text tracks of the current media and lets the user choose between them.
+ * Exposes the video qualities and the audio and text tracks of the current media and lets the
+ * user choose between them.
  *
+ * @property videoQualities Playable video qualities, best first.
+ * @property isAutoQuality Whether the player picks the video quality itself.
  * @property audioTracks Playable audio tracks.
  * @property textTracks Playable subtitle tracks.
  * @property isEnabled Whether the player accepts track selection changes.
  */
 @OptIn(UnstableApi::class)
 class TrackSelectionState(private val player: Player) {
+
+    var videoQualities by mutableStateOf(emptyList<VideoQuality>())
+        private set
+
+    var isAutoQuality by mutableStateOf(true)
+        private set
 
     var audioTracks by mutableStateOf(emptyList<TrackOption>())
         private set
@@ -60,6 +78,16 @@ class TrackSelectionState(private val player: Player) {
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
             .setTrackTypeDisabled(type, false)
+            .build()
+    }
+
+    /** Plays [quality] only. */
+    fun selectQuality(quality: VideoQuality) = select(quality.option)
+
+    /** Lets the player pick the video quality, adapting to the connection. */
+    fun selectAutoQuality() {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .build()
     }
 
@@ -85,6 +113,8 @@ class TrackSelectionState(private val player: Player) {
     private fun update() {
         val tracks =
             if (player.isCommandAvailable(Player.COMMAND_GET_TRACKS)) player.currentTracks else Tracks.EMPTY
+        videoQualities = tracks.optionsOfType(C.TRACK_TYPE_VIDEO).toQualities()
+        isAutoQuality = player.trackSelectionParameters.overrides.keys.none { it.type == C.TRACK_TYPE_VIDEO }
         audioTracks = tracks.optionsOfType(C.TRACK_TYPE_AUDIO)
         textTracks = tracks.optionsOfType(C.TRACK_TYPE_TEXT)
         isEnabled = player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
@@ -98,4 +128,14 @@ class TrackSelectionState(private val player: Player) {
                     .filter { group.isTrackSupported(it) }
                     .map { TrackOption(group, it) }
             }
+
+    private fun List<TrackOption>.toQualities(): List<VideoQuality> =
+        filter { it.format.width > 0 && it.format.height > 0 }
+            .groupBy { option ->
+                val format = option.format
+                minOf(format.width, format.height) to
+                    if (format.frameRate > 0) Math.round(format.frameRate) else 0
+            }
+            .map { (key, options) -> VideoQuality(key.first, key.second, options.maxBy { it.format.bitrate }) }
+            .sortedWith(compareByDescending<VideoQuality> { it.resolution }.thenByDescending { it.frameRate })
 }
