@@ -15,14 +15,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,19 +32,18 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.odest.remedia.R
 import dev.odest.remedia.music.thumbnail
+import dev.odest.remedia.ui.components.coverShape
 import dev.odest.remedia.ui.components.segmentedShape
 import dev.odest.remedia.player.formatTime
 
 /** The queue as one segmented group, with the current song highlighted. Tapping a song plays it. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Unit) {
     val queue = nowPlaying.queue
     val current = nowPlaying.currentIndex
     // Opens with the current song in view.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
-
-    val coverShape = MaterialShapes.Cookie4Sided.toShape()
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
@@ -69,7 +65,6 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
                     item = item,
                     isCurrent = index == current,
                     shape = segmentedShape(index, queue.size),
-                    coverShape = coverShape,
                     onClick = {
                         player.seekTo(index, 0)
                         player.play()
@@ -83,7 +78,7 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
 private const val CONTENT_TYPE_QUEUE_ITEM = "queueItem"
 
 @Composable
-private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, coverShape: Shape, onClick: () -> Unit) {
+private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick: () -> Unit) {
     val metadata = item.mediaMetadata
     Surface(
         onClick = onClick,
@@ -99,7 +94,8 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, coverSha
                 model = item.thumbnail,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(coverShape),
+                    // The same shape the song has in the library and the mini player.
+                    .clip(coverShape(item.thumbnail?.id ?: 0L)),
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

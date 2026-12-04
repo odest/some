@@ -55,6 +55,8 @@ import coil3.compose.setSingletonImageLoaderFactory
 import dev.odest.remedia.R
 import dev.odest.remedia.library.LocalSong
 import dev.odest.remedia.library.MediaThumbnailFetcher
+import dev.odest.remedia.ui.assistant.AssistantFab
+import dev.odest.remedia.ui.components.MiniPlayerToolbar
 import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.components.TabScreen
 import dev.odest.remedia.ui.home.HomeScreen
@@ -158,10 +160,27 @@ private fun Tabs() {
     val playerSheet = rememberPlayerSheetState()
     // A player draws on one surface at a time: the mini player's while the sheet is down.
     val sheetDown by remember(playerSheet) { derivedStateOf { playerSheet.fraction == 0f } }
-    val miniPlayerModifier = Modifier
-        // Fades out as the full player is dragged up over it.
-        .graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) }
-        .playerSheetDrag(playerSheet)
+    val miniPlayerContent: (@Composable (Modifier) -> Unit)? = when {
+        openVideo != null -> { modifier ->
+            VideoMiniPlayer(
+                player = videoViewModel.player,
+                video = openVideo,
+                showVideo = sheetDown,
+                onExpand = playerSheet::expand,
+                onRetry = videoViewModel::retry,
+                modifier = modifier,
+            )
+        }
+        musicPlayer != null && nowPlaying != null && hasMusic -> { modifier ->
+            MiniPlayer(
+                player = musicPlayer,
+                nowPlaying = nowPlaying,
+                onExpand = playerSheet::expand,
+                modifier = modifier,
+            )
+        }
+        else -> null
+    }
 
     PlayerSheetLayout(
         state = playerSheet,
@@ -189,22 +208,16 @@ private fun Tabs() {
             current = current,
             onSelect = { current = it },
             miniPlayer = {
-                when {
-                    openVideo != null -> VideoMiniPlayer(
-                        player = videoViewModel.player,
-                        video = openVideo,
-                        showVideo = sheetDown,
-                        onExpand = playerSheet::expand,
-                        onClose = videoViewModel::close,
-                        onRetry = videoViewModel::retry,
-                        modifier = miniPlayerModifier,
-                    )
-                    musicPlayer != null && nowPlaying != null && hasMusic -> MiniPlayer(
-                        player = musicPlayer,
-                        nowPlaying = nowPlaying,
-                        onExpand = playerSheet::expand,
-                        modifier = miniPlayerModifier,
-                    )
+                MiniPlayerToolbar(
+                    expanded = miniPlayerContent != null,
+                    floatingActionButton = {
+                        // The assistant isn't built yet, so its button does nothing for now.
+                        AssistantFab(onClick = {})
+                    },
+                    // Fades out as the full player is dragged up over it.
+                    modifier = Modifier.graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) },
+                ) { modifier ->
+                    miniPlayerContent?.invoke(modifier.playerSheetDrag(playerSheet))
                 }
             },
             onOpenVideo = { source ->
@@ -223,9 +236,9 @@ private fun Tabs() {
 }
 
 /**
- * The navigation bar, the current destination's screen, and the mini player floating over the
- * bottom of the screen. Screens get the mini player's height as extra bottom padding, so their
- * lists scroll under it but can still reveal their last items.
+ * The navigation bar, the current destination's screen, and the mini player bar floating over the
+ * bottom of the screen. Screens get the bar's height as extra bottom padding, so their lists
+ * scroll under it but can still reveal their last items.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

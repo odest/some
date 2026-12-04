@@ -50,7 +50,6 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -90,6 +89,7 @@ import dev.odest.remedia.library.LocalSong
 import dev.odest.remedia.library.LocalVideo
 import dev.odest.remedia.player.formatTime
 import dev.odest.remedia.ui.components.EmptyState
+import dev.odest.remedia.ui.components.coverShape
 import dev.odest.remedia.ui.components.segmentedShape
 import kotlin.math.roundToInt
 
@@ -420,13 +420,12 @@ private fun VideoCell(video: LocalVideo, size: String, onClick: () -> Unit) {
     }
 }
 
-/** Songs as one segmented group: rounded ends, tight corners between the rows. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Songs as one segmented group: rounded ends, tight corners between the rows. Each cover is cut to
+ * the song's own Material shape.
+ */
 @Composable
 private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (List<LocalSong>, Int) -> Unit) {
-    // Built once here rather than in every row.
-    val artShape = MaterialShapes.Cookie4Sided.toShape()
-
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -436,7 +435,7 @@ private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (L
             SongRow(
                 song = song,
                 shape = segmentedShape(index, music.size),
-                artShape = artShape,
+                artShape = coverShape(song.id),
                 onClick = { onPlayMusic(music, index) },
             )
         }
