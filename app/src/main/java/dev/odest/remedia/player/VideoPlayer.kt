@@ -8,9 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,11 +26,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -57,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.listen
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
@@ -82,7 +87,7 @@ private val ControlsAutoHideDelay = 3.seconds
 private val LoadingIndicatorSize = 72.dp
 
 /** Which track selection sheet is open. */
-private enum class TrackSheet { AUDIO, TEXT }
+private enum class TrackSheet { QUALITY, AUDIO, TEXT }
 
 /**
  * Video surface with subtitles and Material 3 Expressive playback controls, usable anywhere
@@ -158,6 +163,7 @@ fun VideoPlayer(
                     title = title,
                     onBack = onBack,
                     isBuffering = isBuffering,
+                    showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
                     showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
                     showSubtitlesButton = trackSelectionState.isEnabled && trackSelectionState.textTracks.isNotEmpty(),
                     onOpenSheet = { openSheet = it },
@@ -185,6 +191,13 @@ fun VideoPlayer(
         }
 
         when (openSheet) {
+            TrackSheet.QUALITY -> QualitySelectionSheet(
+                qualities = trackSelectionState.videoQualities,
+                isAuto = trackSelectionState.isAutoQuality,
+                onSelect = trackSelectionState::selectQuality,
+                onSelectAuto = trackSelectionState::selectAutoQuality,
+                onDismiss = { openSheet = null },
+            )
             TrackSheet.AUDIO -> TrackSelectionSheet(
                 title = stringResource(R.string.player_audio_tracks),
                 options = trackSelectionState.audioTracks,
@@ -211,6 +224,7 @@ private fun Controls(
     title: String?,
     onBack: () -> Unit,
     isBuffering: Boolean,
+    showQualityButton: Boolean,
     showAudioButton: Boolean,
     showSubtitlesButton: Boolean,
     onOpenSheet: (TrackSheet) -> Unit,
@@ -249,6 +263,17 @@ private fun Controls(
                     .weight(1f)
                     .padding(horizontal = 8.dp),
             )
+            if (showQualityButton) {
+                FilledTonalIconButton(
+                    onClick = {
+                        onOpenSheet(TrackSheet.QUALITY)
+                        onInteraction()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(Icons.Filled.HighQuality, contentDescription = stringResource(R.string.player_quality))
+                }
+            }
             if (showAudioButton) {
                 FilledTonalIconButton(
                     onClick = {
@@ -333,29 +358,94 @@ private fun Controls(
             }
         }
 
-        Column(
+        ProgressRow(
+            player = player,
+            positionMs = progressState.currentPositionMs,
+            durationMs = progressState.durationMs,
+            onSeekingChange = onSeekingChange,
+            onInteraction = onInteraction,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-        ) {
-            Text(
-                text = "${formatTime(progressState.currentPositionMs)} / ${formatTime(progressState.durationMs)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            ProgressSlider(
-                player = player,
-                onValueChange = { onSeekingChange(true) },
-                onValueChangeFinished = {
-                    onSeekingChange(false)
+        )
+    }
+}
+
+/** How far behind the live edge playback can be and still count as live. */
+private const val LIVE_EDGE_TOLERANCE_MS = 10_000L
+
+/**
+ * The elapsed time, the seek bar, and on the right either the total time or, for live streams,
+ * a live button. The button is highlighted at the live edge and jumps back to it when behind.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun ProgressRow(
+    player: Player,
+    positionMs: Long,
+    durationMs: Long,
+    onSeekingChange: (Boolean) -> Unit,
+    onInteraction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Tabular digits keep the slider from shifting as the times tick.
+    val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(text = formatTime(positionMs), style = timeStyle, color = Color.White)
+        ProgressSlider(
+            player = player,
+            onValueChange = { onSeekingChange(true) },
+            onValueChangeFinished = {
+                onSeekingChange(false)
+                onInteraction()
+            },
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        )
+        // Read on every progress tick, which recomposes this row.
+        if (player.isCurrentMediaItemLive) {
+            LiveButton(
+                atLiveEdge = player.isAtLiveEdge(),
+                onClick = {
+                    player.seekToDefaultPosition()
                     onInteraction()
                 },
             )
+        } else {
+            Text(text = formatTime(durationMs), style = timeStyle, color = Color.White)
         }
     }
+}
+
+@Composable
+private fun LiveButton(atLiveEdge: Boolean, onClick: () -> Unit) {
+    val contentColor = if (atLiveEdge) Color.White else Color.White.copy(alpha = 0.6f)
+    TextButton(
+        onClick = onClick,
+        colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
+    ) {
+        Box(
+            Modifier
+                .size(8.dp)
+                .background(
+                    color = if (atLiveEdge) MaterialTheme.colorScheme.error else contentColor,
+                    shape = CircleShape,
+                ),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(text = stringResource(R.string.player_live), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Whether playback is at the live edge, where seeking to the default position would land. */
+private fun Player.isAtLiveEdge(): Boolean {
+    val timeline = currentTimeline
+    if (timeline.isEmpty) return true
+    val window = timeline.getWindow(currentMediaItemIndex, Timeline.Window())
+    return currentPosition >= window.defaultPositionMs - LIVE_EDGE_TOLERANCE_MS
 }
 
 /** Formats a media time as `m:ss`, or `h:mm:ss` from one hour on. */

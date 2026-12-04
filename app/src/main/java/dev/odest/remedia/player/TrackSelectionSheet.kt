@@ -3,6 +3,7 @@ package dev.odest.remedia.player
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
@@ -65,6 +66,56 @@ fun TrackSelectionSheet(
         }
     }
 }
+
+/** Bottom sheet listing [qualities] as radio choices, after an "Auto" choice. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QualitySelectionSheet(
+    qualities: List<VideoQuality>,
+    isAuto: Boolean,
+    onSelect: (VideoQuality) -> Unit,
+    onSelectAuto: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.player_quality),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            item {
+                TrackRow(
+                    label = stringResource(R.string.player_quality_auto),
+                    selected = isAuto,
+                    onClick = {
+                        onSelectAuto()
+                        onDismiss()
+                    },
+                )
+            }
+            items(qualities) { quality ->
+                TrackRow(
+                    label = qualityLabel(quality),
+                    selected = !isAuto && quality.option.isSelected,
+                    onClick = {
+                        onSelect(quality)
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** "720p", or "1080p60" above 30 frames per second. */
+@Composable
+private fun qualityLabel(quality: VideoQuality): String =
+    if (quality.frameRate > 30) {
+        stringResource(R.string.player_quality_resolution_fps, quality.resolution, quality.frameRate)
+    } else {
+        stringResource(R.string.player_quality_resolution, quality.resolution)
+    }
 
 @Composable
 private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {

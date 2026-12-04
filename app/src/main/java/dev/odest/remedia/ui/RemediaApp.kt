@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -42,8 +43,12 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import dev.odest.remedia.R
+import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.components.TabScreen
+import dev.odest.remedia.ui.home.HomeScreen
 import dev.odest.remedia.ui.player.VideoPlayerScreen
+import dev.odest.remedia.ui.player.YouTubeStreamScreen
+import dev.odest.remedia.youtube.LiveStream
 import kotlinx.serialization.Serializable
 
 /** The tabbed main screen with the navigation bar. */
@@ -53,6 +58,10 @@ internal data object TabsRoute : NavKey
 /** Full-screen playback of the video at [uri]. */
 @Serializable
 internal data class VideoPlayerRoute(val uri: String) : NavKey
+
+/** Full-screen playback of the YouTube live stream at [url]. */
+@Serializable
+internal data class YouTubeStreamRoute(val url: String, val title: String) : NavKey
 
 /** The app's top-level destinations, in navigation bar order. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -83,11 +92,21 @@ fun RemediaApp() {
         ),
         entryProvider = entryProvider {
             entry<TabsRoute> {
-                Tabs(onOpenVideo = { uri -> backStack.add(VideoPlayerRoute(uri.toString())) })
+                Tabs(
+                    onOpenVideo = { uri -> backStack.add(VideoPlayerRoute(uri.toString())) },
+                    onOpenStream = { stream -> backStack.add(YouTubeStreamRoute(stream.url, stream.title)) },
+                )
             }
             entry<VideoPlayerRoute> { route ->
                 VideoPlayerScreen(
                     uri = route.uri.toUri(),
+                    onBack = { backStack.removeLastOrNull() },
+                )
+            }
+            entry<YouTubeStreamRoute> { route ->
+                YouTubeStreamScreen(
+                    url = route.url,
+                    title = route.title,
                     onBack = { backStack.removeLastOrNull() },
                 )
             }
@@ -97,7 +116,7 @@ fun RemediaApp() {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs(onOpenVideo: (Uri) -> Unit) {
+private fun Tabs(onOpenVideo: (Uri) -> Unit, onOpenStream: (LiveStream) -> Unit) {
     var current by rememberSaveable { mutableStateOf(Destination.HOME) }
 
     // Back from another destination returns to Home before leaving the app.
@@ -132,12 +151,17 @@ private fun Tabs(onOpenVideo: (Uri) -> Unit) {
             }
         },
     ) { innerPadding ->
+        val emptyState: @Composable (Modifier) -> Unit = { modifier ->
+            EmptyState(
+                icon = current.unselectedIcon,
+                shape = current.emptyShape,
+                title = stringResource(R.string.empty_title),
+                message = stringResource(current.emptyMessage),
+                modifier = modifier,
+            )
+        }
         TabScreen(
             title = stringResource(current.label),
-            emptyIcon = current.unselectedIcon,
-            emptyShape = current.emptyShape,
-            emptyTitle = stringResource(R.string.empty_title),
-            emptyMessage = stringResource(current.emptyMessage),
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
@@ -150,6 +174,20 @@ private fun Tabs(onOpenVideo: (Uri) -> Unit) {
                     )
                 }
             },
-        )
+        ) { contentPadding ->
+            when (current) {
+                Destination.HOME -> HomeScreen(
+                    contentPadding = contentPadding,
+                    emptyState = emptyState,
+                    onOpenStream = onOpenStream,
+                )
+                else -> emptyState(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(contentPadding)
+                        .consumeWindowInsets(contentPadding),
+                )
+            }
+        }
     }
 }
