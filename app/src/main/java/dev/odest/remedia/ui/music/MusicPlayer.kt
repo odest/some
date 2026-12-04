@@ -1,0 +1,349 @@
+package dev.odest.remedia.ui.music
+
+import android.os.Build
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.compose.material3.indicator.ProgressSlider
+import androidx.media3.ui.compose.state.rememberNextButtonState
+import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
+import androidx.media3.ui.compose.state.rememberPreviousButtonState
+import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
+import androidx.media3.ui.compose.state.rememberRepeatButtonState
+import androidx.media3.ui.compose.state.rememberShuffleButtonState
+import coil3.compose.AsyncImage
+import dev.odest.remedia.R
+import dev.odest.remedia.music.thumbnail
+import dev.odest.remedia.player.formatTime
+
+/** The widest the cover grows, so it stays reasonable on tablets. */
+private val MaxCoverSize = 500.dp
+
+/**
+ * The full-screen music player: a large cover over a blurred copy of it, the title and artist,
+ * the seek bar and the transport controls. Swiping the cover skips, and the queue opens in a
+ * sheet. In landscape the cover sits beside the controls.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun MusicPlayer(
+    player: Player,
+    nowPlaying: NowPlayingState,
+    onCollapse: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showQueue by rememberSaveable { mutableStateOf(false) }
+    val cover = nowPlaying.mediaItem?.thumbnail
+
+    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        // Blur needs Android 12; older versions keep the plain surface.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AsyncImage(
+                model = cover,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = 0.5f }
+                    .blur(16.dp),
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
+                        1f to MaterialTheme.colorScheme.surface,
+                    ),
+                ),
+        )
+
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
+            val landscape = maxWidth > maxHeight
+            Column(Modifier.fillMaxSize()) {
+                TopBar(onCollapse = onCollapse, onOpenQueue = { showQueue = true })
+                if (landscape) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(32.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PlayerCover(
+                            player = player,
+                            model = cover,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .aspectRatio(1f),
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                            Details(player, nowPlaying)
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Spacer(Modifier.weight(1f))
+                        PlayerCover(
+                            player = player,
+                            model = cover,
+                            modifier = Modifier
+                                .widthIn(max = MaxCoverSize)
+                                .fillMaxWidth()
+                                .aspectRatio(1f),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Column(Modifier.widthIn(max = MaxCoverSize)) {
+                            Details(player, nowPlaying)
+                        }
+                        Spacer(Modifier.height(24.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showQueue) {
+        QueueSheet(player = player, nowPlaying = nowPlaying, onDismiss = { showQueue = false })
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TopBar(onCollapse: () -> Unit, onOpenQueue: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilledTonalIconButton(onClick = onCollapse, shapes = IconButtonDefaults.shapes()) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.music_collapse))
+        }
+        Text(
+            text = stringResource(R.string.music_now_playing),
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
+        )
+        FilledTonalIconButton(onClick = onOpenQueue, shapes = IconButtonDefaults.shapes()) {
+            Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.music_up_next))
+        }
+    }
+}
+
+/** The cover, which shrinks a little while paused. Swiping it skips. */
+@Composable
+private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifier) {
+    val playPause = rememberPlayPauseButtonState(player)
+    val scale by animateFloatAsState(
+        targetValue = if (playPause.showPlay) 0.88f else 1f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "coverScale",
+    )
+    Cover(
+        model = model,
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(MaterialTheme.shapes.extraLarge)
+            .swipeToSkip(player),
+    )
+}
+
+/** Title and artist, the seek bar with its times, and the transport controls. */
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Details(player: Player, nowPlaying: NowPlayingState) {
+    Text(
+        text = nowPlaying.metadata.title?.toString().orEmpty(),
+        style = MaterialTheme.typography.headlineSmall,
+        maxLines = 1,
+        modifier = Modifier.basicMarquee(),
+    )
+    Text(
+        text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.basicMarquee(),
+    )
+    Spacer(Modifier.height(16.dp))
+
+    val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 1_000)
+    ProgressSlider(player = player, modifier = Modifier.fillMaxWidth())
+    // Tabular digits keep the times from shifting as they tick.
+    val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatTime(progress.currentPositionMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatTime(progress.durationMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.height(16.dp))
+
+    Controls(player)
+}
+
+/** Shuffle, previous, play/pause, next and repeat. */
+@androidx.annotation.OptIn(UnstableApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Controls(player: Player) {
+    val shuffle = rememberShuffleButtonState(player)
+    val previous = rememberPreviousButtonState(player)
+    val playPause = rememberPlayPauseButtonState(player)
+    val next = rememberNextButtonState(player)
+    val repeat = rememberRepeatButtonState(player)
+
+    // Equal slots on both sides keep play/pause centered however wide the screen is.
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ControlSlot {
+            IconToggleButton(
+                checked = shuffle.shuffleOn,
+                onCheckedChange = { shuffle.onClick() },
+                enabled = shuffle.isEnabled,
+                shapes = IconButtonDefaults.toggleableShapes(),
+            ) {
+                Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
+            }
+        }
+        ControlSlot {
+            FilledTonalIconButton(
+                onClick = previous::onClick,
+                enabled = previous.isEnabled,
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipPrevious,
+                    contentDescription = stringResource(R.string.music_previous),
+                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                )
+            }
+        }
+        ControlSlot(weight = 1.6f) {
+            FilledIconButton(
+                onClick = playPause::onClick,
+                enabled = playPause.isEnabled,
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.size(IconButtonDefaults.largeContainerSize()),
+            ) {
+                Icon(
+                    imageVector = if (playPause.showPlay) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    contentDescription = stringResource(if (playPause.showPlay) R.string.player_play else R.string.player_pause),
+                    modifier = Modifier.size(IconButtonDefaults.largeIconSize),
+                )
+            }
+        }
+        ControlSlot {
+            FilledTonalIconButton(
+                onClick = next::onClick,
+                enabled = next.isEnabled,
+                shapes = IconButtonDefaults.shapes(),
+                modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipNext,
+                    contentDescription = stringResource(R.string.music_next),
+                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                )
+            }
+        }
+        ControlSlot {
+            IconToggleButton(
+                checked = repeat.repeatModeState != Player.REPEAT_MODE_OFF,
+                onCheckedChange = { repeat.onClick() },
+                enabled = repeat.isEnabled,
+                shapes = IconButtonDefaults.toggleableShapes(),
+            ) {
+                Icon(
+                    imageVector = if (repeat.repeatModeState == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                    contentDescription = stringResource(
+                        when (repeat.repeatModeState) {
+                            Player.REPEAT_MODE_ONE -> R.string.music_repeat_one
+                            Player.REPEAT_MODE_ALL -> R.string.music_repeat_all
+                            else -> R.string.music_repeat_off
+                        },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** A share of the control row with its button centered in it. */
+@Composable
+private fun RowScope.ControlSlot(weight: Float = 1f, content: @Composable () -> Unit) {
+    Box(Modifier.weight(weight), contentAlignment = Alignment.Center) {
+        content()
+    }
+}
