@@ -11,4 +11,19 @@
     <string name="empty_search">Search YouTube and YouTube Music.</string>
     <string name="empty_library">Music and videos on this device will appear here.</string>
     <string name="empty_settings">Settings will appear here.</string>
+
+    <string name="open_video">Open video</string>
+    <string name="player_back">Back</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_seek_back">Back 10 seconds</string>
+    <string name="player_seek_forward">Forward 10 seconds</string>
+    <string name="player_audio_tracks">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_track_off">Off</string>
+    <string name="player_track_number">Track %1$d</string>
+    <string name="player_audio_mono">Mono</string>
+    <string name="player_audio_stereo">Stereo</string>
+    <string name="player_audio_surround_5_1">5.1 surround</string>
+    <string name="player_audio_surround_7_1">7.1 surround</string>
 </resources>

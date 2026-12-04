@@ -1,0 +1,101 @@
+package dev.odest.remedia.player
+
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.listen
+import androidx.media3.common.util.UnstableApi
+
+/** One selectable track: the format at [index] inside [group]. */
+class TrackOption(val group: Tracks.Group, val index: Int) {
+    val format: Format get() = group.getTrackFormat(index)
+    val isSelected: Boolean get() = group.isTrackSelected(index)
+}
+
+/**
+ * Remembers a [TrackSelectionState] for [player] and keeps it in sync with the player's tracks.
+ */
+@Composable
+fun rememberTrackSelectionState(player: Player): TrackSelectionState {
+    val state = remember(player) { TrackSelectionState(player) }
+    LaunchedEffect(player) { state.observe() }
+    return state
+}
+
+/**
+ * Exposes the audio and text tracks of the current media and lets the user choose between them.
+ *
+ * @property audioTracks Playable audio tracks.
+ * @property textTracks Playable subtitle tracks.
+ * @property isEnabled Whether the player accepts track selection changes.
+ */
+@OptIn(UnstableApi::class)
+class TrackSelectionState(private val player: Player) {
+
+    var audioTracks by mutableStateOf(emptyList<TrackOption>())
+        private set
+
+    var textTracks by mutableStateOf(emptyList<TrackOption>())
+        private set
+
+    var isEnabled by mutableStateOf(false)
+        private set
+
+    init {
+        update()
+    }
+
+    /** Selects [option] in place of the other tracks of its type. */
+    fun select(option: TrackOption) {
+        val type = option.group.type
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
+            .setTrackTypeDisabled(type, false)
+            .build()
+    }
+
+    /** Turns subtitles off. */
+    fun disableText() {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
+    }
+
+    suspend fun observe(): Nothing = player.listen { events ->
+        if (events.containsAny(
+                Player.EVENT_TRACKS_CHANGED,
+                Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED,
+                Player.EVENT_AVAILABLE_COMMANDS_CHANGED,
+            )
+        ) {
+            update()
+        }
+    }
+
+    private fun update() {
+        val tracks =
+            if (player.isCommandAvailable(Player.COMMAND_GET_TRACKS)) player.currentTracks else Tracks.EMPTY
+        audioTracks = tracks.optionsOfType(C.TRACK_TYPE_AUDIO)
+        textTracks = tracks.optionsOfType(C.TRACK_TYPE_TEXT)
+        isEnabled = player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
+    }
+
+    private fun Tracks.optionsOfType(type: @C.TrackType Int): List<TrackOption> =
+        groups
+            .filter { it.type == type }
+            .flatMap { group ->
+                (0 until group.length)
+                    .filter { group.isTrackSupported(it) }
+                    .map { TrackOption(group, it) }
+            }
+}
