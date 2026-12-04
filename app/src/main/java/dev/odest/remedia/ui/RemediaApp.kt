@@ -1,6 +1,5 @@
 package dev.odest.remedia.ui
 
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -60,6 +59,7 @@ import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.components.TabScreen
 import dev.odest.remedia.ui.home.HomeScreen
 import dev.odest.remedia.ui.library.LibraryScreen
+import dev.odest.remedia.ui.search.SearchScreen
 import dev.odest.remedia.ui.music.MiniPlayer
 import dev.odest.remedia.ui.music.MusicPlayer
 import dev.odest.remedia.ui.music.MusicViewModel
@@ -75,7 +75,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import dev.odest.remedia.youtube.LiveStream
 import kotlinx.serialization.Serializable
 
 /** The tabbed main screen with the navigation bar. */
@@ -208,12 +207,8 @@ private fun Tabs() {
                     )
                 }
             },
-            onOpenVideo = { uri ->
-                videoViewModel.open(VideoSource.Local(uri))
-                playerSheet.expand()
-            },
-            onOpenStream = { stream ->
-                videoViewModel.open(VideoSource.Stream(stream.url, stream.title))
+            onOpenVideo = { source ->
+                videoViewModel.open(source)
                 playerSheet.expand()
             },
             onPlayMusic = { songs, index ->
@@ -238,8 +233,7 @@ private fun TabsScaffold(
     current: Destination,
     onSelect: (Destination) -> Unit,
     miniPlayer: @Composable () -> Unit,
-    onOpenVideo: (Uri) -> Unit,
-    onOpenStream: (LiveStream) -> Unit,
+    onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
 ) {
     Scaffold(
@@ -274,7 +268,6 @@ private fun TabsScaffold(
                 current = current,
                 extraBottomPadding = miniPlayerHeight,
                 onOpenVideo = onOpenVideo,
-                onOpenStream = onOpenStream,
                 onPlayMusic = onPlayMusic,
             )
             Box(
@@ -292,8 +285,7 @@ private fun TabsScaffold(
 private fun TabContent(
     current: Destination,
     extraBottomPadding: Dp,
-    onOpenVideo: (Uri) -> Unit,
-    onOpenStream: (LiveStream) -> Unit,
+    onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
@@ -305,7 +297,7 @@ private fun TabContent(
             modifier = modifier,
         )
     }
-    TabScreen(title = stringResource(current.label)) { barPadding ->
+    TabScreen(title = stringResource(current.label)) { barPadding, titleCollapsedFraction ->
         val layoutDirection = LocalLayoutDirection.current
         val contentPadding = PaddingValues(
             start = barPadding.calculateStartPadding(layoutDirection),
@@ -317,11 +309,17 @@ private fun TabContent(
             Destination.HOME -> HomeScreen(
                 contentPadding = contentPadding,
                 emptyState = emptyState,
-                onOpenStream = onOpenStream,
+                onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
+            )
+            Destination.SEARCH -> SearchScreen(
+                contentPadding = contentPadding,
+                titleCollapsedFraction = titleCollapsedFraction,
+                onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
             )
             Destination.LIBRARY -> LibraryScreen(
                 contentPadding = contentPadding,
-                onOpenVideo = onOpenVideo,
+                titleCollapsedFraction = titleCollapsedFraction,
+                onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
                 onPlayMusic = onPlayMusic,
             )
             else -> emptyState(

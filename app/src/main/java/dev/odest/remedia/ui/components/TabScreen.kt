@@ -17,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,9 +32,12 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 
 /**
- * A top-level tab: a title bar over content, and an optional floating action button.
+ * A top-level tab: a title bar over content, and an optional floating action button. The title
+ * bar scrolls away with the content and only comes back once the content is scrolled back to
+ * the top, like part of the page.
  *
- * @param content Receives the padding that keeps it clear of the title bar.
+ * @param content Receives the padding that keeps it clear of the title bar, and how far the title
+ *   bar has scrolled away: 0 while it shows in full, 1 once it is gone.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,14 +45,18 @@ fun TabScreen(
     title: String,
     modifier: Modifier = Modifier,
     floatingActionButton: @Composable () -> Unit = {},
-    content: @Composable (PaddingValues) -> Unit,
+    content: @Composable (padding: PaddingValues, titleCollapsedFraction: () -> Float) -> Unit,
 ) {
+    // Each tab starts with its title showing.
+    val appBarState = remember(title) { TopAppBarState(-Float.MAX_VALUE, 0f, 0f) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(appBarState)
     Scaffold(
-        modifier = modifier,
-        topBar = { TopAppBar(title = { Text(title) }) },
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = { TopAppBar(title = { Text(title) }, scrollBehavior = scrollBehavior) },
         floatingActionButton = floatingActionButton,
-        content = content,
-    )
+    ) { padding ->
+        content(padding) { appBarState.collapsedFraction }
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

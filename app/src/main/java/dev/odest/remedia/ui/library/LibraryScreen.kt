@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +32,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Movie
@@ -46,6 +46,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
@@ -72,6 +74,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -87,6 +90,8 @@ import dev.odest.remedia.library.LocalSong
 import dev.odest.remedia.library.LocalVideo
 import dev.odest.remedia.player.formatTime
 import dev.odest.remedia.ui.components.EmptyState
+import dev.odest.remedia.ui.components.segmentedShape
+import kotlin.math.roundToInt
 
 /** The kinds of media the Library tab shows, in switcher order. */
 private enum class LibrarySection(val label: Int, val icon: ImageVector) {
@@ -98,6 +103,7 @@ private enum class LibrarySection(val label: Int, val icon: ImageVector) {
  * The Library tab: the videos and music on the device, each behind its own read permission.
  * The lists reload whenever the screen resumes, so new files and newly granted access show up.
  *
+ * @param titleCollapsedFraction How far the title bar has scrolled away, from 0 to 1.
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayMusic Called when a song is tapped, with the whole list and the tapped song's index.
  */
@@ -105,6 +111,7 @@ private enum class LibrarySection(val label: Int, val icon: ImageVector) {
 @Composable
 fun LibraryScreen(
     contentPadding: PaddingValues,
+    titleCollapsedFraction: () -> Float,
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
@@ -121,10 +128,11 @@ fun LibraryScreen(
         onPauseOrDispose { }
     }
 
-    // The bottom padding goes inside the lists, so they scroll under what floats over them.
+    // The padding goes inside the lists, so they scroll under what floats over them: the section
+    // switcher at the top and the mini player at the bottom.
     val layoutDirection = LocalLayoutDirection.current
     val bottomPadding = contentPadding.calculateBottomPadding()
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
             .padding(
@@ -134,15 +142,9 @@ fun LibraryScreen(
             )
             .consumeWindowInsets(contentPadding),
     ) {
-        SectionSwitcher(
-            selected = LibrarySection.entries[section],
-            onSelect = { section = it.ordinal },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-
         val fill = Modifier
             .fillMaxSize()
-            .padding(bottom = bottomPadding)
+            .padding(top = SwitcherAreaHeight, bottom = bottomPadding)
         when (LibrarySection.entries[section]) {
             LibrarySection.VIDEOS -> if (!videoGranted) {
                 PermissionRequest(
@@ -191,13 +193,41 @@ fun LibraryScreen(
                 }
             }
         }
+
+        SectionSwitcher(
+            selected = LibrarySection.entries[section],
+            onSelect = { section = it.ordinal },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                // Under the title it sits right below the bar. As the title scrolls away it moves
+                // down to 16dp below the status bar, as far as it is from the sides. Read during
+                // layout, so scrolling doesn't recompose it.
+                .offset { IntOffset(0, (SwitcherEdgeMargin.toPx() * titleCollapsedFraction()).roundToInt()) }
+                .fillMaxWidth()
+                .padding(horizontal = SwitcherEdgeMargin),
+        )
     }
 }
+
+/**
+ * The gap between the switcher and the list, matching the room the app bar leaves under its title
+ * so the switcher sits halfway between the two.
+ */
+private val SwitcherGap = 20.dp
+
+/** The switcher's distance from the sides, and from the top once the title has scrolled away. */
+private val SwitcherEdgeMargin = 16.dp
+
+/** The room the floating section switcher takes at the top, which the lists start below. */
+private val SwitcherAreaHeight = FloatingToolbarDefaults.ContainerSize + SwitcherGap
 
 private fun android.content.Context.isGranted(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
-/** Connected toggle buttons that switch between videos and music. */
+/**
+ * Connected toggle buttons that switch between music and videos, in a floating toolbar whose
+ * container and shadow set it apart from the list scrolling underneath.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SectionSwitcher(
@@ -205,12 +235,14 @@ private fun SectionSwitcher(
     onSelect: (LibrarySection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    HorizontalFloatingToolbar(
+        expanded = true,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+        modifier = modifier,
     ) {
         val sections = LibrarySection.entries
         sections.forEachIndexed { index, item ->
+            if (index > 0) Spacer(Modifier.width(ButtonGroupDefaults.ConnectedSpaceBetween))
             ToggleButton(
                 checked = item == selected,
                 onCheckedChange = { onSelect(item) },
@@ -312,7 +344,7 @@ private fun VideoGrid(videos: List<LocalVideo>, bottomPadding: Dp, onOpenVideo: 
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + bottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
@@ -388,34 +420,22 @@ private fun VideoCell(video: LocalVideo, size: String, onClick: () -> Unit) {
     }
 }
 
-private val OuterCorner = 24.dp
-private val InnerCorner = 4.dp
-
 /** Songs as one segmented group: rounded ends, tight corners between the rows. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (List<LocalSong>, Int) -> Unit) {
     // Built once here rather than in every row.
     val artShape = MaterialShapes.Cookie4Sided.toShape()
-    val firstShape = RoundedCornerShape(OuterCorner, OuterCorner, InnerCorner, InnerCorner)
-    val lastShape = RoundedCornerShape(InnerCorner, InnerCorner, OuterCorner, OuterCorner)
-    val middleShape = RoundedCornerShape(InnerCorner)
-    val onlyShape = RoundedCornerShape(OuterCorner)
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp + bottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(music, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
             SongRow(
                 song = song,
-                shape = when {
-                    music.size == 1 -> onlyShape
-                    index == 0 -> firstShape
-                    index == music.lastIndex -> lastShape
-                    else -> middleShape
-                },
+                shape = segmentedShape(index, music.size),
                 artShape = artShape,
                 onClick = { onPlayMusic(music, index) },
             )

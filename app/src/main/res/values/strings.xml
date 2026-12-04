@@ -21,6 +21,17 @@
         <item quantity="other">%1$s watching</item>
     </plurals>
 
+    <string name="search_hint">Search YouTube</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_remove_from_history">Remove from history</string>
+    <string name="search_start">Search for videos and live streams on YouTube.</string>
+    <string name="search_error">Couldn\'t search.</string>
+    <string name="search_no_results">No results.</string>
+    <plurals name="search_views">
+        <item quantity="one">%1$s view</item>
+        <item quantity="other">%1$s views</item>
+    </plurals>
+
     <string name="library_videos">Videos</string>
     <string name="library_music">Music</string>
     <string name="library_video_permission">Allow access to show the videos on this device.</string>

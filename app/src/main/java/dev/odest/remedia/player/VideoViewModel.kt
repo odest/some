@@ -2,6 +2,7 @@ package dev.odest.remedia.player
 
 import android.app.Application
 import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
@@ -12,7 +13,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import com.google.common.net.HttpHeaders
 import dev.odest.remedia.youtube.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +36,9 @@ sealed interface VideoSource {
     /** A video file on the device. */
     data class Local(val uri: Uri) : VideoSource
 
-    /** A YouTube live stream, by its page URL. */
-    data class Stream(val url: String, val title: String) : VideoSource {
-        override fun toString() = "Stream($url)"
+    /** A YouTube video or live stream, by its page URL. */
+    data class YouTube(val url: String, val title: String, val isLive: Boolean) : VideoSource {
+        override fun toString() = "YouTube($url)"
     }
 }
 
@@ -38,7 +46,7 @@ sealed interface VideoSource {
 data class OpenVideo(val source: VideoSource, val title: String?, val status: Status) {
     enum class Status { LOADING, ERROR, READY }
 
-    val isLive: Boolean get() = source is VideoSource.Stream
+    val isLive: Boolean get() = (source as? VideoSource.YouTube)?.isLive == true
 }
 
 /**
@@ -51,7 +59,9 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The player, created on first use. Only read it while a video is open. */
     val player: Player
+        @androidx.annotation.OptIn(UnstableApi::class)
         get() = exoPlayer ?: ExoPlayer.Builder(getApplication())
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory(getApplication())))
             .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
@@ -73,7 +83,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             stop()
             clearMediaItems()
         }
-        _video.value = OpenVideo(source, title = (source as? VideoSource.Stream)?.title, status = OpenVideo.Status.LOADING)
+        _video.value = OpenVideo(source, title = (source as? VideoSource.YouTube)?.title, status = OpenVideo.Status.LOADING)
         load()
     }
 
@@ -109,8 +119,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
                             .build() to title
                     }
-                    is VideoSource.Stream -> MediaItem.Builder()
-                        .setUri(YouTube.liveHlsUrl(source.url))
+                    is VideoSource.YouTube -> MediaItem.Builder()
+                        .setUri(YouTube.hlsUrl(source.url))
                         .setMimeType(MimeTypes.APPLICATION_M3U8)
                         .setMediaMetadata(MediaMetadata.Builder().setTitle(source.title).build())
                         .build() to source.title
@@ -142,6 +152,19 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         /** Seek step for the back and forward buttons; their icons show 10 seconds. */
         const val SEEK_INCREMENT_MS = 10_000L
     }
+}
+
+/**
+ * Reads local files and the web, sending YouTube the User-Agent its streams need, the way
+ * NewPipe does.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+private fun dataSourceFactory(context: Context): DataSource.Factory {
+    val http = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->
+        val userAgent = YouTube.userAgentFor(dataSpec.uri.toString())
+        if (userAgent == null) dataSpec else dataSpec.withAdditionalHeaders(mapOf(HttpHeaders.USER_AGENT to userAgent))
+    }
+    return DefaultDataSource.Factory(context, http)
 }
 
 /** The file name of [uri] without its extension, or null if the provider doesn't report one. */
