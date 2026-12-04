@@ -68,7 +68,7 @@ fun MiniPlayer(
         shadowElevation = 6.dp,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column {
             Row(
