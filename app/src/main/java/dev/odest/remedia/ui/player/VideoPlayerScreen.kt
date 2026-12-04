@@ -25,19 +25,35 @@ import dev.odest.remedia.player.VideoPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Full-screen playback of a single video. */
+/** Full-screen playback of a video file on the device. */
 @Composable
 fun VideoPlayerScreen(
     uri: Uri,
     onBack: () -> Unit,
 ) {
-    val viewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.factory(MediaItem.fromUri(uri)))
-    val player = viewModel.player
-
     val contentResolver = LocalContext.current.contentResolver
     val title by produceState<String?>(initialValue = null, uri) {
         value = withContext(Dispatchers.IO) { contentResolver.displayName(uri) }
     }
+
+    HideSystemBars()
+    RotateWithSensor()
+
+    FullScreenPlayer(mediaItem = MediaItem.fromUri(uri), title = title, onBack = onBack)
+}
+
+/**
+ * Plays [mediaItem] in the full-screen [VideoPlayer]. Callers hide the system bars and set the
+ * rotation with [HideSystemBars] and [RotateWithSensor].
+ */
+@Composable
+internal fun FullScreenPlayer(
+    mediaItem: MediaItem,
+    title: String?,
+    onBack: () -> Unit,
+) {
+    val viewModel: PlayerViewModel = viewModel(factory = PlayerViewModel.factory(mediaItem))
+    val player = viewModel.player
 
     // Stop playing when the app goes to the background, but not when the activity is only being
     // recreated because the screen rotated.
@@ -45,9 +61,6 @@ fun VideoPlayerScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (activity?.isChangingConfigurations != true) player.pause()
     }
-
-    HideSystemBars()
-    RotateWithSensor()
 
     VideoPlayer(
         player = player,
@@ -70,7 +83,7 @@ private fun ContentResolver.displayName(uri: Uri): String? =
 
 /** Hides the status and navigation bars while in composition; a swipe from the edge shows them briefly. */
 @Composable
-private fun HideSystemBars() {
+internal fun HideSystemBars() {
     val window = LocalActivity.current?.window
     val view = LocalView.current
     DisposableEffect(window, view) {
@@ -86,7 +99,7 @@ private fun HideSystemBars() {
  * is off.
  */
 @Composable
-private fun RotateWithSensor() {
+internal fun RotateWithSensor() {
     val activity = LocalActivity.current ?: return
     DisposableEffect(activity) {
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR

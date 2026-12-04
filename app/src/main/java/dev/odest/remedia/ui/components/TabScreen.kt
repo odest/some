@@ -4,8 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,34 +27,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 
-/** A top-level tab: a title bar over content, with an empty state until the tab has something to show, and an optional floating action button. */
+/**
+ * A top-level tab: a title bar over content, and an optional floating action button.
+ *
+ * @param content Receives the padding that keeps it clear of the title bar.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabScreen(
     title: String,
-    emptyIcon: ImageVector,
-    emptyShape: RoundedPolygon,
-    emptyTitle: String,
-    emptyMessage: String,
     modifier: Modifier = Modifier,
     floatingActionButton: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text(title) }) },
         floatingActionButton = floatingActionButton,
-    ) { innerPadding ->
-        EmptyState(
-            icon = emptyIcon,
-            shape = emptyShape,
-            title = emptyTitle,
-            message = emptyMessage,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding),
-        )
-    }
+        content = content,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
