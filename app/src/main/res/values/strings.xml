@@ -14,15 +14,35 @@
 
     <string name="live_load_error">Couldn\'t load live streams.</string>
     <string name="retry">Retry</string>
-    <string name="stream_load_error">Couldn\'t load this stream.</string>
+    <string name="video_load_error">Couldn\'t load this video.</string>
     <string name="live_badge">LIVE</string>
     <plurals name="live_watching">
         <item quantity="one">%1$s watching</item>
         <item quantity="other">%1$s watching</item>
     </plurals>
 
-    <string name="open_video">Open video</string>
+    <string name="library_videos">Videos</string>
+    <string name="library_music">Music</string>
+    <string name="library_video_permission">Allow access to show the videos on this device.</string>
+    <string name="library_music_permission">Allow access to show the music on this device.</string>
+    <string name="library_allow_access">Allow access</string>
+    <string name="library_open_settings">Open settings</string>
+    <string name="library_no_videos">No videos on this device.</string>
+    <string name="library_no_music">No music on this device.</string>
+
+    <string name="music_now_playing">Now playing</string>
+    <string name="music_collapse">Minimize player</string>
+    <string name="music_up_next">Up next</string>
+    <string name="music_next">Next</string>
+    <string name="music_previous">Previous</string>
+    <string name="music_shuffle">Shuffle</string>
+    <string name="music_repeat_off">Repeat off</string>
+    <string name="music_repeat_all">Repeat all</string>
+    <string name="music_repeat_one">Repeat one</string>
+    <string name="music_unknown_artist">Unknown artist</string>
+
     <string name="player_back">Back</string>
+    <string name="player_close">Close</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
     <string name="player_seek_back">Back 10 seconds</string>
