@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,31 +14,23 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -64,6 +57,9 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import dev.odest.remedia.R
 import dev.odest.remedia.player.OpenVideo
 import dev.odest.remedia.player.VideoPlayer
+import dev.odest.remedia.ui.music.MiniPlayPauseButton
+import dev.odest.remedia.ui.music.MiniPlayerContentHeight
+import dev.odest.remedia.ui.music.MiniPlayerPadding
 import dev.odest.remedia.ui.music.fraction
 import dev.odest.remedia.ui.theme.RemediaTheme
 
@@ -146,8 +142,10 @@ private fun PlayerPlaceholder(onBack: () -> Unit, modifier: Modifier, content: @
 }
 
 /**
- * The compact video player above the navigation bar: the picture, the title, play/pause and
- * close, with a wavy progress line for files. Tapping it opens the full player.
+ * The compact video player, as the content of the floating toolbar above the navigation bar: the
+ * picture, the title, and play/pause, ringed by a wavy progress circle for files. Tapping it opens
+ * the full player. Dragging it up is handled by the caller through [modifier], which also sets
+ * its width.
  *
  * @param showVideo Whether to draw the picture here. A player draws on one surface at a time, so
  * this is false while the full player is on screen.
@@ -160,104 +158,81 @@ fun VideoMiniPlayer(
     video: OpenVideo,
     showVideo: Boolean,
     onExpand: () -> Unit,
-    onClose: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val playPause = rememberPlayPauseButtonState(player)
 
-    Surface(
-        onClick = onExpand,
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        // Lifts it off the list scrolling underneath.
-        shadowElevation = 6.dp,
+    Row(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .clickable(onClick = onExpand)
+            .padding(MiniPlayerPadding),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Row(
-                modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(96.dp)
-                        .aspectRatio(16f / 9f)
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(Color.Black),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        video.status == OpenVideo.Status.LOADING -> LoadingIndicator(Modifier.size(32.dp))
-                        video.status == OpenVideo.Status.READY && showVideo -> {
-                            val presentation = rememberPresentationState(player)
-                            // A texture view, unlike the default surface view, is clipped to the rounded corners.
-                            PlayerSurface(
-                                player = player,
-                                surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                                modifier = Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
-                            )
-                        }
-                    }
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp),
-                ) {
-                    Text(
-                        text = video.title.orEmpty(),
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        modifier = Modifier.basicMarquee(),
+        Box(
+            modifier = Modifier
+                .height(MiniPlayerContentHeight)
+                .aspectRatio(16f / 9f)
+                .clip(MaterialTheme.shapes.medium)
+                .background(Color.Black),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                video.status == OpenVideo.Status.LOADING -> LoadingIndicator(Modifier.size(32.dp))
+                video.status == OpenVideo.Status.READY && showVideo -> {
+                    val presentation = rememberPresentationState(player)
+                    // A texture view, unlike the default surface view, is clipped to the rounded corners.
+                    PlayerSurface(
+                        player = player,
+                        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                        modifier = Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
                     )
-                    when {
-                        video.status == OpenVideo.Status.ERROR -> Text(
-                            text = stringResource(R.string.video_load_error),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            maxLines = 1,
-                        )
-                        video.isLive -> Text(
-                            text = stringResource(R.string.player_live),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
-                if (video.status == OpenVideo.Status.ERROR) {
-                    IconButton(onClick = onRetry, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.retry))
-                    }
-                } else {
-                    FilledIconButton(
-                        onClick = playPause::onClick,
-                        enabled = playPause.isEnabled,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = if (playPause.showPlay) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                            contentDescription = stringResource(
-                                if (playPause.showPlay) R.string.player_play else R.string.player_pause,
-                            ),
-                        )
-                    }
-                }
-                IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.player_close))
                 }
             }
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+        ) {
+            Text(
+                text = video.title.orEmpty(),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                modifier = Modifier.basicMarquee(),
+            )
+            when {
+                video.status == OpenVideo.Status.ERROR -> Text(
+                    text = stringResource(R.string.video_load_error),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 1,
+                )
+                video.isLive -> Text(
+                    text = stringResource(R.string.player_live),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        when {
+            video.status == OpenVideo.Status.ERROR -> IconButton(onClick = onRetry, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.retry))
+            }
             // Live streams have no end to measure progress against.
-            if (!video.isLive && video.status == OpenVideo.Status.READY) {
+            video.isLive || video.status != OpenVideo.Status.READY -> MiniPlayPauseButton(
+                showPlay = playPause.showPlay,
+                enabled = playPause.isEnabled,
+                onClick = playPause::onClick,
+                progress = null,
+            )
+            else -> {
                 val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 500)
-                LinearWavyProgressIndicator(
+                MiniPlayPauseButton(
+                    showPlay = playPause.showPlay,
+                    enabled = playPause.isEnabled,
+                    onClick = playPause::onClick,
                     progress = { progress.fraction() },
-                    amplitude = { if (playPause.showPlay) 0f else 1f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 )
             }
         }
