@@ -23,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.remedia.R
+import dev.odest.remedia.ui.components.LiveBadge
+import dev.odest.remedia.ui.components.LoadMoreFooter
 import dev.odest.remedia.youtube.LiveStream
 
 /**
@@ -151,25 +152,6 @@ private const val KEY_FOOTER = "footer"
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LoadMoreFooter(failed: Boolean, onRetry: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (failed) {
-            Button(onClick = onRetry) {
-                Text(stringResource(R.string.retry))
-            }
-        } else {
-            LoadingIndicator()
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
 private fun Loading(modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         LoadingIndicator()
@@ -255,21 +237,5 @@ private fun LiveStreamItem(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun LiveBadge(text: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.error,
-        contentColor = MaterialTheme.colorScheme.onError,
-        shape = MaterialTheme.shapes.extraSmall,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-        )
     }
 }

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,10 +35,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.odest.remedia.R
 import dev.odest.remedia.music.thumbnail
+import dev.odest.remedia.ui.components.segmentedShape
 import dev.odest.remedia.player.formatTime
-
-private val OuterCorner = 24.dp
-private val InnerCorner = 4.dp
 
 /** The queue as one segmented group, with the current song highlighted. Tapping a song plays it. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -51,10 +48,6 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
 
     val coverShape = MaterialShapes.Cookie4Sided.toShape()
-    val firstShape = RoundedCornerShape(OuterCorner, OuterCorner, InnerCorner, InnerCorner)
-    val lastShape = RoundedCornerShape(InnerCorner, InnerCorner, OuterCorner, OuterCorner)
-    val middleShape = RoundedCornerShape(InnerCorner)
-    val onlyShape = RoundedCornerShape(OuterCorner)
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(
@@ -67,16 +60,15 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            itemsIndexed(queue, key = { index, item -> "$index:${item.mediaId}" }) { index, item ->
+            itemsIndexed(
+                queue,
+                key = { index, item -> "$index:${item.mediaId}" },
+                contentType = { _, _ -> CONTENT_TYPE_QUEUE_ITEM },
+            ) { index, item ->
                 QueueRow(
                     item = item,
                     isCurrent = index == current,
-                    shape = when {
-                        queue.size == 1 -> onlyShape
-                        index == 0 -> firstShape
-                        index == queue.lastIndex -> lastShape
-                        else -> middleShape
-                    },
+                    shape = segmentedShape(index, queue.size),
                     coverShape = coverShape,
                     onClick = {
                         player.seekTo(index, 0)
@@ -87,6 +79,8 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
         }
     }
 }
+
+private const val CONTENT_TYPE_QUEUE_ITEM = "queueItem"
 
 @Composable
 private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, coverShape: Shape, onClick: () -> Unit) {
