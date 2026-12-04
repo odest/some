@@ -1,0 +1,124 @@
+package dev.odest.remedia.library
+
+import android.Manifest
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.text.Collator
+
+/** A video file on the device. */
+data class LocalVideo(
+    val id: Long,
+    val uri: Uri,
+    val title: String,
+    val durationMs: Long,
+    val sizeBytes: Long,
+) {
+    val thumbnail: MediaThumbnail get() = MediaThumbnail(uri, MediaThumbnail.Kind.VIDEO, id)
+}
+
+/** A music file on the device. */
+data class LocalSong(
+    val id: Long,
+    val uri: Uri,
+    val title: String,
+    val artist: String?,
+    val albumId: Long,
+    val durationMs: Long,
+) {
+    /** The album cover, which may not exist. */
+    val thumbnail: MediaThumbnail get() = MediaThumbnail(uri, MediaThumbnail.Kind.SONG, id, albumId)
+}
+
+/** Reads the videos and music on the device from MediaStore. */
+object LocalMedia {
+
+    /** The permission needed to read videos. */
+    val videoPermission: String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_VIDEO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /** The permission needed to read music. */
+    val musicPermission: String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private val videoCollection: Uri =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+
+    private val audioCollection: Uri =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        else MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+
+    /** All videos, newest first. */
+    suspend fun videos(resolver: ContentResolver): List<LocalVideo> = withContext(Dispatchers.IO) {
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.VideoColumns.DURATION,
+            MediaStore.Video.Media.SIZE,
+        )
+        val sortOrder = "${MediaStore.Video.Media.DATE_ADDED} DESC"
+        resolver.query(videoCollection, projection, null, null, sortOrder)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns.DURATION)
+            val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+            buildList(cursor.count) {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    add(
+                        LocalVideo(
+                            id = id,
+                            uri = ContentUris.withAppendedId(videoCollection, id),
+                            title = cursor.getString(nameColumn)?.substringBeforeLast('.').orEmpty(),
+                            durationMs = cursor.getLong(durationColumn),
+                            sizeBytes = cursor.getLong(sizeColumn),
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+    }
+
+    /** All music, by title in the device's language order. */
+    suspend fun music(resolver: ContentResolver): List<LocalSong> = withContext(Dispatchers.IO) {
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.AudioColumns.DURATION,
+        )
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
+        val songs = resolver.query(audioCollection, projection, selection, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+            val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+            val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+            val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+            val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.DURATION)
+            buildList(cursor.count) {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idColumn)
+                    add(
+                        LocalSong(
+                            id = id,
+                            uri = ContentUris.withAppendedId(audioCollection, id),
+                            title = cursor.getString(titleColumn).orEmpty(),
+                            artist = cursor.getString(artistColumn)?.takeIf { it != MediaStore.UNKNOWN_STRING },
+                            albumId = cursor.getLong(albumIdColumn),
+                            durationMs = cursor.getLong(durationColumn),
+                        ),
+                    )
+                }
+            }
+        }.orEmpty()
+        val collator = Collator.getInstance()
+        songs.sortedWith { a, b -> collator.compare(a.title, b.title) }
+    }
+}

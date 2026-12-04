@@ -2,10 +2,19 @@ package dev.odest.remedia.ui
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -13,13 +22,11 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VideoFile
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Scaffold
@@ -32,9 +39,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.res.stringResource
-import androidx.core.net.toUri
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -42,26 +51,36 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
 import dev.odest.remedia.R
+import dev.odest.remedia.library.LocalSong
+import dev.odest.remedia.library.MediaThumbnailFetcher
 import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.components.TabScreen
 import dev.odest.remedia.ui.home.HomeScreen
-import dev.odest.remedia.ui.player.VideoPlayerScreen
-import dev.odest.remedia.ui.player.YouTubeStreamScreen
+import dev.odest.remedia.ui.library.LibraryScreen
+import dev.odest.remedia.ui.music.MiniPlayer
+import dev.odest.remedia.ui.music.MusicPlayer
+import dev.odest.remedia.ui.music.MusicViewModel
+import dev.odest.remedia.ui.music.PlayerSheetLayout
+import dev.odest.remedia.ui.music.playerSheetDrag
+import dev.odest.remedia.ui.music.rememberNowPlayingState
+import dev.odest.remedia.ui.music.rememberPlayerSheetState
+import dev.odest.remedia.player.VideoSource
+import dev.odest.remedia.player.VideoViewModel
+import dev.odest.remedia.ui.player.VideoMiniPlayer
+import dev.odest.remedia.ui.player.VideoSheet
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.derivedStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.odest.remedia.youtube.LiveStream
 import kotlinx.serialization.Serializable
 
 /** The tabbed main screen with the navigation bar. */
 @Serializable
 internal data object TabsRoute : NavKey
-
-/** Full-screen playback of the video at [uri]. */
-@Serializable
-internal data class VideoPlayerRoute(val uri: String) : NavKey
-
-/** Full-screen playback of the YouTube live stream at [url]. */
-@Serializable
-internal data class YouTubeStreamRoute(val url: String, val title: String) : NavKey
 
 /** The app's top-level destinations, in navigation bar order. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -80,43 +99,39 @@ private enum class Destination(
 
 @Composable
 fun RemediaApp() {
+    // Adds MediaStore thumbnails to Coil's default loader, which already loads network images.
+    setSingletonImageLoaderFactory { context ->
+        ImageLoader.Builder(context)
+            .components {
+                add(MediaThumbnailFetcher.Factory())
+                add(MediaThumbnailFetcher.Key())
+            }
+            .build()
+    }
+
     val backStack = rememberNavBackStack(TabsRoute)
 
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
-        // Scopes each entry's ViewModels to that entry, so a player is released when its screen is popped.
+        // Scopes each entry's ViewModels to that entry, so they're cleared when it is popped.
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<TabsRoute> {
-                Tabs(
-                    onOpenVideo = { uri -> backStack.add(VideoPlayerRoute(uri.toString())) },
-                    onOpenStream = { stream -> backStack.add(YouTubeStreamRoute(stream.url, stream.title)) },
-                )
-            }
-            entry<VideoPlayerRoute> { route ->
-                VideoPlayerScreen(
-                    uri = route.uri.toUri(),
-                    onBack = { backStack.removeLastOrNull() },
-                )
-            }
-            entry<YouTubeStreamRoute> { route ->
-                YouTubeStreamScreen(
-                    url = route.url,
-                    title = route.title,
-                    onBack = { backStack.removeLastOrNull() },
-                )
-            }
+            entry<TabsRoute> { Tabs() }
         },
     )
 }
 
+/**
+ * The tabs, with one player sheet over them. An open video takes the sheet and its mini player;
+ * otherwise music does.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs(onOpenVideo: (Uri) -> Unit, onOpenStream: (LiveStream) -> Unit) {
+private fun Tabs() {
     var current by rememberSaveable { mutableStateOf(Destination.HOME) }
 
     // Back from another destination returns to Home before leaving the app.
@@ -124,12 +139,109 @@ private fun Tabs(onOpenVideo: (Uri) -> Unit, onOpenStream: (LiveStream) -> Unit)
         current = Destination.HOME
     }
 
-    // The system file picker grants read access to the chosen video without a storage permission,
-    // and, unlike the photo picker, reports the file's real name.
-    val pickVideo = rememberLauncherForActivityResult(OpenDocument()) { uri ->
-        uri?.let(onOpenVideo)
+    val musicViewModel: MusicViewModel = viewModel()
+    val controller by musicViewModel.controller.collectAsStateWithLifecycle()
+    val musicPlayer = controller
+    val nowPlaying = musicPlayer?.let { rememberNowPlayingState(it) }
+    val hasMusic = nowPlaying?.mediaItem != null
+
+    val videoViewModel: VideoViewModel = viewModel()
+    val video by videoViewModel.video.collectAsStateWithLifecycle()
+    val openVideo = video
+
+    // Videos stop when the app goes to the background, but not when the activity is only being
+    // recreated because the screen rotated. Music plays on in its service.
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) videoViewModel.pause()
     }
 
+    val playerSheet = rememberPlayerSheetState()
+    // A player draws on one surface at a time: the mini player's while the sheet is down.
+    val sheetDown by remember(playerSheet) { derivedStateOf { playerSheet.fraction == 0f } }
+    val miniPlayerModifier = Modifier
+        // Fades out as the full player is dragged up over it.
+        .graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) }
+        .playerSheetDrag(playerSheet)
+
+    PlayerSheetLayout(
+        state = playerSheet,
+        enabled = openVideo != null || hasMusic,
+        player = { modifier ->
+            when {
+                openVideo != null -> VideoSheet(
+                    player = videoViewModel.player,
+                    video = openVideo,
+                    expanded = playerSheet.isExpanded,
+                    onCollapse = playerSheet::collapse,
+                    onRetry = videoViewModel::retry,
+                    modifier = modifier,
+                )
+                musicPlayer != null && nowPlaying != null -> MusicPlayer(
+                    player = musicPlayer,
+                    nowPlaying = nowPlaying,
+                    onCollapse = playerSheet::collapse,
+                    modifier = modifier,
+                )
+            }
+        },
+    ) {
+        TabsScaffold(
+            current = current,
+            onSelect = { current = it },
+            miniPlayer = {
+                when {
+                    openVideo != null -> VideoMiniPlayer(
+                        player = videoViewModel.player,
+                        video = openVideo,
+                        showVideo = sheetDown,
+                        onExpand = playerSheet::expand,
+                        onClose = videoViewModel::close,
+                        onRetry = videoViewModel::retry,
+                        modifier = miniPlayerModifier,
+                    )
+                    musicPlayer != null && nowPlaying != null && hasMusic -> MiniPlayer(
+                        player = musicPlayer,
+                        nowPlaying = nowPlaying,
+                        onExpand = playerSheet::expand,
+                        modifier = miniPlayerModifier,
+                    )
+                }
+            },
+            onOpenVideo = { uri ->
+                videoViewModel.open(VideoSource.Local(uri))
+                playerSheet.expand()
+            },
+            onOpenStream = { stream ->
+                videoViewModel.open(VideoSource.Stream(stream.url, stream.title))
+                playerSheet.expand()
+            },
+            onPlayMusic = { songs, index ->
+                if (musicViewModel.play(songs, index)) {
+                    // The music takes the sheet back from a video.
+                    videoViewModel.close()
+                    playerSheet.expand()
+                }
+            },
+        )
+    }
+}
+
+/**
+ * The navigation bar, the current destination's screen, and the mini player floating over the
+ * bottom of the screen. Screens get the mini player's height as extra bottom padding, so their
+ * lists scroll under it but can still reveal their last items.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TabsScaffold(
+    current: Destination,
+    onSelect: (Destination) -> Unit,
+    miniPlayer: @Composable () -> Unit,
+    onOpenVideo: (Uri) -> Unit,
+    onOpenStream: (LiveStream) -> Unit,
+    onPlayMusic: (List<LocalSong>, Int) -> Unit,
+) {
     Scaffold(
         bottomBar = {
             // Material 3 Expressive flexible navigation bar; items stack icon over label.
@@ -138,7 +250,7 @@ private fun Tabs(onOpenVideo: (Uri) -> Unit, onOpenStream: (LiveStream) -> Unit)
                     val selected = destination == current
                     ShortNavigationBarItem(
                         selected = selected,
-                        onClick = { current = destination },
+                        onClick = { onSelect(destination) },
                         icon = {
                             Icon(
                                 imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
@@ -151,43 +263,73 @@ private fun Tabs(onOpenVideo: (Uri) -> Unit, onOpenStream: (LiveStream) -> Unit)
             }
         },
     ) { innerPadding ->
-        val emptyState: @Composable (Modifier) -> Unit = { modifier ->
-            EmptyState(
-                icon = current.unselectedIcon,
-                shape = current.emptyShape,
-                title = stringResource(R.string.empty_title),
-                message = stringResource(current.emptyMessage),
-                modifier = modifier,
-            )
-        }
-        TabScreen(
-            title = stringResource(current.label),
-            modifier = Modifier
+        val density = LocalDensity.current
+        var miniPlayerHeight by remember { mutableStateOf(0.dp) }
+        Box(
+            Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
-            floatingActionButton = {
-                if (current == Destination.LIBRARY) {
-                    ExtendedFloatingActionButton(
-                        text = { Text(stringResource(R.string.open_video)) },
-                        icon = { Icon(Icons.Filled.VideoFile, contentDescription = null) },
-                        onClick = { pickVideo.launch(arrayOf("video/*")) },
-                    )
-                }
-            },
-        ) { contentPadding ->
-            when (current) {
-                Destination.HOME -> HomeScreen(
-                    contentPadding = contentPadding,
-                    emptyState = emptyState,
-                    onOpenStream = onOpenStream,
-                )
-                else -> emptyState(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(contentPadding)
-                        .consumeWindowInsets(contentPadding),
-                )
+        ) {
+            TabContent(
+                current = current,
+                extraBottomPadding = miniPlayerHeight,
+                onOpenVideo = onOpenVideo,
+                onOpenStream = onOpenStream,
+                onPlayMusic = onPlayMusic,
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
+            ) {
+                miniPlayer()
             }
+        }
+    }
+}
+
+@Composable
+private fun TabContent(
+    current: Destination,
+    extraBottomPadding: Dp,
+    onOpenVideo: (Uri) -> Unit,
+    onOpenStream: (LiveStream) -> Unit,
+    onPlayMusic: (List<LocalSong>, Int) -> Unit,
+) {
+    val emptyState: @Composable (Modifier) -> Unit = { modifier ->
+        EmptyState(
+            icon = current.unselectedIcon,
+            shape = current.emptyShape,
+            title = stringResource(R.string.empty_title),
+            message = stringResource(current.emptyMessage),
+            modifier = modifier,
+        )
+    }
+    TabScreen(title = stringResource(current.label)) { barPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val contentPadding = PaddingValues(
+            start = barPadding.calculateStartPadding(layoutDirection),
+            top = barPadding.calculateTopPadding(),
+            end = barPadding.calculateEndPadding(layoutDirection),
+            bottom = barPadding.calculateBottomPadding() + extraBottomPadding,
+        )
+        when (current) {
+            Destination.HOME -> HomeScreen(
+                contentPadding = contentPadding,
+                emptyState = emptyState,
+                onOpenStream = onOpenStream,
+            )
+            Destination.LIBRARY -> LibraryScreen(
+                contentPadding = contentPadding,
+                onOpenVideo = onOpenVideo,
+                onPlayMusic = onPlayMusic,
+            )
+            else -> emptyState(
+                Modifier
+                    .fillMaxSize()
+                    .padding(contentPadding)
+                    .consumeWindowInsets(contentPadding),
+            )
         }
     }
 }
