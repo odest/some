@@ -449,7 +449,7 @@ private fun Player.isAtLiveEdge(): Boolean {
 }
 
 /** Formats a media time as `m:ss`, or `h:mm:ss` from one hour on. */
-private fun formatTime(timeMs: Long): String {
+internal fun formatTime(timeMs: Long): String {
     if (timeMs == C.TIME_UNSET || timeMs < 0) return "--:--"
     val totalSeconds = timeMs / 1_000
     val hours = totalSeconds / 3_600
