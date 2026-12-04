@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 
-/** A top-level tab: a title bar over content, with an empty state until the tab has something to show. */
+/** A top-level tab: a title bar over content, with an empty state until the tab has something to show, and an optional floating action button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabScreen(
@@ -37,10 +37,12 @@ fun TabScreen(
     emptyTitle: String,
     emptyMessage: String,
     modifier: Modifier = Modifier,
+    floatingActionButton: @Composable () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text(title) }) },
+        floatingActionButton = floatingActionButton,
     ) { innerPadding ->
         EmptyState(
             icon = emptyIcon,
