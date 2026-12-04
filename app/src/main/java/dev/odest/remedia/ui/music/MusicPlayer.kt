@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -125,7 +124,7 @@ fun MusicPlayer(
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(32.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -144,20 +143,31 @@ fun MusicPlayer(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 24.dp),
+                            .padding(horizontal = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Spacer(Modifier.weight(1f))
-                        PlayerCover(
-                            player = player,
-                            model = cover,
+                        // The cover takes the room the details leave, as large a square as fits,
+                        // so on short screens it shrinks instead of pushing the controls off.
+                        Box(
                             modifier = Modifier
-                                .widthIn(max = MaxCoverSize)
+                                .weight(1f)
                                 .fillMaxWidth()
-                                .aspectRatio(1f),
-                        )
-                        Spacer(Modifier.weight(1f))
-                        Column(Modifier.widthIn(max = MaxCoverSize)) {
+                                .padding(vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PlayerCover(
+                                player = player,
+                                model = cover,
+                                modifier = Modifier
+                                    .widthIn(max = MaxCoverSize)
+                                    .aspectRatio(1f),
+                            )
+                        }
+                        Column(
+                            Modifier
+                                .widthIn(max = MaxCoverSize)
+                                .fillMaxWidth(),
+                        ) {
                             Details(player, nowPlaying)
                         }
                         Spacer(Modifier.height(24.dp))
@@ -261,22 +271,25 @@ private fun Controls(player: Player) {
     val next = rememberNextButtonState(player)
     val repeat = rememberRepeatButtonState(player)
 
-    // Equal slots on both sides keep play/pause centered however wide the screen is.
+    // Shuffle and repeat at the edges, and previous, play/pause and next together in the middle,
+    // with the standard gap between them. The two sides match, so play/pause stays centered.
     Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ControlSlot {
-            IconToggleButton(
-                checked = shuffle.shuffleOn,
-                onCheckedChange = { shuffle.onClick() },
-                enabled = shuffle.isEnabled,
-                shapes = IconButtonDefaults.toggleableShapes(),
-            ) {
-                Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
-            }
+        IconToggleButton(
+            checked = shuffle.shuffleOn,
+            onCheckedChange = { shuffle.onClick() },
+            enabled = shuffle.isEnabled,
+            shapes = IconButtonDefaults.toggleableShapes(),
+        ) {
+            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
         }
-        ControlSlot {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(TransportGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             FilledTonalIconButton(
                 onClick = previous::onClick,
                 enabled = previous.isEnabled,
@@ -289,8 +302,6 @@ private fun Controls(player: Player) {
                     modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
                 )
             }
-        }
-        ControlSlot(weight = 1.6f) {
             FilledIconButton(
                 onClick = playPause::onClick,
                 enabled = playPause.isEnabled,
@@ -303,8 +314,6 @@ private fun Controls(player: Player) {
                     modifier = Modifier.size(IconButtonDefaults.largeIconSize),
                 )
             }
-        }
-        ControlSlot {
             FilledTonalIconButton(
                 onClick = next::onClick,
                 enabled = next.isEnabled,
@@ -318,32 +327,25 @@ private fun Controls(player: Player) {
                 )
             }
         }
-        ControlSlot {
-            IconToggleButton(
-                checked = repeat.repeatModeState != Player.REPEAT_MODE_OFF,
-                onCheckedChange = { repeat.onClick() },
-                enabled = repeat.isEnabled,
-                shapes = IconButtonDefaults.toggleableShapes(),
-            ) {
-                Icon(
-                    imageVector = if (repeat.repeatModeState == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                    contentDescription = stringResource(
-                        when (repeat.repeatModeState) {
-                            Player.REPEAT_MODE_ONE -> R.string.music_repeat_one
-                            Player.REPEAT_MODE_ALL -> R.string.music_repeat_all
-                            else -> R.string.music_repeat_off
-                        },
-                    ),
-                )
-            }
+        IconToggleButton(
+            checked = repeat.repeatModeState != Player.REPEAT_MODE_OFF,
+            onCheckedChange = { repeat.onClick() },
+            enabled = repeat.isEnabled,
+            shapes = IconButtonDefaults.toggleableShapes(),
+        ) {
+            Icon(
+                imageVector = if (repeat.repeatModeState == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                contentDescription = stringResource(
+                    when (repeat.repeatModeState) {
+                        Player.REPEAT_MODE_ONE -> R.string.music_repeat_one
+                        Player.REPEAT_MODE_ALL -> R.string.music_repeat_all
+                        else -> R.string.music_repeat_off
+                    },
+                ),
+            )
         }
     }
 }
 
-/** A share of the control row with its button centered in it. */
-@Composable
-private fun RowScope.ControlSlot(weight: Float = 1f, content: @Composable () -> Unit) {
-    Box(Modifier.weight(weight), contentAlignment = Alignment.Center) {
-        content()
-    }
-}
+/** The gap between previous, play/pause and next. */
+private val TransportGap = 8.dp
