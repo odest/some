@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.remedia.youtube.LiveStream
 import dev.odest.remedia.youtube.LiveStreamsPage
+import dev.odest.remedia.youtube.MusicTrack
 import dev.odest.remedia.youtube.YouTube
+import dev.odest.remedia.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,11 +33,21 @@ sealed interface HomeUiState {
     ) : HomeUiState
 }
 
-/** Loads the streams that are live on YouTube now, a page at a time. */
+sealed interface TrendingMusicUiState {
+    data object Loading : TrendingMusicUiState
+    data object Error : TrendingMusicUiState
+    data class Loaded(val songs: List<MusicTrack>) : TrendingMusicUiState
+}
+
+/** Loads the streams that are live on YouTube now, a page at a time, and YouTube Music's trending songs. */
 class HomeViewModel : ViewModel() {
 
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    private val _music = MutableStateFlow<TrendingMusicUiState>(TrendingMusicUiState.Loading)
+    val music: StateFlow<TrendingMusicUiState> = _music.asStateFlow()
+    private var musicJob: Job? = null
 
     /** The last loaded page, which knows where the next one starts. */
     private var lastPage: LiveStreamsPage? = null
@@ -43,6 +55,23 @@ class HomeViewModel : ViewModel() {
 
     init {
         load()
+        loadMusic()
+    }
+
+    /** Loads the trending music, replacing what is shown. */
+    fun loadMusic() {
+        musicJob?.cancel()
+        _music.value = TrendingMusicUiState.Loading
+        musicJob = viewModelScope.launch {
+            _music.value = try {
+                TrendingMusicUiState.Loaded(YouTubeMusic.trending().distinctBy { it.videoId })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't load trending music", e)
+                TrendingMusicUiState.Error
+            }
+        }
     }
 
     /** Loads the first page, replacing everything shown. */
