@@ -60,6 +60,18 @@
     <string name="music_repeat_one">Repeat one</string>
     <string name="music_unknown_artist">Unknown artist</string>
 
+    <string name="track_play_next">Play next</string>
+    <string name="track_add_to_queue">Add to queue</string>
+    <string name="track_download">Download</string>
+    <string name="track_share">Share</string>
+    <string name="download_done">Downloaded %1$s</string>
+    <string name="download_failed">Couldn\'t download %1$s</string>
+    <string name="download_channel">Downloads</string>
+    <string name="download_notification_progress">Downloading</string>
+    <string name="download_notification_done">Downloaded</string>
+    <string name="download_notification_failed">Couldn\'t download</string>
+    <string name="download_percent">%1$d%%</string>
+
     <string name="player_back">Back</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
