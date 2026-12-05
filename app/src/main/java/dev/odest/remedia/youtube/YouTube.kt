@@ -17,7 +17,14 @@ import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQu
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
+import java.io.IOException
 import java.util.Locale
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.Stream
+import org.schabi.newpipe.extractor.stream.VideoStream
 
 /** A live stream as listed by YouTube. */
 data class LiveStream(
@@ -60,6 +67,18 @@ class LiveStreamsPage internal constructor(
 ) {
     val hasNext: Boolean get() = next != null
 }
+
+/** One file of a [VideoDownload], fetched with [headers]. Its [itag] names YouTube's format. */
+class DownloadStream(val url: String, val headers: Map<String, String>, val itag: Int)
+
+/**
+ * The files that make up a downloaded video: video and audio to mux, in that order, or a single
+ * file that already holds both.
+ */
+class VideoDownload(val title: String, val parts: List<DownloadStream>)
+
+/** Live streams can't be downloaded; they have no file, only a feed that keeps going. */
+class LiveStreamDownloadException(url: String) : IOException("$url is live")
 
 /** A video or live stream as the player needs it. */
 class PlayableVideo(val hlsUrl: String, val title: String, val isLive: Boolean)
@@ -170,6 +189,53 @@ object YouTube {
             isLive = info.streamType == StreamType.LIVE_STREAM,
         )
     }
+
+    /**
+     * What to download for the video at [streamUrl]: at most 1080p H.264 with the best AAC audio,
+     * which mux into an MP4 every player opens without converting either. Above 1080p YouTube
+     * only has VP9 and AV1. Videos without separate streams in those formats come as the one
+     * stream that holds both.
+     *
+     * @throws LiveStreamDownloadException for live streams, which have no file to download.
+     */
+    suspend fun videoDownload(streamUrl: String): VideoDownload = withContext(Dispatchers.IO) {
+        initialized
+        val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
+        if (info.streamType != StreamType.VIDEO_STREAM) throw LiveStreamDownloadException(streamUrl)
+
+        val video = info.videoOnlyStreams
+            .filter { it.isDownloadable() && it.format == MediaFormat.MPEG_4 && it.codec.orEmpty().startsWith("avc1") }
+            .filter { it.height <= MAX_DOWNLOAD_HEIGHT }
+            .maxWithOrNull(compareBy<VideoStream> { it.height }.thenBy { it.fps }.thenBy { it.bitrate })
+        // Dubbed videos have an audio track per language; the original is the one to keep.
+        val audio = info.audioStreams
+            .filter { it.isDownloadable() && it.format == MediaFormat.M4A }
+            .maxWithOrNull(
+                compareBy<AudioStream> { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
+                    .thenBy { it.averageBitrate },
+            )
+        val parts = if (video != null && audio != null) {
+            listOf(video.toDownloadStream(video.itag), audio.toDownloadStream(audio.itag))
+        } else {
+            val muxed = info.videoStreams
+                .filter { it.isDownloadable() && it.format == MediaFormat.MPEG_4 }
+                .maxByOrNull { it.height }
+                ?: throw ExtractionException("No downloadable stream for $streamUrl")
+            listOf(muxed.toDownloadStream(muxed.itag))
+        }
+        VideoDownload(title = info.name, parts = parts)
+    }
+
+    private fun Stream.isDownloadable() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+
+    private fun Stream.toDownloadStream(itag: Int) = DownloadStream(
+        url = content,
+        headers = userAgentFor(content)?.let { mapOf("User-Agent" to it) }.orEmpty(),
+        itag = itag,
+    )
+
+    /** The highest resolution YouTube serves in H.264. */
+    private const val MAX_DOWNLOAD_HEIGHT = 1080
 
     /**
      * The User-Agent YouTube expects when fetching [url], or null for the player's default.
