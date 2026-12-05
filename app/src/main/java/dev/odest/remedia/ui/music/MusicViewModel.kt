@@ -10,6 +10,8 @@ import androidx.media3.session.SessionToken
 import dev.odest.remedia.library.LocalSong
 import dev.odest.remedia.music.PlaybackService
 import dev.odest.remedia.music.toMediaItem
+import dev.odest.remedia.youtube.MusicTrack
+import androidx.media3.common.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,9 +50,18 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      *
      * @return false if the service isn't connected yet, so nothing plays.
      */
-    fun play(songs: List<LocalSong>, index: Int): Boolean {
+    fun play(songs: List<LocalSong>, index: Int): Boolean = playItems(songs.map(LocalSong::toMediaItem), index)
+
+    /**
+     * Plays [track], followed by its YouTube Music radio, which the service queues as it loads.
+     *
+     * @return false if the service isn't connected yet, so nothing plays.
+     */
+    fun play(track: MusicTrack): Boolean = playItems(listOf(track.toMediaItem(startsRadio = true)), 0)
+
+    private fun playItems(items: List<MediaItem>, index: Int): Boolean {
         val controller = _controller.value ?: return false
-        controller.setMediaItems(songs.map(LocalSong::toMediaItem), index, 0)
+        controller.setMediaItems(items, index, 0)
         controller.prepare()
         controller.play()
         return true

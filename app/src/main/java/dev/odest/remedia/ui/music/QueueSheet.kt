@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import dev.odest.remedia.R
-import dev.odest.remedia.music.thumbnail
+import dev.odest.remedia.music.cover
+import dev.odest.remedia.music.coverSeed
 import dev.odest.remedia.ui.components.coverShape
 import dev.odest.remedia.ui.components.segmentedShape
 import dev.odest.remedia.player.formatTime
@@ -91,11 +92,11 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick:
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Cover(
-                model = item.thumbnail,
+                model = item.cover,
                 modifier = Modifier
                     .size(48.dp)
-                    // The same shape the song has in the library and the mini player.
-                    .clip(coverShape(item.thumbnail?.id ?: 0L)),
+                    // The same shape the song has in the lists and the mini player.
+                    .clip(coverShape(item.coverSeed)),
             )
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
