@@ -2,6 +2,10 @@ package dev.odest.remedia.music
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
@@ -79,10 +83,56 @@ internal val MediaItem.radioSeed: String?
     get() = requestMetadata.mediaUri?.youTubeMusicVideoId
         ?.takeIf { requestMetadata.extras?.getBoolean(EXTRA_START_RADIO) == true }
 
-/** The cover of a song from the device, or null for other items. */
+/**
+ * A music file another app shared, as a queue item for [PlaybackService], named by its own tags
+ * or else its file name. Reads the file, so call it off the main thread.
+ */
+fun audioFileMediaItem(context: Context, uri: Uri): MediaItem {
+    val (title, artist) = try {
+        MediaMetadataRetriever().run {
+            try {
+                setDataSource(context, uri)
+                extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) to
+                    extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            } finally {
+                release()
+            }
+        }
+    } catch (_: RuntimeException) {
+        // Unreadable tags leave the file name.
+        null to null
+    }
+    return MediaItem.Builder()
+        .setMediaId(uri.toString())
+        .setUri(uri)
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title ?: context.contentResolver.displayName(uri))
+                .setArtist(artist)
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .build(),
+        )
+        .build()
+}
+
+/** The file name of [uri] without its extension, or null if the provider doesn't report one. */
+private fun ContentResolver.displayName(uri: Uri): String? = runCatching {
+    query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0)?.substringBeforeLast('.') else null
+    }
+}.getOrNull()
+
+/**
+ * The cover of a song from the device, or null for other items. Only MediaStore keeps covers;
+ * files shared from other apps' providers have none there.
+ */
 val MediaItem.thumbnail: MediaThumbnail?
     get() {
-        val uri = requestMetadata.mediaUri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT } ?: return null
+        val uri = requestMetadata.mediaUri
+            ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority == MediaStore.AUTHORITY }
+            ?: return null
         return MediaThumbnail(
             uri = uri,
             kind = MediaThumbnail.Kind.SONG,

@@ -15,6 +15,13 @@ import androidx.media3.common.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import android.net.Uri
+import dev.odest.remedia.music.audioFileMediaItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Connects to [PlaybackService]. Living in a ViewModel, the connection survives configuration
@@ -59,6 +66,31 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun play(track: MusicTrack): Boolean = playItems(listOf(track.toMediaItem(startsRadio = true)), 0)
 
+    /**
+     * Plays a music file another app shared, once the service is connected.
+     *
+     * @return false if it couldn't connect, so nothing plays.
+     */
+    suspend fun playFile(uri: Uri): Boolean {
+        val item = withContext(Dispatchers.IO) { audioFileMediaItem(getApplication(), uri) }
+        awaitController()
+        return playItems(listOf(item), 0)
+    }
+
+    /**
+     * Plays [track] like [play], once the service is connected, as it may not be yet when a share
+     * opens the app.
+     */
+    suspend fun playWhenConnected(track: MusicTrack): Boolean {
+        awaitController()
+        return play(track)
+    }
+
+    private suspend fun awaitController() {
+        // A failed connection never arrives; the caller then gives up after the timeout.
+        withTimeoutOrNull(CONNECT_TIMEOUT_MS) { controller.filterNotNull().first() }
+    }
+
     /** Queues [track] right after the current song, or plays it if nothing is queued. */
     fun playNext(track: MusicTrack) = enqueue(track.toMediaItem()) { controller, item ->
         controller.addMediaItem(controller.currentMediaItemIndex + 1, item)
@@ -90,5 +122,6 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val TAG = "MusicViewModel"
+        const val CONNECT_TIMEOUT_MS = 10_000L
     }
 }
