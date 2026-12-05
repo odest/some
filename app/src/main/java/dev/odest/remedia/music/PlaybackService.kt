@@ -2,15 +2,35 @@ package dev.odest.remedia.music
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.util.Log
+import android.util.LruCache
+import androidx.annotation.OptIn
+import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.odest.remedia.MainActivity
+import dev.odest.remedia.youtube.MusicAudioStream
+import dev.odest.remedia.youtube.RadioPage
+import dev.odest.remedia.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 /**
  * Plays music in the background and shows the media notification. The app's UI talks to it
@@ -20,9 +40,14 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
 
+    /** Runs on the main thread, where the player lives. */
+    private val scope = MainScope()
+
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory()))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -31,8 +56,14 @@ class PlaybackService : MediaSessionService() {
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            // Streamed songs need the network kept awake as well as the CPU.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                continueRadio(player)
+            }
+        })
         // Tapping the notification brings the app forward, like its launcher icon, rather than
         // stacking a second copy of it.
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
@@ -52,6 +83,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        scope.cancel()
         session?.run {
             player.release()
             release()
@@ -60,7 +92,106 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
+    private class CachedStream(val stream: MusicAudioStream, val expiresAtMs: Long)
+
+    /** The audio streams of YouTube Music songs played lately, by video ID. */
+    private val streams = LruCache<String, CachedStream>(STREAM_CACHE_SIZE)
+
+    /**
+     * Reads songs on the device as they are, and YouTube Music songs from their audio URL. That
+     * URL is looked up when the song starts loading and reused for its seeks, which open the
+     * source again.
+     */
+    @OptIn(UnstableApi::class)
+    private fun dataSourceFactory(): DataSource.Factory {
+        val http = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->
+            val videoId = dataSpec.uri.youTubeMusicVideoId ?: return@Factory dataSpec
+            val stream = audioStream(videoId)
+            dataSpec.withUri(stream.url.toUri()).withAdditionalHeaders(stream.headers)
+        }
+        // Its own schemes go to the HTTP source, where the resolver above handles "ytmusic:".
+        return DefaultDataSource.Factory(this, http)
+    }
+
+    /** Runs on the player's loading thread, which may block. */
+    private fun audioStream(videoId: String): MusicAudioStream {
+        val now = System.currentTimeMillis()
+        streams.get(videoId)?.let { cached ->
+            if (now < cached.expiresAtMs - EXPIRY_MARGIN_MS) return cached.stream
+        }
+        val stream = runBlocking { YouTubeMusic.audioStream(videoId) }
+        streams.put(videoId, CachedStream(stream, stream.expiresAtMs ?: (now + FALLBACK_STREAM_LIFETIME_MS)))
+        return stream
+    }
+
+    /** The radio's last loaded page, which knows where the next one starts; null with no radio. */
+    private var radio: RadioPage? = null
+    private var radioJob: Job? = null
+
+    /**
+     * Follows the song with [videoId] with its radio, as YouTube Music does: the first page joins
+     * the queue once it loads, and later pages as the queue nears its end.
+     */
+    private fun startRadio(player: Player, videoId: String) {
+        stopRadio()
+        loadRadio(player) { YouTubeMusic.radio(videoId) }
+    }
+
+    private fun stopRadio() {
+        radioJob?.cancel()
+        radioJob = null
+        radio = null
+    }
+
+    /** Adds the radio's next page once only a few songs are left to play. */
+    private fun continueRadio(player: Player) {
+        val page = radio ?: return
+        if (radioJob?.isActive == true || !page.hasNext) return
+        if (player.mediaItemCount - 1 - player.currentMediaItemIndex > RADIO_SONGS_LEFT) return
+        loadRadio(player) { YouTubeMusic.radioAfter(page) }
+    }
+
+    private fun loadRadio(player: Player, load: suspend () -> RadioPage) {
+        radioJob = scope.launch {
+            try {
+                val page = load()
+                radio = page
+                // Radio pages can repeat songs that are already queued.
+                val queued = (0 until player.mediaItemCount).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
+                val added = page.tracks.map { it.toMediaItem() }.filter { it.mediaId !in queued }
+                player.addMediaItems(added)
+                Log.d(TAG, "Radio queued ${added.size} songs, more=${page.hasNext}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The queue still plays what it has.
+                Log.w(TAG, "Couldn't load the radio", e)
+            }
+        }
+    }
+
     private inner class SessionCallback : MediaSession.Callback {
+
+        /**
+         * A new queue replaces the radio along with the old queue. A song queued to start a radio
+         * starts its own here, in the same step, so the two can't arrive out of order.
+         */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            stopRadio()
+            val result = super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            mediaItems.singleOrNull()?.radioSeed?.let { videoId ->
+                Log.d(TAG, "Starting the radio of $videoId")
+                // Its first page loads over the network, by when the song is queued.
+                startRadio(mediaSession.player, videoId)
+            }
+            return result
+        }
         /**
          * Controllers can't send a media item's URI, so it travels as the request URI and is
          * restored here. Only this app may add items, so other apps can't make the service open
@@ -80,5 +211,20 @@ class PlaybackService : MediaSessionService() {
                 },
             )
         }
+    }
+
+    private companion object {
+        const val TAG = "PlaybackService"
+
+        /** How few songs may be left in the queue before the radio's next page is loaded. */
+        const val RADIO_SONGS_LEFT = 3
+
+        const val STREAM_CACHE_SIZE = 16
+
+        /** Streams are looked up again this long before they expire, so a seek doesn't hit a dead URL. */
+        const val EXPIRY_MARGIN_MS = 5 * 60_000L
+
+        /** How long a stream is trusted when YouTube doesn't say when it expires. */
+        const val FALLBACK_STREAM_LIFETIME_MS = 60 * 60_000L
     }
 }

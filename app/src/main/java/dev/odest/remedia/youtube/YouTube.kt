@@ -132,6 +132,12 @@ object YouTube {
         )
     }
 
+    /** What YouTube suggests searching for as [query] is being typed. */
+    suspend fun searchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        initialized
+        ServiceList.YouTube.suggestionExtractor.suggestionList(query)
+    }
+
     private fun List<InfoItem>.toVideos(): List<YouTubeVideo> = filterIsInstance<StreamInfoItem>()
         .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.LIVE_STREAM }
         .map { item ->

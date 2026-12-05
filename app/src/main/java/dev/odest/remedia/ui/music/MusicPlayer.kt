@@ -66,7 +66,7 @@ import androidx.media3.ui.compose.state.rememberRepeatButtonState
 import androidx.media3.ui.compose.state.rememberShuffleButtonState
 import coil3.compose.AsyncImage
 import dev.odest.remedia.R
-import dev.odest.remedia.music.thumbnail
+import dev.odest.remedia.music.cover
 import dev.odest.remedia.player.formatTime
 
 /** The widest the cover grows, so it stays reasonable on tablets. */
@@ -86,7 +86,7 @@ fun MusicPlayer(
     modifier: Modifier = Modifier,
 ) {
     var showQueue by rememberSaveable { mutableStateOf(false) }
-    val cover = nowPlaying.mediaItem?.thumbnail
+    val cover = nowPlaying.mediaItem?.cover
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         // Blur needs Android 12; older versions keep the plain surface.

@@ -4,14 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,11 +51,11 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.odest.remedia.R
 import dev.odest.remedia.library.LocalSong
+import dev.odest.remedia.youtube.MusicTrack
 import dev.odest.remedia.library.MediaThumbnailFetcher
 import dev.odest.remedia.ui.assistant.AssistantFab
 import dev.odest.remedia.ui.components.MiniPlayerToolbar
 import dev.odest.remedia.ui.components.EmptyState
-import dev.odest.remedia.ui.components.TabScreen
 import dev.odest.remedia.ui.home.HomeScreen
 import dev.odest.remedia.ui.library.LibraryScreen
 import dev.odest.remedia.ui.search.SearchScreen
@@ -231,6 +228,12 @@ private fun Tabs() {
                     playerSheet.expand()
                 }
             },
+            onPlayTrack = { track ->
+                if (musicViewModel.play(track)) {
+                    videoViewModel.close()
+                    playerSheet.expand()
+                }
+            },
         )
     }
 }
@@ -248,6 +251,7 @@ private fun TabsScaffold(
     miniPlayer: @Composable () -> Unit,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onPlayTrack: (MusicTrack) -> Unit,
 ) {
     Scaffold(
         bottomBar = {
@@ -282,6 +286,7 @@ private fun TabsScaffold(
                 extraBottomPadding = miniPlayerHeight,
                 onOpenVideo = onOpenVideo,
                 onPlayMusic = onPlayMusic,
+                onPlayTrack = onPlayTrack,
             )
             Box(
                 Modifier
@@ -300,6 +305,7 @@ private fun TabContent(
     extraBottomPadding: Dp,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onPlayTrack: (MusicTrack) -> Unit,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
         EmptyState(
@@ -310,37 +316,30 @@ private fun TabContent(
             modifier = modifier,
         )
     }
-    TabScreen(title = stringResource(current.label)) { barPadding, titleCollapsedFraction ->
-        val layoutDirection = LocalLayoutDirection.current
-        val contentPadding = PaddingValues(
-            start = barPadding.calculateStartPadding(layoutDirection),
-            top = barPadding.calculateTopPadding(),
-            end = barPadding.calculateEndPadding(layoutDirection),
-            bottom = barPadding.calculateBottomPadding() + extraBottomPadding,
+    // The scaffold around the tabs already keeps them clear of the status bar.
+    val contentPadding = PaddingValues(bottom = extraBottomPadding)
+    when (current) {
+        Destination.HOME -> HomeScreen(
+            contentPadding = contentPadding,
+            emptyState = emptyState,
+            onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
+            onPlayTrack = onPlayTrack,
         )
-        when (current) {
-            Destination.HOME -> HomeScreen(
-                contentPadding = contentPadding,
-                emptyState = emptyState,
-                onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
-            )
-            Destination.SEARCH -> SearchScreen(
-                contentPadding = contentPadding,
-                titleCollapsedFraction = titleCollapsedFraction,
-                onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
-            )
-            Destination.LIBRARY -> LibraryScreen(
-                contentPadding = contentPadding,
-                titleCollapsedFraction = titleCollapsedFraction,
-                onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
-                onPlayMusic = onPlayMusic,
-            )
-            else -> emptyState(
-                Modifier
-                    .fillMaxSize()
-                    .padding(contentPadding)
-                    .consumeWindowInsets(contentPadding),
-            )
-        }
+        Destination.SEARCH -> SearchScreen(
+            contentPadding = contentPadding,
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
+            onPlayTrack = onPlayTrack,
+        )
+        Destination.LIBRARY -> LibraryScreen(
+            contentPadding = contentPadding,
+            onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
+            onPlayMusic = onPlayMusic,
+        )
+        else -> emptyState(
+            Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding),
+        )
     }
 }

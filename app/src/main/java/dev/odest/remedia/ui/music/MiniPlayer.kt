@@ -34,7 +34,8 @@ import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import coil3.compose.AsyncImage
 import dev.odest.remedia.R
-import dev.odest.remedia.music.thumbnail
+import dev.odest.remedia.music.cover
+import dev.odest.remedia.music.coverSeed
 import dev.odest.remedia.ui.components.coverShape
 
 /**
@@ -61,11 +62,11 @@ fun MiniPlayer(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Cover(
-            model = nowPlaying.mediaItem?.thumbnail,
+            model = nowPlaying.mediaItem?.cover,
             modifier = Modifier
                 .size(MiniPlayerContentHeight)
-                // The song's own shape, as in the library.
-                .clip(coverShape(nowPlaying.mediaItem?.thumbnail?.id ?: 0L)),
+                // The song's own shape, as in the lists.
+                .clip(coverShape(nowPlaying.mediaItem?.coverSeed ?: 0L)),
         )
         Column(
             Modifier
