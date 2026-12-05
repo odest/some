@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/odest/remedia/compare/v0.2.0...v0.3.0) (2026-12-05)
+
+
+### Features
+
+* add a song menu with downloads, queueing and sharing ([78f064f](https://github.com/odest/remedia/commit/78f064ff9083e05d0547098e844edbc102eb8470))
+* download YouTube videos in 1080p ([d23709d](https://github.com/odest/remedia/commit/d23709df214efbbdcb490f7b7dfc41e98ac73b88))
+* **download:** download songs and videos in a resumable foreground worker ([932453f](https://github.com/odest/remedia/commit/932453f0f63b285425134fa15f6b6936948d77de))
+* **download:** download YouTube Music songs as tagged m4a files ([af27b75](https://github.com/odest/remedia/commit/af27b751839650e315e5be7a7c775d92058fc41e))
+* **music:** open a song menu to play next, queue, download or share ([be97f4d](https://github.com/odest/remedia/commit/be97f4de5961b96d8e6057cdfeb3144da8781308))
+* play and download from the share sheet and open with ([81c0e09](https://github.com/odest/remedia/commit/81c0e09b8206c5433d8ecbc6f20d5dc34130b182))
+* **player:** open YouTube links whose title and kind aren't known yet ([ec7aa9f](https://github.com/odest/remedia/commit/ec7aa9f0dce37d3f5eda038f1ec78f60eced66c9))
+* **search:** download and share videos from a long-press menu ([3689fd7](https://github.com/odest/remedia/commit/3689fd762a2c9f8c46d525b3abc41f57ad0b8f9e))
+* **share:** play and download from the share sheet and open with ([6527917](https://github.com/odest/remedia/commit/652791736f4ddcb5296a6ea056058db9bb7728ce))
+* **youtube:** find a YouTube Music song by its video ID ([4e585ae](https://github.com/odest/remedia/commit/4e585ae677550e2fc429c59085d879a464dfcf12))
+* **youtube:** pick a video's streams to download up to 1080p ([1416314](https://github.com/odest/remedia/commit/1416314a30dc19672b9153029b92943409cda079))
+
 ## [0.2.0](https://github.com/odest/remedia/compare/v0.1.0...v0.2.0) (2026-12-05)
 
 
