@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +37,6 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -46,13 +44,8 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,13 +60,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -89,21 +78,23 @@ import dev.odest.remedia.library.LocalSong
 import dev.odest.remedia.library.LocalVideo
 import dev.odest.remedia.player.formatTime
 import dev.odest.remedia.ui.components.EmptyState
+import dev.odest.remedia.ui.components.PagerSection
+import dev.odest.remedia.ui.components.SectionPager
+import dev.odest.remedia.ui.components.SectionSwitcherAreaHeight
 import dev.odest.remedia.ui.components.coverShape
 import dev.odest.remedia.ui.components.segmentedShape
-import kotlin.math.roundToInt
 
 /** The kinds of media the Library tab shows, in switcher order. */
-private enum class LibrarySection(val label: Int, val icon: ImageVector) {
+private enum class LibrarySection(override val label: Int, override val icon: ImageVector) : PagerSection {
     MUSIC(R.string.library_music, Icons.Outlined.LibraryMusic),
     VIDEOS(R.string.library_videos, Icons.Outlined.VideoLibrary),
 }
 
 /**
- * The Library tab: the videos and music on the device, each behind its own read permission.
- * The lists reload whenever the screen resumes, so new files and newly granted access show up.
+ * The Library tab: the videos and music on the device, each behind its own read permission, side
+ * by side in a [SectionPager]. The lists reload whenever the screen resumes, so new files and newly
+ * granted access show up.
  *
- * @param titleCollapsedFraction How far the title bar has scrolled away, from 0 to 1.
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayMusic Called when a song is tapped, with the whole list and the tapped song's index.
  */
@@ -111,13 +102,11 @@ private enum class LibrarySection(val label: Int, val icon: ImageVector) {
 @Composable
 fun LibraryScreen(
     contentPadding: PaddingValues,
-    titleCollapsedFraction: () -> Float,
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    var section by rememberSaveable { mutableIntStateOf(LibrarySection.MUSIC.ordinal) }
     var videoGranted by remember { mutableStateOf(context.isGranted(LocalMedia.videoPermission)) }
     var musicGranted by remember { mutableStateOf(context.isGranted(LocalMedia.musicPermission)) }
 
@@ -132,8 +121,12 @@ fun LibraryScreen(
     // switcher at the top and the mini player at the bottom.
     val layoutDirection = LocalLayoutDirection.current
     val bottomPadding = contentPadding.calculateBottomPadding()
-    Box(
-        Modifier
+    val fill = Modifier
+        .fillMaxSize()
+        .padding(top = SectionSwitcherAreaHeight, bottom = bottomPadding)
+    SectionPager(
+        sections = LibrarySection.entries,
+        modifier = Modifier
             .fillMaxSize()
             .padding(
                 start = contentPadding.calculateStartPadding(layoutDirection),
@@ -141,11 +134,8 @@ fun LibraryScreen(
                 end = contentPadding.calculateEndPadding(layoutDirection),
             )
             .consumeWindowInsets(contentPadding),
-    ) {
-        val fill = Modifier
-            .fillMaxSize()
-            .padding(top = SwitcherAreaHeight, bottom = bottomPadding)
-        when (LibrarySection.entries[section]) {
+    ) { page ->
+        when (LibrarySection.entries[page]) {
             LibrarySection.VIDEOS -> if (!videoGranted) {
                 PermissionRequest(
                     permission = LocalMedia.videoPermission,
@@ -193,75 +183,11 @@ fun LibraryScreen(
                 }
             }
         }
-
-        SectionSwitcher(
-            selected = LibrarySection.entries[section],
-            onSelect = { section = it.ordinal },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                // Under the title it sits right below the bar. As the title scrolls away it moves
-                // down to 16dp below the status bar, as far as it is from the sides. Read during
-                // layout, so scrolling doesn't recompose it.
-                .offset { IntOffset(0, (SwitcherEdgeMargin.toPx() * titleCollapsedFraction()).roundToInt()) }
-                .fillMaxWidth()
-                .padding(horizontal = SwitcherEdgeMargin),
-        )
     }
 }
-
-/**
- * The gap between the switcher and the list, matching the room the app bar leaves under its title
- * so the switcher sits halfway between the two.
- */
-private val SwitcherGap = 20.dp
-
-/** The switcher's distance from the sides, and from the top once the title has scrolled away. */
-private val SwitcherEdgeMargin = 16.dp
-
-/** The room the floating section switcher takes at the top, which the lists start below. */
-private val SwitcherAreaHeight = FloatingToolbarDefaults.ContainerSize + SwitcherGap
 
 private fun android.content.Context.isGranted(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-
-/**
- * Connected toggle buttons that switch between music and videos, in a floating toolbar whose
- * container and shadow set it apart from the list scrolling underneath.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SectionSwitcher(
-    selected: LibrarySection,
-    onSelect: (LibrarySection) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    HorizontalFloatingToolbar(
-        expanded = true,
-        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
-        modifier = modifier,
-    ) {
-        val sections = LibrarySection.entries
-        sections.forEachIndexed { index, item ->
-            if (index > 0) Spacer(Modifier.width(ButtonGroupDefaults.ConnectedSpaceBetween))
-            ToggleButton(
-                checked = item == selected,
-                onCheckedChange = { onSelect(item) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    sections.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-            ) {
-                Icon(item.icon, contentDescription = null)
-                Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                Text(stringResource(item.label))
-            }
-        }
-    }
-}
 
 /**
  * Explains why access is needed, with a button that asks for it. Once the system stops showing
@@ -344,7 +270,7 @@ private fun VideoGrid(videos: List<LocalVideo>, bottomPadding: Dp, onOpenVideo: 
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SwitcherAreaHeight, bottom = 16.dp + bottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize(),
@@ -427,7 +353,7 @@ private fun VideoCell(video: LocalVideo, size: String, onClick: () -> Unit) {
 @Composable
 private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (List<LocalSong>, Int) -> Unit) {
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SwitcherAreaHeight, bottom = 16.dp + bottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
