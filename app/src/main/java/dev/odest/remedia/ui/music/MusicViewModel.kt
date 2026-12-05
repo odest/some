@@ -59,6 +59,23 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun play(track: MusicTrack): Boolean = playItems(listOf(track.toMediaItem(startsRadio = true)), 0)
 
+    /** Queues [track] right after the current song, or plays it if nothing is queued. */
+    fun playNext(track: MusicTrack) = enqueue(track.toMediaItem()) { controller, item ->
+        controller.addMediaItem(controller.currentMediaItemIndex + 1, item)
+    }
+
+    /** Queues [track] at the end, or plays it if nothing is queued. */
+    fun addToQueue(track: MusicTrack) = enqueue(track.toMediaItem()) { controller, item ->
+        controller.addMediaItem(item)
+    }
+
+    private fun enqueue(item: MediaItem, add: (MediaController, MediaItem) -> Unit): Boolean {
+        val controller = _controller.value ?: return false
+        if (controller.mediaItemCount == 0) return playItems(listOf(item), 0)
+        add(controller, item)
+        return true
+    }
+
     private fun playItems(items: List<MediaItem>, index: Int): Boolean {
         val controller = _controller.value ?: return false
         controller.setMediaItems(items, index, 0)
