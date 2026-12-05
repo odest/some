@@ -171,6 +171,21 @@ object YouTubeMusic {
         }
     }
 
+    /**
+     * The song with [videoId], such as one from a shared link: the first entry of its watch
+     * queue, which is the song itself.
+     */
+    suspend fun track(videoId: String): MusicTrack = withContext(Dispatchers.IO) {
+        val root = innerTube.next(YouTubeClient.WEB_REMIX, videoId, null, null, null, null, null).json()
+        root.path(
+            "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",
+            "watchNextTabbedResultsRenderer", "tabs",
+        ).array().firstNotNullOfOrNull {
+            it.path("tabRenderer", "content", "musicQueueRenderer", "content", "playlistPanelRenderer")
+        }?.toRadioPage(playlistId = "")?.tracks?.firstOrNull { it.videoId == videoId }
+            ?: throw IOException("No song $videoId")
+    }
+
     /** The page of the radio that follows [page]. */
     suspend fun radioAfter(page: RadioPage): RadioPage = withContext(Dispatchers.IO) {
         val continuation = checkNotNull(page.continuation) { "No page after the last one" }

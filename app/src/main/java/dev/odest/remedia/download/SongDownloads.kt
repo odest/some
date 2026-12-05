@@ -63,6 +63,26 @@ object SongDownloads {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.POST_NOTIFICATIONS else null
 
     /**
+     * Downloads the song with [videoId], such as one from a shared link, once its title and
+     * artists are known; [download] tells the user the rest.
+     */
+    fun download(context: Context, videoId: String) {
+        val app = context.applicationContext
+        scope.launch {
+            val track = try {
+                YouTubeMusic.track(videoId)
+            } catch (e: Exception) {
+                Log.e(TAG, "Couldn't find $videoId to download", e)
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(app, R.string.download_not_found, Toast.LENGTH_SHORT).show()
+                }
+                return@launch
+            }
+            download(app, track)
+        }
+    }
+
+    /**
      * Starts downloading [track], unless it is downloading already. Its progress shows in
      * [progress] and in a notification; without notifications, a toast tells how it ended.
      */

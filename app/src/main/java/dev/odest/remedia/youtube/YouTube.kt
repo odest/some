@@ -61,6 +61,9 @@ class LiveStreamsPage internal constructor(
     val hasNext: Boolean get() = next != null
 }
 
+/** A video or live stream as the player needs it. */
+class PlayableVideo(val hlsUrl: String, val title: String, val isLive: Boolean)
+
 /** Fetches YouTube content anonymously through NewPipe Extractor. */
 object YouTube {
 
@@ -155,13 +158,17 @@ object YouTube {
         }
 
     /**
-     * The HLS manifest URL of the video or live stream at [streamUrl]. YouTube serves an adaptive
-     * HLS manifest for both, with every quality in it.
+     * The video or live stream at [streamUrl], ready to play. YouTube serves an adaptive HLS
+     * manifest for both, with every quality in it.
      */
-    suspend fun hlsUrl(streamUrl: String): String = withContext(Dispatchers.IO) {
+    suspend fun playableVideo(streamUrl: String): PlayableVideo = withContext(Dispatchers.IO) {
         initialized
-        StreamInfo.getInfo(ServiceList.YouTube, streamUrl).hlsUrl
-            .ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") }
+        val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
+        PlayableVideo(
+            hlsUrl = info.hlsUrl.ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") },
+            title = info.name,
+            isLive = info.streamType == StreamType.LIVE_STREAM,
+        )
     }
 
     /**

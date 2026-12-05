@@ -36,17 +36,23 @@ sealed interface VideoSource {
     /** A video file on the device. */
     data class Local(val uri: Uri) : VideoSource
 
-    /** A YouTube video or live stream, by its page URL. */
-    data class YouTube(val url: String, val title: String, val isLive: Boolean) : VideoSource {
+    /**
+     * A YouTube video or live stream, by its page URL. A shared link comes without its title and
+     * kind; the player learns them as the video loads.
+     */
+    data class YouTube(val url: String, val title: String?, val isLive: Boolean) : VideoSource {
         override fun toString() = "YouTube($url)"
     }
 }
 
 /** The open video and whether it is ready to play. */
-data class OpenVideo(val source: VideoSource, val title: String?, val status: Status) {
+data class OpenVideo(
+    val source: VideoSource,
+    val title: String?,
+    val status: Status,
+    val isLive: Boolean = (source as? VideoSource.YouTube)?.isLive == true,
+) {
     enum class Status { LOADING, ERROR, READY }
-
-    val isLive: Boolean get() = (source as? VideoSource.YouTube)?.isLive == true
 }
 
 /**
@@ -117,13 +123,17 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                         MediaItem.Builder()
                             .setUri(source.uri)
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
-                            .build() to title
+                            .build() to opened.copy(title = title)
                     }
-                    is VideoSource.YouTube -> MediaItem.Builder()
-                        .setUri(YouTube.hlsUrl(source.url))
-                        .setMimeType(MimeTypes.APPLICATION_M3U8)
-                        .setMediaMetadata(MediaMetadata.Builder().setTitle(source.title).build())
-                        .build() to source.title
+                    is VideoSource.YouTube -> {
+                        val video = YouTube.playableVideo(source.url)
+                        val title = source.title ?: video.title
+                        MediaItem.Builder()
+                            .setUri(video.hlsUrl)
+                            .setMimeType(MimeTypes.APPLICATION_M3U8)
+                            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+                            .build() to opened.copy(title = title, isLive = video.isLive)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -132,13 +142,13 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 _video.value = opened.copy(status = OpenVideo.Status.ERROR)
                 return@launch
             }
-            val (mediaItem, title) = loaded
+            val (mediaItem, ready) = loaded
             player.run {
                 setMediaItem(mediaItem)
                 prepare()
                 playWhenReady = true
             }
-            _video.value = opened.copy(title = title, status = OpenVideo.Status.READY)
+            _video.value = ready.copy(status = OpenVideo.Status.READY)
         }
     }
 

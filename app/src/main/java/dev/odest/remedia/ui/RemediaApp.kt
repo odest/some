@@ -75,6 +75,14 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.serialization.Serializable
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import dev.odest.remedia.share.SharedMedia
+import dev.odest.remedia.share.YouTubeLink
+import dev.odest.remedia.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
 
 /** The tabbed main screen with the navigation bar. */
 @Serializable
@@ -95,8 +103,12 @@ private enum class Destination(
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings, MaterialShapes.Cookie4Sided, R.string.empty_settings),
 }
 
+/**
+ * @param mediaToPlay What a share asked to play, opened in its player as soon as it arrives.
+ * @param onMediaPlayed Called once [mediaToPlay] is open, so it doesn't open again.
+ */
 @Composable
-fun RemediaApp() {
+fun RemediaApp(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
     // Adds MediaStore thumbnails to Coil's default loader, which already loads network images.
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context)
@@ -118,7 +130,7 @@ fun RemediaApp() {
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<TabsRoute> { Tabs() }
+            entry<TabsRoute> { Tabs(mediaToPlay, onMediaPlayed) }
         },
     )
 }
@@ -129,7 +141,7 @@ fun RemediaApp() {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Tabs() {
+private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
     var current by rememberSaveable { mutableStateOf(Destination.HOME) }
 
     // Back from another destination returns to Home before leaving the app.
@@ -155,6 +167,41 @@ private fun Tabs() {
     }
 
     val playerSheet = rememberPlayerSheetState()
+
+    // A share opens in its player, as a tap on it in the app would.
+    val context = LocalContext.current
+    LaunchedEffect(mediaToPlay) {
+        val media = mediaToPlay ?: return@LaunchedEffect
+        val opened = when (media) {
+            is SharedMedia.File -> if (media.isAudio) {
+                musicViewModel.playFile(media.uri).also { if (it) videoViewModel.close() }
+            } else {
+                videoViewModel.open(VideoSource.Local(media.uri))
+                true
+            }
+            is SharedMedia.Link -> when (val link = media.link) {
+                is YouTubeLink.Video -> {
+                    videoViewModel.open(VideoSource.YouTube(link.url, title = null, isLive = false))
+                    true
+                }
+                is YouTubeLink.Song -> try {
+                    musicViewModel.playWhenConnected(YouTubeMusic.track(link.videoId))
+                        .also { if (it) videoViewModel.close() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("Remedia", "Couldn't open the song ${link.videoId}", e)
+                    false
+                }
+            }
+        }
+        if (opened) {
+            playerSheet.expand()
+        } else {
+            Toast.makeText(context, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
+        }
+        onMediaPlayed()
+    }
     // A player draws on one surface at a time: the mini player's while the sheet is down.
     val sheetDown by remember(playerSheet) { derivedStateOf { playerSheet.fraction == 0f } }
     val miniPlayerContent: (@Composable (Modifier) -> Unit)? = when {
