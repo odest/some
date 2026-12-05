@@ -54,6 +54,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.odest.remedia.ui.music.TrackMenu
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -473,6 +476,7 @@ private fun MusicResultList(
     onLoadMore: () -> Unit,
 ) {
     val tracks = state.items
+    var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     LoadMoreEffect(listState, tracks.size, onLoadMore)
     LazyColumn(
         state = listState,
@@ -481,7 +485,12 @@ private fun MusicResultList(
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, track ->
-            TrackRow(track = track, shape = segmentedShape(index, tracks.size), onClick = { onPlayTrack(track) })
+            TrackRow(
+                track = track,
+                shape = segmentedShape(index, tracks.size),
+                onClick = { onPlayTrack(track) },
+                onLongClick = { menuTrack = track },
+            )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
             item(key = KEY_FOOTER, contentType = KEY_FOOTER) {
@@ -489,6 +498,7 @@ private fun MusicResultList(
             }
         }
     }
+    menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
 }
 
 /**

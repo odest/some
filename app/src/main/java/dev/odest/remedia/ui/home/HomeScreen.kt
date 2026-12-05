@@ -38,6 +38,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.odest.remedia.ui.music.TrackMenu
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -302,13 +305,20 @@ private fun LiveStreamItem(
  */
 @Composable
 private fun TrendingMusicList(songs: List<MusicTrack>, bottomPadding: Dp, onPlayTrack: (MusicTrack) -> Unit) {
+    var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(songs, key = { _, song -> song.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
-            TrackRow(track = song, shape = segmentedShape(index, songs.size), onClick = { onPlayTrack(song) })
+            TrackRow(
+                track = song,
+                shape = segmentedShape(index, songs.size),
+                onClick = { onPlayTrack(song) },
+                onLongClick = { menuTrack = song },
+            )
         }
     }
+    menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
 }

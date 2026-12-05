@@ -34,6 +34,8 @@ data class MusicTrack(
     val title: String,
     /** The artists, joined for display, or null if YouTube Music doesn't name any. */
     val artists: String?,
+    /** The album, or null where YouTube Music doesn't name it, as on the trending shelf. */
+    val album: String?,
     /** A small cover, fit for a list row. */
     val thumbnailUrl: String?,
     /** A cover big enough for the full player. */
@@ -181,11 +183,19 @@ object YouTubeMusic {
      * The audio of the song with [videoId]. SABR streams are left out, since ExoPlayer can't play
      * them on its own.
      */
-    suspend fun audioStream(videoId: String): MusicAudioStream = withContext(Dispatchers.IO) {
+    suspend fun audioStream(videoId: String): MusicAudioStream = audioStream(videoId, AudioQuality.HIGH)
+
+    /**
+     * The best M4A (AAC) audio of the song with [videoId], for saving as a file the device's
+     * players and media scanner read as is.
+     */
+    suspend fun m4aStream(videoId: String): MusicAudioStream = audioStream(videoId, AudioQuality.MP4)
+
+    private suspend fun audioStream(videoId: String, quality: AudioQuality): MusicAudioStream = withContext(Dispatchers.IO) {
         val stream = extractor.extract(
             videoId = videoId,
             hints = ContentHints(wantVideo = false).withStreamCapabilities(allowSabr = false),
-            audioQuality = AudioQuality.HIGH,
+            audioQuality = quality,
         ) ?: throw IOException("No playable audio for $videoId")
         MusicAudioStream(
             url = stream.audioUrl,
@@ -242,6 +252,7 @@ object YouTubeMusic {
             videoId = videoId,
             title = title,
             artists = path("longBylineText", "runs").array().artists(),
+            album = path("longBylineText", "runs").array().album(),
             thumbnailUrl = thumbnail,
             artworkUrl = thumbnail?.replace(COVER_SIZE, "=w544-h544"),
             durationSeconds = path("lengthText", "runs").array().firstOrNull()?.path("text").string()?.toSeconds(),
@@ -271,6 +282,7 @@ object YouTubeMusic {
             videoId = videoId,
             title = title,
             artists = artists,
+            album = columns.getOrNull(1).orEmpty().album(),
             thumbnailUrl = thumbnail,
             // Google's image server scales covers to the size the URL asks for.
             artworkUrl = thumbnail?.replace(COVER_SIZE, "=w544-h544"),
@@ -280,6 +292,8 @@ object YouTubeMusic {
 
     private val ARTIST_PAGE_TYPES = setOf("MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL")
 
+    private const val ALBUM_PAGE_TYPE = "MUSIC_PAGE_TYPE_ALBUM"
+
     /** Radio mode for a song's watch playlist, as ytmusicapi sends it. */
     private const val RADIO_PARAMS = "wAEB"
 
@@ -288,16 +302,20 @@ object YouTubeMusic {
      * link to an artist page; artists without a page aren't links, so they are then the text
      * before the first dot.
      */
-    private fun List<JsonElement>.artists(): String? = filter { run ->
-        run.path(
-            "navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs",
-            "browseEndpointContextMusicConfig", "pageType",
-        ).string() in ARTIST_PAGE_TYPES
-    }
+    private fun List<JsonElement>.artists(): String? = filter { it.pageType() in ARTIST_PAGE_TYPES }
         .mapNotNull { it.path("text").string() }
         .joinToString(", ")
         .ifEmpty { joinToString("") { it.path("text").string().orEmpty() }.substringBefore(" • ") }
         .takeIf { it.isNotBlank() }
+
+    /** The album in a byline's runs: the run that links to an album page. */
+    private fun List<JsonElement>.album(): String? = firstOrNull { it.pageType() == ALBUM_PAGE_TYPE }
+        ?.path("text").string()
+
+    private fun JsonElement.pageType(): String? = path(
+        "navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs",
+        "browseEndpointContextMusicConfig", "pageType",
+    ).string()
 
     /** "3:45" or "1:02:03" in seconds, or null if it reads otherwise. */
     private fun String.toSeconds(): Long? =
