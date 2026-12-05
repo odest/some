@@ -2,9 +2,6 @@ package dev.odest.remedia.ui.music
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,13 +39,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.remedia.R
-import dev.odest.remedia.download.SongDownloads
+import dev.odest.remedia.download.Downloads
 import dev.odest.remedia.ui.components.coverSeed
 import dev.odest.remedia.ui.components.coverShape
+import dev.odest.remedia.ui.components.rememberDownloadRequest
 import dev.odest.remedia.youtube.MusicTrack
 import kotlinx.coroutines.launch
 
@@ -78,13 +75,7 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
         action()
         close()
     }
-    // Saving needs storage before Android 10; notifications are only asked for, not needed.
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-        if (SongDownloads.storagePermission.let { it == null || results[it] == true || context.isGranted(it) }) {
-            SongDownloads.download(context, track)
-        }
-        close()
-    }
+    val requestDownload = rememberDownloadRequest(onFinished = { close() })
 
     val actions = listOf(
         MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) {
@@ -94,13 +85,7 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
             choose { music.addToQueue(track) }
         },
         MenuAction(Icons.Outlined.Download, R.string.track_download) {
-            val missing = listOfNotNull(SongDownloads.storagePermission, SongDownloads.notificationPermission)
-                .filterNot(context::isGranted)
-            if (missing.isEmpty()) {
-                choose { SongDownloads.download(context, track) }
-            } else {
-                permissions.launch(missing.toTypedArray())
-            }
+            requestDownload { Downloads.downloadSong(context, track) }
         },
         MenuAction(Icons.Outlined.Share, R.string.track_share) {
             choose { context.share(track) }
@@ -173,9 +158,6 @@ private fun Header(track: MusicTrack) {
         }
     }
 }
-
-private fun Context.isGranted(permission: String) =
-    ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
 /** Shares the song's YouTube Music link through the system's share sheet. */
 private fun Context.share(track: MusicTrack) {

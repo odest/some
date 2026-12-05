@@ -2,7 +2,7 @@ package dev.odest.remedia.ui.search
 
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -85,7 +88,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.remedia.R
 import dev.odest.remedia.player.formatTime
+import dev.odest.remedia.download.Downloads
+import dev.odest.remedia.ui.components.DownloadProgress
 import dev.odest.remedia.ui.components.EmptyState
+import dev.odest.remedia.ui.components.VideoMenu
+import dev.odest.remedia.ui.components.downloadProgress
+import dev.odest.remedia.ui.components.videoId
 import dev.odest.remedia.ui.components.LiveBadge
 import dev.odest.remedia.ui.components.LoadMoreFooter
 import dev.odest.remedia.ui.components.PagerSection
@@ -513,6 +521,7 @@ private fun VideoResultList(
     onOpenVideo: (YouTubeVideo) -> Unit,
     onLoadMore: () -> Unit,
 ) {
+    var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     LoadMoreEffect(listState, state.items.size, onLoadMore)
 
     // Resolved once here rather than in every row.
@@ -546,6 +555,7 @@ private fun VideoResultList(
                 details = details(video),
                 liveBadge = liveBadge,
                 onClick = { onOpenVideo(video) },
+                onLongClick = { menuVideo = video },
             )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
@@ -554,15 +564,27 @@ private fun VideoResultList(
             }
         }
     }
+    menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
 }
 
-/** A thumbnail with the length or a live badge, next to the title, channel and view count. */
+/**
+ * A thumbnail with the length or a live badge, next to the title, channel and view count. While
+ * the video downloads, its progress shows over the thumbnail.
+ *
+ * @param onLongClick Opens what else can be done with the video.
+ */
 @Composable
-private fun ResultRow(video: YouTubeVideo, details: String, liveBadge: String, onClick: () -> Unit) {
+private fun ResultRow(
+    video: YouTubeVideo,
+    details: String,
+    liveBadge: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Box(
@@ -594,6 +616,23 @@ private fun ResultRow(video: YouTubeVideo, details: String, liveBadge: String, o
                         text = formatTime(video.durationSeconds * 1_000),
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+            val progress = downloadProgress(video.videoId?.let(Downloads::videoKey))
+            // Named in full, since the RowScope one doesn't apply inside the thumbnail's Box.
+            androidx.compose.animation.AnimatedVisibility(visible = progress != null, enter = fadeIn(), exit = fadeOut()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    // Full while fading out, once the video has left the downloads.
+                    DownloadProgress(
+                        progress = progress ?: 1f,
+                        textColor = Color.White,
+                        modifier = Modifier.size(52.dp),
                     )
                 }
             }

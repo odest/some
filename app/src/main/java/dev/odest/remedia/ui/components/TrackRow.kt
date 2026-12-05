@@ -1,18 +1,8 @@
 package dev.odest.remedia.ui.components
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.odest.remedia.R
-import dev.odest.remedia.download.SongDownloads
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import dev.odest.remedia.download.Downloads
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,14 +55,11 @@ fun TrackRow(track: MusicTrack, shape: Shape, onClick: () -> Unit, onLongClick: 
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Each row follows only its own song, so one download doesn't recompose every row.
-            val progress by remember(track.videoId) {
-                SongDownloads.progress.map { it[track.videoId] }.distinctUntilChanged()
-            }.collectAsStateWithLifecycle(initialValue = null)
+            val progress = downloadProgress(Downloads.songKey(track.videoId))
             Crossfade(targetState = progress != null, label = "cover") { downloading ->
                 if (downloading) {
                     // Full while fading out, once the song has left the downloads.
-                    DownloadProgress(progress ?: 1f)
+                    DownloadProgress(progress ?: 1f, Modifier.size(CoverSize))
                 } else {
                     Cover(track)
                 }
@@ -119,22 +106,6 @@ private fun Cover(track: MusicTrack) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-/** A wavy ring filling up as the song downloads, with the percentage inside. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DownloadProgress(progress: Float) {
-    // Moves smoothly between the steps the download reports.
-    val shown by animateFloatAsState(progress, label = "download")
-    Box(Modifier.size(CoverSize), contentAlignment = Alignment.Center) {
-        CircularWavyProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxSize())
-        Text(
-            text = stringResource(R.string.download_percent, (shown * 100).toInt()),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

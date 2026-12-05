@@ -12,13 +12,19 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- Downloaded songs are saved into the Music folder; Android 10 and later need no permission. -->
+    <!--
+        Downloaded songs are saved into the Music folder and videos into the Movies folder; Android
+        10 and later need no permission.
+    -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
     <!-- Downloads show their progress in a notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- Downloads keep running in a foreground service while the app is away. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <!-- Music keeps playing in the background, with its media notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -95,7 +101,7 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Downloads a shared YouTube Music song. -->
+        <!-- Downloads a shared YouTube Music song or YouTube video. -->
         <activity-alias
             android:name=".share.DownloadWithRemedia"
             android:exported="true"
@@ -113,7 +119,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="youtube.com" />
+                <data android:host="www.youtube.com" />
+                <data android:host="m.youtube.com" />
                 <data android:host="music.youtube.com" />
+                <data android:host="youtu.be" />
             </intent-filter>
         </activity-alias>
 
@@ -126,6 +137,12 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
+
+        <!-- Runs downloads, which WorkManager moves into the foreground while they last. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
     </application>
 
 </manifest>

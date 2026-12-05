@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.androidx.media3.ui.compose.material3)
     implementation(libs.androidx.navigation3.runtime)
     implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.innertubex)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.client.okhttp)
