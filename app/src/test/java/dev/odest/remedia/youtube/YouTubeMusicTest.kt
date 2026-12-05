@@ -3,6 +3,7 @@ package dev.odest.remedia.youtube
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,16 @@ class YouTubeMusicTest {
         val second = YouTubeMusic.searchAfter(first)
         println("page 2: ${second.tracks.size} songs, more=${second.hasNext}")
         assertTrue("Second page is empty", second.tracks.isNotEmpty())
+    }
+
+    @Test
+    fun findsSongByVideoId() = runBlocking {
+        val found = YouTubeMusic.search("tarkan şımarık").tracks.first()
+        val track = YouTubeMusic.track(found.videoId)
+        println(track)
+        assertEquals(found.videoId, track.videoId)
+        assertEquals(found.title, track.title)
+        assertTrue("No artists", track.artists != null)
     }
 
     @Test
