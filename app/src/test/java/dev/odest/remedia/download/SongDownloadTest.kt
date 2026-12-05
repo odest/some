@@ -19,7 +19,7 @@ class SongDownloadTest {
         assertEquals("audio/mp4", stream.mimeType?.substringBefore(';'))
 
         val audio = File.createTempFile("song", ".m4a").apply { deleteOnExit() }
-        stream.saveTo(audio)
+        stream.toRemoteFile().downloadTo(audio)
         val cover = fetchBytes(checkNotNull(track.artworkUrl))
         val tagged = File(System.getProperty("java.io.tmpdir"), "remedia-tagged.m4a")
         tagged.outputStream().buffered().use {

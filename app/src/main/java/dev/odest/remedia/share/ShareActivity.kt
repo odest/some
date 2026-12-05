@@ -4,7 +4,7 @@ import android.app.Activity
 import android.os.Bundle
 import android.widget.Toast
 import dev.odest.remedia.R
-import dev.odest.remedia.download.SongDownloads
+import dev.odest.remedia.download.Downloads
 
 /**
  * Receives shares and "open with" requests. The manifest lists it under one alias per entry in
@@ -31,14 +31,13 @@ class ShareActivity : Activity() {
         startActivity(media.playIntent(this))
     }
 
-    /** Downloads a shared YouTube Music song; there are no video downloads yet. */
+    /** Downloads a shared YouTube Music song or YouTube video. */
     private fun download(media: SharedMedia?) {
-        val song = (media as? SharedMedia.Link)?.link as? YouTubeLink.Song
-        if (song == null) {
-            Toast.makeText(this, R.string.share_download_unsupported, Toast.LENGTH_SHORT).show()
-            return
+        when (val link = (media as? SharedMedia.Link)?.link) {
+            is YouTubeLink.Song -> Downloads.downloadSong(this, link.videoId)
+            is YouTubeLink.Video -> Downloads.downloadVideo(this, link.videoId)
+            null -> Toast.makeText(this, R.string.share_download_unsupported, Toast.LENGTH_SHORT).show()
         }
-        SongDownloads.download(this, song.videoId)
     }
 
     private companion object {
