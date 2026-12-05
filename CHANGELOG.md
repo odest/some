@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/odest/remedia/compare/v0.1.0...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* add YouTube Music to home, search and the music player ([1fab9f8](https://github.com/odest/remedia/commit/1fab9f8026f680903c67492f01f8f6b8dc20b7a0))
+* **home:** show trending YouTube Music songs ([141da2b](https://github.com/odest/remedia/commit/141da2ba1f48ff91d0b19257fa2797dd8f351de6))
+* **player:** stream YouTube Music songs and continue them with their radio ([c17b56a](https://github.com/odest/remedia/commit/c17b56a7994b8740444ddfc1417307efdbd3a34b))
+* **search:** suggest queries and split results into videos and music ([8d94f0b](https://github.com/odest/remedia/commit/8d94f0b54e3bdba2cb5e93c5afcc05605ef00486))
+* **ui:** swipe between tab sections and drop the page titles ([288c48f](https://github.com/odest/remedia/commit/288c48f5a375f51ab2e440c9cdbba55010419bce))
+* **youtube:** fetch YouTube Music through InnerTubeX ([89893d8](https://github.com/odest/remedia/commit/89893d82b3dc3bc40e7394e273d170a8eb9cb004))
+
 ## 0.1.0 (2026-12-04)
 
 
