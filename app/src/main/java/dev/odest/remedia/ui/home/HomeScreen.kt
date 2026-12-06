@@ -102,6 +102,7 @@ private enum class HomeSection(override val label: Int, override val icon: Image
  * @param emptyState Shown when there are no videos, filling the given modifier.
  * @param onOpenStream Called when a live stream is tapped.
  * @param onOpenVideo Called when a video from the subscriptions is tapped.
+ * @param onOpenShort Called with all the Shorts and the index of the one tapped.
  * @param onPlayTrack Called when a trending song is tapped.
  */
 @Composable
@@ -110,6 +111,7 @@ fun HomeScreen(
     emptyState: @Composable (Modifier) -> Unit,
     onOpenStream: (LiveStream) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
     viewModel: HomeViewModel = viewModel(),
 ) {
@@ -139,6 +141,7 @@ fun HomeScreen(
                 emptyState = emptyState,
                 onOpenStream = onOpenStream,
                 onOpenVideo = onOpenVideo,
+                onOpenShort = onOpenShort,
             )
             HomeSection.MUSIC -> {
                 val music by viewModel.music.collectAsStateWithLifecycle()
@@ -165,6 +168,7 @@ private fun Videos(
     emptyState: @Composable (Modifier) -> Unit,
     onOpenStream: (LiveStream) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
 ) {
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val live by viewModel.uiState.collectAsStateWithLifecycle()
@@ -230,7 +234,7 @@ private fun Videos(
             is FeedUiState.Loaded -> if (state.videos.isEmpty() && state.shorts.isEmpty()) {
                 emptyState(fill)
             } else {
-                FeedList(state.videos, state.shorts, listPadding, onOpenVideo)
+                FeedList(state.videos, state.shorts, listPadding, onOpenVideo, onOpenShort)
             }
         }
     }
@@ -266,6 +270,7 @@ private fun FeedList(
     shorts: List<YouTubeVideo>,
     contentPadding: PaddingValues,
     onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
 ) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val details = rememberVideoDetails()
@@ -276,7 +281,7 @@ private fun FeedList(
     ) {
         if (shorts.isNotEmpty()) {
             item(key = KEY_SHORTS, contentType = KEY_SHORTS) {
-                ShortsShelf(shorts, details)
+                ShortsShelf(shorts, details, onOpen = { index -> onOpenShort(shorts, index) })
             }
         }
         items(videos, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
@@ -295,13 +300,13 @@ private fun FeedList(
 private val ShortWidth = 136.dp
 
 /**
- * The Shorts in a Material 3 carousel, which composes only the cards on screen. Tapping one does
- * nothing yet.
+ * The Shorts in a Material 3 carousel, which composes only the cards on screen.
  *
  * @param details Formats a Short's view count, from [rememberVideoDetails].
+ * @param onOpen Called with the index of the Short tapped.
  */
 @Composable
-private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String) {
+private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String, onOpen: (Int) -> Unit) {
     // Resolved once here rather than in every card.
     val scrim = remember { Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)) }
     val shape = MaterialTheme.shapes.extraLarge
@@ -322,7 +327,8 @@ private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> S
                 Modifier
                     .fillMaxSize()
                     .maskClip(shape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .clickable { onOpen(index) },
             ) {
                 AsyncImage(
                     model = short.thumbnailUrl,
