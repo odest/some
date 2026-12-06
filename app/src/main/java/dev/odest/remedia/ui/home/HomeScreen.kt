@@ -45,6 +45,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import dev.odest.remedia.ui.music.TrackMenu
 import androidx.compose.ui.Alignment
@@ -168,7 +172,11 @@ private fun Videos(
         }
     }
 
-    val isRefreshing = when (val state = feed) {
+    // A pull spins the indicator for a moment even when every channel is fresh and the refresh
+    // ends at once; otherwise the indicator would just hang still and slide away.
+    var pulled by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val isRefreshing = pulled || when (val state = feed) {
         FeedUiState.Off -> (live as? HomeUiState.Loaded)?.isRefreshing == true
         is FeedUiState.Loaded -> state.isRefreshing
         else -> false
@@ -177,7 +185,14 @@ private fun Videos(
     val listPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = 8.dp + bottomPadding)
     PullToRefreshBox(
         isRefreshing = isRefreshing,
-        onRefresh = viewModel::refreshVideos,
+        onRefresh = {
+            pulled = true
+            viewModel.refreshVideos()
+            scope.launch {
+                delay(MinRefreshDuration)
+                pulled = false
+            }
+        },
         state = pullState,
         modifier = Modifier.fillMaxSize(),
         indicator = {
@@ -259,6 +274,9 @@ private fun FeedList(videos: List<YouTubeVideo>, contentPadding: PaddingValues, 
     }
     menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
 }
+
+/** How long a pull to refresh spins the indicator at least. */
+private val MinRefreshDuration = 800.milliseconds
 
 /** How close to the end, in items, the next page starts loading. */
 private const val LOAD_MORE_THRESHOLD = 5
