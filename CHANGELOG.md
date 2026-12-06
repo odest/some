@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/odest/remedia/compare/v0.4.0...v0.5.0) (2026-12-06)
+
+
+### Features
+
+* **home:** show YouTube Music's home with moods, song grids and playlists ([5b66dab](https://github.com/odest/remedia/commit/5b66dab7b9407f969929428009ccb92837683f06))
+* **music:** Add YouTube Music home and playback support ([e538874](https://github.com/odest/remedia/commit/e5388742ebd769f0a2e97817716b32ea38c8e9cb))
+* **music:** play whole song shelves, albums and playlists ([cb5d904](https://github.com/odest/remedia/commit/cb5d9048e90c35014ab98eee06109f4ea3496262))
+* **youtube:** fetch YouTube Music's home, explore shelves and playlist queues ([85c300d](https://github.com/odest/remedia/commit/85c300d3cbbdd4108e5e95e4353d216ba10c86f6))
+
+
+### Bug Fixes
+
+* **music:** shuffle from the current song and list up next in play order ([ab00585](https://github.com/odest/remedia/commit/ab00585b47004b10db74395a2db2880a1659c2ec))
+
 ## [0.4.0](https://github.com/odest/remedia/compare/v0.3.0...v0.4.0) (2026-12-06)
 
 
