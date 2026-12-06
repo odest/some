@@ -83,6 +83,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.newpipe.extractor)
+    // NewPipe Extractor's player responses come as nanojson objects.
+    implementation(libs.nanojson)
     implementation(libs.okhttp)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     testImplementation(libs.junit)

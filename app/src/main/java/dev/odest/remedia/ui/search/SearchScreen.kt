@@ -1,15 +1,11 @@
 package dev.odest.remedia.ui.search
 
-import android.icu.text.CompactDecimalFormat
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -18,10 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -64,16 +56,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.WindowInsetsRulers
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -85,16 +72,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
 import dev.odest.remedia.R
-import dev.odest.remedia.player.formatTime
-import dev.odest.remedia.download.Downloads
-import dev.odest.remedia.ui.components.DownloadProgress
 import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.components.VideoMenu
-import dev.odest.remedia.ui.components.downloadProgress
-import dev.odest.remedia.ui.components.videoId
-import dev.odest.remedia.ui.components.LiveBadge
+import dev.odest.remedia.ui.components.VideoRow
+import dev.odest.remedia.ui.components.rememberVideoDetails
 import dev.odest.remedia.ui.components.LoadMoreFooter
 import dev.odest.remedia.ui.components.PagerSection
 import dev.odest.remedia.ui.components.SectionPager
@@ -524,24 +506,7 @@ private fun VideoResultList(
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     LoadMoreEffect(listState, state.items.size, onLoadMore)
 
-    // Resolved once here rather than in every row.
-    val locale = LocalConfiguration.current.locales[0]
-    val resources = LocalContext.current.resources
-    // Creating an ICU formatter is slow; one per row would make scrolling stutter.
-    val details: (YouTubeVideo) -> String = remember(locale, resources) {
-        val countFormat = CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT)
-        val text: (YouTubeVideo) -> String = { video ->
-            val count = video.viewCount?.let { views ->
-                resources.getQuantityString(
-                    if (video.isLive) R.plurals.live_watching else R.plurals.search_views,
-                    views.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                    countFormat.format(views),
-                )
-            }
-            listOfNotNull(count, video.uploaded).joinToString(" · ")
-        }
-        text
-    }
+    val details = rememberVideoDetails()
     val liveBadge = stringResource(R.string.live_badge)
 
     LazyColumn(
@@ -550,7 +515,7 @@ private fun VideoResultList(
         modifier = Modifier.fillMaxSize(),
     ) {
         items(state.items, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
-            ResultRow(
+            VideoRow(
                 video = video,
                 details = details(video),
                 liveBadge = liveBadge,
@@ -565,106 +530,6 @@ private fun VideoResultList(
         }
     }
     menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
-}
-
-/**
- * A thumbnail with the length or a live badge, next to the title, channel and view count. While
- * the video downloads, its progress shows over the thumbnail.
- *
- * @param onLongClick Opens what else can be done with the video.
- */
-@Composable
-private fun ResultRow(
-    video: YouTubeVideo,
-    details: String,
-    liveBadge: String,
-    onClick: () -> Unit,
-    onLongClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .width(168.dp)
-                .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        ) {
-            AsyncImage(
-                model = video.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            val badgeModifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(6.dp)
-            if (video.isLive) {
-                LiveBadge(text = liveBadge, modifier = badgeModifier)
-            } else if (video.durationSeconds != null) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.7f),
-                    contentColor = Color.White,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = badgeModifier,
-                ) {
-                    Text(
-                        text = formatTime(video.durationSeconds * 1_000),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-            val progress = downloadProgress(video.videoId?.let(Downloads::videoKey))
-            // Named in full, since the RowScope one doesn't apply inside the thumbnail's Box.
-            androidx.compose.animation.AnimatedVisibility(visible = progress != null, enter = fadeIn(), exit = fadeOut()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Full while fading out, once the video has left the downloads.
-                    DownloadProgress(
-                        progress = progress ?: 1f,
-                        textColor = Color.White,
-                        modifier = Modifier.size(52.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = video.title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            video.channelName?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (details.isNotEmpty()) {
-                Text(
-                    text = details,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

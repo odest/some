@@ -67,7 +67,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     val player: Player
         @androidx.annotation.OptIn(UnstableApi::class)
         get() = exoPlayer ?: ExoPlayer.Builder(getApplication())
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory(getApplication())))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(youTubeDataSourceFactory(getApplication())))
             .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true)
             .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
@@ -169,7 +169,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
  * NewPipe does.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
-private fun dataSourceFactory(context: Context): DataSource.Factory {
+internal fun youTubeDataSourceFactory(context: Context): DataSource.Factory {
     val http = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->
         val userAgent = YouTube.userAgentFor(dataSpec.uri.toString())
         if (userAgent == null) dataSpec else dataSpec.withAdditionalHeaders(mapOf(HttpHeaders.USER_AGENT to userAgent))

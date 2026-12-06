@@ -11,7 +11,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -59,6 +58,7 @@ import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.home.HomeScreen
 import dev.odest.remedia.ui.library.LibraryScreen
 import dev.odest.remedia.ui.search.SearchScreen
+import dev.odest.remedia.ui.settings.SettingsScreen
 import dev.odest.remedia.ui.music.MiniPlayer
 import dev.odest.remedia.ui.music.MusicPlayer
 import dev.odest.remedia.ui.music.MusicViewModel
@@ -70,6 +70,9 @@ import dev.odest.remedia.player.VideoSource
 import dev.odest.remedia.player.VideoViewModel
 import dev.odest.remedia.ui.player.VideoMiniPlayer
 import dev.odest.remedia.ui.player.VideoSheet
+import dev.odest.remedia.ui.player.ShortsPlayer
+import dev.odest.remedia.player.ShortsViewModel
+import dev.odest.remedia.youtube.YouTubeVideo
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.Lifecycle
@@ -159,11 +162,17 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
     val video by videoViewModel.video.collectAsStateWithLifecycle()
     val openVideo = video
 
+    val shortsViewModel: ShortsViewModel = viewModel()
+    val shortsSession by shortsViewModel.session.collectAsStateWithLifecycle()
+
     // Videos stop when the app goes to the background, but not when the activity is only being
     // recreated because the screen rotated. Music plays on in its service.
     val activity = LocalActivity.current
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (activity?.isChangingConfigurations != true) videoViewModel.pause()
+        if (activity?.isChangingConfigurations != true) {
+            videoViewModel.pause()
+            shortsViewModel.pause()
+        }
     }
 
     val playerSheet = rememberPlayerSheetState()
@@ -226,62 +235,72 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
         else -> null
     }
 
-    PlayerSheetLayout(
-        state = playerSheet,
-        enabled = openVideo != null || hasMusic,
-        player = { modifier ->
-            when {
-                openVideo != null -> VideoSheet(
-                    player = videoViewModel.player,
-                    video = openVideo,
-                    expanded = playerSheet.isExpanded,
-                    onCollapse = playerSheet::collapse,
-                    onRetry = videoViewModel::retry,
-                    modifier = modifier,
-                )
-                musicPlayer != null && nowPlaying != null -> MusicPlayer(
-                    player = musicPlayer,
-                    nowPlaying = nowPlaying,
-                    onCollapse = playerSheet::collapse,
-                    modifier = modifier,
-                )
-            }
-        },
-    ) {
-        TabsScaffold(
-            current = current,
-            onSelect = { current = it },
-            miniPlayer = {
-                MiniPlayerToolbar(
-                    expanded = miniPlayerContent != null,
-                    floatingActionButton = {
-                        // The assistant isn't built yet, so its button does nothing for now.
-                        AssistantFab(onClick = {})
-                    },
-                    // Fades out as the full player is dragged up over it.
-                    modifier = Modifier.graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) },
-                ) { modifier ->
-                    miniPlayerContent?.invoke(modifier.playerSheetDrag(playerSheet))
+    Box {
+        PlayerSheetLayout(
+            state = playerSheet,
+            enabled = openVideo != null || hasMusic,
+            player = { modifier ->
+                when {
+                    openVideo != null -> VideoSheet(
+                        player = videoViewModel.player,
+                        video = openVideo,
+                        expanded = playerSheet.isExpanded,
+                        onCollapse = playerSheet::collapse,
+                        onRetry = videoViewModel::retry,
+                        modifier = modifier,
+                    )
+                    musicPlayer != null && nowPlaying != null -> MusicPlayer(
+                        player = musicPlayer,
+                        nowPlaying = nowPlaying,
+                        onCollapse = playerSheet::collapse,
+                        modifier = modifier,
+                    )
                 }
             },
-            onOpenVideo = { source ->
-                videoViewModel.open(source)
-                playerSheet.expand()
-            },
-            onPlayMusic = { songs, index ->
-                if (musicViewModel.play(songs, index)) {
-                    // The music takes the sheet back from a video.
-                    videoViewModel.close()
+        ) {
+            TabsScaffold(
+                current = current,
+                onSelect = { current = it },
+                miniPlayer = {
+                    MiniPlayerToolbar(
+                        expanded = miniPlayerContent != null,
+                        floatingActionButton = {
+                            // The assistant isn't built yet, so its button does nothing for now.
+                            AssistantFab(onClick = {})
+                        },
+                        // Fades out as the full player is dragged up over it.
+                        modifier = Modifier.graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) },
+                    ) { modifier ->
+                        miniPlayerContent?.invoke(modifier.playerSheetDrag(playerSheet))
+                    }
+                },
+                onOpenVideo = { source ->
+                    videoViewModel.open(source)
                     playerSheet.expand()
-                }
-            },
-            onPlayTrack = { track ->
-                if (musicViewModel.play(track)) {
-                    videoViewModel.close()
-                    playerSheet.expand()
-                }
-            },
-        )
+                },
+                onPlayMusic = { songs, index ->
+                    if (musicViewModel.play(songs, index)) {
+                        // The music takes the sheet back from a video.
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    }
+                },
+                onPlayTrack = { track ->
+                    if (musicViewModel.play(track)) {
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    }
+                },
+                onOpenShort = { shorts, index ->
+                    videoViewModel.pause()
+                    shortsViewModel.open(shorts, index)
+                },
+            )
+        }
+        // The Shorts cover everything, the player sheet too, until closed.
+        shortsSession?.let { session ->
+            ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
+        }
     }
 }
 
@@ -299,6 +318,7 @@ private fun TabsScaffold(
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
 ) {
     Scaffold(
         bottomBar = {
@@ -334,6 +354,7 @@ private fun TabsScaffold(
                 onOpenVideo = onOpenVideo,
                 onPlayMusic = onPlayMusic,
                 onPlayTrack = onPlayTrack,
+                onOpenShort = onOpenShort,
             )
             Box(
                 Modifier
@@ -353,6 +374,7 @@ private fun TabContent(
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
         EmptyState(
@@ -370,6 +392,8 @@ private fun TabContent(
             contentPadding = contentPadding,
             emptyState = emptyState,
             onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
+            onOpenShort = onOpenShort,
             onPlayTrack = onPlayTrack,
         )
         Destination.SEARCH -> SearchScreen(
@@ -382,11 +406,6 @@ private fun TabContent(
             onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
             onPlayMusic = onPlayMusic,
         )
-        else -> emptyState(
-            Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .consumeWindowInsets(contentPadding),
-        )
+        Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }
 }

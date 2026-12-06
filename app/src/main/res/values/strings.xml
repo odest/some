@@ -16,6 +16,9 @@
     <string name="home_music">Music</string>
     <string name="home_music_error">Couldn\'t load trending music.</string>
     <string name="live_load_error">Couldn\'t load live streams.</string>
+    <string name="home_feed_error">Couldn\'t load your subscriptions.</string>
+    <string name="home_refresh_failed">Couldn\'t refresh.</string>
+    <string name="home_feed_progress">%1$d%%</string>
     <string name="retry">Retry</string>
     <string name="video_load_error">Couldn\'t load this video.</string>
     <string name="live_badge">LIVE</string>
@@ -39,6 +42,15 @@
     </plurals>
 
     <string name="assistant_open">Assistant</string>
+
+    <string name="settings_import_subscriptions">Import YouTube subscriptions</string>
+    <string name="settings_subscriptions_none">Choose subscriptions.csv or a Google Takeout zip</string>
+    <plurals name="settings_subscriptions_count">
+        <item quantity="one">%1$d channel imported</item>
+        <item quantity="other">%1$d channels imported</item>
+    </plurals>
+    <string name="settings_subscriptions_importing">Importing…</string>
+    <string name="settings_subscriptions_failed">Couldn\'t import this file.</string>
 
     <string name="library_videos">Videos</string>
     <string name="library_music">Music</string>
