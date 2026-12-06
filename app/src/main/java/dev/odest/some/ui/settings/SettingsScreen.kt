@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -126,7 +127,8 @@ fun SettingsScreen(
                 shape = segmentedShape(0, count),
             )
             if (AppLanguage.isSupported) {
-                val language = remember { AppLanguage.current(context) }
+                // Read again when the language changes, which doesn't restart the screen.
+                val language = remember(LocalConfiguration.current.locales) { AppLanguage.current(context) }
                 SettingsItem(
                     icon = Icons.Outlined.Language,
                     title = stringResource(R.string.settings_language),
@@ -399,7 +401,7 @@ private fun qualityLabel(quality: DefaultVideoQuality): String =
 private fun LanguageSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val languages = remember { listOf<Locale?>(null) + AppLanguage.available(context) }
-    val current = remember { AppLanguage.current(context) }
+    val current = remember(LocalConfiguration.current.locales) { AppLanguage.current(context) }
     ChoiceSheet(
         title = stringResource(R.string.settings_language),
         options = languages,

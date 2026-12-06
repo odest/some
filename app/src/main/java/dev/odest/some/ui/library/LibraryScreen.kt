@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -264,9 +265,10 @@ private const val CONTENT_TYPE_SONG = "song"
 
 @Composable
 private fun VideoGrid(videos: List<LocalVideo>, bottomPadding: Dp, onOpenVideo: (Uri) -> Unit) {
-    // Resolved once here rather than in every cell.
+    // Resolved once here rather than in every cell, and again when the language changes.
     val context = LocalContext.current
-    val formatSize: (Long) -> String = remember(context) { { bytes -> Formatter.formatShortFileSize(context, bytes) } }
+    val locales = LocalConfiguration.current.locales
+    val formatSize: (Long) -> String = remember(context, locales) { { bytes -> Formatter.formatShortFileSize(context, bytes) } }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
