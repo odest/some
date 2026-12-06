@@ -50,6 +50,13 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        // The app's languages. Libraries' other translations are left out, so the system's app
+        // language list offers only these.
+        localeFilters += listOf("en", "tr")
+        // Lists them for the per-app language setting; the default one is in resources.properties.
+        generateLocaleConfig = true
+    }
 }
 
 dependencies {

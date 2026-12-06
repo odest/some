@@ -20,7 +20,10 @@ object AppLanguage {
     val isSupported: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    /** The languages listed in `locales_config.xml`, in its order. */
+    /**
+     * The languages the app is translated into, from the locale config the build generates out of
+     * the `values-*` folders and `localeFilters`.
+     */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun available(context: Context): List<Locale> {
         val locales = LocaleConfig(context).supportedLocales ?: return emptyList()

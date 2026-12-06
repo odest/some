@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Some</string>
+    <string name="app_name" translatable="false">Some</string>
 
     <string name="tab_home">Home</string>
     <string name="tab_search">Search</string>
@@ -139,8 +139,8 @@
     <string name="player_live">LIVE</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_auto">Auto</string>
-    <string name="player_quality_resolution">%1$dp</string>
-    <string name="player_quality_resolution_fps">%1$dp%2$d</string>
+    <string name="player_quality_resolution" translatable="false">%1$dp</string>
+    <string name="player_quality_resolution_fps" translatable="false">%1$dp%2$d</string>
     <string name="player_audio_tracks">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_track_off">Off</string>

@@ -39,7 +39,7 @@ Use `gradlew.bat` on Windows.
 ## Conventions
 
 - UI is written in Compose. Do not add XML layouts.
-- Keep user-facing strings in `res/values/strings.xml`.
+- Keep user-facing strings in `res/values/strings.xml` (English, the default) and translate each one into Turkish in `res/values-tr/strings.xml`. Mark strings that never change, such as the app name or "720p", `translatable="false"`. A new language goes into `localeFilters` in `app/build.gradle.kts`.
 - Request only the permissions a feature needs, and declare them in the manifest alongside the feature that uses them.
 - Commit messages follow Conventional Commits.
 
