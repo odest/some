@@ -18,6 +18,7 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
+import java.time.Instant
 import java.util.Locale
 import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.AudioStream
@@ -79,6 +80,9 @@ class VideoDownload(val title: String, val parts: List<DownloadStream>)
 
 /** Live streams can't be downloaded; they have no file, only a feed that keeps going. */
 class LiveStreamDownloadException(url: String) : IOException("$url is live")
+
+/** A video from a subscribed channel's feed, and when it was published, if known. */
+class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?)
 
 /** A video or live stream as the player needs it. */
 class PlayableVideo(val hlsUrl: String, val title: String, val isLive: Boolean)
@@ -153,6 +157,42 @@ object YouTube {
             next = items.nextPage?.takeIf { items.hasNextPage() },
         )
     }
+
+    /**
+     * The latest videos of the channel [channelId], newest first, from its RSS feed, which needs
+     * no account and holds the last 15 uploads. Shorts are left out.
+     */
+    suspend fun channelFeed(channelId: String): List<FeedVideo> = withContext(Dispatchers.IO) {
+        initialized
+        val extractor = checkNotNull(ServiceList.YouTube.getFeedExtractor(CHANNEL_URL + channelId)) {
+            "No feed for $channelId"
+        }
+        extractor.fetchPage()
+        extractor.initialPage.items
+            // The feed links Shorts under /shorts/ and videos under /watch.
+            .filterNot { SHORTS_PATH in it.url }
+            .map { item ->
+                FeedVideo(
+                    video = YouTubeVideo(
+                        url = item.url,
+                        title = item.name,
+                        channelName = item.uploaderName?.takeIf { it.isNotBlank() },
+                        // The feed links the 320 px thumbnail; the 480 px one is sharper in a row.
+                        thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url
+                            ?.replace("/mqdefault.", "/hqdefault."),
+                        isLive = false,
+                        // The feed doesn't say how long a video is.
+                        durationSeconds = null,
+                        viewCount = item.viewCount.takeIf { it >= 0 },
+                        uploaded = null,
+                    ),
+                    publishedAt = item.uploadDate?.offsetDateTime()?.toInstant(),
+                )
+            }
+    }
+
+    private const val CHANNEL_URL = "https://www.youtube.com/channel/"
+    private const val SHORTS_PATH = "/shorts/"
 
     /** What YouTube suggests searching for as [query] is being typed. */
     suspend fun searchSuggestions(query: String): List<String> = withContext(Dispatchers.IO) {
