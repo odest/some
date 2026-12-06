@@ -16,6 +16,9 @@
     <string name="home_music">Music</string>
     <string name="home_music_error">Couldn\'t load trending music.</string>
     <string name="live_load_error">Couldn\'t load live streams.</string>
+    <string name="home_feed_error">Couldn\'t load your subscriptions.</string>
+    <string name="home_refresh_failed">Couldn\'t refresh.</string>
+    <string name="home_feed_progress">%1$d%%</string>
     <string name="retry">Retry</string>
     <string name="video_load_error">Couldn\'t load this video.</string>
     <string name="live_badge">LIVE</string>

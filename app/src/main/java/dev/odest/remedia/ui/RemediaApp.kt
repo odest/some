@@ -370,6 +370,7 @@ private fun TabContent(
             contentPadding = contentPadding,
             emptyState = emptyState,
             onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
             onPlayTrack = onPlayTrack,
         )
         Destination.SEARCH -> SearchScreen(

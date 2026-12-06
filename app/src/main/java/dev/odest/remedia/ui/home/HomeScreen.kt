@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,8 +27,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SmartDisplay
+import android.widget.Toast
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +75,10 @@ import dev.odest.remedia.ui.components.TrackRow
 import dev.odest.remedia.ui.components.segmentedShape
 import dev.odest.remedia.youtube.LiveStream
 import dev.odest.remedia.youtube.MusicTrack
+import dev.odest.remedia.youtube.YouTubeVideo
+import dev.odest.remedia.ui.components.VideoMenu
+import dev.odest.remedia.ui.components.VideoRow
+import dev.odest.remedia.ui.components.rememberVideoDetails
 
 /** What the Home tab shows, in switcher order. */
 private enum class HomeSection(override val label: Int, override val icon: ImageVector) : PagerSection {
@@ -77,11 +87,13 @@ private enum class HomeSection(override val label: Int, override val icon: Image
 }
 
 /**
- * The Home tab: streams that are live on YouTube now, and the music trending there, side by side
- * in a [SectionPager].
+ * The Home tab: videos and the music trending on YouTube Music, side by side in a
+ * [SectionPager]. The videos are the newest uploads of the imported subscriptions, or the streams
+ * that are live on YouTube now while nothing is imported. Pulling the videos down refreshes them.
  *
- * @param emptyState Shown when nothing is live, filling the given modifier.
- * @param onOpenStream Called when a stream is tapped.
+ * @param emptyState Shown when there are no videos, filling the given modifier.
+ * @param onOpenStream Called when a live stream is tapped.
+ * @param onOpenVideo Called when a video from the subscriptions is tapped.
  * @param onPlayTrack Called when a trending song is tapped.
  */
 @Composable
@@ -89,6 +101,7 @@ fun HomeScreen(
     contentPadding: PaddingValues,
     emptyState: @Composable (Modifier) -> Unit,
     onOpenStream: (LiveStream) -> Unit,
+    onOpenVideo: (YouTubeVideo) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
     viewModel: HomeViewModel = viewModel(),
 ) {
@@ -111,23 +124,14 @@ fun HomeScreen(
             .consumeWindowInsets(contentPadding),
     ) { page ->
         when (HomeSection.entries[page]) {
-            HomeSection.VIDEOS -> {
-                val live by viewModel.uiState.collectAsStateWithLifecycle()
-                when (val state = live) {
-                    HomeUiState.Loading -> Loading(fill)
-                    HomeUiState.Error -> LoadError(R.string.live_load_error, onRetry = viewModel::load, modifier = fill)
-                    is HomeUiState.Loaded -> if (state.streams.isEmpty()) {
-                        emptyState(fill)
-                    } else {
-                        LiveStreamList(
-                            state = state,
-                            contentPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = bottomPadding),
-                            onOpenStream = onOpenStream,
-                            onLoadMore = viewModel::loadMore,
-                        )
-                    }
-                }
-            }
+            HomeSection.VIDEOS -> Videos(
+                viewModel = viewModel,
+                fill = fill,
+                bottomPadding = bottomPadding,
+                emptyState = emptyState,
+                onOpenStream = onOpenStream,
+                onOpenVideo = onOpenVideo,
+            )
             HomeSection.MUSIC -> {
                 val music by viewModel.music.collectAsStateWithLifecycle()
                 when (val state = music) {
@@ -138,6 +142,122 @@ fun HomeScreen(
             }
         }
     }
+}
+
+/**
+ * The subscriptions' videos, or the live streams while nothing is imported, under a pull to
+ * refresh. A refresh keeps what is shown until the new videos are in, and only says so if it fails.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Videos(
+    viewModel: HomeViewModel,
+    fill: Modifier,
+    bottomPadding: Dp,
+    emptyState: @Composable (Modifier) -> Unit,
+    onOpenStream: (LiveStream) -> Unit,
+    onOpenVideo: (YouTubeVideo) -> Unit,
+) {
+    val feed by viewModel.feed.collectAsStateWithLifecycle()
+    val live by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.refreshFailures.collect {
+            Toast.makeText(context, R.string.home_refresh_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val isRefreshing = when (val state = feed) {
+        FeedUiState.Off -> (live as? HomeUiState.Loaded)?.isRefreshing == true
+        is FeedUiState.Loaded -> state.isRefreshing
+        else -> false
+    }
+    val pullState = rememberPullToRefreshState()
+    val listPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = 8.dp + bottomPadding)
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = viewModel::refreshVideos,
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            // Below the section switcher, which floats over the top of the list.
+            PullToRefreshDefaults.LoadingIndicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = SectionSwitcherAreaHeight),
+            )
+        },
+    ) {
+        when (val state = feed) {
+            FeedUiState.Off -> when (val liveState = live) {
+                HomeUiState.Loading -> Loading(fill)
+                HomeUiState.Error -> LoadError(R.string.live_load_error, onRetry = viewModel::load, modifier = fill)
+                is HomeUiState.Loaded -> if (liveState.streams.isEmpty()) {
+                    emptyState(fill)
+                } else {
+                    LiveStreamList(
+                        state = liveState,
+                        contentPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = bottomPadding),
+                        onOpenStream = onOpenStream,
+                        onLoadMore = viewModel::loadMore,
+                    )
+                }
+            }
+            is FeedUiState.Loading -> FeedLoading(state.progress, fill)
+            FeedUiState.Error -> LoadError(R.string.home_feed_error, onRetry = viewModel::retryFeed, modifier = fill)
+            is FeedUiState.Loaded -> if (state.videos.isEmpty()) {
+                emptyState(fill)
+            } else {
+                FeedList(state.videos, listPadding, onOpenVideo)
+            }
+        }
+    }
+}
+
+/** How far the subscriptions' feeds have loaded, as a ring and a percentage, once the first one is in. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FeedLoading(progress: Float?, modifier: Modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (progress == null) {
+            LoadingIndicator()
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                CircularWavyProgressIndicator(progress = { progress }, modifier = Modifier.size(72.dp))
+                Text(
+                    text = stringResource(R.string.home_feed_progress, (progress * 100).toInt()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+/** The subscriptions' videos, newest first. A long press opens what else can be done with one. */
+@Composable
+private fun FeedList(videos: List<YouTubeVideo>, contentPadding: PaddingValues, onOpenVideo: (YouTubeVideo) -> Unit) {
+    var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
+    val details = rememberVideoDetails()
+    val liveBadge = stringResource(R.string.live_badge)
+    LazyColumn(
+        contentPadding = contentPadding,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(videos, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
+            VideoRow(
+                video = video,
+                details = details(video),
+                liveBadge = liveBadge,
+                onClick = { onOpenVideo(video) },
+                onLongClick = { menuVideo = video },
+            )
+        }
+    }
+    menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
 }
 
 /** How close to the end, in items, the next page starts loading. */
@@ -206,6 +326,7 @@ private fun LiveStreamList(
 }
 
 private const val CONTENT_TYPE_STREAM = "stream"
+private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_SONG = "song"
 private const val KEY_FOOTER = "footer"
 
