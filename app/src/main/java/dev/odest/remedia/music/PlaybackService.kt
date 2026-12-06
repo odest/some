@@ -10,6 +10,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -17,6 +18,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -31,6 +33,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.random.Random
 
 /**
  * Plays music in the background and shows the media notification. The app's UI talks to it
@@ -62,6 +65,16 @@ class PlaybackService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 continueRadio(player)
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (shuffleModeEnabled) shuffleFromCurrent(player)
+            }
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED && player.shuffleModeEnabled) {
+                    keepAddedUpcoming(player)
+                }
             }
         })
         // Tapping the notification brings the app forward, like its launcher icon, rather than
@@ -122,6 +135,57 @@ class PlaybackService : MediaSessionService() {
         val stream = runBlocking { YouTubeMusic.audioStream(videoId) }
         streams.put(videoId, CachedStream(stream, stream.expiresAtMs ?: (now + FALLBACK_STREAM_LIFETIME_MS)))
         return stream
+    }
+
+    /** The queue's media IDs as of the last shuffle order set, to tell the songs added since. */
+    private var shuffledIds: Set<String> = emptySet()
+
+    /**
+     * Shuffles the queue the way music apps do: the current song first, the rest in random order
+     * after it. ExoPlayer's own shuffle puts the current song anywhere, which made the songs
+     * before it count as played.
+     */
+    private fun shuffleFromCurrent(player: ExoPlayer) {
+        if (player.mediaItemCount == 0) return
+        val current = player.currentMediaItemIndex
+        val rest = (0 until player.mediaItemCount).filter { it != current }.shuffled()
+        setShuffleOrder(player, listOf(current) + rest)
+    }
+
+    /**
+     * Moves songs added while shuffled, such as a radio's next page or a new queue, from before the
+     * current song to random places after it. ExoPlayer inserts them anywhere in the order, and
+     * those before the current song would never play.
+     */
+    private fun keepAddedUpcoming(player: ExoPlayer) {
+        val ids = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }
+        val order = shuffledOrder(player.currentTimeline)
+        val current = player.currentMediaItemIndex
+        val position = order.indexOf(current)
+        if (position < 0) return
+        val added = order.take(position).filter { ids[it] !in shuffledIds }.toSet()
+        if (added.isEmpty()) {
+            shuffledIds = ids.toSet()
+            return
+        }
+        val upcoming = order.drop(position + 1).toMutableList()
+        added.forEach { upcoming.add(Random.nextInt(upcoming.size + 1), it) }
+        setShuffleOrder(player, order.take(position).filterNot { it in added } + current + upcoming)
+    }
+
+    /** The queue's indices in the order they play while shuffled. */
+    private fun shuffledOrder(timeline: Timeline): List<Int> = buildList {
+        var index = timeline.getFirstWindowIndex(true)
+        while (index != C.INDEX_UNSET) {
+            add(index)
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, true)
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun setShuffleOrder(player: ExoPlayer, order: List<Int>) {
+        shuffledIds = (0 until player.mediaItemCount).mapTo(HashSet()) { player.getMediaItemAt(it).mediaId }
+        player.setShuffleOrder(DefaultShuffleOrder(order.toIntArray(), Random.nextLong()))
     }
 
     /** The radio's last loaded page, which knows where the next one starts; null with no radio. */

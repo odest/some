@@ -43,11 +43,17 @@ val MusicTrack.coverSeed: Long get() = videoId.hashCode().toLong()
  * @param onLongClick Opens what else can be done with the song.
  */
 @Composable
-fun TrackRow(track: MusicTrack, shape: Shape, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun TrackRow(
+    track: MusicTrack,
+    shape: Shape,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier

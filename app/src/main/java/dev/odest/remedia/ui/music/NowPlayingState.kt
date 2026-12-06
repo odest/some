@@ -12,10 +12,14 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.listen
+
+/** A queued item and its index in the player's queue, which differs from its place when shuffled. */
+class QueueEntry(val index: Int, val item: MediaItem)
 
 /** What [player] is playing and what is queued, kept up to date while composed. */
 @Stable
@@ -29,11 +33,12 @@ class NowPlayingState internal constructor(private val player: Player) {
     var metadata by mutableStateOf(MediaMetadata.EMPTY)
         private set
 
-    /** The queue in its original order. */
-    var queue by mutableStateOf<List<MediaItem>>(emptyList())
+    /** The queue in the order it plays: shuffled while shuffle is on. */
+    var queue by mutableStateOf<List<QueueEntry>>(emptyList())
         private set
 
-    var currentIndex by mutableIntStateOf(0)
+    /** The current item's place in [queue]. */
+    var currentPosition by mutableIntStateOf(0)
         private set
 
     internal suspend fun observe() {
@@ -43,6 +48,7 @@ class NowPlayingState internal constructor(private val player: Player) {
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                     Player.EVENT_TIMELINE_CHANGED,
                     Player.EVENT_MEDIA_METADATA_CHANGED,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                 )
             ) {
                 update()
@@ -53,8 +59,18 @@ class NowPlayingState internal constructor(private val player: Player) {
     private fun update() {
         mediaItem = player.currentMediaItem
         metadata = player.mediaMetadata
-        queue = List(player.mediaItemCount, player::getMediaItemAt)
-        currentIndex = player.currentMediaItemIndex
+        // The timeline knows the shuffle order; walking it gives the songs in the order they play.
+        val timeline = player.currentTimeline
+        val shuffled = player.shuffleModeEnabled
+        val order = buildList {
+            var index = timeline.getFirstWindowIndex(shuffled)
+            while (index != C.INDEX_UNSET) {
+                add(QueueEntry(index, player.getMediaItemAt(index)))
+                index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, shuffled)
+            }
+        }
+        queue = order
+        currentPosition = order.indexOfFirst { it.index == player.currentMediaItemIndex }.coerceAtLeast(0)
     }
 }
 

@@ -14,10 +14,8 @@ import dev.odest.remedia.youtube.mergeFeeds
 import dev.odest.remedia.youtube.outdatedChannels
 import dev.odest.remedia.youtube.LiveStream
 import dev.odest.remedia.youtube.LiveStreamsPage
-import dev.odest.remedia.youtube.MusicTrack
 import dev.odest.remedia.youtube.Subscriptions
 import dev.odest.remedia.youtube.YouTube
-import dev.odest.remedia.youtube.YouTubeMusic
 import dev.odest.remedia.youtube.YouTubeVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -80,17 +78,10 @@ sealed interface FeedUiState {
     ) : FeedUiState
 }
 
-sealed interface TrendingMusicUiState {
-    data object Loading : TrendingMusicUiState
-    data object Error : TrendingMusicUiState
-    data class Loaded(val songs: List<MusicTrack>) : TrendingMusicUiState
-}
-
 /**
  * Loads the videos for Home: the newest uploads of the imported subscriptions, kept on the device
  * between launches, or the streams
- * that are live on YouTube now, a page at a time, while nothing is imported. Also loads YouTube
- * Music's trending songs.
+ * that are live on YouTube now, a page at a time, while nothing is imported.
  */
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -103,10 +94,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     // Loading until the imported subscriptions are read.
     private val _feed = MutableStateFlow<FeedUiState>(FeedUiState.Loading(progress = null))
     val feed: StateFlow<FeedUiState> = _feed.asStateFlow()
-
-    private val _music = MutableStateFlow<TrendingMusicUiState>(TrendingMusicUiState.Loading)
-    val music: StateFlow<TrendingMusicUiState> = _music.asStateFlow()
-    private var musicJob: Job? = null
 
     private val _refreshFailures = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -140,23 +127,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         loadFeed()
                     }
                 }
-        }
-        loadMusic()
-    }
-
-    /** Loads the trending music, replacing what is shown. */
-    fun loadMusic() {
-        musicJob?.cancel()
-        _music.value = TrendingMusicUiState.Loading
-        musicJob = viewModelScope.launch {
-            _music.value = try {
-                TrendingMusicUiState.Loaded(YouTubeMusic.trending().distinctBy { it.videoId })
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Couldn't load trending music", e)
-                TrendingMusicUiState.Error
-            }
         }
     }
 

@@ -12,7 +12,7 @@ class YouTubeMusicTest {
 
     @Test
     fun trendingSongsHavePlayableAudio() = runBlocking {
-        val songs = YouTubeMusic.trending()
+        val songs = YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks
         songs.forEach(::println)
         assertTrue("No trending songs", songs.isNotEmpty())
 
@@ -27,6 +27,34 @@ class YouTubeMusicTest {
         OkHttpClient().newCall(request).execute().use { response ->
             assertTrue("Audio request answered HTTP ${response.code}", response.isSuccessful)
             assertTrue("Audio response was empty", response.body.bytes().isNotEmpty())
+        }
+    }
+
+    @Test
+    fun homeHasMoodsAndShelves() = runBlocking {
+        val home = YouTubeMusic.home()
+        home.moods.forEach { println("mood ${it.title}") }
+        home.shelves.forEach { println("shelf ${it.title}: ${it::class.simpleName}") }
+        assertTrue("No moods", home.moods.isNotEmpty())
+        assertTrue("No song shelf", home.shelves.any { it is MusicShelf.Songs })
+
+        val mood = YouTubeMusic.home(home.moods.first())
+        println("${home.moods.first().title}: ${mood.shelves.map { it.title }}")
+        assertTrue("Mood has no shelves", mood.shelves.isNotEmpty())
+    }
+
+    @Test
+    fun playlistOnShelfPlays() = runBlocking {
+        val collection = (YouTubeMusic.home().shelves + YouTubeMusic.explore())
+            .filterIsInstance<MusicShelf.Collections>()
+            .first().collections.first()
+        val first = YouTubeMusic.playlist(collection.playlistId)
+        println("${collection.title} (${collection.playlistId}): ${first.tracks.size} songs, more=${first.hasNext}")
+        assertTrue("Playlist is empty", first.tracks.isNotEmpty())
+        if (first.hasNext) {
+            val second = YouTubeMusic.radioAfter(first)
+            println("page 2: ${second.tracks.size} songs")
+            assertTrue("Playlist's second page is empty", second.tracks.isNotEmpty())
         }
     }
 

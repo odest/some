@@ -19,6 +19,8 @@ import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -29,6 +31,7 @@ import java.io.IOException
 import java.util.Locale
 
 /** A song on YouTube Music. */
+@Serializable
 data class MusicTrack(
     val videoId: String,
     val title: String,
@@ -43,6 +46,38 @@ data class MusicTrack(
     /** Length in seconds, or null when YouTube Music doesn't show it. */
     val durationSeconds: Long?,
 )
+
+/** A mood YouTube Music's home can be narrowed to, such as "Relax", named in the device's language. */
+@Serializable
+data class MusicMood(val title: String, internal val params: String)
+
+/** An album or playlist on a shelf, played as a whole from its [playlistId]. */
+@Serializable
+data class MusicCollection(
+    val playlistId: String,
+    val title: String,
+    /** Its artists, or for a single or album, the kind and artist, as YouTube Music words it. */
+    val subtitle: String?,
+    val thumbnailUrl: String?,
+)
+
+/** A titled row of YouTube Music's home or explore page. */
+@Serializable
+sealed interface MusicShelf {
+    val title: String
+
+    @Serializable
+    @SerialName("songs")
+    data class Songs(override val title: String, val tracks: List<MusicTrack>) : MusicShelf
+
+    @Serializable
+    @SerialName("collections")
+    data class Collections(override val title: String, val collections: List<MusicCollection>) : MusicShelf
+}
+
+/** YouTube Music's home page: the moods it can be narrowed to, and its shelves. */
+@Serializable
+data class MusicHome(val moods: List<MusicMood>, val shelves: List<MusicShelf>)
 
 /**
  * A song's audio as YouTube serves it. Fetch [url] with [headers]. When [requireBoundedRange] is
@@ -68,7 +103,7 @@ class MusicSearchPage internal constructor(
     val hasNext: Boolean get() = continuation != null
 }
 
-/** One page of a song's radio, and where the next one starts. */
+/** One page of a song's radio or a playlist's queue, and where the next one starts. */
 class RadioPage internal constructor(
     val tracks: List<MusicTrack>,
     internal val playlistId: String,
@@ -80,7 +115,9 @@ class RadioPage internal constructor(
 /** Fetches YouTube Music content anonymously through InnerTubeX. */
 object YouTubeMusic {
 
-    /** YouTube Music's explore page, whose first song shelf is "Trending". */
+    private const val HOME_BROWSE_ID = "FEmusic_home"
+
+    /** YouTube Music's explore page, with the "Trending" songs and the new albums and singles. */
     private const val EXPLORE_BROWSE_ID = "FEmusic_explore"
 
     /** Search parameters that keep the results to songs, as YouTube Music's "Songs" chip does. */
@@ -120,18 +157,40 @@ object YouTubeMusic {
     }
 
     /**
-     * The songs on YouTube Music's "Trending" shelf. The shelf is told apart by its items, not its
-     * title, since the title follows the language: it is the first shelf of songs on the page.
+     * YouTube Music's home page as it shows without an account, narrowed to [mood] if given.
+     * Without an account the page has no more shelves to load past the first ones.
      */
-    suspend fun trending(): List<MusicTrack> = withContext(Dispatchers.IO) {
+    suspend fun home(mood: MusicMood? = null): MusicHome = withContext(Dispatchers.IO) {
+        val root = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = HOME_BROWSE_ID, params = mood?.params).json()
+        val sections = root.sectionList() ?: throw IOException("No sections on YouTube Music's home page")
+        MusicHome(
+            moods = sections.path("header", "chipCloudRenderer", "chips").array().mapNotNull { chip ->
+                val renderer = chip.path("chipCloudChipRenderer")
+                val params = renderer.path("navigationEndpoint", "browseEndpoint", "params").string()
+                val title = renderer.path("text").text()
+                if (params != null && title != null) MusicMood(title, params) else null
+            },
+            shelves = sections.path("contents").array().toShelves(),
+        )
+    }
+
+    /**
+     * The shelves of YouTube Music's explore page that can be played from: the "Trending" songs
+     * and the new albums and singles. Its music videos and its moods and genres, which open pages
+     * of their own, are left out.
+     */
+    suspend fun explore(): List<MusicShelf> = withContext(Dispatchers.IO) {
         val root = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = EXPLORE_BROWSE_ID).json()
-        root.path("contents", "singleColumnBrowseResultsRenderer", "tabs").array()
-            .flatMap { it.path("tabRenderer", "content", "sectionListRenderer", "contents").array() }
-            .asSequence()
-            .mapNotNull { it.path("musicCarouselShelfRenderer") }
-            .map { shelf -> shelf.path("contents").array().mapNotNull { it.path("musicResponsiveListItemRenderer")?.toTrack() } }
-            .firstOrNull { it.isNotEmpty() }
-            ?: throw IOException("No song shelf on YouTube Music's explore page")
+        root.sectionList()?.path("contents").array().toShelves()
+    }
+
+    /**
+     * The first page of the album or playlist with [playlistId], as YouTube Music queues it when
+     * it is played.
+     */
+    suspend fun playlist(playlistId: String): RadioPage = withContext(Dispatchers.IO) {
+        val root = innerTube.next(YouTubeClient.WEB_REMIX, null, playlistId, null, null, null, null).json()
+        root.queuePanel()?.toRadioPage(playlistId) ?: throw IOException("No queue for $playlistId")
     }
 
     /** The first page of songs matching [query]. */
@@ -160,12 +219,7 @@ object YouTubeMusic {
     suspend fun radio(videoId: String): RadioPage = withContext(Dispatchers.IO) {
         val playlistId = "RDAMVM$videoId"
         val root = innerTube.next(YouTubeClient.WEB_REMIX, videoId, playlistId, null, null, RADIO_PARAMS, null).json()
-        val panel = root.path(
-            "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",
-            "watchNextTabbedResultsRenderer", "tabs",
-        ).array().firstNotNullOfOrNull {
-            it.path("tabRenderer", "content", "musicQueueRenderer", "content", "playlistPanelRenderer")
-        } ?: throw IOException("No radio for $videoId")
+        val panel = root.queuePanel() ?: throw IOException("No radio for $videoId")
         panel.toRadioPage(playlistId).let { page ->
             RadioPage(page.tracks.filter { it.videoId != videoId }, playlistId, page.continuation)
         }
@@ -177,12 +231,7 @@ object YouTubeMusic {
      */
     suspend fun track(videoId: String): MusicTrack = withContext(Dispatchers.IO) {
         val root = innerTube.next(YouTubeClient.WEB_REMIX, videoId, null, null, null, null, null).json()
-        root.path(
-            "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",
-            "watchNextTabbedResultsRenderer", "tabs",
-        ).array().firstNotNullOfOrNull {
-            it.path("tabRenderer", "content", "musicQueueRenderer", "content", "playlistPanelRenderer")
-        }?.toRadioPage(playlistId = "")?.tracks?.firstOrNull { it.videoId == videoId }
+        root.queuePanel()?.toRadioPage(playlistId = "")?.tracks?.firstOrNull { it.videoId == videoId }
             ?: throw IOException("No song $videoId")
     }
 
@@ -227,6 +276,61 @@ object YouTubeMusic {
         if (!status.isSuccess()) throw IOException("YouTube Music answered $status")
         return Json.parseToJsonElement(bodyAsText())
     }
+
+    /** The sections of a browse page's first tab. */
+    private fun JsonElement.sectionList(): JsonElement? =
+        path("contents", "singleColumnBrowseResultsRenderer", "tabs").array().firstOrNull()
+            ?.path("tabRenderer", "content", "sectionListRenderer")
+
+    /** The queue panel of a watch page, which lists a radio's or a playlist's songs. */
+    private fun JsonElement.queuePanel(): JsonElement? = path(
+        "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",
+        "watchNextTabbedResultsRenderer", "tabs",
+    ).array().firstNotNullOfOrNull {
+        it.path("tabRenderer", "content", "musicQueueRenderer", "content", "playlistPanelRenderer")
+    }
+
+    /**
+     * The carousel shelves among [this] sections that hold songs, or albums and playlists. Shelves
+     * of anything else, such as music videos or links to other pages, are left out.
+     */
+    private fun List<JsonElement>.toShelves(): List<MusicShelf> = mapNotNull { section ->
+        val shelf = section.path("musicCarouselShelfRenderer") ?: return@mapNotNull null
+        val title = shelf.path("header", "musicCarouselShelfBasicHeaderRenderer", "title").text()
+            ?: return@mapNotNull null
+        val items = shelf.path("contents").array()
+        val tracks = items.mapNotNull { it.path("musicResponsiveListItemRenderer")?.toTrack() }.distinctBy { it.videoId }
+        val collections = items.mapNotNull { it.path("musicTwoRowItemRenderer")?.toCollection() }
+        when {
+            tracks.isNotEmpty() -> MusicShelf.Songs(title, tracks)
+            collections.isNotEmpty() -> MusicShelf.Collections(title, collections)
+            else -> null
+        }
+    }
+
+    /**
+     * An album or playlist card, or null for other cards, such as music videos, which have no
+     * playlist to play.
+     */
+    private fun JsonElement.toCollection(): MusicCollection? {
+        val playlistId = path(
+            "thumbnailOverlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer",
+            "playNavigationEndpoint", "watchPlaylistEndpoint", "playlistId",
+        ).string() ?: return null
+        val thumbnail = path("thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails").array()
+            .maxByOrNull { it.path("width").string()?.toIntOrNull() ?: 0 }
+            ?.path("url").string()
+        return MusicCollection(
+            playlistId = playlistId,
+            title = path("title").text() ?: return null,
+            subtitle = path("subtitle").text(),
+            thumbnailUrl = thumbnail?.replace(COVER_SIZE, "=w544-h544"),
+        )
+    }
+
+    /** The text of a field made of runs, or null if it is empty. */
+    private fun JsonElement?.text(): String? =
+        path("runs").array().joinToString("") { it.path("text").string().orEmpty() }.takeIf { it.isNotBlank() }
 
     /** A shelf of search results, or its continuation; both list songs the same way. */
     private fun JsonElement.toSearchPage(): MusicSearchPage {
