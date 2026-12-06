@@ -1,4 +1,4 @@
-<!-- The "Download with Remedia" share entry: a download arrow, sized for an adaptive icon's safe zone. -->
+<!-- The "Download with Some" share entry: a download arrow, sized for an adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -10,7 +10,7 @@
         android:translateX="30"
         android:translateY="30">
         <path
-            android:fillColor="#FFFFFF"
+            android:fillColor="@color/ic_launcher_letters"
             android:pathData="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z" />
     </group>
 </vector>

@@ -1,0 +1,150 @@
+package dev.odest.some.music
+
+import android.content.ContentResolver
+import android.content.ContentUris
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.net.Uri
+import android.os.Bundle
+import androidx.core.net.toUri
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import dev.odest.some.library.LocalSong
+import dev.odest.some.library.MediaThumbnail
+import dev.odest.some.ui.components.coverSeed
+import dev.odest.some.youtube.MusicTrack
+
+private const val EXTRA_ALBUM_ID = "dev.odest.some.ALBUM_ID"
+private const val EXTRA_COVER_SEED = "dev.odest.some.COVER_SEED"
+private const val EXTRA_START_RADIO = "dev.odest.some.START_RADIO"
+
+/**
+ * The scheme of a YouTube Music song's URI, such as "ytmusic:dQw4w9WgXcQ". [PlaybackService] turns
+ * it into the song's audio URL when the song starts loading, since those URLs expire.
+ */
+internal const val YOUTUBE_MUSIC_SCHEME = "ytmusic"
+
+/** The video ID of a YouTube Music song's URI, or null for other URIs. */
+internal val Uri.youTubeMusicVideoId: String?
+    get() = if (scheme == YOUTUBE_MUSIC_SCHEME) schemeSpecificPart else null
+
+/** The song as a queue item for [PlaybackService]. */
+fun LocalSong.toMediaItem(): MediaItem = MediaItem.Builder()
+    .setMediaId(uri.toString())
+    .setUri(uri)
+    .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setDurationMs(durationMs)
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
+            .setExtras(Bundle().apply { putLong(EXTRA_ALBUM_ID, albumId) })
+            .build(),
+    )
+    .build()
+
+/**
+ * The YouTube Music song as a queue item for [PlaybackService].
+ *
+ * @param startsRadio Whether the service follows the song with its radio when it is queued alone.
+ */
+fun MusicTrack.toMediaItem(startsRadio: Boolean = false): MediaItem {
+    val uri = Uri.fromParts(YOUTUBE_MUSIC_SCHEME, videoId, null)
+    return MediaItem.Builder()
+        .setMediaId(uri.toString())
+        .setUri(uri)
+        .setRequestMetadata(
+            MediaItem.RequestMetadata.Builder()
+                .setMediaUri(uri)
+                // Request metadata, unlike the item's URI, reaches the service from a controller.
+                .setExtras(if (startsRadio) Bundle().apply { putBoolean(EXTRA_START_RADIO, true) } else null)
+                .build(),
+        )
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(artists)
+                .setArtworkUri((artworkUrl ?: thumbnailUrl)?.toUri())
+                .setDurationMs(durationSeconds?.times(1_000))
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .setExtras(Bundle().apply { putLong(EXTRA_COVER_SEED, coverSeed) })
+                .build(),
+        )
+        .build()
+}
+
+/** The video ID of a YouTube Music song queued to start its radio, or null for other items. */
+internal val MediaItem.radioSeed: String?
+    get() = requestMetadata.mediaUri?.youTubeMusicVideoId
+        ?.takeIf { requestMetadata.extras?.getBoolean(EXTRA_START_RADIO) == true }
+
+/**
+ * A music file another app shared, as a queue item for [PlaybackService], named by its own tags
+ * or else its file name. Reads the file, so call it off the main thread.
+ */
+fun audioFileMediaItem(context: Context, uri: Uri): MediaItem {
+    val (title, artist) = try {
+        MediaMetadataRetriever().run {
+            try {
+                setDataSource(context, uri)
+                extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE) to
+                    extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
+            } finally {
+                release()
+            }
+        }
+    } catch (_: RuntimeException) {
+        // Unreadable tags leave the file name.
+        null to null
+    }
+    return MediaItem.Builder()
+        .setMediaId(uri.toString())
+        .setUri(uri)
+        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(title ?: context.contentResolver.displayName(uri))
+                .setArtist(artist)
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .build(),
+        )
+        .build()
+}
+
+/** The file name of [uri] without its extension, or null if the provider doesn't report one. */
+private fun ContentResolver.displayName(uri: Uri): String? = runCatching {
+    query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0)?.substringBeforeLast('.') else null
+    }
+}.getOrNull()
+
+/**
+ * The cover of a song from the device, or null for other items. Only MediaStore keeps covers;
+ * files shared from other apps' providers have none there.
+ */
+val MediaItem.thumbnail: MediaThumbnail?
+    get() {
+        val uri = requestMetadata.mediaUri
+            ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority == MediaStore.AUTHORITY }
+            ?: return null
+        return MediaThumbnail(
+            uri = uri,
+            kind = MediaThumbnail.Kind.SONG,
+            id = ContentUris.parseId(uri),
+            albumId = mediaMetadata.extras?.getLong(EXTRA_ALBUM_ID) ?: 0,
+        )
+    }
+
+/** What to load the item's cover from, for Coil: the device's thumbnail or the artwork URL. */
+val MediaItem.cover: Any?
+    get() = thumbnail ?: mediaMetadata.artworkUri
+
+/** The seed of the item's cover shape, the same one the song has in the lists. */
+val MediaItem.coverSeed: Long
+    get() = thumbnail?.id ?: mediaMetadata.extras?.getLong(EXTRA_COVER_SEED) ?: 0L

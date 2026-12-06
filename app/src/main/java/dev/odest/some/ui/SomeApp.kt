@@ -1,0 +1,434 @@
+package dev.odest.some.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.res.stringResource
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import coil3.ImageLoader
+import coil3.compose.setSingletonImageLoaderFactory
+import dev.odest.some.R
+import dev.odest.some.library.LocalSong
+import dev.odest.some.youtube.MusicCollection
+import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.library.MediaThumbnailFetcher
+import dev.odest.some.ui.assistant.AssistantFab
+import dev.odest.some.ui.components.MiniPlayerToolbar
+import dev.odest.some.ui.components.EmptyState
+import dev.odest.some.ui.home.HomeScreen
+import dev.odest.some.ui.library.LibraryScreen
+import dev.odest.some.ui.search.SearchScreen
+import dev.odest.some.ui.settings.SettingsScreen
+import dev.odest.some.ui.music.MiniPlayer
+import dev.odest.some.ui.music.MusicPlayer
+import dev.odest.some.ui.music.MusicViewModel
+import dev.odest.some.ui.music.PlayerSheetLayout
+import dev.odest.some.ui.music.playerSheetDrag
+import dev.odest.some.ui.music.rememberNowPlayingState
+import dev.odest.some.ui.music.rememberPlayerSheetState
+import dev.odest.some.player.VideoSource
+import dev.odest.some.player.VideoViewModel
+import dev.odest.some.ui.player.VideoMiniPlayer
+import dev.odest.some.ui.player.VideoSheet
+import dev.odest.some.ui.player.ShortsPlayer
+import dev.odest.some.player.ShortsViewModel
+import dev.odest.some.youtube.YouTubeVideo
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.derivedStateOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import kotlinx.serialization.Serializable
+import android.util.Log
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import dev.odest.some.share.SharedMedia
+import dev.odest.some.share.YouTubeLink
+import dev.odest.some.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
+
+/** The tabbed main screen with the navigation bar. */
+@Serializable
+internal data object TabsRoute : NavKey
+
+/** The app's top-level destinations, in navigation bar order. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private enum class Destination(
+    @StringRes val label: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val emptyShape: RoundedPolygon,
+    @StringRes val emptyMessage: Int,
+) {
+    HOME(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home, MaterialShapes.Cookie9Sided, R.string.empty_home),
+    SEARCH(R.string.tab_search, Icons.Filled.Search, Icons.Outlined.Search, MaterialShapes.SoftBurst, R.string.empty_search),
+    LIBRARY(R.string.tab_library, Icons.Filled.Folder, Icons.Outlined.Folder, MaterialShapes.Clover4Leaf, R.string.empty_library),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings, MaterialShapes.Cookie4Sided, R.string.empty_settings),
+}
+
+/**
+ * @param mediaToPlay What a share asked to play, opened in its player as soon as it arrives.
+ * @param onMediaPlayed Called once [mediaToPlay] is open, so it doesn't open again.
+ */
+@Composable
+fun SomeApp(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
+    // Adds MediaStore thumbnails to Coil's default loader, which already loads network images.
+    setSingletonImageLoaderFactory { context ->
+        ImageLoader.Builder(context)
+            .components {
+                add(MediaThumbnailFetcher.Factory())
+                add(MediaThumbnailFetcher.Key())
+            }
+            .build()
+    }
+
+    val backStack = rememberNavBackStack(TabsRoute)
+
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        // Scopes each entry's ViewModels to that entry, so they're cleared when it is popped.
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        entryProvider = entryProvider {
+            entry<TabsRoute> { Tabs(mediaToPlay, onMediaPlayed) }
+        },
+    )
+}
+
+/**
+ * The tabs, with one player sheet over them. An open video takes the sheet and its mini player;
+ * otherwise music does.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
+    var current by rememberSaveable { mutableStateOf(Destination.HOME) }
+
+    // Back from another destination returns to Home before leaving the app.
+    BackHandler(enabled = current != Destination.HOME) {
+        current = Destination.HOME
+    }
+
+    val musicViewModel: MusicViewModel = viewModel()
+    val controller by musicViewModel.controller.collectAsStateWithLifecycle()
+    val musicPlayer = controller
+    val nowPlaying = musicPlayer?.let { rememberNowPlayingState(it) }
+    val hasMusic = nowPlaying?.mediaItem != null
+
+    val videoViewModel: VideoViewModel = viewModel()
+    val video by videoViewModel.video.collectAsStateWithLifecycle()
+    val openVideo = video
+
+    val shortsViewModel: ShortsViewModel = viewModel()
+    val shortsSession by shortsViewModel.session.collectAsStateWithLifecycle()
+
+    // Videos stop when the app goes to the background, but not when the activity is only being
+    // recreated because the screen rotated. Music plays on in its service.
+    val activity = LocalActivity.current
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) {
+            videoViewModel.pause()
+            shortsViewModel.pause()
+        }
+    }
+
+    val playerSheet = rememberPlayerSheetState()
+
+    // A share opens in its player, as a tap on it in the app would.
+    val context = LocalContext.current
+    LaunchedEffect(mediaToPlay) {
+        val media = mediaToPlay ?: return@LaunchedEffect
+        val opened = when (media) {
+            is SharedMedia.File -> if (media.isAudio) {
+                musicViewModel.playFile(media.uri).also { if (it) videoViewModel.close() }
+            } else {
+                videoViewModel.open(VideoSource.Local(media.uri))
+                true
+            }
+            is SharedMedia.Link -> when (val link = media.link) {
+                is YouTubeLink.Video -> {
+                    videoViewModel.open(VideoSource.YouTube(link.url, title = null, isLive = false))
+                    true
+                }
+                is YouTubeLink.Song -> try {
+                    musicViewModel.playWhenConnected(YouTubeMusic.track(link.videoId))
+                        .also { if (it) videoViewModel.close() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w("Some", "Couldn't open the song ${link.videoId}", e)
+                    false
+                }
+            }
+        }
+        if (opened) {
+            playerSheet.expand()
+        } else {
+            Toast.makeText(context, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
+        }
+        onMediaPlayed()
+    }
+    // A player draws on one surface at a time: the mini player's while the sheet is down.
+    val sheetDown by remember(playerSheet) { derivedStateOf { playerSheet.fraction == 0f } }
+    val miniPlayerContent: (@Composable (Modifier) -> Unit)? = when {
+        openVideo != null -> { modifier ->
+            VideoMiniPlayer(
+                player = videoViewModel.player,
+                video = openVideo,
+                showVideo = sheetDown,
+                onExpand = playerSheet::expand,
+                onRetry = videoViewModel::retry,
+                modifier = modifier,
+            )
+        }
+        musicPlayer != null && nowPlaying != null && hasMusic -> { modifier ->
+            MiniPlayer(
+                player = musicPlayer,
+                nowPlaying = nowPlaying,
+                onExpand = playerSheet::expand,
+                modifier = modifier,
+            )
+        }
+        else -> null
+    }
+
+    Box {
+        PlayerSheetLayout(
+            state = playerSheet,
+            enabled = openVideo != null || hasMusic,
+            player = { modifier ->
+                when {
+                    openVideo != null -> VideoSheet(
+                        player = videoViewModel.player,
+                        video = openVideo,
+                        expanded = playerSheet.isExpanded,
+                        onCollapse = playerSheet::collapse,
+                        onRetry = videoViewModel::retry,
+                        modifier = modifier,
+                    )
+                    musicPlayer != null && nowPlaying != null -> MusicPlayer(
+                        player = musicPlayer,
+                        nowPlaying = nowPlaying,
+                        onCollapse = playerSheet::collapse,
+                        modifier = modifier,
+                    )
+                }
+            },
+        ) {
+            TabsScaffold(
+                current = current,
+                onSelect = { current = it },
+                miniPlayer = {
+                    MiniPlayerToolbar(
+                        expanded = miniPlayerContent != null,
+                        floatingActionButton = {
+                            // The assistant isn't built yet, so its button does nothing for now.
+                            AssistantFab(onClick = {})
+                        },
+                        // Fades out as the full player is dragged up over it.
+                        modifier = Modifier.graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) },
+                    ) { modifier ->
+                        miniPlayerContent?.invoke(modifier.playerSheetDrag(playerSheet))
+                    }
+                },
+                onOpenVideo = { source ->
+                    videoViewModel.open(source)
+                    playerSheet.expand()
+                },
+                onPlayMusic = { songs, index ->
+                    if (musicViewModel.play(songs, index)) {
+                        // The music takes the sheet back from a video.
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    }
+                },
+                onPlayTrack = { track ->
+                    if (musicViewModel.play(track)) {
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    }
+                },
+                onPlayAll = { tracks ->
+                    if (musicViewModel.playAll(tracks)) {
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    }
+                },
+                onPlayCollection = { collection ->
+                    if (musicViewModel.playPlaylist(collection.playlistId)) {
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    } else {
+                        Toast.makeText(context, R.string.home_music_playlist_failed, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onOpenShort = { shorts, index ->
+                    videoViewModel.pause()
+                    shortsViewModel.open(shorts, index)
+                },
+            )
+        }
+        // The Shorts cover everything, the player sheet too, until closed.
+        shortsSession?.let { session ->
+            ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
+        }
+    }
+}
+
+/**
+ * The navigation bar, the current destination's screen, and the mini player bar floating over the
+ * bottom of the screen. Screens get the bar's height as extra bottom padding, so their lists
+ * scroll under it but can still reveal their last items.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TabsScaffold(
+    current: Destination,
+    onSelect: (Destination) -> Unit,
+    miniPlayer: @Composable () -> Unit,
+    onOpenVideo: (VideoSource) -> Unit,
+    onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
+) {
+    Scaffold(
+        bottomBar = {
+            // Material 3 Expressive flexible navigation bar; items stack icon over label.
+            ShortNavigationBar {
+                Destination.entries.forEach { destination ->
+                    val selected = destination == current
+                    ShortNavigationBarItem(
+                        selected = selected,
+                        onClick = { onSelect(destination) },
+                        icon = {
+                            Icon(
+                                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                                contentDescription = null,
+                            )
+                        },
+                        label = { Text(stringResource(destination.label)) },
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        val density = LocalDensity.current
+        var miniPlayerHeight by remember { mutableStateOf(0.dp) }
+        Box(
+            Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+        ) {
+            TabContent(
+                current = current,
+                extraBottomPadding = miniPlayerHeight,
+                onOpenVideo = onOpenVideo,
+                onPlayMusic = onPlayMusic,
+                onPlayTrack = onPlayTrack,
+                onPlayAll = onPlayAll,
+                onPlayCollection = onPlayCollection,
+                onOpenShort = onOpenShort,
+            )
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
+            ) {
+                miniPlayer()
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabContent(
+    current: Destination,
+    extraBottomPadding: Dp,
+    onOpenVideo: (VideoSource) -> Unit,
+    onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
+    onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
+) {
+    val emptyState: @Composable (Modifier) -> Unit = { modifier ->
+        EmptyState(
+            icon = current.unselectedIcon,
+            shape = current.emptyShape,
+            title = stringResource(R.string.empty_title),
+            message = stringResource(current.emptyMessage),
+            modifier = modifier,
+        )
+    }
+    // The scaffold around the tabs already keeps them clear of the status bar.
+    val contentPadding = PaddingValues(bottom = extraBottomPadding)
+    when (current) {
+        Destination.HOME -> HomeScreen(
+            contentPadding = contentPadding,
+            emptyState = emptyState,
+            onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
+            onOpenShort = onOpenShort,
+            onPlayTrack = onPlayTrack,
+            onPlayAll = onPlayAll,
+            onPlayCollection = onPlayCollection,
+        )
+        Destination.SEARCH -> SearchScreen(
+            contentPadding = contentPadding,
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
+            onPlayTrack = onPlayTrack,
+        )
+        Destination.LIBRARY -> LibraryScreen(
+            contentPadding = contentPadding,
+            onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
+            onPlayMusic = onPlayMusic,
+        )
+        Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
+    }
+}

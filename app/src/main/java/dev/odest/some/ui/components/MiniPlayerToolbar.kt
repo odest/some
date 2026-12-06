@@ -1,0 +1,73 @@
+package dev.odest.some.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+
+/**
+ * The bar floating above the navigation bar: a Material 3 Expressive floating toolbar holding the
+ * mini player, with a floating action button beside it. With nothing playing the toolbar slides
+ * away and only the button shows.
+ *
+ * The toolbar's own FAB slot sizes the button itself, smaller than the toolbar while expanded and
+ * larger when collapsed. Laid out side by side here instead, the button keeps one size, as tall
+ * as the toolbar, so the two line up.
+ *
+ * @param expanded Whether something is playing, so the toolbar shows [content].
+ * @param content The mini player. It gets a modifier that makes it fill the toolbar.
+ */
+@Composable
+fun MiniPlayerToolbar(
+    expanded: Boolean,
+    floatingActionButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = FloatingToolbarDefaults.ScreenOffset, end = FloatingToolbarDefaults.ScreenOffset, bottom = 8.dp)
+            // The toolbar would otherwise stretch to the height it is offered.
+            .height(FloatingToolbarDefaults.ContainerSize),
+        horizontalArrangement = Arrangement.spacedBy(ToolbarToFabGap, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = FloatingToolbarDefaults.horizontalEnterTransition(expandFrom = Alignment.End),
+            exit = FloatingToolbarDefaults.horizontalExitTransition(shrinkTowards = Alignment.End),
+            modifier = Modifier.weight(1f),
+        ) {
+            HorizontalFloatingToolbar(
+                expanded = true,
+                // Vibrant, like the library's section switcher, so it stands out from the page.
+                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+                // The mini player pads itself, so its whole area responds to a tap.
+                contentPadding = PaddingValues(0.dp),
+                // As the toolbar has beside a FAB, to lift it off the list scrolling underneath.
+                expandedShadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                content(Modifier.weight(1f))
+            }
+        }
+        Box(Modifier.size(FloatingToolbarDefaults.ContainerSize)) {
+            floatingActionButton()
+        }
+    }
+}
+
+/** The gap the toolbar leaves before its own FAB. */
+private val ToolbarToFabGap = 8.dp

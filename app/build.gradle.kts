@@ -16,7 +16,7 @@ val appVersionCode = appVersionName
     .coerceAtLeast(1)
 
 android {
-    namespace = "dev.odest.remedia"
+    namespace = "dev.odest.some"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.odest.remedia"
+        applicationId = "dev.odest.some"
         minSdk = 26
         targetSdk = 37
         versionCode = appVersionCode

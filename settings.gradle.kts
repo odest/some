@@ -30,5 +30,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Remedia"
+rootProject.name = "Some"
 include(":app")

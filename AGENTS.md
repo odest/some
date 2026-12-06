@@ -2,7 +2,7 @@
 
 ## Project
 
-Remedia is an Android media app that combines a YouTube client, a YouTube Music client, a local music player, and a local video player.
+Some (Simple, Opinionated Media Experience) is an Android media app that combines a YouTube client, a YouTube Music client, a local music player, and a local video player.
 
 Scope is deliberately narrow. Implement only what the current features need, and do not add features, settings, or options beyond them without asking first.
 
@@ -10,15 +10,15 @@ Scope is deliberately narrow. Implement only what the current features need, and
 
 - Kotlin, Jetpack Compose, Material 3 Expressive
 - Single module: `:app`
-- Package and application ID: `dev.odest.remedia`
+- Package and application ID: `dev.odest.some`
 - `minSdk` 26
 - Dependency versions live in `gradle/libs.versions.toml`. Add new libraries there and reference them through `libs.*` in `app/build.gradle.kts`.
 
 ## Layout
 
 ```
-app/src/main/java/dev/odest/remedia/   Kotlin sources
-app/src/main/java/dev/odest/remedia/ui/theme/   Compose theme
+app/src/main/java/dev/odest/some/   Kotlin sources
+app/src/main/java/dev/odest/some/ui/theme/   Compose theme
 app/src/main/res/                      Resources
 app/src/main/AndroidManifest.xml       Components and permissions
 app/src/test/                          Unit tests (JVM)

@@ -1,4 +1,4 @@
-<!-- The "Play in Remedia" share entry: a play arrow, sized for an adaptive icon's safe zone. -->
+<!-- The "Play in Some" share entry: a play arrow, sized for an adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -10,7 +10,7 @@
         android:translateX="30"
         android:translateY="30">
         <path
-            android:fillColor="#FFFFFF"
+            android:fillColor="@color/ic_launcher_letters"
             android:pathData="M8,5v14l11,-7z" />
     </group>
 </vector>
