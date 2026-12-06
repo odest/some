@@ -1,4 +1,4 @@
-# Remedia
+# Some
 
 One Android app for streaming and local media: YouTube, YouTube Music, and on-device music and video, without the feature bloat of separate apps.
 

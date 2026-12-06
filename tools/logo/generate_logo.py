@@ -1,4 +1,4 @@
-"""Generate Remedia's launcher icon from code.
+"""Generate the Some launcher icon from code.
 
 The logo is a disc split into four inflated quarter "balloons". The letters
 S, O, M, E have no counters of their own: thin seams cut into each balloon
