@@ -12,7 +12,9 @@ import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
@@ -230,6 +232,25 @@ object YouTube {
             title = info.name,
             isLive = info.streamType == StreamType.LIVE_STREAM,
         )
+    }
+
+    /**
+     * The HLS manifest of the video [videoId], from YouTube's player alone. [playableVideo] also
+     * fetches the title, description and related videos, which made it take two to three times
+     * longer; Shorts have what they show from the feed already.
+     */
+    suspend fun hlsUrl(videoId: String): String = withContext(Dispatchers.IO) {
+        initialized
+        val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
+            NewPipe.getPreferredContentCountry(),
+            NewPipe.getPreferredLocalization(),
+            videoId,
+            YoutubeParsingHelper.generateContentPlaybackNonce(),
+        )
+        val status = response.getObject("playabilityStatus").getString("status")
+        if (status != "OK") throw ContentNotAvailableException("$videoId is $status")
+        response.getObject("streamingData").getString("hlsManifestUrl")?.ifEmpty { null }
+            ?: throw ExtractionException("No HLS manifest for $videoId")
     }
 
     /**
