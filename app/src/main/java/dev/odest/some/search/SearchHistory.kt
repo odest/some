@@ -32,6 +32,10 @@ class SearchHistory(context: Context) {
         }
     }
 
+    suspend fun clear() {
+        store.edit { it.remove(KEY) }
+    }
+
     private fun Preferences.entries(): List<String> =
         this[KEY]?.split(SEPARATOR)?.filter(String::isNotEmpty).orEmpty()
 

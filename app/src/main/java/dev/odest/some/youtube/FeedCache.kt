@@ -80,24 +80,21 @@ fun cachedChannel(videos: List<FeedVideo>, now: Long): CachedChannel = CachedCha
 /**
  * The subscriptions' feeds as last fetched, by channel ID, kept in the app's cache directory so
  * Home can show them at once and fetch only the channels that are no longer fresh. The system
- * may clear the cache; then every channel is fetched again.
+ * may clear the cache; then every channel is fetched again. Every instance shares one copy, so
+ * clearing it in Settings reaches Home.
  */
 class FeedCache(context: Context) {
 
     private val cacheDir = context.applicationContext.cacheDir
     private val file = AtomicFile(File(cacheDir, FILE_NAME))
-    private val lock = Mutex()
-
-    /** What was last read or written, so the file is read only once. */
-    private var channels: Map<String, CachedChannel>? = null
 
     suspend fun read(): Map<String, CachedChannel> = lock.withLock {
-        channels ?: withContext(Dispatchers.IO) { load() }.also { channels = it }
+        memory ?: withContext(Dispatchers.IO) { load() }.also { memory = it }
     }
 
     /** Puts [channels] in place of what is kept. */
     suspend fun write(channels: Map<String, CachedChannel>) = lock.withLock {
-        this.channels = channels
+        memory = channels
         withContext(Dispatchers.IO) {
             val stream = file.startWrite()
             try {
@@ -108,6 +105,12 @@ class FeedCache(context: Context) {
                 Log.w(TAG, "Couldn't save the feed", e)
             }
         }
+    }
+
+    /** Drops what is kept, so every channel is fetched again on the next refresh. */
+    suspend fun clear() = lock.withLock {
+        memory = emptyMap()
+        withContext(Dispatchers.IO) { file.delete() }
     }
 
     private fun load(): Map<String, CachedChannel> = if (!file.baseFile.exists()) {
@@ -129,5 +132,9 @@ class FeedCache(context: Context) {
         const val FILE_NAME = "feed-2.json"
         val LEGACY_FILE_NAMES = listOf("feed.json")
         val json = Json { ignoreUnknownKeys = true }
+        val lock = Mutex()
+
+        /** What was last read or written, so the file is read only once. */
+        var memory: Map<String, CachedChannel>? = null
     }
 }
