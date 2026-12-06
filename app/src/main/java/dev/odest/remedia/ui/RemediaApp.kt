@@ -50,6 +50,7 @@ import coil3.ImageLoader
 import coil3.compose.setSingletonImageLoaderFactory
 import dev.odest.remedia.R
 import dev.odest.remedia.library.LocalSong
+import dev.odest.remedia.youtube.MusicCollection
 import dev.odest.remedia.youtube.MusicTrack
 import dev.odest.remedia.library.MediaThumbnailFetcher
 import dev.odest.remedia.ui.assistant.AssistantFab
@@ -291,6 +292,20 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                         playerSheet.expand()
                     }
                 },
+                onPlayAll = { tracks ->
+                    if (musicViewModel.playAll(tracks)) {
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    }
+                },
+                onPlayCollection = { collection ->
+                    if (musicViewModel.playPlaylist(collection.playlistId)) {
+                        videoViewModel.close()
+                        playerSheet.expand()
+                    } else {
+                        Toast.makeText(context, R.string.home_music_playlist_failed, Toast.LENGTH_SHORT).show()
+                    }
+                },
                 onOpenShort = { shorts, index ->
                     videoViewModel.pause()
                     shortsViewModel.open(shorts, index)
@@ -318,6 +333,8 @@ private fun TabsScaffold(
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
 ) {
     Scaffold(
@@ -354,6 +371,8 @@ private fun TabsScaffold(
                 onOpenVideo = onOpenVideo,
                 onPlayMusic = onPlayMusic,
                 onPlayTrack = onPlayTrack,
+                onPlayAll = onPlayAll,
+                onPlayCollection = onPlayCollection,
                 onOpenShort = onOpenShort,
             )
             Box(
@@ -374,6 +393,8 @@ private fun TabContent(
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
@@ -395,6 +416,8 @@ private fun TabContent(
             onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
             onOpenShort = onOpenShort,
             onPlayTrack = onPlayTrack,
+            onPlayAll = onPlayAll,
+            onPlayCollection = onPlayCollection,
         )
         Destination.SEARCH -> SearchScreen(
             contentPadding = contentPadding,

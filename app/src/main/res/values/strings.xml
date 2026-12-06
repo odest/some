@@ -14,7 +14,11 @@
 
     <string name="home_videos">Videos</string>
     <string name="home_music">Music</string>
-    <string name="home_music_error">Couldn\'t load trending music.</string>
+    <string name="home_music_error_title">Couldn\'t load music</string>
+    <string name="home_music_error">Check your connection and try again.</string>
+    <string name="home_music_load_failed">Couldn\'t load music.</string>
+    <string name="home_music_play_all">Play all</string>
+    <string name="home_music_playlist_failed">Couldn\'t play this.</string>
     <string name="live_load_error">Couldn\'t load live streams.</string>
     <string name="home_feed_error">Couldn\'t load your subscriptions.</string>
     <string name="home_refresh_failed">Couldn\'t refresh.</string>

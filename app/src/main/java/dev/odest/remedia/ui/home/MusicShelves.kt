@@ -1,0 +1,524 @@
+package dev.odest.remedia.ui.home
+
+import android.widget.Toast
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material3.Button
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material3.ripple
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import dev.odest.remedia.R
+import dev.odest.remedia.ui.components.EmptyState
+import dev.odest.remedia.ui.components.SectionSwitcherAreaHeight
+import dev.odest.remedia.ui.components.TrackRow
+import dev.odest.remedia.ui.components.segmentedShape
+import dev.odest.remedia.ui.music.TrackMenu
+import dev.odest.remedia.youtube.MusicCollection
+import dev.odest.remedia.youtube.MusicMood
+import dev.odest.remedia.youtube.MusicShelf
+import dev.odest.remedia.youtube.MusicTrack
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.min
+
+// The page's spacing, kept in one place so every part of it lines up:
+// 16 dp from the screen's edges, 24 dp between shelves, 8 dp below the chips, 8 dp between items
+// in a row, and 2 dp between the rows of a segmented group.
+private val EdgePadding = 16.dp
+private val ShelfGap = 24.dp
+
+/**
+ * Below the chips, which filter the shelves and so sit closer to them than shelves to each other.
+ * With the space a shelf header keeps above its title, the title shows about 18 dp below them.
+ */
+private val ChipsGap = 8.dp
+private val ItemGap = 8.dp
+private val SongRowGap = 2.dp
+
+/** A shelf header's height, the size of the play button's touch target, with or without it. */
+private val HeaderHeight = 48.dp
+
+/**
+ * The Music page of Home: mood chips, then YouTube Music's shelves. Song shelves are grids of
+ * four rows scrolling sideways, where a tap plays the song and its radio; album and playlist
+ * shelves are carousels of cards, where a tap plays the whole album or playlist. Pulling down
+ * fetches the page again.
+ *
+ * @param fill Fills the page below the section switcher, for the loading and error states.
+ * @param onPlayAll Plays a song shelf from its first song.
+ * @param onPlayCollection Plays an album or playlist; its card shows a loading indicator until
+ *   this returns.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun MusicPage(
+    viewModel: MusicPageViewModel,
+    fill: Modifier,
+    bottomPadding: Dp,
+    onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.failures.collect {
+            Toast.makeText(context, R.string.home_music_load_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    // As on the videos, a pull spins the indicator for a moment even when the page is fresh.
+    var pulled by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val isRefreshing = pulled || (state as? MusicPageUiState.Loaded)?.isRefreshing == true
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            pulled = true
+            viewModel.refresh()
+            scope.launch {
+                delay(MinRefreshDuration)
+                pulled = false
+            }
+        },
+        state = pullState,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            PullToRefreshDefaults.LoadingIndicator(
+                state = pullState,
+                isRefreshing = isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = SectionSwitcherAreaHeight),
+            )
+        },
+    ) {
+        when (val current = state) {
+            MusicPageUiState.Loading -> Box(fill, contentAlignment = Alignment.Center) {
+                LoadingIndicator()
+            }
+            MusicPageUiState.Error -> EmptyState(
+                icon = Icons.Outlined.MusicNote,
+                shape = MaterialShapes.Cookie9Sided,
+                title = stringResource(R.string.home_music_error_title),
+                message = stringResource(R.string.home_music_error),
+                modifier = fill,
+                action = {
+                    Button(onClick = viewModel::retry) {
+                        Text(stringResource(R.string.retry))
+                    }
+                },
+            )
+            is MusicPageUiState.Loaded -> Shelves(
+                state = current,
+                bottomPadding = bottomPadding,
+                onSelectMood = viewModel::select,
+                onPlayTrack = onPlayTrack,
+                onPlayAll = onPlayAll,
+                onPlayCollection = onPlayCollection,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Shelves(
+    state: MusicPageUiState.Loaded,
+    bottomPadding: Dp,
+    onSelectMood: (MusicMood?) -> Unit,
+    onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
+) {
+    var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
+
+    // One album or playlist loads at a time; its card shows it.
+    var opening by remember { mutableStateOf<MusicCollection?>(null) }
+    val scope = rememberCoroutineScope()
+    val playCollection: (MusicCollection) -> Unit = { collection ->
+        if (opening == null) {
+            opening = collection
+            scope.launch {
+                try {
+                    onPlayCollection(collection)
+                } finally {
+                    opening = null
+                }
+            }
+        }
+    }
+
+    LazyColumn(
+        // The switcher area already ends 16 dp above the first item, as on the videos.
+        contentPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        val hasMoods = state.moods.isNotEmpty()
+        if (hasMoods) {
+            item(key = KEY_MOODS, contentType = KEY_MOODS) {
+                MoodChips(state.moods, state.mood, onSelectMood)
+            }
+        }
+        // The space above each item: less below the chips than between shelves.
+        fun gapAbove(index: Int) = when {
+            index > 0 -> ShelfGap
+            hasMoods -> ChipsGap
+            else -> 0.dp
+        }
+        if (state.isLoadingMood) {
+            item(key = KEY_MOOD_LOADING, contentType = KEY_MOOD_LOADING) {
+                Box(
+                    Modifier
+                        .padding(top = gapAbove(0))
+                        .fillMaxWidth()
+                        .height(240.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingIndicator()
+                }
+            }
+        } else {
+            // Titles can repeat across the home and explore pages, so the index is part of the key.
+            itemsIndexed(
+                state.shelves,
+                key = { index, shelf -> "$index:${shelf.title}" },
+                contentType = { _, shelf -> if (shelf is MusicShelf.Songs) CONTENT_TYPE_SONGS else CONTENT_TYPE_COLLECTIONS },
+            ) { index, shelf ->
+                Box(Modifier.padding(top = gapAbove(index))) {
+                    when (shelf) {
+                        is MusicShelf.Songs -> SongShelf(
+                            shelf = shelf,
+                            onPlayTrack = onPlayTrack,
+                            onPlayAll = { onPlayAll(shelf.tracks) },
+                            onLongClick = { menuTrack = it },
+                        )
+                        is MusicShelf.Collections -> CollectionShelf(shelf, opening, playCollection)
+                    }
+                }
+            }
+        }
+    }
+    menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
+}
+
+/**
+ * YouTube Music's moods as filter chips. Tapping one narrows the page to it, tapping it again
+ * shows the whole page. A picked chip rounds its corners and shows a check.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MoodChips(moods: List<MusicMood>, selected: MusicMood?, onSelect: (MusicMood?) -> Unit) {
+    val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = EdgePadding),
+        horizontalArrangement = Arrangement.spacedBy(ItemGap),
+    ) {
+        items(moods, key = { it.params }) { mood ->
+            val isSelected = mood == selected
+            val corner by animateDpAsState(if (isSelected) 16.dp else 8.dp, cornerSpec, label = "corner")
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(if (isSelected) null else mood) },
+                label = { Text(mood.title) },
+                leadingIcon = if (isSelected) {
+                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+                shape = RoundedCornerShape(corner),
+            )
+        }
+    }
+}
+
+/**
+ * A shelf's title, with an optional action at its end. Every header is as tall as the action's
+ * touch target, so shelves with and without one sit the same distance apart.
+ */
+@Composable
+private fun ShelfHeader(title: String, action: (@Composable () -> Unit)? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(HeaderHeight)
+            // An icon button draws 4 dp inside its touch target, so 12 dp here puts it 16 dp from
+            // the edge, in line with the content below.
+            .padding(start = EdgePadding, end = EdgePadding - 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        action?.invoke()
+    }
+}
+
+/** How many songs a song shelf stacks in each column. */
+private const val SONG_ROWS = 4
+
+/** A song row's height: its 52 dp cover and 10 dp of padding above and below. */
+private val SongRowHeight = 72.dp
+
+/** How much of the next column of songs shows at the end of the screen. */
+private val ColumnPeek = 24.dp
+
+/**
+ * The songs as a grid of four rows scrolling sideways, a column at a time. Each column is a
+ * segmented group, a little narrower than the screen so the next one peeks in.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SongShelf(
+    shelf: MusicShelf.Songs,
+    onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: () -> Unit,
+    onLongClick: (MusicTrack) -> Unit,
+) {
+    val tracks = shelf.tracks
+    val rows = min(SONG_ROWS, tracks.size)
+    Column {
+        ShelfHeader(shelf.title) {
+            FilledTonalIconButton(onClick = onPlayAll, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.home_music_play_all))
+            }
+        }
+        val gridState = rememberLazyGridState()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columnWidth = maxWidth - EdgePadding - ItemGap - ColumnPeek
+            LazyHorizontalGrid(
+                rows = GridCells.Fixed(rows),
+                state = gridState,
+                flingBehavior = rememberSnapFlingBehavior(gridState, SnapPosition.Start),
+                contentPadding = PaddingValues(horizontal = EdgePadding),
+                horizontalArrangement = Arrangement.spacedBy(ItemGap),
+                verticalArrangement = Arrangement.spacedBy(SongRowGap),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SongRowHeight * rows + SongRowGap * (rows - 1)),
+            ) {
+                itemsIndexed(tracks, key = { _, track -> track.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, track ->
+                    val inColumn = min(rows, tracks.size - index / rows * rows)
+                    TrackRow(
+                        track = track,
+                        shape = segmentedShape(index % rows, inColumn),
+                        onClick = { onPlayTrack(track) },
+                        onLongClick = { onLongClick(track) },
+                        modifier = Modifier.width(columnWidth),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val CollectionWidth = 152.dp
+
+/** Between a cover and the title below it. */
+private val CollectionTextGap = 8.dp
+
+/** A cover's corners at rest, and while pressed, when they round further. */
+private val CoverCorner = 16.dp
+private val PressedCoverCorner = 32.dp
+
+/**
+ * The albums or playlists in a Material 3 carousel, which composes only the items on screen. Each
+ * item is a cover with its title and subtitle below, without a card around them.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollection?, onPlay: (MusicCollection) -> Unit) {
+    val collections = shelf.collections
+    // A title line and a subtitle line at the user's font size, below the cover. Nothing is drawn
+    // behind the text, so any rounding up shows as no more than spacing.
+    val typography = MaterialTheme.typography
+    val textHeight = with(LocalDensity.current) {
+        typography.titleSmall.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
+    }
+    val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    Column {
+        ShelfHeader(shelf.title)
+        HorizontalUncontainedCarousel(
+            state = rememberCarouselState { collections.size },
+            itemWidth = CollectionWidth,
+            itemSpacing = ItemGap,
+            contentPadding = PaddingValues(horizontal = EdgePadding),
+            modifier = Modifier.height(CollectionWidth + CollectionTextGap + textHeight),
+        ) { index ->
+            val collection = collections[index]
+            val interactions = remember { MutableInteractionSource() }
+            val pressed by interactions.collectIsPressedAsState()
+            val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
+            CollectionItem(
+                collection = collection,
+                isOpening = collection == opening,
+                interactions = interactions,
+                onClick = { onPlay(collection) },
+                // The carousel narrows items at its edges with a mask. Shaped like the cover, the
+                // mask keeps its corners round as it narrows, and rounds them further while pressed.
+                modifier = Modifier.maskClip(CoverMaskShape(CollectionWidth, corner)),
+            )
+        }
+    }
+}
+
+/**
+ * A carousel item's mask: the cover's top [coverHeight] with rounded corners, and the text below
+ * it cut straight, so text narrows with the cover at the carousel's edges.
+ */
+private class CoverMaskShape(private val coverHeight: Dp, private val corner: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val cover = with(density) { coverHeight.toPx() }.coerceAtMost(size.height)
+        val radius = with(density) { corner.toPx() }
+        val path = Path().apply {
+            addRoundRect(RoundRect(0f, 0f, size.width, cover, CornerRadius(radius)))
+            addRect(Rect(0f, cover, size.width, size.height))
+        }
+        return Outline.Generic(path)
+    }
+}
+
+/**
+ * A cover with the title and subtitle below it. While it loads to play, a loading indicator
+ * covers the cover.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CollectionItem(
+    collection: MusicCollection,
+    isOpening: Boolean,
+    interactions: MutableInteractionSource,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .clickable(interactionSource = interactions, indication = ripple(), onClick = onClick),
+    ) {
+        // As tall as the mask's rounded part, even when the carousel makes items a little wider.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(CollectionWidth)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = collection.thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isOpening) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.4f)),
+                )
+                ContainedLoadingIndicator()
+            }
+        }
+        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = CollectionTextGap)) {
+            Text(
+                text = collection.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            collection.subtitle?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+private const val KEY_MOODS = "moods"
+private const val KEY_MOOD_LOADING = "mood-loading"
+private const val CONTENT_TYPE_SONGS = "songs"
+private const val CONTENT_TYPE_COLLECTIONS = "collections"
+private const val CONTENT_TYPE_SONG = "song"

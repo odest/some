@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
@@ -54,7 +53,6 @@ import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
-import dev.odest.remedia.ui.music.TrackMenu
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -79,9 +77,8 @@ import dev.odest.remedia.ui.components.LoadMoreFooter
 import dev.odest.remedia.ui.components.PagerSection
 import dev.odest.remedia.ui.components.SectionPager
 import dev.odest.remedia.ui.components.SectionSwitcherAreaHeight
-import dev.odest.remedia.ui.components.TrackRow
-import dev.odest.remedia.ui.components.segmentedShape
 import dev.odest.remedia.youtube.LiveStream
+import dev.odest.remedia.youtube.MusicCollection
 import dev.odest.remedia.youtube.MusicTrack
 import dev.odest.remedia.youtube.YouTubeVideo
 import dev.odest.remedia.ui.components.VideoMenu
@@ -95,15 +92,16 @@ private enum class HomeSection(override val label: Int, override val icon: Image
 }
 
 /**
- * The Home tab: videos and the music trending on YouTube Music, side by side in a
- * [SectionPager]. The videos are the newest uploads of the imported subscriptions, or the streams
+ * The Home tab: videos and YouTube Music's home page, side by side in a [SectionPager]. The videos are the newest uploads of the imported subscriptions, or the streams
  * that are live on YouTube now while nothing is imported. Pulling the videos down refreshes them.
  *
  * @param emptyState Shown when there are no videos, filling the given modifier.
  * @param onOpenStream Called when a live stream is tapped.
  * @param onOpenVideo Called when a video from the subscriptions is tapped.
  * @param onOpenShort Called with all the Shorts and the index of the one tapped.
- * @param onPlayTrack Called when a trending song is tapped.
+ * @param onPlayTrack Called when a song is tapped, to play it and its radio.
+ * @param onPlayAll Called to play a shelf of songs from its first.
+ * @param onPlayCollection Called when an album or playlist is tapped, to play it whole.
  */
 @Composable
 fun HomeScreen(
@@ -113,7 +111,10 @@ fun HomeScreen(
     onOpenVideo: (YouTubeVideo) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onPlayAll: (List<MusicTrack>) -> Unit,
+    onPlayCollection: suspend (MusicCollection) -> Unit,
     viewModel: HomeViewModel = viewModel(),
+    musicViewModel: MusicPageViewModel = viewModel(),
 ) {
     // The padding goes inside the lists, so they scroll under what floats over them: the section
     // switcher at the top and the mini player at the bottom.
@@ -143,14 +144,14 @@ fun HomeScreen(
                 onOpenVideo = onOpenVideo,
                 onOpenShort = onOpenShort,
             )
-            HomeSection.MUSIC -> {
-                val music by viewModel.music.collectAsStateWithLifecycle()
-                when (val state = music) {
-                    TrendingMusicUiState.Loading -> Loading(fill)
-                    TrendingMusicUiState.Error -> LoadError(R.string.home_music_error, onRetry = viewModel::loadMusic, modifier = fill)
-                    is TrendingMusicUiState.Loaded -> TrendingMusicList(state.songs, bottomPadding, onPlayTrack)
-                }
-            }
+            HomeSection.MUSIC -> MusicPage(
+                viewModel = musicViewModel,
+                fill = fill,
+                bottomPadding = bottomPadding,
+                onPlayTrack = onPlayTrack,
+                onPlayAll = onPlayAll,
+                onPlayCollection = onPlayCollection,
+            )
         }
     }
 }
@@ -309,7 +310,8 @@ private val ShortWidth = 136.dp
 private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String, onOpen: (Int) -> Unit) {
     // Resolved once here rather than in every card.
     val scrim = remember { Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)) }
-    val shape = MaterialTheme.shapes.extraLarge
+    // The same corners as the album and playlist cards on the Music page.
+    val shape = MaterialTheme.shapes.large
     val titleStyle = MaterialTheme.typography.titleSmall
     val detailsStyle = MaterialTheme.typography.bodySmall
     // The list already starts 16 dp below the switcher; the first video row adds 8 dp of its own
@@ -366,7 +368,7 @@ private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> S
 }
 
 /** How long a pull to refresh spins the indicator at least. */
-private val MinRefreshDuration = 800.milliseconds
+internal val MinRefreshDuration = 800.milliseconds
 
 /** How close to the end, in items, the next page starts loading. */
 private const val LOAD_MORE_THRESHOLD = 5
@@ -435,7 +437,6 @@ private fun LiveStreamList(
 
 private const val CONTENT_TYPE_STREAM = "stream"
 private const val CONTENT_TYPE_VIDEO = "video"
-private const val CONTENT_TYPE_SONG = "song"
 private const val KEY_FOOTER = "footer"
 private const val KEY_SHORTS = "shorts"
 
@@ -529,26 +530,3 @@ private fun LiveStreamItem(
     }
 }
 
-/**
- * The trending songs as one segmented group, like the songs in the library: rounded ends, tight
- * corners between the rows, and each cover cut to the song's own Material shape.
- */
-@Composable
-private fun TrendingMusicList(songs: List<MusicTrack>, bottomPadding: Dp, onPlayTrack: (MusicTrack) -> Unit) {
-    var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        itemsIndexed(songs, key = { _, song -> song.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
-            TrackRow(
-                track = song,
-                shape = segmentedShape(index, songs.size),
-                onClick = { onPlayTrack(song) },
-                onLongClick = { menuTrack = song },
-            )
-        }
-    }
-    menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
-}
