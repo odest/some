@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/odest/some/compare/v0.5.0...v0.6.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename the app to Some
+
+### Features
+
+* **icon:** replace the launcher icon with the SOME logo ([a4dda31](https://github.com/odest/some/commit/a4dda31eb384506cba2672cff1558f72a436c932))
+* rename the app to Some ([f4dfb2f](https://github.com/odest/some/commit/f4dfb2fe9c7126543352d0c69212d9e25705258b))
+
+
+### Documentation
+
+* **changelog:** point links at the renamed repository ([677123c](https://github.com/odest/some/commit/677123c1993e69561eabfcec5f0b2a5fe4b3d58a))
+* rename the project to Some ([939106f](https://github.com/odest/some/commit/939106f3f8e548b17db33b5c696a18e80bad9407))
+
 ## [0.5.0](https://github.com/odest/some/compare/v0.4.0...v0.5.0) (2026-12-06)
 
 
