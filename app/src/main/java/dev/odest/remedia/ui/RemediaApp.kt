@@ -11,7 +11,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -59,6 +58,7 @@ import dev.odest.remedia.ui.components.EmptyState
 import dev.odest.remedia.ui.home.HomeScreen
 import dev.odest.remedia.ui.library.LibraryScreen
 import dev.odest.remedia.ui.search.SearchScreen
+import dev.odest.remedia.ui.settings.SettingsScreen
 import dev.odest.remedia.ui.music.MiniPlayer
 import dev.odest.remedia.ui.music.MusicPlayer
 import dev.odest.remedia.ui.music.MusicViewModel
@@ -382,11 +382,6 @@ private fun TabContent(
             onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
             onPlayMusic = onPlayMusic,
         )
-        else -> emptyState(
-            Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .consumeWindowInsets(contentPadding),
-        )
+        Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }
 }
