@@ -5,6 +5,12 @@ import android.content.ComponentName
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.odest.remedia.youtube.RadioPage
+import dev.odest.remedia.youtube.YouTubeMusic
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.odest.remedia.library.LocalSong
@@ -67,6 +73,65 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     fun play(track: MusicTrack): Boolean = playItems(listOf(track.toMediaItem(startsRadio = true)), 0)
 
     /**
+     * Replaces the queue with [tracks] and plays them from the first, without a radio after them.
+     *
+     * @return false if the service isn't connected yet, so nothing plays.
+     */
+    fun playAll(tracks: List<MusicTrack>): Boolean = playItems(tracks.map { it.toMediaItem() }, 0)
+
+    private var playlistJob: Job? = null
+
+    /**
+     * Plays the album or playlist with [playlistId] from its first song. Its first page plays as
+     * soon as it is in; the pages after it join the queue in the background.
+     *
+     * @return false if it couldn't be loaded or the service isn't connected, so nothing plays.
+     */
+    suspend fun playPlaylist(playlistId: String): Boolean {
+        val page = try {
+            YouTubeMusic.playlist(playlistId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't load the playlist $playlistId", e)
+            return false
+        }
+        if (page.tracks.isEmpty() || !playItems(page.tracks.map { it.toMediaItem() }, 0)) return false
+        queueRest(page)
+        return true
+    }
+
+    /**
+     * Adds the pages that follow [first] to the queue, up to [PLAYLIST_MAX_SONGS] songs, and stops
+     * once something else replaces the queue.
+     */
+    private fun queueRest(first: RadioPage) {
+        val firstId = first.tracks.first().toMediaItem().mediaId
+        playlistJob = viewModelScope.launch {
+            var page = first
+            var queued = page.tracks.size
+            while (page.hasNext && queued < PLAYLIST_MAX_SONGS) {
+                page = try {
+                    YouTubeMusic.radioAfter(page)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Couldn't load the rest of the playlist", e)
+                    return@launch
+                }
+                val controller = _controller.value ?: return@launch
+                if (controller.mediaItemCount == 0 || controller.getMediaItemAt(0).mediaId != firstId) return@launch
+                // A playlist's later pages can repeat songs already queued.
+                val known = (0 until controller.mediaItemCount).mapTo(HashSet()) { controller.getMediaItemAt(it).mediaId }
+                val items = page.tracks.map { it.toMediaItem() }.filter { known.add(it.mediaId) }
+                if (items.isEmpty()) return@launch
+                controller.addMediaItems(items)
+                queued += items.size
+            }
+        }
+    }
+
+    /**
      * Plays a music file another app shared, once the service is connected.
      *
      * @return false if it couldn't connect, so nothing plays.
@@ -110,6 +175,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun playItems(items: List<MediaItem>, index: Int): Boolean {
         val controller = _controller.value ?: return false
+        // A new queue ends the one a playlist was still filling.
+        playlistJob?.cancel()
         controller.setMediaItems(items, index, 0)
         controller.prepare()
         controller.play()
@@ -123,5 +190,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val TAG = "MusicViewModel"
         const val CONNECT_TIMEOUT_MS = 10_000L
+
+        /** How many songs of an album or playlist are queued at most. */
+        const val PLAYLIST_MAX_SONGS = 200
     }
 }
