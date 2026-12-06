@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.4.0](https://github.com/odest/remedia/compare/v0.3.0...v0.4.0) (2026-12-06)
+
+
+### Features
+
+* add subscription feed and Shorts from imported YouTube subscriptions ([ce3b8c2](https://github.com/odest/remedia/commit/ce3b8c2110d92049c95e46e5102f130d513cad1b))
+* **home:** open the Shorts player from the Shorts shelf ([104cd56](https://github.com/odest/remedia/commit/104cd56c65522f95125cad953fcbd1ed3c412e8d))
+* **home:** show a Shorts shelf above the subscription feed ([098c8b4](https://github.com/odest/remedia/commit/098c8b447207a4b7376a070701e6cdaa2a631712))
+* **home:** show the saved feed at once and refetch only stale channels ([9bedbaa](https://github.com/odest/remedia/commit/9bedbaaa422ba8d997ac44787269f65e2fb2b5f9))
+* **home:** show the subscription feed with pull to refresh ([d85a117](https://github.com/odest/remedia/commit/d85a117d0bd91bfd61adf8b7512f82828a455973))
+* **player:** play Shorts full screen with preloading and a disk cache ([6734336](https://github.com/odest/remedia/commit/67343363b8c0b45c475daa6568dc899dedaaf0ba))
+* **settings:** import YouTube subscriptions from the Settings tab ([4fe48c5](https://github.com/odest/remedia/commit/4fe48c5a14447ee6c7af9a2de4379a260dc3d3fb))
+* **youtube:** fetch a channel's latest videos from its RSS feed ([901ab65](https://github.com/odest/remedia/commit/901ab65bd0fdabc38b7d47c2b149068293e2c63e))
+* **youtube:** keep fetched channel feeds in a file cache ([2a52665](https://github.com/odest/remedia/commit/2a52665ea812cf9d3059c75d13e81cc4d9ac6a7a))
+* **youtube:** keep Shorts in the channel feeds ([7967572](https://github.com/odest/remedia/commit/7967572221a82d63ab4788b80bf1aa0a534bcc9a))
+* **youtube:** look up a video's HLS stream from the player response alone ([dafcdac](https://github.com/odest/remedia/commit/dafcdac9b73c1d97fac53575e2ff1344e559b61e))
+* **youtube:** parse and store subscriptions from a Google Takeout export ([881c194](https://github.com/odest/remedia/commit/881c194772c19430da6931888c1e555642827d87))
+
+
+### Bug Fixes
+
+* **home:** spin the refresh indicator briefly when nothing needs fetching ([f1d6c03](https://github.com/odest/remedia/commit/f1d6c032f73df97088b1b6970ec6911639621b00))
+
+
+### Refactoring
+
+* **search:** move the video row into a shared component ([9cb8984](https://github.com/odest/remedia/commit/9cb898491734d3b7a3c47ab94a51113b83cb5463))
+
 ## [0.3.0](https://github.com/odest/remedia/compare/v0.2.0...v0.3.0) (2026-12-05)
 
 
