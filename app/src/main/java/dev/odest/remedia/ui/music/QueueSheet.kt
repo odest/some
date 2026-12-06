@@ -37,12 +37,15 @@ import dev.odest.remedia.ui.components.coverShape
 import dev.odest.remedia.ui.components.segmentedShape
 import dev.odest.remedia.player.formatTime
 
-/** The queue as one segmented group, with the current song highlighted. Tapping a song plays it. */
+/**
+ * The queue in the order it plays, shuffled while shuffle is on, as one segmented group with the
+ * current song highlighted. Tapping a song plays it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Unit) {
     val queue = nowPlaying.queue
-    val current = nowPlaying.currentIndex
+    val current = nowPlaying.currentPosition
     // Opens with the current song in view.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
 
@@ -59,15 +62,15 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
         ) {
             itemsIndexed(
                 queue,
-                key = { index, item -> "$index:${item.mediaId}" },
+                key = { _, entry -> "${entry.index}:${entry.item.mediaId}" },
                 contentType = { _, _ -> CONTENT_TYPE_QUEUE_ITEM },
-            ) { index, item ->
+            ) { position, entry ->
                 QueueRow(
-                    item = item,
-                    isCurrent = index == current,
-                    shape = segmentedShape(index, queue.size),
+                    item = entry.item,
+                    isCurrent = position == current,
+                    shape = segmentedShape(position, queue.size),
                     onClick = {
-                        player.seekTo(index, 0)
+                        player.seekTo(entry.index, 0)
                         player.play()
                     },
                 )
