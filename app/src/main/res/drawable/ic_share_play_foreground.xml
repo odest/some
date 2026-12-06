@@ -10,7 +10,7 @@
         android:translateX="30"
         android:translateY="30">
         <path
-            android:fillColor="#FFFFFF"
+            android:fillColor="@color/ic_launcher_letters"
             android:pathData="M8,5v14l11,-7z" />
     </group>
 </vector>
