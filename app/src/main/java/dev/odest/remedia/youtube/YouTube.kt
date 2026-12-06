@@ -81,8 +81,8 @@ class VideoDownload(val title: String, val parts: List<DownloadStream>)
 /** Live streams can't be downloaded; they have no file, only a feed that keeps going. */
 class LiveStreamDownloadException(url: String) : IOException("$url is live")
 
-/** A video from a subscribed channel's feed, and when it was published, if known. */
-class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?)
+/** A video or Short from a subscribed channel's feed, and when it was published, if known. */
+class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort: Boolean)
 
 /** A video or live stream as the player needs it. */
 class PlayableVideo(val hlsUrl: String, val title: String, val isLive: Boolean)
@@ -160,7 +160,7 @@ object YouTube {
 
     /**
      * The latest videos of the channel [channelId], newest first, from its RSS feed, which needs
-     * no account and holds the last 15 uploads. Shorts are left out.
+     * no account and holds the last 15 uploads, Shorts among them.
      */
     suspend fun channelFeed(channelId: String): List<FeedVideo> = withContext(Dispatchers.IO) {
         initialized
@@ -169,15 +169,15 @@ object YouTube {
         }
         extractor.fetchPage()
         extractor.initialPage.items
-            // The feed links Shorts under /shorts/ and videos under /watch.
-            .filterNot { SHORTS_PATH in it.url }
             .map { item ->
                 FeedVideo(
                     video = YouTubeVideo(
                         url = item.url,
                         title = item.name,
                         channelName = item.uploaderName?.takeIf { it.isNotBlank() },
-                        // The feed links the 320 px thumbnail; the 480 px one is sharper in a row.
+                        // The feed links the 320 px thumbnail; the 480 px one is sharper. For
+                        // Shorts it is the vertical frame between black bars, which a 9:16 crop
+                        // cuts away.
                         thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url
                             ?.replace("/mqdefault.", "/hqdefault."),
                         isLive = false,
@@ -187,6 +187,8 @@ object YouTube {
                         uploaded = null,
                     ),
                     publishedAt = item.uploadDate?.offsetDateTime()?.toInstant(),
+                    // The feed links Shorts under /shorts/ and videos under /watch.
+                    isShort = SHORTS_PATH in item.url,
                 )
             }
     }

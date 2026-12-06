@@ -15,6 +15,7 @@ class FeedCacheTest {
         thumbnailUrl = null,
         viewCount = null,
         publishedAt = publishedAt,
+        isShort = false,
     )
 
     @Test

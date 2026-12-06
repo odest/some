@@ -14,7 +14,7 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** A video of a channel's feed as kept on the device. */
+/** A video or Short of a channel's feed as kept on the device. */
 @Serializable
 data class CachedVideo(
     val url: String,
@@ -24,6 +24,7 @@ data class CachedVideo(
     val viewCount: Long?,
     /** When it was published, in epoch milliseconds, if known. */
     val publishedAt: Long?,
+    val isShort: Boolean,
 )
 
 /**
@@ -71,6 +72,7 @@ fun cachedChannel(videos: List<FeedVideo>, now: Long): CachedChannel = CachedCha
             thumbnailUrl = video.thumbnailUrl,
             viewCount = video.viewCount,
             publishedAt = feedVideo.publishedAt?.toEpochMilli(),
+            isShort = feedVideo.isShort,
         )
     }.filter { it.publishedAt == null || now - it.publishedAt < FEED_MAX_AGE_MILLIS },
 )
@@ -82,7 +84,8 @@ fun cachedChannel(videos: List<FeedVideo>, now: Long): CachedChannel = CachedCha
  */
 class FeedCache(context: Context) {
 
-    private val file = AtomicFile(File(context.applicationContext.cacheDir, FILE_NAME))
+    private val cacheDir = context.applicationContext.cacheDir
+    private val file = AtomicFile(File(cacheDir, FILE_NAME))
     private val lock = Mutex()
 
     /** What was last read or written, so the file is read only once. */
@@ -107,7 +110,11 @@ class FeedCache(context: Context) {
         }
     }
 
-    private fun load(): Map<String, CachedChannel> = if (!file.baseFile.exists()) emptyMap() else try {
+    private fun load(): Map<String, CachedChannel> = if (!file.baseFile.exists()) {
+        // A feed saved by an earlier version, without Shorts, is fetched again in full.
+        LEGACY_FILE_NAMES.forEach { File(cacheDir, it).delete() }
+        emptyMap()
+    } else try {
         json.decodeFromString(file.readFully().decodeToString())
     } catch (e: IOException) {
         Log.w(TAG, "Couldn't read the saved feed", e)
@@ -119,7 +126,8 @@ class FeedCache(context: Context) {
 
     private companion object {
         const val TAG = "FeedCache"
-        const val FILE_NAME = "feed.json"
+        const val FILE_NAME = "feed-2.json"
+        val LEGACY_FILE_NAMES = listOf("feed.json")
         val json = Json { ignoreUnknownKeys = true }
     }
 }
