@@ -9,10 +9,12 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -21,13 +23,17 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.common.net.HttpHeaders
+import dev.odest.some.settings.AppSettings
+import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.youtube.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -63,6 +69,19 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     private var exoPlayer: ExoPlayer? = null
 
+    /** The quality picked in Settings for videos to start in. */
+    private val defaultQuality = AppSettings(application).videoQuality
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DefaultVideoQuality.AUTO)
+
+    /** Whether the loaded video still waits for its tracks to start in [defaultQuality]. */
+    private var needsDefaultQuality = false
+
+    private val tracksListener = object : Player.Listener {
+        override fun onTracksChanged(tracks: Tracks) {
+            if (needsDefaultQuality) applyDefaultQuality(tracks)
+        }
+    }
+
     /** The player, created on first use. Only read it while a video is open. */
     val player: Player
         @androidx.annotation.OptIn(UnstableApi::class)
@@ -73,7 +92,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
-            .also { exoPlayer = it }
+            .also {
+                it.addListener(tracksListener)
+                exoPlayer = it
+            }
 
     private val _video = MutableStateFlow<OpenVideo?>(null)
 
@@ -144,12 +166,32 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             }
             val (mediaItem, ready) = loaded
             player.run {
+                // A quality picked for the previous video doesn't carry over.
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    .build()
+                needsDefaultQuality = true
                 setMediaItem(mediaItem)
                 prepare()
                 playWhenReady = true
             }
             _video.value = ready.copy(status = OpenVideo.Status.READY)
         }
+    }
+
+    /**
+     * Switches the video to the quality picked in Settings once its qualities are known, after
+     * which the player's quality menu takes over. A video with only one quality is left on Auto.
+     */
+    private fun applyDefaultQuality(tracks: Tracks) {
+        val qualities = tracks.videoQualities()
+        // The tracks of a video that is still loading come later.
+        if (qualities.isEmpty()) return
+        needsDefaultQuality = false
+        val max = defaultQuality.value.resolution ?: return
+        if (qualities.size < 2) return
+        val resolution = preferredResolution(qualities.map { it.resolution }, max) ?: return
+        player.selectQuality(qualities.first { it.resolution == resolution })
     }
 
     override fun onCleared() {

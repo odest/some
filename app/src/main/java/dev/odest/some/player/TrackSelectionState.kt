@@ -113,29 +113,48 @@ class TrackSelectionState(private val player: Player) {
     private fun update() {
         val tracks =
             if (player.isCommandAvailable(Player.COMMAND_GET_TRACKS)) player.currentTracks else Tracks.EMPTY
-        videoQualities = tracks.optionsOfType(C.TRACK_TYPE_VIDEO).toQualities()
+        videoQualities = tracks.videoQualities()
         isAutoQuality = player.trackSelectionParameters.overrides.keys.none { it.type == C.TRACK_TYPE_VIDEO }
         audioTracks = tracks.optionsOfType(C.TRACK_TYPE_AUDIO)
         textTracks = tracks.optionsOfType(C.TRACK_TYPE_TEXT)
         isEnabled = player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
     }
-
-    private fun Tracks.optionsOfType(type: @C.TrackType Int): List<TrackOption> =
-        groups
-            .filter { it.type == type }
-            .flatMap { group ->
-                (0 until group.length)
-                    .filter { group.isTrackSupported(it) }
-                    .map { TrackOption(group, it) }
-            }
-
-    private fun List<TrackOption>.toQualities(): List<VideoQuality> =
-        filter { it.format.width > 0 && it.format.height > 0 }
-            .groupBy { option ->
-                val format = option.format
-                minOf(format.width, format.height) to
-                    if (format.frameRate > 0) Math.round(format.frameRate) else 0
-            }
-            .map { (key, options) -> VideoQuality(key.first, key.second, options.maxBy { it.format.bitrate }) }
-            .sortedWith(compareByDescending<VideoQuality> { it.resolution }.thenByDescending { it.frameRate })
 }
+
+/** Plays [quality] only, in place of the other video tracks. */
+internal fun Player.selectQuality(quality: VideoQuality) {
+    val option = quality.option
+    trackSelectionParameters = trackSelectionParameters.buildUpon()
+        .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
+        .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+        .build()
+}
+
+/** The playable video qualities, best first. */
+@OptIn(UnstableApi::class)
+internal fun Tracks.videoQualities(): List<VideoQuality> =
+    optionsOfType(C.TRACK_TYPE_VIDEO)
+        .filter { it.format.width > 0 && it.format.height > 0 }
+        .groupBy { option ->
+            val format = option.format
+            minOf(format.width, format.height) to
+                if (format.frameRate > 0) Math.round(format.frameRate) else 0
+        }
+        .map { (key, options) -> VideoQuality(key.first, key.second, options.maxBy { it.format.bitrate }) }
+        .sortedWith(compareByDescending<VideoQuality> { it.resolution }.thenByDescending { it.frameRate })
+
+/**
+ * The resolution among [resolutions], best first, to start a video in when it should be at most
+ * [max]: the best one up to [max], or the lowest if every one is higher.
+ */
+fun preferredResolution(resolutions: List<Int>, max: Int): Int? =
+    resolutions.firstOrNull { it <= max } ?: resolutions.lastOrNull()
+
+private fun Tracks.optionsOfType(type: @C.TrackType Int): List<TrackOption> =
+    groups
+        .filter { it.type == type }
+        .flatMap { group ->
+            (0 until group.length)
+                .filter { group.isTrackSupported(it) }
+                .map { TrackOption(group, it) }
+        }
