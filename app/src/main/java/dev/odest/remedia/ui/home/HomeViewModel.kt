@@ -5,7 +5,12 @@ import android.text.format.DateUtils
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.odest.remedia.youtube.CachedChannel
+import dev.odest.remedia.youtube.FeedCache
 import dev.odest.remedia.youtube.FeedVideo
+import dev.odest.remedia.youtube.cachedChannel
+import dev.odest.remedia.youtube.mergeFeeds
+import dev.odest.remedia.youtube.outdatedChannels
 import dev.odest.remedia.youtube.LiveStream
 import dev.odest.remedia.youtube.LiveStreamsPage
 import dev.odest.remedia.youtube.MusicTrack
@@ -14,7 +19,9 @@ import dev.odest.remedia.youtube.YouTube
 import dev.odest.remedia.youtube.YouTubeMusic
 import dev.odest.remedia.youtube.YouTubeVideo
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -71,13 +78,15 @@ sealed interface TrendingMusicUiState {
 }
 
 /**
- * Loads the videos for Home: the newest uploads of the imported subscriptions, or the streams
+ * Loads the videos for Home: the newest uploads of the imported subscriptions, kept on the device
+ * between launches, or the streams
  * that are live on YouTube now, a page at a time, while nothing is imported. Also loads YouTube
  * Music's trending songs.
  */
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val subscriptions = Subscriptions(application)
+    private val feedCache = FeedCache(application)
 
     private val _uiState = MutableStateFlow<HomeUiState>(HomeUiState.Loading)
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -102,6 +111,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var channelIds: List<String> = emptyList()
     private var feedJob: Job? = null
 
+    /** The channels whose videos the feed shows. */
+    private var shownChannels: Map<String, CachedChannel>? = null
+
     init {
         viewModelScope.launch {
             // A new import replaces the feed.
@@ -116,7 +128,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         // Live streams load only once they are what Home shows.
                         if (loadJob == null) load()
                     } else {
-                        loadFeed(refresh = false)
+                        loadFeed()
                     }
                 }
         }
@@ -141,47 +153,68 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Loads the videos again, keeping the ones shown until the new ones are in. */
     fun refreshVideos() {
-        if (channelIds.isNotEmpty()) loadFeed(refresh = true) else refreshLive()
+        when {
+            channelIds.isEmpty() -> refreshLive()
+            // The feed is already being brought up to date.
+            feedJob?.isActive == true -> return
+            else -> loadFeed()
+        }
     }
 
     /** Fetches the feed again after it failed. */
-    fun retryFeed() = loadFeed(refresh = false)
+    fun retryFeed() = loadFeed()
 
     /**
-     * Fetches every subscribed channel's feed, a few at a time, and merges them newest first. A
-     * channel that fails is left out; only when all fail does the feed fail.
-     *
-     * @param refresh Whether to keep the videos shown while fetching, rather than show progress.
+     * Shows the saved feed at once, then fetches the channels that are no longer fresh, a few at a
+     * time, and saves them. Fresh channels aren't fetched, since YouTube would answer with the same
+     * copy. A channel that fails keeps what was saved for it; only when nothing is saved and every
+     * channel fails does the feed fail.
      */
-    private fun loadFeed(refresh: Boolean) {
+    private fun loadFeed() {
         val ids = channelIds
         if (ids.isEmpty()) return
         feedJob?.cancel()
-        val shown = _feed.value as? FeedUiState.Loaded
-        _feed.value = if (refresh && shown != null) shown.copy(isRefreshing = true) else FeedUiState.Loading(progress = null)
         feedJob = viewModelScope.launch {
+            // Channels no longer subscribed to drop out.
+            val subscribed = ids.toSet()
+            val saved = feedCache.read().filterKeys { it in subscribed }
+            val outdated = outdatedChannels(ids, saved, System.currentTimeMillis())
+            if (saved.isNotEmpty()) show(saved, isRefreshing = outdated.isNotEmpty()) else _feed.value = FeedUiState.Loading(progress = null)
+            if (outdated.isEmpty()) return@launch
+
             val fetched = AtomicInteger()
             val permits = Semaphore(FEED_PARALLELISM)
-            val feeds = coroutineScope {
-                ids.map { id ->
+            val fresh = coroutineScope {
+                outdated.map { id ->
                     async {
-                        permits.withPermit { channelFeed(id) }.also {
-                            val progress = fetched.incrementAndGet().toFloat() / ids.size
-                            _feed.update { state -> if (state is FeedUiState.Loading) FeedUiState.Loading(progress) else state }
-                        }
+                        val videos = permits.withPermit { channelFeed(id) }
+                        val progress = fetched.incrementAndGet().toFloat() / outdated.size
+                        _feed.update { state -> if (state is FeedUiState.Loading) FeedUiState.Loading(progress) else state }
+                        videos?.let { id to cachedChannel(it, System.currentTimeMillis()) }
                     }
                 }.awaitAll()
-            }.filterNotNull()
+            }.filterNotNull().toMap()
 
-            _feed.value = when {
-                feeds.isNotEmpty() -> FeedUiState.Loaded(merge(feeds.flatten()))
-                refresh && shown != null -> {
-                    _refreshFailures.tryEmit(Unit)
-                    shown
-                }
-                else -> FeedUiState.Error
-            }
+            val channels = saved + fresh
+            if (fresh.isNotEmpty()) feedCache.write(channels)
+            if (fresh.isEmpty() && saved.isNotEmpty()) _refreshFailures.tryEmit(Unit)
+            if (channels.isEmpty()) _feed.value = FeedUiState.Error else show(channels, isRefreshing = false)
         }
+    }
+
+    /**
+     * Shows the videos of [channels]. Listing thousands of videos is slow, so it happens off the
+     * main thread, and not at all when the channels are the ones already shown; on the main
+     * thread it froze a pull to refresh for a second.
+     */
+    private suspend fun show(channels: Map<String, CachedChannel>, isRefreshing: Boolean) {
+        val shown = _feed.value as? FeedUiState.Loaded
+        val shownFrom = shownChannels
+        val videos = withContext(Dispatchers.Default) {
+            if (shown != null && channels == shownFrom) shown.videos else toVideos(channels)
+        }
+        shownChannels = channels
+        _feed.value = FeedUiState.Loaded(videos, isRefreshing)
     }
 
     /** The channel's feed, or null if it couldn't be fetched. */
@@ -194,22 +227,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         null
     }
 
-    /** The videos newest first, each with how long ago it was published. */
-    private fun merge(videos: List<FeedVideo>): List<YouTubeVideo> {
+    /** The videos of [channels] newest first, each with how long ago it was published. */
+    private fun toVideos(channels: Map<String, CachedChannel>): List<YouTubeVideo> {
         val now = System.currentTimeMillis()
-        return videos
-            .distinctBy { it.video.url }
-            .sortedWith(compareByDescending(nullsFirst()) { it.publishedAt })
-            .map { feedVideo ->
-                val published = feedVideo.publishedAt ?: return@map feedVideo.video
-                feedVideo.video.copy(
-                    uploaded = DateUtils.getRelativeTimeSpanString(
-                        published.toEpochMilli(),
-                        now,
-                        DateUtils.MINUTE_IN_MILLIS,
-                    ).toString(),
-                )
-            }
+        return mergeFeeds(channels.values, now).map { video ->
+            YouTubeVideo(
+                url = video.url,
+                title = video.title,
+                channelName = video.channelName,
+                thumbnailUrl = video.thumbnailUrl,
+                isLive = false,
+                durationSeconds = null,
+                viewCount = video.viewCount,
+                uploaded = video.publishedAt?.let { published ->
+                    DateUtils.getRelativeTimeSpanString(published, now, DateUtils.MINUTE_IN_MILLIS).toString()
+                },
+            )
+        }
     }
 
     /** Loads the first page, replacing everything shown. */
