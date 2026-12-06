@@ -19,7 +19,7 @@
   ],
   "packages": {
     ".": {
-      "package-name": "remedia",
+      "package-name": "some",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         { "type": "generic", "path": "app/build.gradle.kts" }
