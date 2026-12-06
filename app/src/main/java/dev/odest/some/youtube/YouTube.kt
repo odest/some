@@ -1,5 +1,6 @@
 package dev.odest.some.youtube
 
+import android.content.res.Resources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.InfoItem
@@ -28,6 +29,13 @@ import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.VideoStream
+
+/**
+ * The region YouTube content is for: the app language's, or the device's when the language picked
+ * in Settings, such as plain "tr", names none. Empty if neither does.
+ */
+internal fun contentRegion(locale: Locale): String =
+    locale.country.ifEmpty { Resources.getSystem().configuration.locales[0].country }
 
 /** A live stream as listed by YouTube. */
 data class LiveStream(
@@ -95,12 +103,25 @@ object YouTube {
     /** ID of YouTube's "Live" kiosk in NewPipe Extractor. */
     private const val LIVE_KIOSK_ID = "live"
 
-    // Content follows the device's language and region.
-    private val initialized by lazy {
-        val locale = Locale.getDefault()
-        val country = locale.country.takeIf { it.isNotEmpty() }?.let(::ContentCountry) ?: ContentCountry.DEFAULT
-        NewPipe.init(OkHttpDownloader(), Localization.fromLocale(locale), country)
-    }
+    /** The locale the content was last set up for, or null before NewPipe is set up. */
+    private var contentLocale: Locale? = null
+
+    /**
+     * Sets up NewPipe on first use. Content follows the app's language and region, which are the
+     * device's unless a language is picked in Settings, so a change is picked up on the next request.
+     */
+    private val initialized: Unit
+        get() = synchronized(this) {
+            val locale = Locale.getDefault()
+            if (locale == contentLocale) return
+            val country = contentRegion(locale).takeIf { it.isNotEmpty() }?.let(::ContentCountry) ?: ContentCountry.DEFAULT
+            if (contentLocale == null) {
+                NewPipe.init(OkHttpDownloader(), Localization.fromLocale(locale), country)
+            } else {
+                NewPipe.setupLocalization(Localization.fromLocale(locale), country)
+            }
+            contentLocale = locale
+        }
 
     /** The first page of streams that are live now. */
     suspend fun liveStreams(): LiveStreamsPage = withContext(Dispatchers.IO) {

@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 sealed interface MusicPageUiState {
     data object Loading : MusicPageUiState
@@ -71,7 +72,7 @@ class MusicPageViewModel(application: Application) : AndroidViewModel(applicatio
         loadJob = viewModelScope.launch {
             val saved = cache.read()
             if (saved != null) show(saved.home)
-            if (saved == null || !isFresh(saved, System.currentTimeMillis())) fetch()
+            if (saved == null || !isFresh(saved, System.currentTimeMillis(), Locale.getDefault().toLanguageTag())) fetch()
         }
     }
 
@@ -148,7 +149,7 @@ class MusicPageViewModel(application: Application) : AndroidViewModel(applicatio
                 val home = YouTubeMusic.home()
                 home.copy(shelves = home.shelves + explore.await())
             }
-            cache.write(CachedMusicPage(System.currentTimeMillis(), home))
+            cache.write(CachedMusicPage(System.currentTimeMillis(), home, Locale.getDefault().toLanguageTag()))
             show(home)
         } catch (e: CancellationException) {
             throw e
