@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.remedia.youtube.CachedChannel
+import dev.odest.remedia.youtube.CachedVideo
 import dev.odest.remedia.youtube.FeedCache
 import dev.odest.remedia.youtube.FeedVideo
 import dev.odest.remedia.youtube.cachedChannel
@@ -67,8 +68,16 @@ sealed interface FeedUiState {
     data class Loading(val progress: Float?) : FeedUiState
     data object Error : FeedUiState
 
-    /** @property isRefreshing Whether the channels are being fetched again. */
-    data class Loaded(val videos: List<YouTubeVideo>, val isRefreshing: Boolean = false) : FeedUiState
+    /**
+     * @property videos The videos, newest first.
+     * @property shorts The Shorts, newest first.
+     * @property isRefreshing Whether the channels are being fetched again.
+     */
+    data class Loaded(
+        val videos: List<YouTubeVideo>,
+        val shorts: List<YouTubeVideo>,
+        val isRefreshing: Boolean = false,
+    ) : FeedUiState
 }
 
 sealed interface TrendingMusicUiState {
@@ -210,11 +219,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private suspend fun show(channels: Map<String, CachedChannel>, isRefreshing: Boolean) {
         val shown = _feed.value as? FeedUiState.Loaded
         val shownFrom = shownChannels
-        val videos = withContext(Dispatchers.Default) {
-            if (shown != null && channels == shownFrom) shown.videos else toVideos(channels)
+        val loaded = withContext(Dispatchers.Default) {
+            if (shown != null && channels == shownFrom) shown else toFeed(channels)
         }
         shownChannels = channels
-        _feed.value = FeedUiState.Loaded(videos, isRefreshing)
+        _feed.value = loaded.copy(isRefreshing = isRefreshing)
     }
 
     /** The channel's feed, or null if it couldn't be fetched. */
@@ -227,24 +236,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         null
     }
 
-    /** The videos of [channels] newest first, each with how long ago it was published. */
-    private fun toVideos(channels: Map<String, CachedChannel>): List<YouTubeVideo> {
+    /**
+     * The videos and Shorts of [channels] newest first. Videos say how long ago they were
+     * published; Shorts, like on YouTube, don't.
+     */
+    private fun toFeed(channels: Map<String, CachedChannel>): FeedUiState.Loaded {
         val now = System.currentTimeMillis()
-        return mergeFeeds(channels.values, now).map { video ->
-            YouTubeVideo(
-                url = video.url,
-                title = video.title,
-                channelName = video.channelName,
-                thumbnailUrl = video.thumbnailUrl,
-                isLive = false,
-                durationSeconds = null,
-                viewCount = video.viewCount,
-                uploaded = video.publishedAt?.let { published ->
-                    DateUtils.getRelativeTimeSpanString(published, now, DateUtils.MINUTE_IN_MILLIS).toString()
-                },
-            )
-        }
+        val (shorts, videos) = mergeFeeds(channels.values, now).partition { it.isShort }
+        return FeedUiState.Loaded(
+            videos = videos.map { it.toYouTubeVideo(now, withUploaded = true) },
+            shorts = shorts.map { it.toYouTubeVideo(now, withUploaded = false) },
+        )
     }
+
+    private fun CachedVideo.toYouTubeVideo(now: Long, withUploaded: Boolean) = YouTubeVideo(
+        url = url,
+        title = title,
+        channelName = channelName,
+        thumbnailUrl = thumbnailUrl,
+        isLive = false,
+        durationSeconds = null,
+        viewCount = viewCount,
+        uploaded = publishedAt?.takeIf { withUploaded }?.let { published ->
+            DateUtils.getRelativeTimeSpanString(published, now, DateUtils.MINUTE_IN_MILLIS).toString()
+        },
+    )
 
     /** Loads the first page, replacing everything shown. */
     fun load() {

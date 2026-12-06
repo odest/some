@@ -31,6 +31,10 @@ import android.widget.Toast
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
+import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -223,10 +227,10 @@ private fun Videos(
             }
             is FeedUiState.Loading -> FeedLoading(state.progress, fill)
             FeedUiState.Error -> LoadError(R.string.home_feed_error, onRetry = viewModel::retryFeed, modifier = fill)
-            is FeedUiState.Loaded -> if (state.videos.isEmpty()) {
+            is FeedUiState.Loaded -> if (state.videos.isEmpty() && state.shorts.isEmpty()) {
                 emptyState(fill)
             } else {
-                FeedList(state.videos, listPadding, onOpenVideo)
+                FeedList(state.videos, state.shorts, listPadding, onOpenVideo)
             }
         }
     }
@@ -252,9 +256,17 @@ private fun FeedLoading(progress: Float?, modifier: Modifier) {
     }
 }
 
-/** The subscriptions' videos, newest first. A long press opens what else can be done with one. */
+/**
+ * The subscriptions' Shorts on a shelf scrolling sideways, then their videos below, both newest
+ * first. A long press on a video opens what else can be done with it.
+ */
 @Composable
-private fun FeedList(videos: List<YouTubeVideo>, contentPadding: PaddingValues, onOpenVideo: (YouTubeVideo) -> Unit) {
+private fun FeedList(
+    videos: List<YouTubeVideo>,
+    shorts: List<YouTubeVideo>,
+    contentPadding: PaddingValues,
+    onOpenVideo: (YouTubeVideo) -> Unit,
+) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val details = rememberVideoDetails()
     val liveBadge = stringResource(R.string.live_badge)
@@ -262,6 +274,11 @@ private fun FeedList(videos: List<YouTubeVideo>, contentPadding: PaddingValues, 
         contentPadding = contentPadding,
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (shorts.isNotEmpty()) {
+            item(key = KEY_SHORTS, contentType = KEY_SHORTS) {
+                ShortsShelf(shorts, details)
+            }
+        }
         items(videos, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
             VideoRow(
                 video = video,
@@ -273,6 +290,73 @@ private fun FeedList(videos: List<YouTubeVideo>, contentPadding: PaddingValues, 
         }
     }
     menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
+}
+
+private val ShortWidth = 136.dp
+
+/**
+ * The Shorts in a Material 3 carousel, which composes only the cards on screen. Tapping one does
+ * nothing yet.
+ *
+ * @param details Formats a Short's view count, from [rememberVideoDetails].
+ */
+@Composable
+private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String) {
+    // Resolved once here rather than in every card.
+    val scrim = remember { Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)) }
+    val shape = MaterialTheme.shapes.extraLarge
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val detailsStyle = MaterialTheme.typography.bodySmall
+    // The list already starts 16 dp below the switcher; the first video row adds 8 dp of its own
+    // padding to these 8, so the shelf sits 16 dp from both.
+    Column(Modifier.padding(bottom = 8.dp)) {
+        HorizontalUncontainedCarousel(
+            state = rememberCarouselState { shorts.size },
+            itemWidth = ShortWidth,
+            itemSpacing = 8.dp,
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.height(ShortWidth * 16 / 9),
+        ) { index ->
+            val short = shorts[index]
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .maskClip(shape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                AsyncImage(
+                    model = short.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .background(scrim)
+                        .padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 10.dp),
+                ) {
+                    Text(
+                        text = short.title,
+                        style = titleStyle,
+                        color = Color.White,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val views = details(short)
+                    if (views.isNotEmpty()) {
+                        Text(
+                            text = views,
+                            style = detailsStyle,
+                            color = Color.White.copy(alpha = 0.8f),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /** How long a pull to refresh spins the indicator at least. */
@@ -347,6 +431,7 @@ private const val CONTENT_TYPE_STREAM = "stream"
 private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_SONG = "song"
 private const val KEY_FOOTER = "footer"
+private const val KEY_SHORTS = "shorts"
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
