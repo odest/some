@@ -1,13 +1,20 @@
 package dev.odest.some
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.odest.some.settings.AppSettings
+import dev.odest.some.settings.ThemeMode
 import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.mediaToPlay
 import dev.odest.some.ui.SomeApp
@@ -23,8 +30,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A recreated activity gets its old intent again, which was already played.
         if (savedInstanceState == null) mediaToPlay = intent.mediaToPlay()
+        val settings = AppSettings(this)
         setContent {
-            SomeTheme {
+            // Nothing is drawn until the theme is read, so the app doesn't flash the other one.
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = null)
+            val mode = themeMode ?: return@setContent
+            val darkTheme = when (mode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            // The system bars' icons follow the app's theme, not the system's.
+            DisposableEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(LightScrim, DarkScrim) { darkTheme },
+                )
+                onDispose {}
+            }
+            SomeTheme(darkTheme = darkTheme) {
                 SomeApp(
                     mediaToPlay = mediaToPlay,
                     onMediaPlayed = { mediaToPlay = null },
@@ -37,5 +61,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.mediaToPlay()?.let { mediaToPlay = it }
+    }
+
+    private companion object {
+        // The scrims enableEdgeToEdge() puts behind a three-button navigation bar by default.
+        val LightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val DarkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Some" parent="android:Theme.Material.Light.NoActionBar" />
+    <!--
+        The window and the splash screen behind the logo take the app's surface color, so launch
+        goes straight into the app without a gray frame.
+    -->
+    <style name="Theme.Some" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

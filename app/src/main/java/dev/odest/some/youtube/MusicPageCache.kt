@@ -16,9 +16,11 @@ import java.util.concurrent.TimeUnit
  * The Music page as last fetched.
  *
  * @property fetchedAt When it was fetched, in epoch milliseconds.
+ * @property language The language tag of the app when it was fetched, as its titles are in that
+ *   language; null for a page saved before this was kept.
  */
 @Serializable
-data class CachedMusicPage(val fetchedAt: Long, val home: MusicHome)
+data class CachedMusicPage(val fetchedAt: Long, val home: MusicHome, val language: String? = null)
 
 /**
  * How long a fetched Music page stays fresh. Its shelves change through the day, not by the
@@ -26,8 +28,12 @@ data class CachedMusicPage(val fetchedAt: Long, val home: MusicHome)
  */
 val MUSIC_PAGE_FRESH_MILLIS = TimeUnit.HOURS.toMillis(1)
 
-/** Whether [cached] was fetched less than [MUSIC_PAGE_FRESH_MILLIS] before [now]. */
-fun isFresh(cached: CachedMusicPage, now: Long): Boolean = now - cached.fetchedAt in 0 until MUSIC_PAGE_FRESH_MILLIS
+/**
+ * Whether [cached] was fetched less than [MUSIC_PAGE_FRESH_MILLIS] before [now], in [language]. A page
+ * in another language, after the app's language changed, is fetched again.
+ */
+fun isFresh(cached: CachedMusicPage, now: Long, language: String): Boolean =
+    now - cached.fetchedAt in 0 until MUSIC_PAGE_FRESH_MILLIS && cached.language == language
 
 /**
  * The Music page as last fetched, kept in the app's cache directory so it shows at once on the

@@ -71,6 +71,11 @@ class Subscriptions(context: Context) {
         store.edit { it[KEY] = json.encodeToString(channels) }
     }
 
+    /** Drops the imported channels, after which Home shows live streams again. */
+    suspend fun clear() {
+        store.edit { it.remove(KEY) }
+    }
+
     private companion object {
         val KEY = stringPreferencesKey("channels")
         val json = Json { ignoreUnknownKeys = true }

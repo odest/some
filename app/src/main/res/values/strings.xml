@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Some</string>
+    <string name="app_name" translatable="false">Some</string>
 
     <string name="tab_home">Home</string>
     <string name="tab_search">Search</string>
@@ -47,6 +47,39 @@
 
     <string name="assistant_open">Assistant</string>
 
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_playback">Playback</string>
+    <string name="settings_section_subscriptions">YouTube subscriptions</string>
+    <string name="settings_section_search">Search</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_video_quality">Default video quality</string>
+    <string name="settings_video_quality_auto">Auto, adapts to your connection</string>
+    <string name="settings_clear_feed">Clear saved videos</string>
+    <string name="settings_clear_feed_summary">Videos are fetched again on the next refresh</string>
+    <string name="settings_feed_cleared">Saved videos cleared</string>
+    <string name="settings_remove_subscriptions">Remove subscriptions</string>
+    <string name="settings_remove_subscriptions_summary">Home shows live streams again</string>
+    <string name="settings_remove_subscriptions_title">Remove subscriptions?</string>
+    <plurals name="settings_remove_subscriptions_message">
+        <item quantity="one">The %1$d imported channel and its saved videos are removed from this device. You can import it again.</item>
+        <item quantity="other">The %1$d imported channels and their saved videos are removed from this device. You can import them again.</item>
+    </plurals>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_clear_search_history">Clear search history</string>
+    <string name="settings_search_history_none">No past searches</string>
+    <plurals name="settings_search_history_count">
+        <item quantity="one">%1$d past search</item>
+        <item quantity="other">%1$d past searches</item>
+    </plurals>
+    <string name="settings_clear_search_history_title">Clear search history?</string>
+    <string name="settings_clear_search_history_message">Your past searches are removed from this device.</string>
+    <string name="settings_clear">Clear</string>
+    <string name="settings_cancel">Cancel</string>
     <string name="settings_import_subscriptions">Import YouTube subscriptions</string>
     <string name="settings_subscriptions_none">Choose subscriptions.csv or a Google Takeout zip</string>
     <plurals name="settings_subscriptions_count">
@@ -106,8 +139,8 @@
     <string name="player_live">LIVE</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_auto">Auto</string>
-    <string name="player_quality_resolution">%1$dp</string>
-    <string name="player_quality_resolution_fps">%1$dp%2$d</string>
+    <string name="player_quality_resolution" translatable="false">%1$dp</string>
+    <string name="player_quality_resolution_fps" translatable="false">%1$dp%2$d</string>
     <string name="player_audio_tracks">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_track_off">Off</string>

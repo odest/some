@@ -39,8 +39,13 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Some">
+        <!--
+            A language change is handled in place: Compose redraws the text in the new language,
+            instead of the activity restarting and the screen going blank for a moment.
+        -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.Some"

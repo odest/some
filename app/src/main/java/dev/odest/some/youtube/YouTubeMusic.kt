@@ -138,13 +138,15 @@ object YouTubeMusic {
         }
     }
 
-    // Content follows the device's language and region, as on the YouTube side.
-    private val innerTube by lazy {
-        InnerTube(httpClient).apply {
+    private val innerTubeClient by lazy { InnerTube(httpClient) }
+
+    // Content follows the app's language and region, as on the YouTube side, and picks up a
+    // language picked in Settings on the next request.
+    private val innerTube: InnerTube
+        get() = innerTubeClient.apply {
             val locale = Locale.getDefault()
-            this.locale = YouTubeLocale(gl = locale.country.ifEmpty { "US" }, hl = locale.language.ifEmpty { "en" })
+            this.locale = YouTubeLocale(gl = contentRegion(locale).ifEmpty { "US" }, hl = locale.language.ifEmpty { "en" })
         }
-    }
 
     private val extractor by lazy {
         val configStore = RemotePlayerConfigStore(httpClient, PlayerConfigRepository.disabled())
