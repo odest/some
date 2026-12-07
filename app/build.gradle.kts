@@ -33,11 +33,26 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // The release key lives outside the repo; its path and passwords come from
+    // ~/.gradle/gradle.properties. Without them the release build is left unsigned.
+    val releaseStoreFile = providers.gradleProperty("someReleaseStoreFile").orNull
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = providers.gradleProperty("someReleaseStorePassword").get()
+                keyAlias = providers.gradleProperty("someReleaseKeyAlias").get()
+                keyPassword = providers.gradleProperty("someReleaseKeyPassword").get()
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
+            // Keep rules are in src/main/keepRules.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
         }
     }
@@ -49,6 +64,15 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    splits {
+        // One APK per ABI instead of a universal one.
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = false
+        }
     }
     androidResources {
         // The app's languages. Libraries' other translations are left out, so the system's app
