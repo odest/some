@@ -98,10 +98,17 @@ class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort:
 /**
  * A video or live stream as the player needs it.
  *
+ * @property channelName The uploader's name, or null if YouTube gives none.
  * @property storyboard Frames to preview the seek bar with, or null if there are none, as for
  *   live streams.
  */
-class PlayableVideo(val hlsUrl: String, val title: String, val isLive: Boolean, val storyboard: Storyboard?)
+class PlayableVideo(
+    val hlsUrl: String,
+    val title: String,
+    val isLive: Boolean,
+    val channelName: String?,
+    val storyboard: Storyboard?,
+)
 
 /**
  * The sharpest of the storyboards YouTube offers, such as 160x90 frames over 80x45 ones; they
@@ -278,6 +285,7 @@ object YouTube {
             hlsUrl = info.hlsUrl.ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") },
             title = info.name,
             isLive = isLive,
+            channelName = info.uploaderName?.takeIf { it.isNotBlank() },
             storyboard = if (isLive) null else info.previewFrames.storyboard(),
         )
     }

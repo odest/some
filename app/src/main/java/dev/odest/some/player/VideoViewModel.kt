@@ -46,10 +46,15 @@ sealed interface VideoSource {
     data class Local(val uri: Uri) : VideoSource
 
     /**
-     * A YouTube video or live stream, by its page URL. A shared link comes without its title and
-     * kind; the player learns them as the video loads.
+     * A YouTube video or live stream, by its page URL. A shared link comes without its title,
+     * channel and kind; the player learns them as the video loads.
      */
-    data class YouTube(val url: String, val title: String?, val isLive: Boolean) : VideoSource {
+    data class YouTube(
+        val url: String,
+        val title: String?,
+        val isLive: Boolean,
+        val channelName: String? = null,
+    ) : VideoSource {
         override fun toString() = "YouTube($url)"
     }
 }
@@ -57,6 +62,7 @@ sealed interface VideoSource {
 /**
  * The open video and whether it is ready to play.
  *
+ * @property channelName The YouTube channel's name; local files have none.
  * @property storyboard Frames to preview the seek bar with, known once a YouTube video loads.
  */
 data class OpenVideo(
@@ -64,6 +70,7 @@ data class OpenVideo(
     val title: String?,
     val status: Status,
     val isLive: Boolean = (source as? VideoSource.YouTube)?.isLive == true,
+    val channelName: String? = (source as? VideoSource.YouTube)?.channelName,
     val storyboard: Storyboard? = null,
 ) {
     enum class Status { LOADING, ERROR, READY }
@@ -172,7 +179,12 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                             .setUri(video.hlsUrl)
                             .setMimeType(MimeTypes.APPLICATION_M3U8)
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
-                            .build() to opened.copy(title = title, isLive = video.isLive, storyboard = video.storyboard)
+                            .build() to opened.copy(
+                            title = title,
+                            isLive = video.isLive,
+                            channelName = source.channelName ?: video.channelName,
+                            storyboard = video.storyboard,
+                        )
                     }
                 }
             } catch (e: CancellationException) {
