@@ -95,6 +95,7 @@ fun VideoSheet(
             title = video.title,
             onBack = onCollapse,
             isLive = video.isLive,
+            storyboard = video.storyboard,
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),

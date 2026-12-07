@@ -44,8 +44,10 @@ import androidx.compose.material3.IconButtonDefaults.IconButtonWidthOption
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -58,8 +60,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -67,6 +73,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.common.listen
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.material3.indicator.ProgressSlider
 import androidx.media3.ui.compose.material3.text.ErrorText
@@ -78,8 +85,10 @@ import androidx.media3.ui.compose.state.rememberSeekBackButtonState
 import androidx.media3.ui.compose.state.rememberSeekForwardButtonState
 import dev.odest.some.R
 import dev.odest.some.ui.theme.SomeTheme
+import dev.odest.some.youtube.Storyboard
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
 /** How long the controls stay on screen without interaction while the video plays. */
@@ -112,6 +121,7 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
  * @param title Shown in the top bar, typically the video's name.
  * @param onBack Called by the back button in the top bar.
  * @param isLive Whether a live stream is playing. Live streams have no speed button.
+ * @param storyboard Frames to preview the seek bar with while it is dragged, if the video has any.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
  */
@@ -123,6 +133,7 @@ fun VideoPlayer(
     title: String?,
     onBack: () -> Unit,
     isLive: Boolean,
+    storyboard: Storyboard?,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -209,6 +220,7 @@ fun VideoPlayer(
                     title = title,
                     onBack = onBack,
                     isBuffering = isBuffering,
+                    storyboard = storyboard,
                     showSpeedButton = !isLive,
                     showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
                     showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
@@ -295,6 +307,7 @@ private fun Controls(
     title: String?,
     onBack: () -> Unit,
     isBuffering: Boolean,
+    storyboard: Storyboard?,
     showSpeedButton: Boolean,
     showQualityButton: Boolean,
     showAudioButton: Boolean,
@@ -445,6 +458,7 @@ private fun Controls(
             player = player,
             positionMs = progressState.currentPositionMs,
             durationMs = progressState.durationMs,
+            storyboard = storyboard,
             onSeekingChange = onSeekingChange,
             onInteraction = onInteraction,
             modifier = Modifier
@@ -459,9 +473,18 @@ private fun Controls(
 /** How far behind the live edge playback can be and still count as live. */
 private const val LIVE_EDGE_TOLERANCE_MS = 10_000L
 
+/** Gap between the seek bar's row and the storyboard frame above it. */
+private val StoryboardPreviewGap = 8.dp
+
 /**
  * The elapsed time, the seek bar, and on the right either the total time or, for live streams,
  * a live button. The button is highlighted at the live edge and jumps back to it when behind.
+ *
+ * While the seek bar is dragged, the elapsed time shows where it points. With a [storyboard],
+ * its frame shows above the thumb and the video seeks once the thumb is let go; YouTube streams
+ * the video in parts, and seeking on every move waits for a part each time. Without one, as for
+ * live streams and local files, the video follows the thumb in ExoPlayer's scrubbing mode, which
+ * keeps frequent seeks fast and holds playback until the thumb is let go.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -469,36 +492,90 @@ private fun ProgressRow(
     player: Player,
     positionMs: Long,
     durationMs: Long,
+    storyboard: Storyboard?,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Tabular digits keep the slider from shifting as the times tick.
     val timeStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text(text = formatTime(positionMs), style = timeStyle, color = Color.White)
-        ProgressSlider(
-            player = player,
-            onValueChange = { onSeekingChange(true) },
-            onValueChangeFinished = {
-                onSeekingChange(false)
-                onInteraction()
-            },
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp),
-        )
-        // Read on every progress tick, which recomposes this row.
-        if (player.isCurrentMediaItemLive) {
-            LiveButton(
-                atLiveEdge = player.isAtLiveEdge(),
-                onClick = {
-                    player.seekToDefaultPosition()
+    // Where the dragged thumb points, or null while the seek bar isn't dragged.
+    var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
+    var scrubFraction by remember { mutableFloatStateOf(0f) }
+    // Where the seek bar sits in this row, for placing the storyboard frame over the thumb.
+    var sliderLeftPx by remember { mutableFloatStateOf(0f) }
+    var sliderWidthPx by remember { mutableIntStateOf(0) }
+    DisposableEffect(player) {
+        onDispose { player.setScrubbing(false) }
+    }
+    Box(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(text = formatTime(scrubPositionMs ?: positionMs), style = timeStyle, color = Color.White)
+            ProgressSlider(
+                player = player,
+                onValueChange = { fraction ->
+                    onSeekingChange(true)
+                    if (durationMs > 0) {
+                        val target = (fraction * durationMs).toLong()
+                        scrubPositionMs = target
+                        scrubFraction = fraction
+                        if (storyboard == null) {
+                            player.setScrubbing(true)
+                            player.seekTo(target)
+                        }
+                    }
+                },
+                onValueChangeFinished = {
+                    if (storyboard == null) {
+                        // ProgressSlider seeks before calling this, still in scrubbing mode, which
+                        // may land on a nearby key frame. Seek again outside it to land exactly
+                        // where the thumb is.
+                        player.setScrubbing(false)
+                        scrubPositionMs?.let(player::seekTo)
+                    }
+                    scrubPositionMs = null
+                    onSeekingChange(false)
                     onInteraction()
                 },
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp)
+                    .onPlaced {
+                        sliderLeftPx = it.positionInParent().x
+                        sliderWidthPx = it.size.width
+                    },
             )
-        } else {
-            Text(text = formatTime(durationMs), style = timeStyle, color = Color.White)
+            // Read on every progress tick, which recomposes this row.
+            if (player.isCurrentMediaItemLive) {
+                LiveButton(
+                    atLiveEdge = player.isAtLiveEdge(),
+                    onClick = {
+                        player.seekToDefaultPosition()
+                        onInteraction()
+                    },
+                )
+            } else {
+                Text(text = formatTime(durationMs), style = timeStyle, color = Color.White)
+            }
+        }
+
+        val previewPositionMs = scrubPositionMs
+        if (storyboard != null && previewPositionMs != null) {
+            StoryboardPreview(
+                storyboard = storyboard,
+                positionMs = previewPositionMs,
+                // Takes no space, so the row stays put; drawn above it, centered on the thumb
+                // and kept within the row's edges.
+                modifier = Modifier.layout { measurable, constraints ->
+                    val preview = measurable.measure(Constraints())
+                    layout(0, 0) {
+                        val thumbX = sliderLeftPx + scrubFraction * sliderWidthPx
+                        val x = (thumbX - preview.width / 2f).roundToInt()
+                            .coerceIn(0, (constraints.maxWidth - preview.width).coerceAtLeast(0))
+                        preview.place(x, -preview.height - StoryboardPreviewGap.roundToPx())
+                    }
+                },
+            )
         }
     }
 }
@@ -521,6 +598,13 @@ private fun LiveButton(atLiveEdge: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.width(6.dp))
         Text(text = stringResource(R.string.player_live), style = MaterialTheme.typography.labelLarge)
     }
+}
+
+/** Turns ExoPlayer's scrubbing mode on or off; other players seek as usual. */
+@OptIn(UnstableApi::class)
+private fun Player.setScrubbing(enabled: Boolean) {
+    val exoPlayer = this as? ExoPlayer ?: return
+    if (exoPlayer.isScrubbingModeEnabled != enabled) exoPlayer.isScrubbingModeEnabled = enabled
 }
 
 /** Whether playback is at the live edge, where seeking to the default position would land. */

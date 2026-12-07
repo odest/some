@@ -22,10 +22,12 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.common.net.HttpHeaders
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.DefaultVideoQuality
+import dev.odest.some.youtube.Storyboard
 import dev.odest.some.youtube.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -52,12 +54,17 @@ sealed interface VideoSource {
     }
 }
 
-/** The open video and whether it is ready to play. */
+/**
+ * The open video and whether it is ready to play.
+ *
+ * @property storyboard Frames to preview the seek bar with, known once a YouTube video loads.
+ */
 data class OpenVideo(
     val source: VideoSource,
     val title: String?,
     val status: Status,
     val isLive: Boolean = (source as? VideoSource.YouTube)?.isLive == true,
+    val storyboard: Storyboard? = null,
 ) {
     enum class Status { LOADING, ERROR, READY }
 }
@@ -99,6 +106,9 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
             .also {
+                it.scrubbingModeParameters = ScrubbingModeParameters.DEFAULT.buildUpon()
+                    .setFractionalSeekTolerance(SCRUB_SEEK_TOLERANCE, SCRUB_SEEK_TOLERANCE)
+                    .build()
                 it.addListener(tracksListener)
                 exoPlayer = it
             }
@@ -162,7 +172,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                             .setUri(video.hlsUrl)
                             .setMimeType(MimeTypes.APPLICATION_M3U8)
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
-                            .build() to opened.copy(title = title, isLive = video.isLive)
+                            .build() to opened.copy(title = title, isLive = video.isLive, storyboard = video.storyboard)
                     }
                 }
             } catch (e: CancellationException) {
@@ -216,6 +226,13 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
         /** Seek step for the back and forward buttons; their icons show 10 seconds. */
         const val SEEK_INCREMENT_MS = 10_000L
+
+        /**
+         * How far, as a fraction of the duration, a seek while dragging the seek bar may land
+         * from the thumb. Landing on the nearest key frame shows it without decoding the frames
+         * after it, so the video keeps up with the thumb. Letting go seeks exactly.
+         */
+        const val SCRUB_SEEK_TOLERANCE = 0.01
     }
 }
 
