@@ -147,6 +147,7 @@
     <string name="player_subtitles">Altyazılar</string>
     <string name="player_track_off">Kapalı</string>
     <string name="player_track_number">İz %1$d</string>
+    <string name="player_audio_original">Orijinal</string>
     <string name="player_audio_mono">Mono</string>
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 çevresel ses</string>

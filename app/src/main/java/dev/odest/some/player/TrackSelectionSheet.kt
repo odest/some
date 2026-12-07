@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
-import androidx.media3.common.Format
 import dev.odest.some.R
 import java.text.NumberFormat
 import java.util.Locale
@@ -42,6 +41,7 @@ fun TrackSelectionSheet(
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         )
+        val labels = trackLabels(options)
         LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
             if (onSelectOff != null) {
                 item {
@@ -57,7 +57,7 @@ fun TrackSelectionSheet(
             }
             itemsIndexed(options) { position, option ->
                 TrackRow(
-                    label = trackLabel(option.format, position),
+                    label = labels[position],
                     selected = option.isSelected,
                     onClick = {
                         onSelect(option)
@@ -175,21 +175,58 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A readable name for a track: its label and language, plus the channel layout for audio. */
+/** How YouTube ends the name of a video's own audio track, as in "American English - original". */
+private const val YOUTUBE_ORIGINAL_SUFFIX = " - original"
+
+/**
+ * Short names for [options]: the language in the app's language, such as "Russian", with the
+ * video's original audio marked. The names YouTube gives its tracks, such as
+ * "Русский - dubbed-auto", are left out. Only where two names would read the same is more
+ * added: first the region, then the track's own name and its channel layout.
+ */
 @Composable
-private fun trackLabel(format: Format, position: Int): String {
-    val language = format.language
-        ?.takeIf { it != C.LANGUAGE_UNDETERMINED }
-        ?.let { Locale.forLanguageTag(it).displayName }
-        ?.takeIf { it.isNotBlank() }
-    val channels = when (format.channelCount) {
-        1 -> stringResource(R.string.player_audio_mono)
-        2 -> stringResource(R.string.player_audio_stereo)
-        6 -> stringResource(R.string.player_audio_surround_5_1)
-        8 -> stringResource(R.string.player_audio_surround_7_1)
-        else -> null
+private fun trackLabels(options: List<TrackOption>): List<String> {
+    val locale = LocalConfiguration.current.locales[0]
+    val original = stringResource(R.string.player_audio_original)
+    val details = options.mapIndexed { position, option ->
+        val format = option.format
+        val language = format.language
+            ?.takeIf { it != C.LANGUAGE_UNDETERMINED }
+            ?.let(Locale::forLanguageTag)
+        val isOriginal = format.label?.endsWith(YOUTUBE_ORIGINAL_SUFFIX) == true
+        val channels = when (format.channelCount) {
+            1 -> stringResource(R.string.player_audio_mono)
+            2 -> stringResource(R.string.player_audio_stereo)
+            6 -> stringResource(R.string.player_audio_surround_5_1)
+            8 -> stringResource(R.string.player_audio_surround_7_1)
+            else -> null
+        }
+        val fallback = format.label ?: stringResource(R.string.player_track_number, position + 1)
+        TrackDetails(
+            language = language?.getDisplayLanguage(locale)?.capitalized(locale)?.ifBlank { null } ?: fallback,
+            languageAndRegion = language?.getDisplayName(locale)?.capitalized(locale)?.ifBlank { null } ?: fallback,
+            extra = listOfNotNull(format.label?.takeIf { language != null && !isOriginal }, channels),
+            original = original.takeIf { isOriginal },
+        )
     }
-    val name = listOfNotNull(format.label, language).distinct().joinToString(" · ")
-        .ifEmpty { stringResource(R.string.player_track_number, position + 1) }
-    return listOfNotNull(name, channels).joinToString(" · ")
+    // From shortest to longest; each option takes the first that no other option shares.
+    val levels = listOf(
+        details.map { listOfNotNull(it.language, it.original).joinToString(" · ") },
+        details.map { listOfNotNull(it.languageAndRegion, it.original).joinToString(" · ") },
+        details.map { (listOfNotNull(it.languageAndRegion, it.original) + it.extra).joinToString(" · ") },
+    )
+    return details.indices.map { position ->
+        val names = levels.firstOrNull { names -> names.count { it == names[position] } == 1 } ?: levels.last()
+        names[position]
+    }
 }
+
+/** The parts a track's name is made of; see [trackLabels]. */
+private class TrackDetails(
+    val language: String,
+    val languageAndRegion: String,
+    val extra: List<String>,
+    val original: String?,
+)
+
+private fun String.capitalized(locale: Locale) = replaceFirstChar { it.titlecase(locale) }

@@ -152,6 +152,7 @@
     <string name="player_subtitles">Subtitles</string>
     <string name="player_track_off">Off</string>
     <string name="player_track_number">Track %1$d</string>
+    <string name="player_audio_original">Original</string>
     <string name="player_audio_mono">Mono</string>
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 surround</string>
