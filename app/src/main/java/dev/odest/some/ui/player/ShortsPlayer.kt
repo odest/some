@@ -7,7 +7,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
@@ -67,12 +68,18 @@ import dev.odest.some.R
 import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.ShortsSession
 import dev.odest.some.player.ShortsViewModel
+import dev.odest.some.player.SpeedUpIndicator
+import dev.odest.some.player.rememberHoldToSpeedUpState
 import dev.odest.some.ui.theme.SomeTheme
 import dev.odest.some.youtube.YouTubeVideo
 
+/** Gap between the status bar and the 2x indicator shown while a Short is held down. */
+private val SpeedUpIndicatorTopPadding = 16.dp
+
 /**
  * The Shorts of [session] full screen, one per page: swiping up goes to the next, down to the one
- * before. The Short a swipe settles on plays and loops; tapping it pauses or plays it. While it
+ * before. The Short a swipe settles on plays and loops; tapping it pauses or plays it, and
+ * holding it down plays it at 2x. While it
  * plays only the video shows; the back button, details and progress come back when it pauses,
  * loads or fails.
  *
@@ -152,12 +159,24 @@ private fun ShortPage(
 ) {
     val playPause = player?.let { rememberPlayPauseButtonState(it) }
     val isPlaying = playPause != null && !playPause.showPlay
+    val holdToSpeedUp = player?.let { rememberHoldToSpeedUpState(it) }
     Box(
         Modifier
             .fillMaxSize()
             .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
-            .clickable(interactionSource = null, indication = null, enabled = playPause?.isEnabled == true) {
-                playPause?.onClick()
+            .pointerInput(playPause, holdToSpeedUp) {
+                if (playPause == null || holdToSpeedUp == null) return@pointerInput
+                detectTapGestures(
+                    onPress = {
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            holdToSpeedUp.stop()
+                        }
+                    },
+                    onTap = { if (playPause.isEnabled) playPause.onClick() },
+                    onLongPress = { holdToSpeedUp.start() },
+                )
             },
     ) {
         val presentation = player?.let { rememberPresentationState(it) }
@@ -218,6 +237,15 @@ private fun ShortPage(
                     modifier = Modifier.size(IconButtonDefaults.largeIconSize),
                 )
             }
+        }
+
+        if (holdToSpeedUp?.isActive == true) {
+            SpeedUpIndicator(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                    .padding(top = SpeedUpIndicatorTopPadding),
+            )
         }
 
         if (player != null) {

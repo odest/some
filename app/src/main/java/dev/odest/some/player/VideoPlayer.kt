@@ -5,7 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -87,6 +88,12 @@ private val ControlsAutoHideDelay = 3.seconds
 /** Size of the loading indicator shown while the player loads or buffers. */
 private val LoadingIndicatorSize = 72.dp
 
+/** Gap between the status bar and the 2x indicator shown while the video is held down. */
+private val IndicatorTopPadding = 16.dp
+
+/** Gap between the screen's side and the indicator of a double tap seek. */
+private val SeekIndicatorSidePadding = 48.dp
+
 /** Which track selection sheet is open. */
 private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
 
@@ -95,7 +102,9 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
  * a video is shown.
  *
  * A loading indicator replaces the play button while the player loads or buffers, and stays
- * on screen when the controls are hidden. Tapping the video toggles the controls. While the video plays, the controls hide on their
+ * on screen when the controls are hidden. Tapping the video toggles the controls. Double tapping
+ * its left or right half seeks back or forward, and holding it down plays it at 2x, except for
+ * live streams. While the video plays, the controls hide on their
  * own after a few seconds without interaction, but never while the user is seeking or picking
  * a track. The screen stays on while the video plays. Everything uses the dark color scheme,
  * because it sits on top of video.
@@ -129,6 +138,9 @@ fun VideoPlayer(
         }
     }
 
+    val holdToSpeedUp = rememberHoldToSpeedUpState(player)
+    val doubleTapSeek = rememberDoubleTapSeekState(player)
+
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
     var isSeeking by remember { mutableStateOf(value = false) }
@@ -148,7 +160,34 @@ fun VideoPlayer(
             modifier = modifier
                 .background(Color.Black)
                 .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
-                .clickable(interactionSource = null, indication = null) { controlsVisible = !controlsVisible },
+                .pointerInput(player, isLive) {
+                    // Set by a press that already seeked, so the tap it ends in does nothing more.
+                    var pressSeeked = false
+                    detectTapGestures(
+                        onPress = { offset ->
+                            if (doubleTapSeek.isActive) {
+                                doubleTapSeek.seek(forward = offset.x > size.width / 2)
+                                pressSeeked = true
+                            }
+                            try {
+                                tryAwaitRelease()
+                            } finally {
+                                holdToSpeedUp.stop()
+                            }
+                        },
+                        onTap = {
+                            if (!pressSeeked) controlsVisible = !controlsVisible
+                            pressSeeked = false
+                        },
+                        onDoubleTap = { offset ->
+                            if (!pressSeeked) doubleTapSeek.seek(forward = offset.x > size.width / 2)
+                            pressSeeked = false
+                        },
+                        onLongPress = {
+                            if (!isLive && holdToSpeedUp.start()) controlsVisible = false
+                        },
+                    )
+                },
         ) {
             val videoArea = Modifier.resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp)
 
@@ -177,6 +216,25 @@ fun VideoPlayer(
                     onOpenSheet = { openSheet = it },
                     onSeekingChange = { isSeeking = it },
                     onInteraction = { interactions++ },
+                )
+            }
+
+            if (holdToSpeedUp.isActive) {
+                SpeedUpIndicator(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(top = IndicatorTopPadding),
+                )
+            }
+            doubleTapSeek.forward?.let { forward ->
+                SeekIndicator(
+                    forward = forward,
+                    seconds = doubleTapSeek.seconds,
+                    modifier = Modifier
+                        .align(if (forward) Alignment.CenterEnd else Alignment.CenterStart)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                        .padding(horizontal = SeekIndicatorSidePadding),
                 )
             }
 

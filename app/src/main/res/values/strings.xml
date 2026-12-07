@@ -140,6 +140,7 @@
     <string name="player_pause">Pause</string>
     <string name="player_seek_back">Back 10 seconds</string>
     <string name="player_seek_forward">Forward 10 seconds</string>
+    <string name="player_seek_seconds">%1$d s</string>
     <string name="player_live">LIVE</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_auto">Auto</string>
