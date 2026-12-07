@@ -26,7 +26,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -202,23 +201,10 @@ private fun ShortPage(
                     .align(Alignment.Center)
                     .size(72.dp),
             )
-            status == OpenVideo.Status.ERROR -> Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 32.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.video_load_error),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                )
-                Button(onClick = onRetry) {
-                    Text(stringResource(R.string.retry))
-                }
-            }
+            status == OpenVideo.Status.ERROR -> VideoLoadError(
+                onRetry = onRetry,
+                modifier = Modifier.align(Alignment.Center),
+            )
             playPause != null && playPause.showPlay -> FilledTonalIconButton(
                 onClick = playPause::onClick,
                 shapes = IconButtonDefaults.shapes(),

@@ -175,7 +175,7 @@ internal fun MusicPage(
                 icon = Icons.Outlined.MusicNote,
                 shape = MaterialShapes.Cookie9Sided,
                 title = stringResource(R.string.home_music_error_title),
-                message = stringResource(R.string.home_music_error),
+                message = stringResource(R.string.load_error_message),
                 modifier = fill,
                 action = {
                     Button(onClick = viewModel::retry) {

@@ -2,17 +2,14 @@ package dev.odest.some.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,6 +25,7 @@ import androidx.compose.material.icons.filled.NorthWest
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExpandedFullScreenSearchBar
@@ -65,7 +63,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -402,9 +399,19 @@ private fun <T> Results(
 ) {
     when (results) {
         SearchResults.Idle, SearchResults.Loading -> Loading(fill)
-        SearchResults.Error -> Message(text = stringResource(R.string.search_error), onRetry = onRetry, modifier = fill)
+        SearchResults.Error -> Message(
+            title = stringResource(R.string.search_error),
+            message = stringResource(R.string.load_error_message),
+            onRetry = onRetry,
+            modifier = fill,
+        )
         is SearchResults.Loaded -> if (results.items.isEmpty()) {
-            Message(text = stringResource(R.string.search_no_results), onRetry = null, modifier = fill)
+            Message(
+                title = stringResource(R.string.search_no_results),
+                message = stringResource(R.string.search_no_results_message),
+                onRetry = null,
+                modifier = fill,
+            )
         } else {
             list(results)
         }
@@ -540,24 +547,22 @@ private fun Loading(modifier: Modifier) {
     }
 }
 
-/** A centered message, with a retry button if [onRetry] is given. */
+/** A search that found nothing or failed, in the Search tab's empty state shape, with a retry button if [onRetry] is given. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Message(text: String, onRetry: (() -> Unit)?, modifier: Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        if (onRetry != null) {
-            Spacer(Modifier.height(16.dp))
-            Button(onClick = onRetry) {
-                Text(stringResource(R.string.retry))
+private fun Message(title: String, message: String, onRetry: (() -> Unit)?, modifier: Modifier) {
+    EmptyState(
+        icon = Icons.Outlined.SearchOff,
+        shape = MaterialShapes.SoftBurst,
+        title = title,
+        message = message,
+        modifier = modifier,
+        action = onRetry?.let { retry ->
+            {
+                Button(onClick = retry) {
+                    Text(stringResource(R.string.retry))
+                }
             }
-        }
-    }
+        },
+    )
 }

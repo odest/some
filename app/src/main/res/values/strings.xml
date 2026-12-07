@@ -11,20 +11,21 @@
     <string name="empty_search">Search YouTube and YouTube Music.</string>
     <string name="empty_library">Music and videos on this device will appear here.</string>
     <string name="empty_settings">Settings will appear here.</string>
+    <string name="load_error_message">Check your connection and try again.</string>
 
     <string name="home_videos">Videos</string>
     <string name="home_music">Music</string>
     <string name="home_music_error_title">Couldn\'t load music</string>
-    <string name="home_music_error">Check your connection and try again.</string>
     <string name="home_music_load_failed">Couldn\'t load music.</string>
     <string name="home_music_play_all">Play all</string>
     <string name="home_music_playlist_failed">Couldn\'t play this.</string>
-    <string name="live_load_error">Couldn\'t load live streams.</string>
-    <string name="home_feed_error">Couldn\'t load your subscriptions.</string>
+    <string name="live_load_error">Couldn\'t load live streams</string>
+    <string name="home_feed_error">Couldn\'t load your subscriptions</string>
     <string name="home_refresh_failed">Couldn\'t refresh.</string>
     <string name="home_feed_progress">%1$d%%</string>
     <string name="retry">Retry</string>
-    <string name="video_load_error">Couldn\'t load this video.</string>
+    <string name="video_load_error">Couldn\'t load this video</string>
+    <string name="video_load_error_message">It may have been removed or restricted, or your connection may have dropped.</string>
     <string name="live_badge">LIVE</string>
     <plurals name="live_watching">
         <item quantity="one">%1$s watching</item>
@@ -38,8 +39,9 @@
     <string name="search_start">Search for videos and live streams on YouTube, and for songs on YouTube Music.</string>
     <string name="search_videos">Videos</string>
     <string name="search_music">Music</string>
-    <string name="search_error">Couldn\'t search.</string>
-    <string name="search_no_results">No results.</string>
+    <string name="search_error">Couldn\'t search</string>
+    <string name="search_no_results">No results</string>
+    <string name="search_no_results_message">Try different words.</string>
     <plurals name="search_views">
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>
@@ -91,6 +93,8 @@
 
     <string name="library_videos">Videos</string>
     <string name="library_music">Music</string>
+    <string name="library_video_permission_title">Videos on this device</string>
+    <string name="library_music_permission_title">Music on this device</string>
     <string name="library_video_permission">Allow access to show the videos on this device.</string>
     <string name="library_music_permission">Allow access to show the music on this device.</string>
     <string name="library_allow_access">Allow access</string>

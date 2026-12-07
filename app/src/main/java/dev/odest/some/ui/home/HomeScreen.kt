@@ -4,7 +4,6 @@ import android.icu.text.CompactDecimalFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,6 +38,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,7 +63,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -72,6 +71,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.player.formatTime
+import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.LiveBadge
 import dev.odest.some.ui.components.LoadMoreFooter
 import dev.odest.some.ui.components.PagerSection
@@ -448,23 +448,22 @@ private fun Loading(modifier: Modifier) {
     }
 }
 
+/** The videos section's load failure, in the Home tab's empty state shape, with a retry button. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LoadError(@StringRes message: Int, onRetry: () -> Unit, modifier: Modifier) {
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = stringResource(message),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry) {
-            Text(stringResource(R.string.retry))
-        }
-    }
+private fun LoadError(@StringRes title: Int, onRetry: () -> Unit, modifier: Modifier) {
+    EmptyState(
+        icon = Icons.Outlined.SmartDisplay,
+        shape = MaterialShapes.Cookie9Sided,
+        title = stringResource(title),
+        message = stringResource(R.string.load_error_message),
+        modifier = modifier,
+        action = {
+            Button(onClick = onRetry) {
+                Text(stringResource(R.string.retry))
+            }
+        },
+    )
 }
 
 /** A thumbnail with a live badge, next to the title, channel and viewer count. */

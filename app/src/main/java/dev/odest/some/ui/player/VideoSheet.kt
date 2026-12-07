@@ -5,7 +5,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +22,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import dev.odest.some.R
 import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.VideoPlayer
+import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.music.MiniPlayPauseButton
 import dev.odest.some.ui.music.MiniPlayerContentHeight
 import dev.odest.some.ui.music.MiniPlayerPadding
@@ -95,24 +98,30 @@ fun VideoSheet(
             LoadingIndicator()
         }
         OpenVideo.Status.ERROR -> PlayerPlaceholder(onCollapse, modifier) {
-            Column(
-                modifier = Modifier.padding(horizontal = 32.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = stringResource(R.string.video_load_error),
-                    color = Color.White,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = onRetry) {
-                    Text(stringResource(R.string.retry))
-                }
-            }
+            VideoLoadError(onRetry)
         }
     }
+}
+
+/**
+ * A video that couldn't be loaded, on a player's black screen, with a retry button. Used by the
+ * video and Shorts players, which draw in the dark theme.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun VideoLoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    EmptyState(
+        icon = Icons.Outlined.SmartDisplay,
+        shape = MaterialShapes.Sunny,
+        title = stringResource(R.string.video_load_error),
+        message = stringResource(R.string.video_load_error_message),
+        modifier = modifier,
+        action = {
+            Button(onClick = onRetry) {
+                Text(stringResource(R.string.retry))
+            }
+        },
+    )
 }
 
 /** A black screen with a back button, shown in place of the player until the video is ready. */
@@ -179,6 +188,11 @@ fun VideoMiniPlayer(
         ) {
             when {
                 video.status == OpenVideo.Status.LOADING -> LoadingIndicator(Modifier.size(32.dp))
+                video.status == OpenVideo.Status.ERROR -> Icon(
+                    imageVector = Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
                 video.status == OpenVideo.Status.READY && showVideo -> {
                     val presentation = rememberPresentationState(player)
                     // A texture view, unlike the default surface view, is clipped to the rounded corners.
@@ -195,18 +209,22 @@ fun VideoMiniPlayer(
                 .weight(1f)
                 .padding(horizontal = 12.dp),
         ) {
-            Text(
-                text = video.title.orEmpty(),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                modifier = Modifier.basicMarquee(),
-            )
+            // A shared link that failed to load has no title; the error then stands alone, centered.
+            video.title?.takeIf { it.isNotBlank() }?.let { title ->
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
+                )
+            }
             when {
                 video.status == OpenVideo.Status.ERROR -> Text(
                     text = stringResource(R.string.video_load_error),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                     maxLines = 1,
+                    modifier = Modifier.basicMarquee(),
                 )
                 video.isLive -> Text(
                     text = stringResource(R.string.player_live),
@@ -262,8 +280,8 @@ internal fun RotateWithSensor() {
     DisposableEffect(activity) {
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
         onDispose {
-            // A rotation recreates the activity; keep the setting so the new instance doesn't turn
-            // back before it applies it again. The rest of the app follows the system setting.
+            // The rest of the app follows the system setting. If the activity is being recreated,
+            // keep the setting so the new instance doesn't turn back before it applies it again.
             if (!activity.isChangingConfigurations) {
                 activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }

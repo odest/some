@@ -9,20 +9,21 @@
     <string name="empty_search">YouTube ve YouTube Music\'te ara.</string>
     <string name="empty_library">Bu cihazdaki müzikler ve videolar burada görünecek.</string>
     <string name="empty_settings">Ayarlar burada görünecek.</string>
+    <string name="load_error_message">Bağlantını kontrol edip tekrar dene.</string>
 
     <string name="home_videos">Videolar</string>
     <string name="home_music">Müzik</string>
     <string name="home_music_error_title">Müzik yüklenemedi</string>
-    <string name="home_music_error">Bağlantını kontrol edip tekrar dene.</string>
     <string name="home_music_load_failed">Müzik yüklenemedi.</string>
     <string name="home_music_play_all">Tümünü çal</string>
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
-    <string name="live_load_error">Canlı yayınlar yüklenemedi.</string>
-    <string name="home_feed_error">Abonelikler yüklenemedi.</string>
+    <string name="live_load_error">Canlı yayınlar yüklenemedi</string>
+    <string name="home_feed_error">Abonelikler yüklenemedi</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
     <string name="home_feed_progress">%%%1$d</string>
     <string name="retry">Tekrar dene</string>
-    <string name="video_load_error">Bu video yüklenemedi.</string>
+    <string name="video_load_error">Bu video yüklenemedi</string>
+    <string name="video_load_error_message">Video kaldırılmış ya da kısıtlanmış olabilir, bağlantın da kopmuş olabilir.</string>
     <string name="live_badge">CANLI</string>
     <plurals name="live_watching">
         <item quantity="one">%1$s izliyor</item>
@@ -36,8 +37,9 @@
     <string name="search_start">YouTube\'da video ve canlı yayın, YouTube Music\'te şarkı ara.</string>
     <string name="search_videos">Videolar</string>
     <string name="search_music">Müzik</string>
-    <string name="search_error">Arama yapılamadı.</string>
-    <string name="search_no_results">Sonuç yok.</string>
+    <string name="search_error">Arama yapılamadı</string>
+    <string name="search_no_results">Sonuç yok</string>
+    <string name="search_no_results_message">Farklı kelimelerle dene.</string>
     <plurals name="search_views">
         <item quantity="one">%1$s görüntüleme</item>
         <item quantity="other">%1$s görüntüleme</item>
@@ -89,6 +91,8 @@
 
     <string name="library_videos">Videolar</string>
     <string name="library_music">Müzik</string>
+    <string name="library_video_permission_title">Bu cihazdaki videolar</string>
+    <string name="library_music_permission_title">Bu cihazdaki müzikler</string>
     <string name="library_video_permission">Bu cihazdaki videoları göstermek için erişim izni ver.</string>
     <string name="library_music_permission">Bu cihazdaki müzikleri göstermek için erişim izni ver.</string>
     <string name="library_allow_access">Erişime izin ver</string>

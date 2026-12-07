@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -140,6 +139,8 @@ fun LibraryScreen(
             LibrarySection.VIDEOS -> if (!videoGranted) {
                 PermissionRequest(
                     permission = LocalMedia.videoPermission,
+                    icon = Icons.Outlined.VideoLibrary,
+                    title = stringResource(R.string.library_video_permission_title),
                     message = stringResource(R.string.library_video_permission),
                     onGranted = {
                         videoGranted = true
@@ -163,6 +164,8 @@ fun LibraryScreen(
             LibrarySection.MUSIC -> if (!musicGranted) {
                 PermissionRequest(
                     permission = LocalMedia.musicPermission,
+                    icon = Icons.Outlined.LibraryMusic,
+                    title = stringResource(R.string.library_music_permission_title),
                     message = stringResource(R.string.library_music_permission),
                     onGranted = {
                         musicGranted = true
@@ -176,7 +179,7 @@ fun LibraryScreen(
                     music == null -> Loading(fill)
                     music!!.isEmpty() -> LibraryEmpty(
                         icon = Icons.Outlined.LibraryMusic,
-                        shape = MaterialShapes.Cookie9Sided,
+                        shape = MaterialShapes.Clover4Leaf,
                         message = stringResource(R.string.library_no_music),
                         modifier = fill,
                     )
@@ -194,9 +197,12 @@ private fun android.content.Context.isGranted(permission: String) =
  * Explains why access is needed, with a button that asks for it. Once the system stops showing
  * the dialog (after the user denies it repeatedly), the button opens the app's settings instead.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PermissionRequest(
     permission: String,
+    icon: ImageVector,
+    title: String,
     message: String,
     onGranted: () -> Unit,
     modifier: Modifier = Modifier,
@@ -212,33 +218,30 @@ private fun PermissionRequest(
         }
     }
 
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        if (blocked) {
-            Button(
-                onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
-                    )
-                },
-            ) {
-                Text(stringResource(R.string.library_open_settings))
+    EmptyState(
+        icon = icon,
+        shape = MaterialShapes.Clover4Leaf,
+        title = title,
+        message = message,
+        modifier = modifier,
+        action = {
+            if (blocked) {
+                Button(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
+                        )
+                    },
+                ) {
+                    Text(stringResource(R.string.library_open_settings))
+                }
+            } else {
+                Button(onClick = { launcher.launch(permission) }) {
+                    Text(stringResource(R.string.library_allow_access))
+                }
             }
-        } else {
-            Button(onClick = { launcher.launch(permission) }) {
-                Text(stringResource(R.string.library_allow_access))
-            }
-        }
-    }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
