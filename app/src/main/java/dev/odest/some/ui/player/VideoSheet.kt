@@ -43,7 +43,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -80,6 +84,8 @@ fun VideoSheet(
     expanded: Boolean,
     onCollapse: () -> Unit,
     onRetry: () -> Unit,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (expanded) {
@@ -92,6 +98,10 @@ fun VideoSheet(
             player = player,
             title = video.title,
             onBack = onCollapse,
+            isLive = video.isLive,
+            storyboard = video.storyboard,
+            playbackSpeed = playbackSpeed,
+            onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),
         )
         OpenVideo.Status.LOADING -> PlayerPlaceholder(onCollapse, modifier) {
@@ -226,11 +236,23 @@ fun VideoMiniPlayer(
                     maxLines = 1,
                     modifier = Modifier.basicMarquee(),
                 )
-                video.isLive -> Text(
-                    text = stringResource(R.string.player_live),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                video.isLive || video.channelName != null -> {
+                    val live = stringResource(R.string.player_live)
+                    val liveColor = MaterialTheme.colorScheme.error
+                    Text(
+                        // "LIVE · Channel" with LIVE in red, or just one of the two.
+                        text = buildAnnotatedString {
+                            if (video.isLive) withStyle(SpanStyle(color = liveColor)) { append(live) }
+                            if (video.isLive && video.channelName != null) append(" · ")
+                            video.channelName?.let { append(it) }
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        // Quieter than the title, in the toolbar's own content color, as in the music mini player.
+                        color = LocalContentColor.current.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        modifier = Modifier.basicMarquee(),
+                    )
+                }
             }
         }
         when {

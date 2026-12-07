@@ -15,10 +15,13 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.listen
 import androidx.media3.common.util.UnstableApi
 
-/** One selectable track: the format at [index] inside [group]. */
-class TrackOption(val group: Tracks.Group, val index: Int) {
-    val format: Format get() = group.getTrackFormat(index)
-    val isSelected: Boolean get() = group.isTrackSelected(index)
+/**
+ * One selectable choice: the tracks at [indices] inside [group], between which the player picks.
+ * [format] describes the first of them.
+ */
+class TrackOption(val group: Tracks.Group, val indices: List<Int>) {
+    val format: Format get() = group.getTrackFormat(indices.first())
+    val isSelected: Boolean get() = indices.any(group::isTrackSelected)
 }
 
 /**
@@ -76,7 +79,7 @@ class TrackSelectionState(private val player: Player) {
     fun select(option: TrackOption) {
         val type = option.group.type
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
+            .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.indices))
             .setTrackTypeDisabled(type, false)
             .build()
     }
@@ -115,8 +118,8 @@ class TrackSelectionState(private val player: Player) {
             if (player.isCommandAvailable(Player.COMMAND_GET_TRACKS)) player.currentTracks else Tracks.EMPTY
         videoQualities = tracks.videoQualities()
         isAutoQuality = player.trackSelectionParameters.overrides.keys.none { it.type == C.TRACK_TYPE_VIDEO }
-        audioTracks = tracks.optionsOfType(C.TRACK_TYPE_AUDIO)
-        textTracks = tracks.optionsOfType(C.TRACK_TYPE_TEXT)
+        audioTracks = tracks.groupOptionsOfType(C.TRACK_TYPE_AUDIO)
+        textTracks = tracks.groupOptionsOfType(C.TRACK_TYPE_TEXT)
         isEnabled = player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
     }
 }
@@ -125,7 +128,7 @@ class TrackSelectionState(private val player: Player) {
 internal fun Player.selectQuality(quality: VideoQuality) {
     val option = quality.option
     trackSelectionParameters = trackSelectionParameters.buildUpon()
-        .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.index))
+        .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, option.indices))
         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
         .build()
 }
@@ -150,11 +153,21 @@ internal fun Tracks.videoQualities(): List<VideoQuality> =
 fun preferredResolution(resolutions: List<Int>, max: Int): Int? =
     resolutions.firstOrNull { it <= max } ?: resolutions.lastOrNull()
 
+/** One option per playable track of [type]. */
 private fun Tracks.optionsOfType(type: @C.TrackType Int): List<TrackOption> =
     groups
         .filter { it.type == type }
-        .flatMap { group ->
-            (0 until group.length)
-                .filter { group.isTrackSupported(it) }
-                .map { TrackOption(group, it) }
-        }
+        .flatMap { group -> group.supportedIndices().map { TrackOption(group, listOf(it)) } }
+
+/**
+ * One option per group of [type]. A group holds the same audio or subtitles in different
+ * encodings: YouTube's HLS manifests list every audio track twice, once in HE-AAC and once in
+ * AAC-LC, and the player puts both into one group by name. The player picks the encoding that
+ * goes with the video quality.
+ */
+private fun Tracks.groupOptionsOfType(type: @C.TrackType Int): List<TrackOption> =
+    groups
+        .filter { it.type == type }
+        .mapNotNull { group -> group.supportedIndices().takeIf { it.isNotEmpty() }?.let { TrackOption(group, it) } }
+
+private fun Tracks.Group.supportedIndices(): List<Int> = (0 until length).filter(::isTrackSupported)

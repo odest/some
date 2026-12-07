@@ -161,6 +161,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 
     val videoViewModel: VideoViewModel = viewModel()
     val video by videoViewModel.video.collectAsStateWithLifecycle()
+    val playbackSpeed by videoViewModel.playbackSpeed.collectAsStateWithLifecycle()
     val openVideo = video
 
     val shortsViewModel: ShortsViewModel = viewModel()
@@ -248,6 +249,8 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                         expanded = playerSheet.isExpanded,
                         onCollapse = playerSheet::collapse,
                         onRetry = videoViewModel::retry,
+                        playbackSpeed = playbackSpeed,
+                        onPlaybackSpeedChange = videoViewModel::setPlaybackSpeed,
                         modifier = modifier,
                     )
                     musicPlayer != null && nowPlaying != null -> MusicPlayer(
@@ -412,8 +415,8 @@ private fun TabContent(
         Destination.HOME -> HomeScreen(
             contentPadding = contentPadding,
             emptyState = emptyState,
-            onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true)) },
-            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
+            onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true, stream.channelName)) },
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
             onOpenShort = onOpenShort,
             onPlayTrack = onPlayTrack,
             onPlayAll = onPlayAll,
@@ -421,7 +424,7 @@ private fun TabContent(
         )
         Destination.SEARCH -> SearchScreen(
             contentPadding = contentPadding,
-            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive)) },
+            onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
             onPlayTrack = onPlayTrack,
         )
         Destination.LIBRARY -> LibraryScreen(

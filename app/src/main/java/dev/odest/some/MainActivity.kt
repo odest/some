@@ -1,8 +1,10 @@
 package dev.odest.some
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -57,6 +59,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Has the renderer draw the whole window from scratch once, shortly after a rotation.
+     *
+     * On some devices, rotating while a screen is loading leaves the renderer skipping parts of
+     * the window: thumbnails, shapes and whole lists stay blank until the app goes to the
+     * background. The content itself is intact; a redraw from scratch brings it back, and a
+     * hardware layer forces one.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val root = window.decorView
+        root.postDelayed({
+            root.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            root.postDelayed({ root.setLayerType(View.LAYER_TYPE_NONE, null) }, RedrawLayerDurationMs)
+        }, RedrawAfterRotationDelayMs)
+    }
+
     /** A share while the app is open reaches the running screen here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -67,5 +86,10 @@ class MainActivity : ComponentActivity() {
         // The scrims enableEdgeToEdge() puts behind a three-button navigation bar by default.
         val LightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         val DarkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
+        // How long after a rotation the window is redrawn from scratch, and how long the layer
+        // that forces it stays on.
+        const val RedrawAfterRotationDelayMs = 500L
+        const val RedrawLayerDurationMs = 100L
     }
 }

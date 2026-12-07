@@ -43,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.material3.indicator.ProgressSlider
 import androidx.media3.ui.compose.state.rememberNextButtonState
@@ -227,8 +229,11 @@ private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifi
     )
 }
 
-/** Title and artist, the seek bar with its times, and the transport controls. */
-@androidx.annotation.OptIn(UnstableApi::class)
+/**
+ * Title and artist, the seek bar with its times, and the transport controls. While the seek bar
+ * is dragged, the elapsed time shows where it points; the song seeks once it is let go.
+ */
+@androidx.annotation.OptIn(UnstableApi::class, ExperimentalApi::class)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Details(player: Player, nowPlaying: NowPlayingState) {
@@ -248,11 +253,20 @@ private fun Details(player: Player, nowPlaying: NowPlayingState) {
     Spacer(Modifier.height(16.dp))
 
     val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 1_000)
-    ProgressSlider(player = player, modifier = Modifier.fillMaxWidth())
+    // Where the dragged thumb points, or null while the seek bar isn't dragged.
+    var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
+    ProgressSlider(
+        player = player,
+        onValueChange = { fraction ->
+            if (progress.durationMs > 0) scrubPositionMs = (fraction * progress.durationMs).toLong()
+        },
+        onValueChangeFinished = { scrubPositionMs = null },
+        modifier = Modifier.fillMaxWidth(),
+    )
     // Tabular digits keep the times from shifting as they tick.
     val timeStyle = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(formatTime(progress.currentPositionMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(formatTime(scrubPositionMs ?: progress.currentPositionMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(formatTime(progress.durationMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Spacer(Modifier.height(16.dp))

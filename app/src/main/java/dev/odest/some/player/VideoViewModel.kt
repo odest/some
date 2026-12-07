@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -21,10 +22,12 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.common.net.HttpHeaders
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.DefaultVideoQuality
+import dev.odest.some.youtube.Storyboard
 import dev.odest.some.youtube.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -43,20 +46,32 @@ sealed interface VideoSource {
     data class Local(val uri: Uri) : VideoSource
 
     /**
-     * A YouTube video or live stream, by its page URL. A shared link comes without its title and
-     * kind; the player learns them as the video loads.
+     * A YouTube video or live stream, by its page URL. A shared link comes without its title,
+     * channel and kind; the player learns them as the video loads.
      */
-    data class YouTube(val url: String, val title: String?, val isLive: Boolean) : VideoSource {
+    data class YouTube(
+        val url: String,
+        val title: String?,
+        val isLive: Boolean,
+        val channelName: String? = null,
+    ) : VideoSource {
         override fun toString() = "YouTube($url)"
     }
 }
 
-/** The open video and whether it is ready to play. */
+/**
+ * The open video and whether it is ready to play.
+ *
+ * @property channelName The YouTube channel's name; local files have none.
+ * @property storyboard Frames to preview the seek bar with, known once a YouTube video loads.
+ */
 data class OpenVideo(
     val source: VideoSource,
     val title: String?,
     val status: Status,
     val isLive: Boolean = (source as? VideoSource.YouTube)?.isLive == true,
+    val channelName: String? = (source as? VideoSource.YouTube)?.channelName,
+    val storyboard: Storyboard? = null,
 ) {
     enum class Status { LOADING, ERROR, READY }
 }
@@ -82,6 +97,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _playbackSpeed = MutableStateFlow(1f)
+
+    /** The speed picked in the player. Live streams always play at normal speed. */
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
     /** The player, created on first use. Only read it while a video is open. */
     val player: Player
         @androidx.annotation.OptIn(UnstableApi::class)
@@ -93,6 +113,9 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
             .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
             .build()
             .also {
+                it.scrubbingModeParameters = ScrubbingModeParameters.DEFAULT.buildUpon()
+                    .setFractionalSeekTolerance(SCRUB_SEEK_TOLERANCE, SCRUB_SEEK_TOLERANCE)
+                    .build()
                 it.addListener(tracksListener)
                 exoPlayer = it
             }
@@ -104,13 +127,15 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     private var loadJob: Job? = null
 
-    /** Opens [source] in place of the current video and plays it. */
+    /** Opens [source] in place of the current video and plays it, at normal speed. */
     fun open(source: VideoSource) {
         loadJob?.cancel()
         exoPlayer?.run {
             stop()
             clearMediaItems()
+            playbackParameters = PlaybackParameters.DEFAULT
         }
+        _playbackSpeed.value = 1f
         _video.value = OpenVideo(source, title = (source as? VideoSource.YouTube)?.title, status = OpenVideo.Status.LOADING)
         load()
     }
@@ -154,7 +179,12 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                             .setUri(video.hlsUrl)
                             .setMimeType(MimeTypes.APPLICATION_M3U8)
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
-                            .build() to opened.copy(title = title, isLive = video.isLive)
+                            .build() to opened.copy(
+                            title = title,
+                            isLive = video.isLive,
+                            channelName = source.channelName ?: video.channelName,
+                            storyboard = video.storyboard,
+                        )
                     }
                 }
             } catch (e: CancellationException) {
@@ -194,6 +224,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         player.selectQuality(qualities.first { it.resolution == resolution })
     }
 
+    fun setPlaybackSpeed(speed: Float) {
+        _playbackSpeed.value = speed
+        exoPlayer?.playbackParameters = PlaybackParameters(speed)
+    }
+
     override fun onCleared() {
         exoPlayer?.release()
     }
@@ -203,6 +238,13 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
         /** Seek step for the back and forward buttons; their icons show 10 seconds. */
         const val SEEK_INCREMENT_MS = 10_000L
+
+        /**
+         * How far, as a fraction of the duration, a seek while dragging the seek bar may land
+         * from the thumb. Landing on the nearest key frame shows it without decoding the frames
+         * after it, so the video keeps up with the thumb. Letting go seeks exactly.
+         */
+        const val SCRUB_SEEK_TOLERANCE = 0.01
     }
 }
 

@@ -27,6 +27,7 @@ import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.Frameset
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.VideoStream
 
@@ -94,8 +95,39 @@ class LiveStreamDownloadException(url: String) : IOException("$url is live")
 /** A video or Short from a subscribed channel's feed, and when it was published, if known. */
 class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort: Boolean)
 
-/** A video or live stream as the player needs it. */
-class PlayableVideo(val hlsUrl: String, val title: String, val isLive: Boolean)
+/**
+ * A video or live stream as the player needs it.
+ *
+ * @property channelName The uploader's name, or null if YouTube gives none.
+ * @property storyboard Frames to preview the seek bar with, or null if there are none, as for
+ *   live streams.
+ */
+class PlayableVideo(
+    val hlsUrl: String,
+    val title: String,
+    val isLive: Boolean,
+    val channelName: String?,
+    val storyboard: Storyboard?,
+)
+
+/**
+ * The sharpest of the storyboards YouTube offers, such as 160x90 frames over 80x45 ones; they
+ * cover the same frames. Null if there is none or it is malformed.
+ */
+private fun List<Frameset>.storyboard(): Storyboard? {
+    val frames = filter { it.urls.isNotEmpty() }.maxByOrNull { it.frameWidth } ?: return null
+    return runCatching {
+        Storyboard(
+            pageUrls = frames.urls,
+            frameWidth = frames.frameWidth,
+            frameHeight = frames.frameHeight,
+            frameCount = frames.totalCount,
+            frameDurationMs = frames.durationPerFrame,
+            columns = frames.framesPerPageX,
+            rows = frames.framesPerPageY,
+        )
+    }.getOrNull()
+}
 
 /** Fetches YouTube content anonymously through NewPipe Extractor. */
 object YouTube {
@@ -248,10 +280,13 @@ object YouTube {
     suspend fun playableVideo(streamUrl: String): PlayableVideo = withContext(Dispatchers.IO) {
         initialized
         val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
+        val isLive = info.streamType == StreamType.LIVE_STREAM
         PlayableVideo(
             hlsUrl = info.hlsUrl.ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") },
             title = info.name,
-            isLive = info.streamType == StreamType.LIVE_STREAM,
+            isLive = isLive,
+            channelName = info.uploaderName?.takeIf { it.isNotBlank() },
+            storyboard = if (isLive) null else info.previewFrames.storyboard(),
         )
     }
 

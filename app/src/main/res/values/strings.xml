@@ -140,15 +140,20 @@
     <string name="player_pause">Pause</string>
     <string name="player_seek_back">Back 10 seconds</string>
     <string name="player_seek_forward">Forward 10 seconds</string>
+    <string name="player_seek_seconds">%1$d s</string>
     <string name="player_live">LIVE</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_auto">Auto</string>
     <string name="player_quality_resolution" translatable="false">%1$dp</string>
     <string name="player_quality_resolution_fps" translatable="false">%1$dp%2$d</string>
+    <string name="player_speed">Playback speed</string>
+    <string name="player_speed_normal">Normal</string>
+    <string name="player_speed_value" translatable="false">%1$sx</string>
     <string name="player_audio_tracks">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_track_off">Off</string>
     <string name="player_track_number">Track %1$d</string>
+    <string name="player_audio_original">Original</string>
     <string name="player_audio_mono">Mono</string>
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 surround</string>
