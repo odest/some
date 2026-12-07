@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.8.0](https://github.com/odest/some/compare/v0.7.0...v0.8.0) (2026-12-07)
+
+
+### Features
+
+* **music:** show the dragged position in the elapsed time ([4c9f914](https://github.com/odest/some/commit/4c9f9143e2baec5eaa2084507df4dfc657bbf331))
+* **player:** add double tap to seek and hold for 2x speed ([5ee4752](https://github.com/odest/some/commit/5ee4752b5affd87aeb5e398c38d9d25d9cd60a6d))
+* **player:** add playback speed selection for videos ([1a2f3d9](https://github.com/odest/some/commit/1a2f3d9b86d8b9f4266617eb88ba88fae7de8e2a))
+* **player:** add playback speed, gestures and seek preview ([edac54f](https://github.com/odest/some/commit/edac54f3878bd51ff569b0f1f047ba7a19f15797))
+* **player:** preview the seek position while dragging the seek bar ([e13fc96](https://github.com/odest/some/commit/e13fc969d27e0d5f273a7b4b728c5d5d183ec640))
+* **player:** show the channel name in the video mini player ([d984063](https://github.com/odest/some/commit/d984063b59cef7af7e22e2a1cfd1480d197cc704))
+* **youtube:** read the storyboard of a playable video ([70c970d](https://github.com/odest/some/commit/70c970dd88ac70a9a8844dce9101ebf4c4ebbd13))
+
+
+### Bug Fixes
+
+* **player:** rotate without recreating the activity ([7e5acf6](https://github.com/odest/some/commit/7e5acf6d0c357303255e75ff5c641d6ceff48b96))
+* **player:** show each audio and subtitle track once with a short name ([16e0d32](https://github.com/odest/some/commit/16e0d328296b077a8a97dc77346ee8d1ef7a4b3e))
+* **ui:** redraw the window after a rotation so layers aren't skipped ([2552bc5](https://github.com/odest/some/commit/2552bc5684c6d23548ff8076a03fe921bfe6e85a))
+
+
+### Refactoring
+
+* **ui:** use the same empty state for every empty and error screen ([97fe8f7](https://github.com/odest/some/commit/97fe8f7a502b61162b2354defbeef3e3929170fe))
+
 ## [0.7.0](https://github.com/odest/some/compare/v0.6.0...v0.7.0) (2026-12-07)
 
 
