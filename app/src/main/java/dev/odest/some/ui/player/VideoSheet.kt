@@ -80,6 +80,8 @@ fun VideoSheet(
     expanded: Boolean,
     onCollapse: () -> Unit,
     onRetry: () -> Unit,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (expanded) {
@@ -92,6 +94,9 @@ fun VideoSheet(
             player = player,
             title = video.title,
             onBack = onCollapse,
+            isLive = video.isLive,
+            playbackSpeed = playbackSpeed,
+            onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),
         )
         OpenVideo.Status.LOADING -> PlayerPlaceholder(onCollapse, modifier) {

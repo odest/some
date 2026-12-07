@@ -13,11 +13,13 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import dev.odest.some.R
+import java.text.NumberFormat
 import java.util.Locale
 
 /**
@@ -107,6 +109,50 @@ fun QualitySelectionSheet(
         }
     }
 }
+
+/** The playback speeds offered, in the order shown. */
+private val PlaybackSpeeds = listOf(0.25f, 0.5f, 1f, 1.25f, 1.5f, 2f, 3f)
+
+/** Bottom sheet listing the playback speeds as radio choices. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpeedSelectionSheet(
+    speed: Float,
+    onSelect: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(
+            text = stringResource(R.string.player_speed),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+            items(PlaybackSpeeds) { option ->
+                TrackRow(
+                    label = speedLabel(option),
+                    selected = option == speed,
+                    onClick = {
+                        onSelect(option)
+                        onDismiss()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** "Normal" for 1x, otherwise the speed in the current locale's number format, such as "1.5x". */
+@Composable
+private fun speedLabel(speed: Float): String =
+    if (speed == 1f) {
+        stringResource(R.string.player_speed_normal)
+    } else {
+        val number = NumberFormat.getNumberInstance(LocalConfiguration.current.locales[0]).apply {
+            maximumFractionDigits = 2
+        }.format(speed)
+        stringResource(R.string.player_speed_value, number)
+    }
 
 /** "720p", or "1080p60" above 30 frames per second. */
 @Composable

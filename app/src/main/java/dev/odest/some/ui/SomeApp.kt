@@ -161,6 +161,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 
     val videoViewModel: VideoViewModel = viewModel()
     val video by videoViewModel.video.collectAsStateWithLifecycle()
+    val playbackSpeed by videoViewModel.playbackSpeed.collectAsStateWithLifecycle()
     val openVideo = video
 
     val shortsViewModel: ShortsViewModel = viewModel()
@@ -248,6 +249,8 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                         expanded = playerSheet.isExpanded,
                         onCollapse = playerSheet::collapse,
                         onRetry = videoViewModel::retry,
+                        playbackSpeed = playbackSpeed,
+                        onPlaybackSpeedChange = videoViewModel::setPlaybackSpeed,
                         modifier = modifier,
                     )
                     musicPlayer != null && nowPlaying != null -> MusicPlayer(

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.HighQuality
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -87,7 +88,7 @@ private val ControlsAutoHideDelay = 3.seconds
 private val LoadingIndicatorSize = 72.dp
 
 /** Which track selection sheet is open. */
-private enum class TrackSheet { QUALITY, AUDIO, TEXT }
+private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
 
 /**
  * Video surface with subtitles and Material 3 Expressive playback controls, usable anywhere
@@ -101,6 +102,9 @@ private enum class TrackSheet { QUALITY, AUDIO, TEXT }
  *
  * @param title Shown in the top bar, typically the video's name.
  * @param onBack Called by the back button in the top bar.
+ * @param isLive Whether a live stream is playing. Live streams have no speed button.
+ * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
+ * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -109,6 +113,9 @@ fun VideoPlayer(
     player: Player,
     title: String?,
     onBack: () -> Unit,
+    isLive: Boolean,
+    playbackSpeed: Float,
+    onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val presentationState = rememberPresentationState(player)
@@ -163,6 +170,7 @@ fun VideoPlayer(
                     title = title,
                     onBack = onBack,
                     isBuffering = isBuffering,
+                    showSpeedButton = !isLive,
                     showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
                     showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
                     showSubtitlesButton = trackSelectionState.isEnabled && trackSelectionState.textTracks.isNotEmpty(),
@@ -211,6 +219,11 @@ fun VideoPlayer(
                 onDismiss = { openSheet = null },
                 onSelectOff = trackSelectionState::disableText,
             )
+            TrackSheet.SPEED -> SpeedSelectionSheet(
+                speed = playbackSpeed,
+                onSelect = onPlaybackSpeedChange,
+                onDismiss = { openSheet = null },
+            )
             null -> Unit
         }
     }
@@ -224,6 +237,7 @@ private fun Controls(
     title: String?,
     onBack: () -> Unit,
     isBuffering: Boolean,
+    showSpeedButton: Boolean,
     showQualityButton: Boolean,
     showAudioButton: Boolean,
     showSubtitlesButton: Boolean,
@@ -263,6 +277,17 @@ private fun Controls(
                     .weight(1f)
                     .padding(horizontal = 8.dp),
             )
+            if (showSpeedButton) {
+                FilledTonalIconButton(
+                    onClick = {
+                        onOpenSheet(TrackSheet.SPEED)
+                        onInteraction()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
+                    Icon(Icons.Filled.Speed, contentDescription = stringResource(R.string.player_speed))
+                }
+            }
             if (showQualityButton) {
                 FilledTonalIconButton(
                     onClick = {

@@ -13,6 +13,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -82,6 +83,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _playbackSpeed = MutableStateFlow(1f)
+
+    /** The speed picked in the player. Live streams always play at normal speed. */
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
     /** The player, created on first use. Only read it while a video is open. */
     val player: Player
         @androidx.annotation.OptIn(UnstableApi::class)
@@ -104,13 +110,15 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     private var loadJob: Job? = null
 
-    /** Opens [source] in place of the current video and plays it. */
+    /** Opens [source] in place of the current video and plays it, at normal speed. */
     fun open(source: VideoSource) {
         loadJob?.cancel()
         exoPlayer?.run {
             stop()
             clearMediaItems()
+            playbackParameters = PlaybackParameters.DEFAULT
         }
+        _playbackSpeed.value = 1f
         _video.value = OpenVideo(source, title = (source as? VideoSource.YouTube)?.title, status = OpenVideo.Status.LOADING)
         load()
     }
@@ -192,6 +200,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         if (qualities.size < 2) return
         val resolution = preferredResolution(qualities.map { it.resolution }, max) ?: return
         player.selectQuality(qualities.first { it.resolution == resolution })
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        _playbackSpeed.value = speed
+        exoPlayer?.playbackParameters = PlaybackParameters(speed)
     }
 
     override fun onCleared() {
