@@ -40,12 +40,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Some">
         <!--
-            A language change is handled in place: Compose redraws the text in the new language,
-            instead of the activity restarting and the screen going blank for a moment.
+            A language change and a rotation are handled in place: Compose redraws for the new
+            language or size, instead of the activity restarting, the screen going blank for a
+            moment and the full video player falling back to the mini player before it reopens.
         -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="locale|layoutDirection"
+            android:configChanges="locale|layoutDirection|orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.Some"
