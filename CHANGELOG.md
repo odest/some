@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.7.0](https://github.com/odest/some/compare/v0.6.0...v0.7.0) (2026-12-07)
+
+
+### Features
+
+* **i18n:** add turkish translations ([c13f2fa](https://github.com/odest/some/commit/c13f2fa5f8854e1d64b3625e1335f3e7bef61a4c))
+* **player:** start videos in the default quality ([7d961fd](https://github.com/odest/some/commit/7d961fdf21c1954cda7777c5eb590e619fffbb35))
+* **settings:** add app language ([5d07a1c](https://github.com/odest/some/commit/5d07a1c3e5989fb1a21da92fff69970559f6440f))
+* **settings:** add theme setting ([27c1866](https://github.com/odest/some/commit/27c1866b20bde53c63bf5f32da72ebebd00a430c))
+* **settings:** add theme, language, video quality and data settings ([122dc55](https://github.com/odest/some/commit/122dc55e967ee9ad0b2d90123580b1889b95ec89))
+* **settings:** clear subscriptions, saved videos and search history ([e6fc4ea](https://github.com/odest/some/commit/e6fc4ea3593515d297ab9f60eba2ae87c9d10617))
+* **settings:** redesign the settings page ([a5af63c](https://github.com/odest/some/commit/a5af63c554a81dbe26b49a465c56cbe9a39604d7))
+
+
+### Bug Fixes
+
+* **i18n:** refresh language-dependent text without restarting the screen ([e345ee0](https://github.com/odest/some/commit/e345ee0e0144276819392fc6a4c5629713069364))
+* **theme:** match the splash and window background to the app surface ([968fef4](https://github.com/odest/some/commit/968fef4f40ed15488555b420a9da10c805923bec))
+
+
+### Documentation
+
+* add layout and spacing rules ([212cf88](https://github.com/odest/some/commit/212cf88897ddbec96d53848052cf6fc6199faba9))
+
 ## [0.6.0](https://github.com/odest/some/compare/v0.5.0...v0.6.0) (2026-12-06)
 
 
