@@ -246,7 +246,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                     openVideo != null -> VideoSheet(
                         player = videoViewModel.player,
                         video = openVideo,
-                        expanded = playerSheet.isExpanded,
+                        expanded = playerSheet.isOpen,
                         onCollapse = playerSheet::collapse,
                         onRetry = videoViewModel::retry,
                         playbackSpeed = playbackSpeed,

@@ -16,6 +16,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +53,23 @@ class PlayerSheetState internal constructor(
 
     val isExpanded: Boolean get() = draggable.targetValue == PlayerSheetValue.Expanded
 
+    /**
+     * Whether the full player is open: from the moment it is all the way up until it is all the
+     * way down again. A drag or an animation in between, either way, leaves it as it was. What
+     * follows it, such as the screen turning with the device, changes the screen's size and so
+     * the sheet's anchors, which would break a drag or animation still underway; and turning the
+     * screen doesn't move a sheet that is all the way up or down off its end.
+     */
+    var isOpen: Boolean by mutableStateOf(false)
+        private set
+
+    /** Keeps [isOpen] up to date while composed. */
+    internal suspend fun trackOpen() {
+        snapshotFlow { fraction }.collect { fraction ->
+            if (fraction >= 1f) isOpen = true else if (fraction <= 0f) isOpen = false
+        }
+    }
+
     fun expand() {
         scope.launch { animate(PlayerSheetValue.Expanded) }
     }
@@ -66,9 +86,11 @@ fun rememberPlayerSheetState(): PlayerSheetState {
     }
     val scope = rememberCoroutineScope()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    return remember(draggable, scope, spec) {
+    val state = remember(draggable, scope, spec) {
         PlayerSheetState(draggable, scope) { target -> draggable.animateTo(target, spec) }
     }
+    LaunchedEffect(state) { state.trackOpen() }
+    return state
 }
 
 /** Lets a drag on this element move the player sheet. */
