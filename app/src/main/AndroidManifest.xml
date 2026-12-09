@@ -61,14 +61,15 @@
         <!--
             Receives shares and "open with" requests without showing anything. Each alias below is
             one entry in the share sheet, with its own label and icon; ShareActivity does what the
-            picked alias says.
+            picked alias says. It is see-through rather than displayless, so a download can wait
+            on the permission dialog.
         -->
         <activity
             android:name=".share.ShareActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true"
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Plays a shared YouTube video or YouTube Music song, or a music or video file. -->
         <activity-alias
@@ -107,12 +108,42 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Downloads a shared YouTube Music song or YouTube video. -->
+        <!--
+            Downloads a shared YouTube video, or a YouTube Music song's video if it has one. Its
+            filters are the same as the music alias's below.
+        -->
         <activity-alias
-            android:name=".share.DownloadWithSome"
+            android:name=".share.DownloadVideoWithSome"
             android:exported="true"
-            android:icon="@mipmap/ic_share_download"
-            android:label="@string/share_download"
+            android:icon="@mipmap/ic_share_download_video"
+            android:label="@string/share_download_video"
+            android:targetActivity=".share.ShareActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- YouTube's links can't be verified for this app, so they're only offered in "open with". -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="youtube.com" />
+                <data android:host="www.youtube.com" />
+                <data android:host="m.youtube.com" />
+                <data android:host="music.youtube.com" />
+                <data android:host="youtu.be" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- Downloads the audio of a shared YouTube Music song or YouTube video, as a song. -->
+        <activity-alias
+            android:name=".share.DownloadMusicWithSome"
+            android:exported="true"
+            android:icon="@mipmap/ic_share_download_music"
+            android:label="@string/share_download_music"
             android:targetActivity=".share.ShareActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

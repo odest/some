@@ -56,7 +56,8 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         try {
             when (inputData.getString(KEY_KIND)) {
                 KIND_SONG -> downloadSong()
-                else -> downloadVideo()
+                KIND_SONG_VIDEO -> downloadVideo(YouTubeMusic.musicVideoId(videoId) ?: throw NoVideoException())
+                else -> downloadVideo(videoId)
             }
             deleteParts()
             notifications.showDone()
@@ -70,6 +71,8 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
             fail(e, R.string.download_live_unsupported)
         } catch (e: TrackNotFoundException) {
             fail(e, R.string.download_not_found)
+        } catch (e: NoVideoException) {
+            fail(e, R.string.download_no_video)
         } catch (e: Exception) {
             if (runAttemptCount + 1 < MAX_ATTEMPTS) {
                 Log.w(TAG, "Download of $key failed, retrying", e)
@@ -79,6 +82,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
             }
         } finally {
             reporter.cancel()
+            if (inBackground) notifications.hideProgress()
         }
     }
 
@@ -133,8 +137,9 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         return SongDetails(track.title, track.artists, track.album, track.artworkUrl ?: track.thumbnailUrl)
     }
 
-    private suspend fun downloadVideo() {
-        val url = YouTubeLink.Video(videoId).url
+    /** Downloads the video with [id], which a song's download may have looked up in place of its own. */
+    private suspend fun downloadVideo(id: String) {
+        val url = YouTubeLink.Video(id).url
         var download = YouTube.videoDownload(url)
         retitle(download.title)
 
@@ -194,6 +199,9 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         report(fraction.value, force = true)
     }
 
+    /** Whether Android refused the foreground service, so the progress notification is posted on its own. */
+    private var inBackground = false
+
     private var reportedPercent: Int? = -1
     private var shownPercent: Int? = -1
 
@@ -217,12 +225,19 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         } else {
             ForegroundInfo(notifications.progressId, notification)
         }
+        if (inBackground) {
+            notifications.showProgress(notification)
+            return
+        }
         try {
             setForeground(info)
         } catch (e: IllegalStateException) {
-            // Android doesn't let a retry that starts while the app is away become a foreground
-            // service; the download goes on without it.
+            // Android doesn't let a download that starts while the app is away, such as one from
+            // the share sheet or a retry, become a foreground service. It goes on without one,
+            // and shows its progress in a plain notification.
             Log.w(TAG, "Download of $key runs in the background", e)
+            inBackground = true
+            notifications.showProgress(notification)
         }
     }
 
@@ -242,6 +257,9 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
 
     private class TrackNotFoundException(cause: Throwable) : IOException(cause)
 
+    /** A song that is only audio with a still cover, asked to be downloaded as a video. */
+    private class NoVideoException : Exception()
+
     companion object {
         private const val TAG = "DownloadWorker"
 
@@ -256,6 +274,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
 
         const val KIND_SONG = "song"
         const val KIND_VIDEO = "video"
+        const val KIND_SONG_VIDEO = "songVideo"
 
         private const val MAX_ATTEMPTS = 3
         private const val MAX_URL_RENEWALS = 3

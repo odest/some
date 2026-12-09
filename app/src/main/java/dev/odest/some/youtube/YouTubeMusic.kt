@@ -237,6 +237,22 @@ object YouTubeMusic {
             ?: throw IOException("No song $videoId")
     }
 
+    /**
+     * The video of the song with [videoId]: the song itself if it is a video, its music video if
+     * YouTube Music pairs it with one, or null if it is only audio with a still cover.
+     */
+    suspend fun musicVideoId(videoId: String): String? = withContext(Dispatchers.IO) {
+        val root = innerTube.next(YouTubeClient.WEB_REMIX, videoId, null, null, null, null, null).json()
+        val item = root.queuePanel()?.path("contents").array()
+            .firstOrNull { it.queueSong()?.path("videoId").string() == videoId }
+            ?: throw IOException("No song $videoId")
+        if (item.queueSong().musicVideoType() != AUDIO_TRACK_VIDEO_TYPE) return@withContext videoId
+        item.path("playlistPanelVideoWrapperRenderer", "counterpart").array()
+            .firstNotNullOfOrNull { it.path("counterpartRenderer", "playlistPanelVideoRenderer") }
+            ?.takeIf { it.musicVideoType() != AUDIO_TRACK_VIDEO_TYPE }
+            ?.path("videoId").string()
+    }
+
     /** The page of the radio that follows [page]. */
     suspend fun radioAfter(page: RadioPage): RadioPage = withContext(Dispatchers.IO) {
         val continuation = checkNotNull(page.continuation) { "No page after the last one" }
@@ -349,17 +365,22 @@ object YouTubeMusic {
 
     /** A radio's queue panel, or its continuation; both list songs the same way. */
     private fun JsonElement.toRadioPage(playlistId: String) = RadioPage(
-        tracks = path("contents").array().mapNotNull { item ->
-            // Some songs come wrapped, with their music video as the alternative.
-            (item.path("playlistPanelVideoRenderer")
-                ?: item.path("playlistPanelVideoWrapperRenderer", "primaryRenderer", "playlistPanelVideoRenderer"))
-                ?.toQueueTrack()
-        },
+        tracks = path("contents").array().mapNotNull { it.queueSong()?.toQueueTrack() },
         playlistId = playlistId,
         continuation = path("continuations").array().firstNotNullOfOrNull {
             (it.path("nextRadioContinuationData") ?: it.path("nextContinuationData"))?.path("continuation").string()
         },
     )
+
+    /** A queue panel entry's song. Some songs come wrapped, with their music video as the alternative. */
+    private fun JsonElement.queueSong(): JsonElement? = path("playlistPanelVideoRenderer")
+        ?: path("playlistPanelVideoWrapperRenderer", "primaryRenderer", "playlistPanelVideoRenderer")
+
+    /** What a queue panel song is, such as [AUDIO_TRACK_VIDEO_TYPE] or a music video. */
+    private fun JsonElement?.musicVideoType(): String? = path(
+        "navigationEndpoint", "watchEndpoint", "watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig",
+        "musicVideoType",
+    ).string()
 
     /** A song in a queue panel. Its byline reads like "Artist • Album • 2023". */
     private fun JsonElement.toQueueTrack(): MusicTrack? {
@@ -414,6 +435,9 @@ object YouTubeMusic {
     private val ARTIST_PAGE_TYPES = setOf("MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL")
 
     private const val ALBUM_PAGE_TYPE = "MUSIC_PAGE_TYPE_ALBUM"
+
+    /** A song uploaded as audio with a still cover, which has no video of its own. */
+    private const val AUDIO_TRACK_VIDEO_TYPE = "MUSIC_VIDEO_TYPE_ATV"
 
     /** Radio mode for a song's watch playlist, as ytmusicapi sends it. */
     private const val RADIO_PARAMS = "wAEB"

@@ -85,6 +85,19 @@ object Downloads {
     )
 
     /**
+     * Downloads the video of the YouTube Music song with [videoId]: the song itself if it is a
+     * video, or its music video. A song that is only audio fails with a note saying it has none.
+     */
+    fun downloadSongVideo(context: Context, videoId: String) = enqueue(
+        context,
+        videoKey(videoId),
+        workDataOf(
+            DownloadWorker.KEY_KIND to DownloadWorker.KIND_SONG_VIDEO,
+            DownloadWorker.KEY_VIDEO_ID to videoId,
+        ),
+    )
+
+    /**
      * The downloads waiting or running now, by key, with how far each has come, from 0 to 1. A
      * download leaves once it ends, however it ends.
      */
