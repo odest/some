@@ -318,8 +318,8 @@ object YouTube {
     suspend fun hlsUrl(videoId: String): String = withContext(Dispatchers.IO) {
         initialized
         val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
-            NewPipe.getPreferredContentCountry(),
-            NewPipe.getPreferredLocalization(),
+            ServiceList.YouTube.contentCountry,
+            ServiceList.YouTube.localization,
             videoId,
             YoutubeParsingHelper.generateContentPlaybackNonce(),
         )
