@@ -42,6 +42,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** The quality videos start in, or null until it is read. */
     val videoQuality: StateFlow<DefaultVideoQuality?> = settings.videoQuality.stateInScope()
 
+    /** Whether videos skip what SponsorBlock marks, or null until it is read. */
+    val skipSponsors: StateFlow<Boolean?> = settings.skipSponsors.stateInScope()
+
     /** How many channels are imported, or null until that is read. */
     val subscriptionCount: StateFlow<Int?> = subscriptions.channels.map { it.size }.stateInScope()
 
@@ -57,6 +60,10 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setVideoQuality(quality: DefaultVideoQuality) {
         viewModelScope.launch { settings.setVideoQuality(quality) }
+    }
+
+    fun setSkipSponsors(skip: Boolean) {
+        viewModelScope.launch { settings.setSkipSponsors(skip) }
     }
 
     /** Reads the subscriptions in the file at [uri] and puts them in place of the imported ones. */

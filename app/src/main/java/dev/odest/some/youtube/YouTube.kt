@@ -99,12 +99,14 @@ class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort:
 /**
  * A video or live stream as the player needs it.
  *
+ * @property videoId YouTube's ID of the video, as in its URL.
  * @property channelName The uploader's name, or null if YouTube gives none.
  * @property storyboard Frames to preview the seek bar with, or null if there are none, as for
  *   live streams.
  * @property chapters The video's chapters in order; empty if it has none.
  */
 class PlayableVideo(
+    val videoId: String,
     val hlsUrl: String,
     val title: String,
     val isLive: Boolean,
@@ -298,6 +300,7 @@ object YouTube {
         val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
         val isLive = info.streamType == StreamType.LIVE_STREAM
         PlayableVideo(
+            videoId = info.id,
             hlsUrl = info.hlsUrl.ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") },
             title = info.name,
             isLive = isLive,

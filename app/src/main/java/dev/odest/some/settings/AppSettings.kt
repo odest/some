@@ -3,6 +3,7 @@ package dev.odest.some.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -38,6 +39,9 @@ class AppSettings(context: Context) {
     val videoQuality: Flow<DefaultVideoQuality> =
         store.data.map { it[VIDEO_QUALITY].toEnum(DefaultVideoQuality.AUTO) }
 
+    /** Whether videos skip what SponsorBlock marks: sponsors, self-promotion and reminders. On unless turned off. */
+    val skipSponsors: Flow<Boolean> = store.data.map { it[SKIP_SPONSORS] ?: true }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         store.edit { it[THEME_MODE] = mode.name }
     }
@@ -46,9 +50,14 @@ class AppSettings(context: Context) {
         store.edit { it[VIDEO_QUALITY] = quality.name }
     }
 
+    suspend fun setSkipSponsors(skip: Boolean) {
+        store.edit { it[SKIP_SPONSORS] = skip }
+    }
+
     private companion object {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
+        val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
     }
 }
 

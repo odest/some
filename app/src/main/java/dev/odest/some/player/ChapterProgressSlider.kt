@@ -33,6 +33,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.indicators.ProgressIndicator
 import dev.odest.some.youtube.Chapter
+import dev.odest.some.youtube.SkipSegment
 
 /** Height of the track at rest. */
 private val TrackHeight = 4.dp
@@ -60,10 +61,11 @@ private const val BufferedTrackAlpha = 0.5f
 /**
  * The seek bar of the video player: a thin Material slider fed by the player's progress, as
  * Media3's `ProgressSlider` is, with its track divided where each chapter starts. Ahead of the
- * thumb, the part already loaded is brighter. While the thumb is dragged, the chapter it is in
- * thickens.
+ * thumb, the part already loaded is brighter, and the parts SponsorBlock skips take their own
+ * color. While the thumb is dragged, the chapter it is in thickens.
  *
  * @param chapters The video's chapters; without any, the track stays whole.
+ * @param skipSegments The parts the player skips.
  * @param durationMs The video's length, which places the chapters along the track.
  * @param onValueChange Called as the thumb is dragged, with where it points, from 0 to 1.
  * @param onValueChangeFinished Called once the thumb is let go, after the player has seeked there.
@@ -73,6 +75,7 @@ private const val BufferedTrackAlpha = 0.5f
 fun ChapterProgressSlider(
     player: Player,
     chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
     durationMs: Long,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
@@ -89,6 +92,11 @@ fun ChapterProgressSlider(
         val chapterFractions = if (durationMs > 0) {
             // The first chapter starts at 0, so it divides nothing.
             chapters.map { it.startMs }.filter { it in 1 until durationMs }.map { it.toFloat() / durationMs }
+        } else {
+            emptyList()
+        }
+        val skipRanges = if (durationMs > 0) {
+            skipSegments.map { it.startMs.toFloat() / durationMs..minOf(it.endMs, durationMs).toFloat() / durationMs }
         } else {
             emptyList()
         }
@@ -119,8 +127,14 @@ fun ChapterProgressSlider(
                     fraction = state.value,
                     bufferedFraction = bufferedPositionProgress,
                     chapterFractions = chapterFractions,
+                    skipRanges = skipRanges,
                     isDragging = isDragging,
                     playedColor = colors.primary,
+                    // Ahead of the thumb in the played color, so it stands out from the rest of
+                    // the track; behind it in white, which stands out from the played color
+                    // whatever the wallpaper made it.
+                    skipColor = colors.primary,
+                    playedSkipColor = Color.White,
                     bufferedColor = Color.White.copy(alpha = BufferedTrackAlpha),
                     unplayedColor = Color.White.copy(alpha = InactiveTrackAlpha),
                     activeUnplayedColor = colors.secondaryContainer,
@@ -133,15 +147,19 @@ fun ChapterProgressSlider(
 /**
  * The track: one rounded piece per chapter, played up to the thumb at [fraction], loaded up to
  * [bufferedFraction], and cut open around the thumb. While [isDragging], the chapter under the
- * thumb is drawn thicker, its loaded part in [activeUnplayedColor].
+ * thumb is drawn thicker, its loaded part in [activeUnplayedColor]. The parts in [skipRanges]
+ * are drawn over it in [skipColor] ahead of the thumb and [playedSkipColor] behind it.
  */
 @Composable
 private fun ChapterTrack(
     fraction: Float,
     bufferedFraction: Float,
     chapterFractions: List<Float>,
+    skipRanges: List<ClosedFloatingPointRange<Float>>,
     isDragging: Boolean,
     playedColor: Color,
+    skipColor: Color,
+    playedSkipColor: Color,
     bufferedColor: Color,
     unplayedColor: Color,
     activeUnplayedColor: Color,
@@ -174,6 +192,13 @@ private fun ChapterTrack(
                 }
                 clipRect(left = bufferedX) {
                     drawPill(unplayedLeft, right, height, unplayedColor)
+                }
+                // The same pieces again, cut down to each skipped part.
+                for (range in skipRanges) {
+                    clipRect(left = size.width * range.start, right = size.width * range.endInclusive) {
+                        drawPill(left, minOf(right, thumbX - thumbClearance), height, playedSkipColor)
+                        drawPill(unplayedLeft, right, height, skipColor)
+                    }
                 }
             }
         }

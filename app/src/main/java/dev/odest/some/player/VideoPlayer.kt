@@ -60,6 +60,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -86,6 +92,7 @@ import dev.odest.some.R
 import dev.odest.some.ui.components.AdaptiveSheet
 import dev.odest.some.ui.theme.SomeTheme
 import dev.odest.some.youtube.Chapter
+import dev.odest.some.youtube.SkipSegment
 import dev.odest.some.youtube.Storyboard
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -100,6 +107,15 @@ private val LoadingIndicatorSize = 72.dp
 
 /** Gap between the status bar and the 2x indicator shown while the video is held down. */
 private val IndicatorTopPadding = 16.dp
+
+/** Gap between the notice of a skipped segment and the screen's edges. */
+private val SkipNoticeEdgePadding = 16.dp
+
+/** Gap between that notice and the middle of the seek bar's track, while the controls show. */
+private val SkipNoticeAboveTrackGap = 16.dp
+
+/** The least room between that notice and the chapter name beside it, or it goes above the name. */
+private val SkipNoticeBesideChapterGap = 8.dp
 
 /** Gap between the screen's side and the indicator of a double tap seek. */
 private val SeekIndicatorSidePadding = 48.dp
@@ -125,6 +141,9 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
  * @param storyboard Frames to preview the seek bar with while it is dragged, if the video has any.
  * @param chapters The video's chapters. They divide the seek bar, and the one playing is named
  *   above it, opening the chapter list.
+ * @param skipSegments The parts the player skips, marked on the seek bar.
+ * @param skipNotice The segment just skipped, shown with a button that calls [onUndoSkip], until
+ *   [onSkipNoticeTimeout] asks to hide it.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
  */
@@ -138,6 +157,10 @@ fun VideoPlayer(
     isLive: Boolean,
     storyboard: Storyboard?,
     chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
+    skipNotice: SkipNotice?,
+    onUndoSkip: () -> Unit,
+    onSkipNoticeTimeout: (id: Int) -> Unit,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -159,6 +182,13 @@ fun VideoPlayer(
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
     var isSeeking by remember { mutableStateOf(value = false) }
+    // Where the player's bottom edge and the seek bar's track are in the window, for the skip
+    // notice to sit just above the track.
+    var playerBottomPx by remember { mutableFloatStateOf(0f) }
+    var seekBarCenterPx by remember { mutableFloatStateOf(0f) }
+    // Where the chapter name and the skip notice are in the window, to keep them apart.
+    var chapterNameBounds by remember { mutableStateOf(Rect.Zero) }
+    var skipNoticeBounds by remember { mutableStateOf(Rect.Zero) }
     // Bumped on every control interaction to restart the auto-hide countdown.
     var interactions by remember { mutableIntStateOf(0) }
 
@@ -174,6 +204,7 @@ fun VideoPlayer(
         Box(
             modifier = modifier
                 .background(Color.Black)
+                .onGloballyPositioned { playerBottomPx = it.positionInWindow().y + it.size.height }
                 .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
                 .pointerInput(player, isLive) {
                     // Set by a press that already seeked, so the tap it ends in does nothing more.
@@ -226,6 +257,7 @@ fun VideoPlayer(
                     isBuffering = isBuffering,
                     storyboard = storyboard,
                     chapters = chapters,
+                    skipSegments = skipSegments,
                     showSpeedButton = !isLive,
                     showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
                     showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
@@ -233,8 +265,41 @@ fun VideoPlayer(
                     onOpenSheet = { openSheet = it },
                     onSeekingChange = { isSeeking = it },
                     onInteraction = { interactions++ },
+                    onSeekBarCenterChange = { seekBarCenterPx = it },
+                    onChapterNameBoundsChange = { chapterNameBounds = it },
                 )
             }
+
+            // Near the bottom edge, or just above the seek bar's track while the controls show. If
+            // the chapter name beside it would run into it, as on an upright screen, it goes above
+            // the chapter name instead.
+            val density = LocalDensity.current
+            val bottomInset = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+            val trackFromBottomPx = playerBottomPx - seekBarCenterPx
+            val besideGapPx = with(density) { SkipNoticeBesideChapterGap.toPx() }
+            val meetsChapterName = chapters.isNotEmpty() &&
+                chapterNameBounds != Rect.Zero && skipNoticeBounds != Rect.Zero &&
+                chapterNameBounds.left < skipNoticeBounds.right + besideGapPx &&
+                skipNoticeBounds.left < chapterNameBounds.right + besideGapPx
+            val noticeBottom by animateDpAsState(
+                targetValue = when {
+                    !controlsVisible || seekBarCenterPx <= 0f || trackFromBottomPx <= 0f ->
+                        bottomInset + SkipNoticeEdgePadding
+                    meetsChapterName -> with(density) { (playerBottomPx - chapterNameBounds.top).toDp() }
+                    else -> with(density) { trackFromBottomPx.toDp() } + SkipNoticeAboveTrackGap
+                },
+                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            )
+            SkipNoticePill(
+                notice = skipNotice,
+                onUndo = onUndoSkip,
+                onTimeout = onSkipNoticeTimeout,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                    .padding(end = SkipNoticeEdgePadding, bottom = noticeBottom)
+                    .onGloballyPositioned { skipNoticeBounds = it.boundsInWindow() },
+            )
 
             if (holdToSpeedUp.isActive) {
                 SpeedUpIndicator(
@@ -338,6 +403,7 @@ private fun Controls(
     isBuffering: Boolean,
     storyboard: Storyboard?,
     chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
     showSpeedButton: Boolean,
     showQualityButton: Boolean,
     showAudioButton: Boolean,
@@ -345,6 +411,8 @@ private fun Controls(
     onOpenSheet: (TrackSheet) -> Unit,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
+    onSeekBarCenterChange: (Float) -> Unit,
+    onChapterNameBoundsChange: (Rect) -> Unit,
 ) {
     val playPauseState = rememberPlayPauseButtonState(player)
     val seekBackState = rememberSeekBackButtonState(player)
@@ -490,6 +558,9 @@ private fun Controls(
             durationMs = progressState.durationMs,
             storyboard = storyboard,
             chapters = chapters,
+            skipSegments = skipSegments,
+            onSeekBarCenterChange = onSeekBarCenterChange,
+            onChapterNameBoundsChange = onChapterNameBoundsChange,
             onOpenChapters = {
                 onOpenSheet(TrackSheet.CHAPTERS)
                 onInteraction()
@@ -531,6 +602,9 @@ private fun ProgressRow(
     durationMs: Long,
     storyboard: Storyboard?,
     chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
+    onSeekBarCenterChange: (Float) -> Unit,
+    onChapterNameBoundsChange: (Rect) -> Unit,
     onOpenChapters: () -> Unit,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
@@ -553,13 +627,21 @@ private fun ProgressRow(
                 ChapterButton(
                     title = chapters[chapters.indexAt(scrubPositionMs ?: positionMs)].title,
                     onClick = onOpenChapters,
+                    modifier = Modifier.onGloballyPositioned { onChapterNameBoundsChange(it.boundsInWindow()) },
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                // The track runs through the row's middle.
+                modifier = Modifier.onGloballyPositioned {
+                    onSeekBarCenterChange(it.positionInWindow().y + it.size.height / 2f)
+                },
+            ) {
                 Text(text = formatTime(scrubPositionMs ?: positionMs), style = timeStyle, color = Color.White)
                 ChapterProgressSlider(
                     player = player,
                     chapters = chapters,
+                    skipSegments = skipSegments,
                     durationMs = durationMs,
                     onValueChange = { fraction ->
                         onSeekingChange(true)

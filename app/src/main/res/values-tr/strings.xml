@@ -150,6 +150,11 @@
     <string name="player_subtitles">Altyazı</string>
     <string name="player_chapters">Bölümler</string>
     <string name="close">Kapat</string>
+    <string name="player_skipped_sponsor">Sponsor atlandı</string>
+    <string name="player_skipped_self_promotion">Tanıtım atlandı</string>
+    <string name="player_skipped_interaction">Hatırlatma atlandı</string>
+    <string name="player_skip_undo">Geri al</string>
+    <string name="settings_sponsorblock_summary">Sponsorları, tanıtımları ve hatırlatmaları atla</string>
     <string name="player_track_off">Kapalı</string>
     <string name="player_track_number">Parça %1$d</string>
     <string name="player_audio_original">Orijinal</string>

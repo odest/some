@@ -62,6 +62,7 @@ import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import dev.odest.some.R
 import dev.odest.some.player.OpenVideo
+import dev.odest.some.player.SkipNotice
 import dev.odest.some.player.VideoPlayer
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.music.MiniPlayPauseButton
@@ -75,6 +76,7 @@ import dev.odest.some.ui.theme.SomeTheme
  * the device. Until the video is ready it shows a loading indicator or the error.
  *
  * @param onCollapse Called by the back button; the video keeps playing in the mini player.
+ * @param skipNotice The segment just skipped, offered for [onUndoSkip].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -84,6 +86,9 @@ fun VideoSheet(
     expanded: Boolean,
     onCollapse: () -> Unit,
     onRetry: () -> Unit,
+    skipNotice: SkipNotice?,
+    onUndoSkip: () -> Unit,
+    onSkipNoticeTimeout: (id: Int) -> Unit,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -101,6 +106,10 @@ fun VideoSheet(
             isLive = video.isLive,
             storyboard = video.storyboard,
             chapters = video.chapters,
+            skipSegments = video.skipSegments,
+            skipNotice = skipNotice,
+            onUndoSkip = onUndoSkip,
+            onSkipNoticeTimeout = onSkipNoticeTimeout,
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),
