@@ -154,10 +154,10 @@ private fun speedLabel(speed: Float): String =
         stringResource(R.string.player_speed_value, number)
     }
 
-/** "720p", or "1080p60" above 30 frames per second. */
+/** "720p", or "1080p60" above [STANDARD_FRAME_RATE]. */
 @Composable
 private fun qualityLabel(quality: VideoQuality): String =
-    if (quality.frameRate > 30) {
+    if (quality.frameRate > 0) {
         stringResource(R.string.player_quality_resolution_fps, quality.resolution, quality.frameRate)
     } else {
         stringResource(R.string.player_quality_resolution, quality.resolution)
