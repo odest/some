@@ -153,6 +153,8 @@
     <string name="player_speed_value" translatable="false">%1$sx</string>
     <string name="player_audio_tracks">Audio</string>
     <string name="player_subtitles">Subtitles</string>
+    <string name="player_chapters">Chapters</string>
+    <string name="close">Close</string>
     <string name="player_track_off">Off</string>
     <string name="player_track_number">Track %1$d</string>
     <string name="player_audio_original">Original</string>

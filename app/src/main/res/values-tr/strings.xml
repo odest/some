@@ -148,6 +148,8 @@
     <string name="player_speed_normal">Normal</string>
     <string name="player_audio_tracks">Ses</string>
     <string name="player_subtitles">Altyazı</string>
+    <string name="player_chapters">Bölümler</string>
+    <string name="close">Kapat</string>
     <string name="player_track_off">Kapalı</string>
     <string name="player_track_number">Parça %1$d</string>
     <string name="player_audio_original">Orijinal</string>

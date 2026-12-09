@@ -100,7 +100,7 @@ fun VideoSheet(
             onBack = onCollapse,
             isLive = video.isLive,
             storyboard = video.storyboard,
-            chapterStartsMs = video.chapterStartsMs,
+            chapters = video.chapters,
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),

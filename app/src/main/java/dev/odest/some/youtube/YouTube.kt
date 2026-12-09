@@ -102,8 +102,7 @@ class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort:
  * @property channelName The uploader's name, or null if YouTube gives none.
  * @property storyboard Frames to preview the seek bar with, or null if there are none, as for
  *   live streams.
- * @property chapterStartsMs Where each of the video's chapters starts, in order, after the first,
- *   which starts at 0; empty if the video has no chapters.
+ * @property chapters The video's chapters in order; empty if it has none.
  */
 class PlayableVideo(
     val hlsUrl: String,
@@ -111,8 +110,15 @@ class PlayableVideo(
     val isLive: Boolean,
     val channelName: String?,
     val storyboard: Storyboard?,
-    val chapterStartsMs: List<Long>,
+    val chapters: List<Chapter>,
 )
+
+/**
+ * A part of a video its uploader named, from a timestamp in its description.
+ *
+ * @property thumbnailUrl A frame from the chapter, or null if YouTube gives none.
+ */
+data class Chapter(val title: String, val startMs: Long, val thumbnailUrl: String?)
 
 /**
  * The sharpest of the storyboards YouTube offers, such as 160x90 frames over 80x45 ones; they
@@ -133,12 +139,11 @@ private fun List<Frameset>.storyboard(): Storyboard? {
     }.getOrNull()
 }
 
-/**
- * Where the chapters after the first start, in order, from the timestamps YouTube lists. The first
- * chapter starts at 0, so it divides nothing.
- */
-private fun List<StreamSegment>.chapterStartsMs(): List<Long> =
-    map { it.startTimeSeconds * 1_000L }.filter { it > 0 }.distinct().sorted()
+/** The chapters YouTube lists, in order, keeping one per start time. */
+private fun List<StreamSegment>.chapters(): List<Chapter> =
+    sortedBy { it.startTimeSeconds }
+        .distinctBy { it.startTimeSeconds }
+        .map { Chapter(title = it.title.orEmpty(), startMs = it.startTimeSeconds * 1_000L, thumbnailUrl = it.previewUrl) }
 
 /** Fetches YouTube content anonymously through NewPipe Extractor. */
 object YouTube {
@@ -298,7 +303,7 @@ object YouTube {
             isLive = isLive,
             channelName = info.uploaderName?.takeIf { it.isNotBlank() },
             storyboard = if (isLive) null else info.previewFrames.storyboard(),
-            chapterStartsMs = if (isLive) emptyList() else info.streamSegments.chapterStartsMs(),
+            chapters = if (isLive) emptyList() else info.streamSegments.chapters(),
         )
     }
 

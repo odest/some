@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.indicators.ProgressIndicator
+import dev.odest.some.youtube.Chapter
 
 /** Height of the track at rest. */
 private val TrackHeight = 4.dp
@@ -57,7 +58,7 @@ private const val InactiveTrackAlpha = 0.28f
  * Media3's `ProgressSlider` is, with its track divided where each chapter starts. While the thumb
  * is dragged, the chapter it is in thickens.
  *
- * @param chapterStartsMs Where the chapters after the first start; empty leaves the track whole.
+ * @param chapters The video's chapters; without any, the track stays whole.
  * @param durationMs The video's length, which places the chapters along the track.
  * @param onValueChange Called as the thumb is dragged, with where it points, from 0 to 1.
  * @param onValueChangeFinished Called once the thumb is let go, after the player has seeked there.
@@ -66,7 +67,7 @@ private const val InactiveTrackAlpha = 0.28f
 @Composable
 fun ChapterProgressSlider(
     player: Player,
-    chapterStartsMs: List<Long>,
+    chapters: List<Chapter>,
     durationMs: Long,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
@@ -81,7 +82,8 @@ fun ChapterProgressSlider(
         sliderState.value = if (isDragging) seekPosition else currentPositionProgress
 
         val chapterFractions = if (durationMs > 0) {
-            chapterStartsMs.filter { it < durationMs }.map { it.toFloat() / durationMs }
+            // The first chapter starts at 0, so it divides nothing.
+            chapters.map { it.startMs }.filter { it in 1 until durationMs }.map { it.toFloat() / durationMs }
         } else {
             emptyList()
         }
