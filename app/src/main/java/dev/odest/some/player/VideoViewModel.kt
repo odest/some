@@ -64,6 +64,8 @@ sealed interface VideoSource {
  *
  * @property channelName The YouTube channel's name; local files have none.
  * @property storyboard Frames to preview the seek bar with, known once a YouTube video loads.
+ * @property chapterStartsMs Where the video's chapters after the first start, to divide the seek
+ *   bar at; known once a YouTube video loads, and empty for videos without chapters.
  */
 data class OpenVideo(
     val source: VideoSource,
@@ -72,6 +74,7 @@ data class OpenVideo(
     val isLive: Boolean = (source as? VideoSource.YouTube)?.isLive == true,
     val channelName: String? = (source as? VideoSource.YouTube)?.channelName,
     val storyboard: Storyboard? = null,
+    val chapterStartsMs: List<Long> = emptyList(),
 ) {
     enum class Status { LOADING, ERROR, READY }
 }
@@ -184,6 +187,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                             isLive = video.isLive,
                             channelName = source.channelName ?: video.channelName,
                             storyboard = video.storyboard,
+                            chapterStartsMs = video.chapterStartsMs,
                         )
                     }
                 }

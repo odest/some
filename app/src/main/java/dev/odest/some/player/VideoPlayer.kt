@@ -71,11 +71,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.listen
-import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
-import androidx.media3.ui.compose.material3.indicator.ProgressSlider
 import androidx.media3.ui.compose.material3.text.ErrorText
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
@@ -122,6 +120,7 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
  * @param onBack Called by the back button in the top bar.
  * @param isLive Whether a live stream is playing. Live streams have no speed button.
  * @param storyboard Frames to preview the seek bar with while it is dragged, if the video has any.
+ * @param chapterStartsMs Where the video's chapters after the first start, dividing the seek bar.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
  */
@@ -134,6 +133,7 @@ fun VideoPlayer(
     onBack: () -> Unit,
     isLive: Boolean,
     storyboard: Storyboard?,
+    chapterStartsMs: List<Long>,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -221,6 +221,7 @@ fun VideoPlayer(
                     onBack = onBack,
                     isBuffering = isBuffering,
                     storyboard = storyboard,
+                    chapterStartsMs = chapterStartsMs,
                     showSpeedButton = !isLive,
                     showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
                     showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
@@ -300,7 +301,7 @@ fun VideoPlayer(
 }
 
 /** The control layer: a dimming scrim with a top bar, center transport buttons and a seek bar. */
-@OptIn(UnstableApi::class, ExperimentalApi::class)
+@OptIn(UnstableApi::class)
 @Composable
 private fun Controls(
     player: Player,
@@ -308,6 +309,7 @@ private fun Controls(
     onBack: () -> Unit,
     isBuffering: Boolean,
     storyboard: Storyboard?,
+    chapterStartsMs: List<Long>,
     showSpeedButton: Boolean,
     showQualityButton: Boolean,
     showAudioButton: Boolean,
@@ -459,6 +461,7 @@ private fun Controls(
             positionMs = progressState.currentPositionMs,
             durationMs = progressState.durationMs,
             storyboard = storyboard,
+            chapterStartsMs = chapterStartsMs,
             onSeekingChange = onSeekingChange,
             onInteraction = onInteraction,
             modifier = Modifier
@@ -493,6 +496,7 @@ private fun ProgressRow(
     positionMs: Long,
     durationMs: Long,
     storyboard: Storyboard?,
+    chapterStartsMs: List<Long>,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
@@ -511,8 +515,10 @@ private fun ProgressRow(
     Box(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(text = formatTime(scrubPositionMs ?: positionMs), style = timeStyle, color = Color.White)
-            ProgressSlider(
+            ChapterProgressSlider(
                 player = player,
+                chapterStartsMs = chapterStartsMs,
+                durationMs = durationMs,
                 onValueChange = { fraction ->
                     onSeekingChange(true)
                     if (durationMs > 0) {
@@ -527,7 +533,7 @@ private fun ProgressRow(
                 },
                 onValueChangeFinished = {
                     if (storyboard == null) {
-                        // ProgressSlider seeks before calling this, still in scrubbing mode, which
+                        // The slider seeks before calling this, still in scrubbing mode, which
                         // may land on a nearby key frame. Seek again outside it to land exactly
                         // where the thumb is.
                         player.setScrubbing(false)

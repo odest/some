@@ -19,6 +19,7 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamSegment
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
 import java.time.Instant
@@ -101,6 +102,8 @@ class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort:
  * @property channelName The uploader's name, or null if YouTube gives none.
  * @property storyboard Frames to preview the seek bar with, or null if there are none, as for
  *   live streams.
+ * @property chapterStartsMs Where each of the video's chapters starts, in order, after the first,
+ *   which starts at 0; empty if the video has no chapters.
  */
 class PlayableVideo(
     val hlsUrl: String,
@@ -108,6 +111,7 @@ class PlayableVideo(
     val isLive: Boolean,
     val channelName: String?,
     val storyboard: Storyboard?,
+    val chapterStartsMs: List<Long>,
 )
 
 /**
@@ -128,6 +132,13 @@ private fun List<Frameset>.storyboard(): Storyboard? {
         )
     }.getOrNull()
 }
+
+/**
+ * Where the chapters after the first start, in order, from the timestamps YouTube lists. The first
+ * chapter starts at 0, so it divides nothing.
+ */
+private fun List<StreamSegment>.chapterStartsMs(): List<Long> =
+    map { it.startTimeSeconds * 1_000L }.filter { it > 0 }.distinct().sorted()
 
 /** Fetches YouTube content anonymously through NewPipe Extractor. */
 object YouTube {
@@ -287,6 +298,7 @@ object YouTube {
             isLive = isLive,
             channelName = info.uploaderName?.takeIf { it.isNotBlank() },
             storyboard = if (isLive) null else info.previewFrames.storyboard(),
+            chapterStartsMs = if (isLive) emptyList() else info.streamSegments.chapterStartsMs(),
         )
     }
 
