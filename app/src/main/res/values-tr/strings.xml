@@ -11,23 +11,23 @@
     <string name="empty_settings">Ayarlar burada görünecek.</string>
     <string name="load_error_message">Bağlantını kontrol edip tekrar dene.</string>
 
-    <string name="home_videos">Videolar</string>
+    <string name="home_videos">Video</string>
     <string name="home_music">Müzik</string>
     <string name="home_music_error_title">Müzik yüklenemedi</string>
     <string name="home_music_load_failed">Müzik yüklenemedi.</string>
     <string name="home_music_play_all">Tümünü çal</string>
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
     <string name="live_load_error">Canlı yayınlar yüklenemedi</string>
-    <string name="home_feed_error">Abonelikler yüklenemedi</string>
+    <string name="home_feed_error">Aboneliklerin yüklenemedi</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
     <string name="home_feed_progress">%%%1$d</string>
     <string name="retry">Tekrar dene</string>
     <string name="video_load_error">Bu video yüklenemedi</string>
-    <string name="video_load_error_message">Video kaldırılmış ya da kısıtlanmış olabilir, bağlantın da kopmuş olabilir.</string>
+    <string name="video_load_error_message">Video kaldırılmış ya da kısıtlanmış olabilir veya bağlantın kopmuş olabilir.</string>
     <string name="live_badge">CANLI</string>
     <plurals name="live_watching">
-        <item quantity="one">%1$s izliyor</item>
-        <item quantity="other">%1$s izliyor</item>
+        <item quantity="one">%1$s kişi izliyor</item>
+        <item quantity="other">%1$s kişi izliyor</item>
     </plurals>
 
     <string name="search_hint">Ara</string>
@@ -35,7 +35,7 @@
     <string name="search_remove_from_history">Geçmişten kaldır</string>
     <string name="search_fill">Aramayı düzenle</string>
     <string name="search_start">YouTube\'da video ve canlı yayın, YouTube Music\'te şarkı ara.</string>
-    <string name="search_videos">Videolar</string>
+    <string name="search_videos">Video</string>
     <string name="search_music">Müzik</string>
     <string name="search_error">Arama yapılamadı</string>
     <string name="search_no_results">Sonuç yok</string>
@@ -60,14 +60,14 @@
     <string name="settings_video_quality">Varsayılan video kalitesi</string>
     <string name="settings_video_quality_auto">Otomatik, bağlantına göre ayarlanır</string>
     <string name="settings_clear_feed">Kayıtlı videoları temizle</string>
-    <string name="settings_clear_feed_summary">Videolar bir sonraki yenilemede yeniden çekilir</string>
+    <string name="settings_clear_feed_summary">Videolar bir sonraki yenilemede yeniden yüklenir</string>
     <string name="settings_feed_cleared">Kayıtlı videolar temizlendi</string>
     <string name="settings_remove_subscriptions">Abonelikleri kaldır</string>
     <string name="settings_remove_subscriptions_summary">Ana sayfa yeniden canlı yayınları gösterir</string>
     <string name="settings_remove_subscriptions_title">Abonelikler kaldırılsın mı?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">İçe aktarılan %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır. Daha sonra yeniden içe aktarabilirsin.</item>
-        <item quantity="other">İçe aktarılan %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır. Daha sonra yeniden içe aktarabilirsin.</item>
+        <item quantity="one">İçe aktarılan %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır. Kanalı yeniden içe aktarabilirsin.</item>
+        <item quantity="other">İçe aktarılan %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır. Kanalları yeniden içe aktarabilirsin.</item>
     </plurals>
     <string name="settings_remove">Kaldır</string>
     <string name="settings_clear_search_history">Arama geçmişini temizle</string>
@@ -89,7 +89,7 @@
     <string name="settings_subscriptions_importing">İçe aktarılıyor…</string>
     <string name="settings_subscriptions_failed">Bu dosya içe aktarılamadı.</string>
 
-    <string name="library_videos">Videolar</string>
+    <string name="library_videos">Video</string>
     <string name="library_music">Müzik</string>
     <string name="library_video_permission_title">Bu cihazdaki videolar</string>
     <string name="library_music_permission_title">Bu cihazdaki müzikler</string>
@@ -111,7 +111,7 @@
     <string name="music_repeat_one">Bu şarkıyı tekrarla</string>
     <string name="music_unknown_artist">Bilinmeyen sanatçı</string>
 
-    <string name="track_play_next">Sıradaki olarak çal</string>
+    <string name="track_play_next">Sonra çal</string>
     <string name="track_add_to_queue">Sıraya ekle</string>
     <string name="track_download">İndir</string>
     <string name="track_share">Paylaş</string>
@@ -147,9 +147,9 @@
     <string name="player_speed">Oynatma hızı</string>
     <string name="player_speed_normal">Normal</string>
     <string name="player_audio_tracks">Ses</string>
-    <string name="player_subtitles">Altyazılar</string>
+    <string name="player_subtitles">Altyazı</string>
     <string name="player_track_off">Kapalı</string>
-    <string name="player_track_number">İz %1$d</string>
+    <string name="player_track_number">Parça %1$d</string>
     <string name="player_audio_original">Orijinal</string>
     <string name="player_audio_mono">Mono</string>
     <string name="player_audio_stereo">Stereo</string>

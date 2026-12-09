@@ -26,12 +26,17 @@ class TrackOption(val group: Tracks.Group, val indices: List<Int>) {
 
 /**
  * One selectable video quality, backed by the highest-bitrate track with that resolution and
- * frame rate. Tracks that differ only in codec collapse into one quality.
+ * frame rate. Tracks that differ only in codec collapse into one quality, and so do tracks at
+ * [STANDARD_FRAME_RATE] or below, which are named by their resolution alone.
  *
  * @property resolution The shorter side in pixels, as in "720p".
- * @property frameRate Rounded frames per second, or 0 if unknown.
+ * @property frameRate Rounded frames per second when above [STANDARD_FRAME_RATE], as in "720p60";
+ * otherwise 0.
  */
 class VideoQuality(val resolution: Int, val frameRate: Int, internal val option: TrackOption)
+
+/** The highest frame rate a quality isn't named by, as YouTube names "720p" and "720p60". */
+const val STANDARD_FRAME_RATE = 30
 
 /**
  * Remembers a [TrackSelectionState] for [player] and keeps it in sync with the player's tracks.
@@ -140,8 +145,8 @@ internal fun Tracks.videoQualities(): List<VideoQuality> =
         .filter { it.format.width > 0 && it.format.height > 0 }
         .groupBy { option ->
             val format = option.format
-            minOf(format.width, format.height) to
-                if (format.frameRate > 0) Math.round(format.frameRate) else 0
+            val frameRate = if (format.frameRate > 0) Math.round(format.frameRate) else 0
+            minOf(format.width, format.height) to (frameRate.takeIf { it > STANDARD_FRAME_RATE } ?: 0)
         }
         .map { (key, options) -> VideoQuality(key.first, key.second, options.maxBy { it.format.bitrate }) }
         .sortedWith(compareByDescending<VideoQuality> { it.resolution }.thenByDescending { it.frameRate })
