@@ -1,6 +1,5 @@
 package dev.odest.some.player
 
-import android.content.res.Configuration
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -61,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -85,6 +83,7 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import androidx.media3.ui.compose.state.rememberSeekBackButtonState
 import androidx.media3.ui.compose.state.rememberSeekForwardButtonState
 import dev.odest.some.R
+import dev.odest.some.ui.components.AdaptiveSheet
 import dev.odest.some.ui.theme.SomeTheme
 import dev.odest.some.youtube.Chapter
 import dev.odest.some.youtube.Storyboard
@@ -125,8 +124,7 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
  * @param isLive Whether a live stream is playing. Live streams have no speed button.
  * @param storyboard Frames to preview the seek bar with while it is dragged, if the video has any.
  * @param chapters The video's chapters. They divide the seek bar, and the one playing is named
- *   above it, opening the chapter list: from the bottom while the screen is upright, from the
- *   end side while it is sideways.
+ *   above it, opening the chapter list.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
  */
@@ -163,8 +161,6 @@ fun VideoPlayer(
     var isSeeking by remember { mutableStateOf(value = false) }
     // Bumped on every control interaction to restart the auto-hide countdown.
     var interactions by remember { mutableIntStateOf(0) }
-
-    val isSideways = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     val isPlaying = !playPauseState.showPlay
     LaunchedEffect(controlsVisible, isPlaying, isSeeking, openSheet, interactions) {
@@ -276,44 +272,58 @@ fun VideoPlayer(
                     .padding(horizontal = 32.dp),
             )
 
-            ChaptersSidePanel(
-                visible = openSheet == TrackSheet.CHAPTERS && isSideways,
-                player = player,
-                chapters = chapters,
-                onDismiss = { openSheet = null },
-            )
-        }
-
-        when (openSheet) {
-            TrackSheet.QUALITY -> QualitySelectionSheet(
-                qualities = trackSelectionState.videoQualities,
-                isAuto = trackSelectionState.isAutoQuality,
-                onSelect = trackSelectionState::selectQuality,
-                onSelectAuto = trackSelectionState::selectAutoQuality,
-                onDismiss = { openSheet = null },
-            )
-            TrackSheet.AUDIO -> TrackSelectionSheet(
-                title = stringResource(R.string.player_audio_tracks),
-                options = trackSelectionState.audioTracks,
-                onSelect = trackSelectionState::select,
-                onDismiss = { openSheet = null },
-            )
-            TrackSheet.TEXT -> TrackSelectionSheet(
-                title = stringResource(R.string.player_subtitles),
-                options = trackSelectionState.textTracks,
-                onSelect = trackSelectionState::select,
-                onDismiss = { openSheet = null },
-                onSelectOff = trackSelectionState::disableText,
-            )
-            TrackSheet.SPEED -> SpeedSelectionSheet(
-                speed = playbackSpeed,
-                onSelect = onPlaybackSpeedChange,
-                onDismiss = { openSheet = null },
-            )
-            TrackSheet.CHAPTERS -> if (!isSideways) {
-                ChaptersBottomSheet(player = player, chapters = chapters, onDismiss = { openSheet = null })
+            // One panel per sheet, so each keeps its content while it slides away.
+            val closeSheet = { openSheet = null }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.SPEED,
+                title = stringResource(R.string.player_speed),
+                onDismiss = closeSheet,
+            ) { close ->
+                SpeedSelectionList(speed = playbackSpeed, onSelect = onPlaybackSpeedChange, onDone = close)
             }
-            null -> Unit
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.QUALITY,
+                title = stringResource(R.string.player_quality),
+                onDismiss = closeSheet,
+            ) { close ->
+                QualitySelectionList(
+                    qualities = trackSelectionState.videoQualities,
+                    isAuto = trackSelectionState.isAutoQuality,
+                    onSelect = trackSelectionState::selectQuality,
+                    onSelectAuto = trackSelectionState::selectAutoQuality,
+                    onDone = close,
+                )
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.AUDIO,
+                title = stringResource(R.string.player_audio_tracks),
+                onDismiss = closeSheet,
+            ) { close ->
+                TrackSelectionList(
+                    options = trackSelectionState.audioTracks,
+                    onSelect = trackSelectionState::select,
+                    onDone = close,
+                )
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.TEXT,
+                title = stringResource(R.string.player_subtitles),
+                onDismiss = closeSheet,
+            ) { close ->
+                TrackSelectionList(
+                    options = trackSelectionState.textTracks,
+                    onSelect = trackSelectionState::select,
+                    onDone = close,
+                    onSelectOff = trackSelectionState::disableText,
+                )
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.CHAPTERS,
+                title = stringResource(R.string.player_chapters),
+                onDismiss = closeSheet,
+            ) { close ->
+                ChapterList(player = player, chapters = chapters, onDone = close)
+            }
         }
     }
 }
