@@ -124,11 +124,13 @@
     <string name="download_percent">%%%1$d</string>
     <string name="download_not_found">Bu şarkı bulunamadı.</string>
     <string name="download_live_unsupported">Canlı yayınlar indirilemez.</string>
+    <string name="download_no_video">Bu şarkının videosu yok.</string>
     <string name="download_saving">Kaydediliyor</string>
     <string name="download_cancel">İptal</string>
 
     <string name="share_play">Some\'da oynat</string>
-    <string name="share_download">Some ile indir</string>
+    <string name="share_download_video">Some ile video olarak indir</string>
+    <string name="share_download_music">Some ile müzik olarak indir</string>
     <string name="share_unsupported">Bu, Some\'da oynatılamıyor.</string>
     <string name="share_download_unsupported">Yalnızca YouTube şarkıları ve videoları indirilebilir.</string>
     <string name="share_open_failed">Bu bağlantı açılamadı.</string>

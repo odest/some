@@ -1,4 +1,4 @@
-<!-- The "Download with Some" share entry: a download arrow, sized for an adaptive icon's safe zone. -->
+<!-- The "Download as video with Some" share entry: a film, sized for an adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -11,6 +11,6 @@
         android:translateY="30">
         <path
             android:fillColor="@color/ic_launcher_letters"
-            android:pathData="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z" />
+            android:pathData="M18,4l2,4h-3l-2,-4h-2l2,4h-3l-2,-4H8l2,4H7L5,4H4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V4h-4z" />
     </group>
 </vector>

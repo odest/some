@@ -126,11 +126,13 @@
     <string name="download_percent">%1$d%%</string>
     <string name="download_not_found">Couldn\'t find this song.</string>
     <string name="download_live_unsupported">Live streams can\'t be downloaded.</string>
+    <string name="download_no_video">This song has no video.</string>
     <string name="download_saving">Saving</string>
     <string name="download_cancel">Cancel</string>
 
     <string name="share_play">Play in Some</string>
-    <string name="share_download">Download with Some</string>
+    <string name="share_download_video">Download as video with Some</string>
+    <string name="share_download_music">Download as music with Some</string>
     <string name="share_unsupported">Can\'t play this in Some.</string>
     <string name="share_download_unsupported">Only YouTube songs and videos can be downloaded.</string>
     <string name="share_open_failed">Couldn\'t open this link.</string>

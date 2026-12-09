@@ -50,6 +50,17 @@ internal class DownloadNotifications(private val context: Context, key: String, 
             .build()
     }
 
+    /**
+     * Shows [notification], made by [progress], on its own, for a download Android didn't let
+     * become a foreground service. [hideProgress] takes it away once the download ends.
+     */
+    @SuppressLint("MissingPermission")
+    fun showProgress(notification: Notification) {
+        if (canShow()) manager.notify(progressId, notification)
+    }
+
+    fun hideProgress() = manager.cancel(progressId)
+
     // canShow() checks the permission.
     @SuppressLint("MissingPermission")
     fun showDone() {
