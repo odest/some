@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -50,13 +51,17 @@ private val ThumbTrackGap = 4.dp
 /** Gap that divides the track where a chapter starts. */
 private val ChapterGap = 2.dp
 
-/** The track not yet played, over the video. */
+/** The track not yet played nor loaded, over the video. */
 private const val InactiveTrackAlpha = 0.28f
+
+/** The track loaded but not yet played, over the video; brighter than the rest of it. */
+private const val BufferedTrackAlpha = 0.5f
 
 /**
  * The seek bar of the video player: a thin Material slider fed by the player's progress, as
- * Media3's `ProgressSlider` is, with its track divided where each chapter starts. While the thumb
- * is dragged, the chapter it is in thickens.
+ * Media3's `ProgressSlider` is, with its track divided where each chapter starts. Ahead of the
+ * thumb, the part already loaded is brighter. While the thumb is dragged, the chapter it is in
+ * thickens.
  *
  * @param chapters The video's chapters; without any, the track stays whole.
  * @param durationMs The video's length, which places the chapters along the track.
@@ -112,9 +117,11 @@ fun ChapterProgressSlider(
             track = { state ->
                 ChapterTrack(
                     fraction = state.value,
+                    bufferedFraction = bufferedPositionProgress,
                     chapterFractions = chapterFractions,
                     isDragging = isDragging,
                     playedColor = colors.primary,
+                    bufferedColor = Color.White.copy(alpha = BufferedTrackAlpha),
                     unplayedColor = Color.White.copy(alpha = InactiveTrackAlpha),
                     activeUnplayedColor = colors.secondaryContainer,
                 )
@@ -124,15 +131,18 @@ fun ChapterProgressSlider(
 }
 
 /**
- * The track: one rounded piece per chapter, played up to the thumb at [fraction] and cut open
- * around it. While [isDragging], the chapter under the thumb is drawn thicker.
+ * The track: one rounded piece per chapter, played up to the thumb at [fraction], loaded up to
+ * [bufferedFraction], and cut open around the thumb. While [isDragging], the chapter under the
+ * thumb is drawn thicker, its loaded part in [activeUnplayedColor].
  */
 @Composable
 private fun ChapterTrack(
     fraction: Float,
+    bufferedFraction: Float,
     chapterFractions: List<Float>,
     isDragging: Boolean,
     playedColor: Color,
+    bufferedColor: Color,
     unplayedColor: Color,
     activeUnplayedColor: Color,
 ) {
@@ -144,6 +154,7 @@ private fun ChapterTrack(
     ) {
         val edges = listOf(0f) + chapterFractions + 1f
         val thumbX = size.width * fraction
+        val bufferedX = size.width * bufferedFraction
         val thumbClearance = ThumbWidth.toPx() / 2 + ThumbTrackGap.toPx()
         val halfChapterGap = ChapterGap.toPx() / 2
         mirroredIf(isRtl) {
@@ -156,12 +167,14 @@ private fun ChapterTrack(
                 val left = size.width * start + if (i > 0) halfChapterGap else 0f
                 val right = size.width * end - if (i < edges.size - 2) halfChapterGap else 0f
                 drawPill(left, minOf(right, thumbX - thumbClearance), height, playedColor)
-                drawPill(
-                    maxOf(left, thumbX + thumbClearance),
-                    right,
-                    height,
-                    if (isActive) activeUnplayedColor else unplayedColor,
-                )
+                val unplayedLeft = maxOf(left, thumbX + thumbClearance)
+                // One pill in two colors, split where loading reached, so the split stays straight.
+                clipRect(right = bufferedX) {
+                    drawPill(unplayedLeft, right, height, if (isActive) activeUnplayedColor else bufferedColor)
+                }
+                clipRect(left = bufferedX) {
+                    drawPill(unplayedLeft, right, height, unplayedColor)
+                }
             }
         }
     }
