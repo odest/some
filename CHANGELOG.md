@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.9.0](https://github.com/odest/some/compare/v0.8.0...v0.9.0) (2026-12-09)
+
+
+### Features
+
+* **player:** name the playing chapter and list the chapters ([e83c955](https://github.com/odest/some/commit/e83c9551d30325782353d80c5aeae2d2a8176b57))
+* **player:** open every player panel from the side while sideways ([a2f4e88](https://github.com/odest/some/commit/a2f4e883ff237b5390d2f709b2abd3bc63e4da05))
+* **player:** seek bar chapters and buffer, side panels and SponsorBlock ([d5621b6](https://github.com/odest/some/commit/d5621b6e939adb3c74a473706680218065ad6a76))
+* **player:** show how far the video has loaded on the seek bar ([9d0d843](https://github.com/odest/some/commit/9d0d8437437e80831df8af784753efc492eb548b))
+* **player:** skip sponsors with SponsorBlock ([9ce9424](https://github.com/odest/some/commit/9ce94243dddcaab004913f045447549725d06aa0))
+* **player:** split the video seek bar into chapters ([9722dbd](https://github.com/odest/some/commit/9722dbdccc9e517cf27cb7719d7eda4929e4dd64))
+* **share:** split downloading into video and music entries ([3e6374e](https://github.com/odest/some/commit/3e6374e92a343eb41f44217553c2b6ceeada6cbe))
+* **share:** split downloading into video and music entries ([75f9468](https://github.com/odest/some/commit/75f946849f3f876810ccdf4cade0cd682682e6b7))
+
+
+### Bug Fixes
+
+* **i18n:** correct Turkish wording and make section labels consistent ([3b8d730](https://github.com/odest/some/commit/3b8d7309ed85f09e580deeb285d9933ae490beca))
+* player rotation, video quality list and translation wordings ([9f74cae](https://github.com/odest/some/commit/9f74caea302cdc397cb45742b490809d9af1b42f))
+* **player:** list each video quality once ([a86f9cc](https://github.com/odest/some/commit/a86f9ccae3a9762ba01c52abbc68fcefe1ff4d94))
+* **player:** turn the screen only while the video player is fully open ([cb71b30](https://github.com/odest/some/commit/cb71b3076171e84c3380b6a6b5ef894365ce93a3))
+
+
+### Documentation
+
+* open panels with AdaptiveSheet ([bd2d85e](https://github.com/odest/some/commit/bd2d85e06d84774eae8aca2e030baf5fe3a5b3d9))
+
 ## [0.8.0](https://github.com/odest/some/compare/v0.7.0...v0.8.0) (2026-12-07)
 
 
