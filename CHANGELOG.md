@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/odest/some/compare/v0.9.0...v0.9.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **youtube:** use supported locale for Shorts playback ([11f559a](https://github.com/odest/some/commit/11f559a29bd122e09e37632929a7da228bed21a9))
+
 ## [0.9.0](https://github.com/odest/some/compare/v0.8.0...v0.9.0) (2026-12-09)
 
 
