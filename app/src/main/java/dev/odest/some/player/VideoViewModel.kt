@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -22,11 +23,15 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.PlayerMessage
 import androidx.media3.exoplayer.ScrubbingModeParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.google.common.net.HttpHeaders
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.DefaultVideoQuality
+import dev.odest.some.youtube.Chapter
+import dev.odest.some.youtube.SkipSegment
+import dev.odest.some.youtube.SponsorBlock
 import dev.odest.some.youtube.Storyboard
 import dev.odest.some.youtube.YouTube
 import kotlinx.coroutines.CancellationException
@@ -64,6 +69,10 @@ sealed interface VideoSource {
  *
  * @property channelName The YouTube channel's name; local files have none.
  * @property storyboard Frames to preview the seek bar with, known once a YouTube video loads.
+ * @property chapters The video's chapters, known once a YouTube video loads; empty for videos
+ *   without chapters.
+ * @property skipSegments The parts SponsorBlock skips, known a moment after a YouTube video
+ *   loads; empty for videos without them.
  */
 data class OpenVideo(
     val source: VideoSource,
@@ -72,9 +81,14 @@ data class OpenVideo(
     val isLive: Boolean = (source as? VideoSource.YouTube)?.isLive == true,
     val channelName: String? = (source as? VideoSource.YouTube)?.channelName,
     val storyboard: Storyboard? = null,
+    val chapters: List<Chapter> = emptyList(),
+    val skipSegments: List<SkipSegment> = emptyList(),
 ) {
     enum class Status { LOADING, ERROR, READY }
 }
+
+/** That the player just skipped [segment]; [id] tells two skips of the same segment apart. */
+data class SkipNotice(val segment: SkipSegment, val id: Int)
 
 /**
  * Owns the video player, which stays alive while the app's tabs are shown, so a video keeps
@@ -87,6 +101,10 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     /** The quality picked in Settings for videos to start in. */
     private val defaultQuality = AppSettings(application).videoQuality
         .stateIn(viewModelScope, SharingStarted.Eagerly, DefaultVideoQuality.AUTO)
+
+    /** Whether to skip what SponsorBlock marks, as picked in Settings. */
+    private val skipSponsors = AppSettings(application).skipSponsors
+        .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
     /** Whether the loaded video still waits for its tracks to start in [defaultQuality]. */
     private var needsDefaultQuality = false
@@ -127,9 +145,35 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     private var loadJob: Job? = null
 
+    /** The messages that skip the open video's segments as playback reaches them. */
+    private val skipMessages = mutableListOf<PlayerMessage>()
+
+    /** Segments brought back with undo, which play from then on. */
+    private val undoneSkips = mutableSetOf<SkipSegment>()
+
+    private var skipCount = 0
+
+    private val _skipNotice = MutableStateFlow<SkipNotice?>(null)
+
+    /** The segment just skipped, while the player offers to undo it. */
+    val skipNotice: StateFlow<SkipNotice?> = _skipNotice.asStateFlow()
+
+    init {
+        // Turning it off in Settings stops skipping in the open video too.
+        viewModelScope.launch {
+            skipSponsors.collect { skip ->
+                if (!skip) {
+                    clearSkips()
+                    _video.value = _video.value?.copy(skipSegments = emptyList())
+                }
+            }
+        }
+    }
+
     /** Opens [source] in place of the current video and plays it, at normal speed. */
     fun open(source: VideoSource) {
         loadJob?.cancel()
+        clearSkips()
         exoPlayer?.run {
             stop()
             clearMediaItems()
@@ -150,6 +194,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     /** Stops the video and closes it. */
     fun close() {
         loadJob?.cancel()
+        clearSkips()
         exoPlayer?.run {
             stop()
             clearMediaItems()
@@ -161,6 +206,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         val opened = _video.value ?: return
         _video.value = opened.copy(status = OpenVideo.Status.LOADING)
         loadJob = viewModelScope.launch {
+            var videoId: String? = null
             val loaded = try {
                 when (val source = opened.source) {
                     is VideoSource.Local -> {
@@ -174,6 +220,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     is VideoSource.YouTube -> {
                         val video = YouTube.playableVideo(source.url)
+                        videoId = video.videoId
                         val title = source.title ?: video.title
                         MediaItem.Builder()
                             .setUri(video.hlsUrl)
@@ -184,6 +231,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                             isLive = video.isLive,
                             channelName = source.channelName ?: video.channelName,
                             storyboard = video.storyboard,
+                            chapters = video.chapters,
                         )
                     }
                 }
@@ -206,7 +254,70 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 playWhenReady = true
             }
             _video.value = ready.copy(status = OpenVideo.Status.READY)
+
+            // Live streams have nothing to skip.
+            if (videoId != null && !ready.isLive && skipSponsors.value) {
+                val segments = try {
+                    SponsorBlock.skipSegments(videoId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The video plays on without skipping.
+                    Log.w(TAG, "Couldn't load the segments to skip in $videoId", e)
+                    return@launch
+                }
+                if (segments.isEmpty()) return@launch
+                _video.value = _video.value?.copy(skipSegments = segments)
+                scheduleSkips(segments)
+            }
         }
+    }
+
+    /**
+     * Skips each of [segments] as playback reaches its start. A segment playback is already in
+     * is skipped at once: it most likely starts the video, which plays before they arrive. One the
+     * user seeks into later plays, since playback didn't reach its start.
+     */
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun scheduleSkips(segments: List<SkipSegment>) {
+        val exoPlayer = exoPlayer ?: return
+        segments.forEach { segment ->
+            skipMessages += exoPlayer.createMessage { _, _ -> skip(segment) }
+                .setLooper(Looper.getMainLooper())
+                .setPosition(0, segment.startMs)
+                // Skips again if playback comes back to it.
+                .setDeleteAfterDelivery(false)
+                .send()
+        }
+        val position = exoPlayer.currentPosition
+        segments.firstOrNull { position >= it.startMs && position < it.endMs }?.let(::skip)
+    }
+
+    private fun skip(segment: SkipSegment) {
+        if (segment in undoneSkips) return
+        exoPlayer?.seekTo(segment.endMs)
+        _skipNotice.value = SkipNotice(segment, ++skipCount)
+    }
+
+    /** Goes back to the start of the segment just skipped, which plays from then on. */
+    fun undoSkip() {
+        val segment = _skipNotice.value?.segment ?: return
+        undoneSkips += segment
+        exoPlayer?.seekTo(segment.startMs)
+        _skipNotice.value = null
+    }
+
+    /** Stops offering to undo the skip [id], once its notice has been shown long enough. */
+    fun dismissSkipNotice(id: Int) {
+        if (_skipNotice.value?.id == id) _skipNotice.value = null
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun clearSkips() {
+        skipMessages.forEach { it.cancel() }
+        skipMessages.clear()
+        undoneSkips.clear()
+        _skipNotice.value = null
     }
 
     /**

@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,91 +18,77 @@ import dev.odest.some.R
 import java.text.NumberFormat
 import java.util.Locale
 
+/** Space below the last choice of a list. */
+private val ListBottomPadding = 16.dp
+
 /**
- * Bottom sheet listing [options] as radio choices.
+ * [options] as radio choices, for a panel. Picking one calls [onDone] after it.
  *
  * @param onSelectOff When not null, an "Off" choice is shown first and calls this when picked.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrackSelectionSheet(
-    title: String,
+fun TrackSelectionList(
     options: List<TrackOption>,
     onSelect: (TrackOption) -> Unit,
-    onDismiss: () -> Unit,
+    onDone: () -> Unit,
     onSelectOff: (() -> Unit)? = null,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        val labels = trackLabels(options)
-        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-            if (onSelectOff != null) {
-                item {
-                    TrackRow(
-                        label = stringResource(R.string.player_track_off),
-                        selected = options.none { it.isSelected },
-                        onClick = {
-                            onSelectOff()
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-            itemsIndexed(options) { position, option ->
+    val labels = trackLabels(options)
+    LazyColumn(contentPadding = PaddingValues(bottom = ListBottomPadding)) {
+        if (onSelectOff != null) {
+            item {
                 TrackRow(
-                    label = labels[position],
-                    selected = option.isSelected,
+                    label = stringResource(R.string.player_track_off),
+                    selected = options.none { it.isSelected },
                     onClick = {
-                        onSelect(option)
-                        onDismiss()
+                        onSelectOff()
+                        onDone()
                     },
                 )
             }
         }
+        itemsIndexed(options) { position, option ->
+            TrackRow(
+                label = labels[position],
+                selected = option.isSelected,
+                onClick = {
+                    onSelect(option)
+                    onDone()
+                },
+            )
+        }
     }
 }
 
-/** Bottom sheet listing [qualities] as radio choices, after an "Auto" choice. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** [qualities] as radio choices after an "Auto" choice, for a panel. Picking one calls [onDone] after it. */
 @Composable
-fun QualitySelectionSheet(
+fun QualitySelectionList(
     qualities: List<VideoQuality>,
     isAuto: Boolean,
     onSelect: (VideoQuality) -> Unit,
     onSelectAuto: () -> Unit,
-    onDismiss: () -> Unit,
+    onDone: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = stringResource(R.string.player_quality),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-            item {
-                TrackRow(
-                    label = stringResource(R.string.player_quality_auto),
-                    selected = isAuto,
-                    onClick = {
-                        onSelectAuto()
-                        onDismiss()
-                    },
-                )
-            }
-            items(qualities) { quality ->
-                TrackRow(
-                    label = qualityLabel(quality),
-                    selected = !isAuto && quality.option.isSelected,
-                    onClick = {
-                        onSelect(quality)
-                        onDismiss()
-                    },
-                )
-            }
+    LazyColumn(contentPadding = PaddingValues(bottom = ListBottomPadding)) {
+        item {
+            TrackRow(
+                label = stringResource(R.string.player_quality_auto),
+                selected = isAuto,
+                onClick = {
+                    onSelectAuto()
+                    onDone()
+                },
+            )
+        }
+        items(qualities) { quality ->
+            TrackRow(
+                label = qualityLabel(quality),
+                selected = !isAuto && quality.option.isSelected,
+                onClick = {
+                    onSelect(quality)
+                    onDone()
+                },
+            )
         }
     }
 }
@@ -113,31 +96,23 @@ fun QualitySelectionSheet(
 /** The playback speeds offered, in the order shown. */
 private val PlaybackSpeeds = listOf(0.25f, 0.5f, 1f, 1.25f, 1.5f, 2f, 3f)
 
-/** Bottom sheet listing the playback speeds as radio choices. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The playback speeds as radio choices, for a panel. Picking one calls [onDone] after it. */
 @Composable
-fun SpeedSelectionSheet(
+fun SpeedSelectionList(
     speed: Float,
     onSelect: (Float) -> Unit,
-    onDismiss: () -> Unit,
+    onDone: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Text(
-            text = stringResource(R.string.player_speed),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(PlaybackSpeeds) { option ->
-                TrackRow(
-                    label = speedLabel(option),
-                    selected = option == speed,
-                    onClick = {
-                        onSelect(option)
-                        onDismiss()
-                    },
-                )
-            }
+    LazyColumn(contentPadding = PaddingValues(bottom = ListBottomPadding)) {
+        items(PlaybackSpeeds) { option ->
+            TrackRow(
+                label = speedLabel(option),
+                selected = option == speed,
+                onClick = {
+                    onSelect(option)
+                    onDone()
+                },
+            )
         }
     }
 }

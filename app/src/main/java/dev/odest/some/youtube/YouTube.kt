@@ -19,6 +19,7 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.stream.StreamSegment
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
 import java.time.Instant
@@ -98,17 +99,28 @@ class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort:
 /**
  * A video or live stream as the player needs it.
  *
+ * @property videoId YouTube's ID of the video, as in its URL.
  * @property channelName The uploader's name, or null if YouTube gives none.
  * @property storyboard Frames to preview the seek bar with, or null if there are none, as for
  *   live streams.
+ * @property chapters The video's chapters in order; empty if it has none.
  */
 class PlayableVideo(
+    val videoId: String,
     val hlsUrl: String,
     val title: String,
     val isLive: Boolean,
     val channelName: String?,
     val storyboard: Storyboard?,
+    val chapters: List<Chapter>,
 )
+
+/**
+ * A part of a video its uploader named, from a timestamp in its description.
+ *
+ * @property thumbnailUrl A frame from the chapter, or null if YouTube gives none.
+ */
+data class Chapter(val title: String, val startMs: Long, val thumbnailUrl: String?)
 
 /**
  * The sharpest of the storyboards YouTube offers, such as 160x90 frames over 80x45 ones; they
@@ -128,6 +140,12 @@ private fun List<Frameset>.storyboard(): Storyboard? {
         )
     }.getOrNull()
 }
+
+/** The chapters YouTube lists, in order, keeping one per start time. */
+private fun List<StreamSegment>.chapters(): List<Chapter> =
+    sortedBy { it.startTimeSeconds }
+        .distinctBy { it.startTimeSeconds }
+        .map { Chapter(title = it.title.orEmpty(), startMs = it.startTimeSeconds * 1_000L, thumbnailUrl = it.previewUrl) }
 
 /** Fetches YouTube content anonymously through NewPipe Extractor. */
 object YouTube {
@@ -282,11 +300,13 @@ object YouTube {
         val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
         val isLive = info.streamType == StreamType.LIVE_STREAM
         PlayableVideo(
+            videoId = info.id,
             hlsUrl = info.hlsUrl.ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") },
             title = info.name,
             isLive = isLive,
             channelName = info.uploaderName?.takeIf { it.isNotBlank() },
             storyboard = if (isLive) null else info.previewFrames.storyboard(),
+            chapters = if (isLive) emptyList() else info.streamSegments.chapters(),
         )
     }
 

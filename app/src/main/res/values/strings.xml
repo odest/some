@@ -153,6 +153,14 @@
     <string name="player_speed_value" translatable="false">%1$sx</string>
     <string name="player_audio_tracks">Audio</string>
     <string name="player_subtitles">Subtitles</string>
+    <string name="player_chapters">Chapters</string>
+    <string name="close">Close</string>
+    <string name="player_skipped_sponsor">Sponsor skipped</string>
+    <string name="player_skipped_self_promotion">Self-promotion skipped</string>
+    <string name="player_skipped_interaction">Reminder skipped</string>
+    <string name="player_skip_undo">Undo</string>
+    <string name="settings_sponsorblock" translatable="false">SponsorBlock</string>
+    <string name="settings_sponsorblock_summary">Skip sponsors, self-promotion and reminders</string>
     <string name="player_track_off">Off</string>
     <string name="player_track_number">Track %1$d</string>
     <string name="player_audio_original">Original</string>

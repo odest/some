@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -59,6 +60,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
@@ -71,11 +78,9 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.listen
-import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.PlayerSurface
-import androidx.media3.ui.compose.material3.indicator.ProgressSlider
 import androidx.media3.ui.compose.material3.text.ErrorText
 import androidx.media3.ui.compose.modifiers.resizeWithContentScale
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
@@ -84,7 +89,10 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import androidx.media3.ui.compose.state.rememberSeekBackButtonState
 import androidx.media3.ui.compose.state.rememberSeekForwardButtonState
 import dev.odest.some.R
+import dev.odest.some.ui.components.AdaptiveSheet
 import dev.odest.some.ui.theme.SomeTheme
+import dev.odest.some.youtube.Chapter
+import dev.odest.some.youtube.SkipSegment
 import dev.odest.some.youtube.Storyboard
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -100,11 +108,20 @@ private val LoadingIndicatorSize = 72.dp
 /** Gap between the status bar and the 2x indicator shown while the video is held down. */
 private val IndicatorTopPadding = 16.dp
 
+/** Gap between the notice of a skipped segment and the screen's edges. */
+private val SkipNoticeEdgePadding = 16.dp
+
+/** Gap between that notice and the middle of the seek bar's track, while the controls show. */
+private val SkipNoticeAboveTrackGap = 16.dp
+
+/** The least room between that notice and the chapter name beside it, or it goes above the name. */
+private val SkipNoticeBesideChapterGap = 8.dp
+
 /** Gap between the screen's side and the indicator of a double tap seek. */
 private val SeekIndicatorSidePadding = 48.dp
 
-/** Which track selection sheet is open. */
-private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
+/** Which sheet is open: a track selection or the chapter list. */
+private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
 
 /**
  * Video surface with subtitles and Material 3 Expressive playback controls, usable anywhere
@@ -122,6 +139,11 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT }
  * @param onBack Called by the back button in the top bar.
  * @param isLive Whether a live stream is playing. Live streams have no speed button.
  * @param storyboard Frames to preview the seek bar with while it is dragged, if the video has any.
+ * @param chapters The video's chapters. They divide the seek bar, and the one playing is named
+ *   above it, opening the chapter list.
+ * @param skipSegments The parts the player skips, marked on the seek bar.
+ * @param skipNotice The segment just skipped, shown with a button that calls [onUndoSkip], until
+ *   [onSkipNoticeTimeout] asks to hide it.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
  */
@@ -134,6 +156,11 @@ fun VideoPlayer(
     onBack: () -> Unit,
     isLive: Boolean,
     storyboard: Storyboard?,
+    chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
+    skipNotice: SkipNotice?,
+    onUndoSkip: () -> Unit,
+    onSkipNoticeTimeout: (id: Int) -> Unit,
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -155,6 +182,13 @@ fun VideoPlayer(
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
     var isSeeking by remember { mutableStateOf(value = false) }
+    // Where the player's bottom edge and the seek bar's track are in the window, for the skip
+    // notice to sit just above the track.
+    var playerBottomPx by remember { mutableFloatStateOf(0f) }
+    var seekBarCenterPx by remember { mutableFloatStateOf(0f) }
+    // Where the chapter name and the skip notice are in the window, to keep them apart.
+    var chapterNameBounds by remember { mutableStateOf(Rect.Zero) }
+    var skipNoticeBounds by remember { mutableStateOf(Rect.Zero) }
     // Bumped on every control interaction to restart the auto-hide countdown.
     var interactions by remember { mutableIntStateOf(0) }
 
@@ -170,6 +204,7 @@ fun VideoPlayer(
         Box(
             modifier = modifier
                 .background(Color.Black)
+                .onGloballyPositioned { playerBottomPx = it.positionInWindow().y + it.size.height }
                 .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
                 .pointerInput(player, isLive) {
                     // Set by a press that already seeked, so the tap it ends in does nothing more.
@@ -221,6 +256,8 @@ fun VideoPlayer(
                     onBack = onBack,
                     isBuffering = isBuffering,
                     storyboard = storyboard,
+                    chapters = chapters,
+                    skipSegments = skipSegments,
                     showSpeedButton = !isLive,
                     showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
                     showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
@@ -228,8 +265,41 @@ fun VideoPlayer(
                     onOpenSheet = { openSheet = it },
                     onSeekingChange = { isSeeking = it },
                     onInteraction = { interactions++ },
+                    onSeekBarCenterChange = { seekBarCenterPx = it },
+                    onChapterNameBoundsChange = { chapterNameBounds = it },
                 )
             }
+
+            // Near the bottom edge, or just above the seek bar's track while the controls show. If
+            // the chapter name beside it would run into it, as on an upright screen, it goes above
+            // the chapter name instead.
+            val density = LocalDensity.current
+            val bottomInset = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+            val trackFromBottomPx = playerBottomPx - seekBarCenterPx
+            val besideGapPx = with(density) { SkipNoticeBesideChapterGap.toPx() }
+            val meetsChapterName = chapters.isNotEmpty() &&
+                chapterNameBounds != Rect.Zero && skipNoticeBounds != Rect.Zero &&
+                chapterNameBounds.left < skipNoticeBounds.right + besideGapPx &&
+                skipNoticeBounds.left < chapterNameBounds.right + besideGapPx
+            val noticeBottom by animateDpAsState(
+                targetValue = when {
+                    !controlsVisible || seekBarCenterPx <= 0f || trackFromBottomPx <= 0f ->
+                        bottomInset + SkipNoticeEdgePadding
+                    meetsChapterName -> with(density) { (playerBottomPx - chapterNameBounds.top).toDp() }
+                    else -> with(density) { trackFromBottomPx.toDp() } + SkipNoticeAboveTrackGap
+                },
+                animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+            )
+            SkipNoticePill(
+                notice = skipNotice,
+                onUndo = onUndoSkip,
+                onTimeout = onSkipNoticeTimeout,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                    .padding(end = SkipNoticeEdgePadding, bottom = noticeBottom)
+                    .onGloballyPositioned { skipNoticeBounds = it.boundsInWindow() },
+            )
 
             if (holdToSpeedUp.isActive) {
                 SpeedUpIndicator(
@@ -266,41 +336,65 @@ fun VideoPlayer(
                     .offset(y = (-120).dp)
                     .padding(horizontal = 32.dp),
             )
-        }
 
-        when (openSheet) {
-            TrackSheet.QUALITY -> QualitySelectionSheet(
-                qualities = trackSelectionState.videoQualities,
-                isAuto = trackSelectionState.isAutoQuality,
-                onSelect = trackSelectionState::selectQuality,
-                onSelectAuto = trackSelectionState::selectAutoQuality,
-                onDismiss = { openSheet = null },
-            )
-            TrackSheet.AUDIO -> TrackSelectionSheet(
+            // One panel per sheet, so each keeps its content while it slides away.
+            val closeSheet = { openSheet = null }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.SPEED,
+                title = stringResource(R.string.player_speed),
+                onDismiss = closeSheet,
+            ) { close ->
+                SpeedSelectionList(speed = playbackSpeed, onSelect = onPlaybackSpeedChange, onDone = close)
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.QUALITY,
+                title = stringResource(R.string.player_quality),
+                onDismiss = closeSheet,
+            ) { close ->
+                QualitySelectionList(
+                    qualities = trackSelectionState.videoQualities,
+                    isAuto = trackSelectionState.isAutoQuality,
+                    onSelect = trackSelectionState::selectQuality,
+                    onSelectAuto = trackSelectionState::selectAutoQuality,
+                    onDone = close,
+                )
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.AUDIO,
                 title = stringResource(R.string.player_audio_tracks),
-                options = trackSelectionState.audioTracks,
-                onSelect = trackSelectionState::select,
-                onDismiss = { openSheet = null },
-            )
-            TrackSheet.TEXT -> TrackSelectionSheet(
+                onDismiss = closeSheet,
+            ) { close ->
+                TrackSelectionList(
+                    options = trackSelectionState.audioTracks,
+                    onSelect = trackSelectionState::select,
+                    onDone = close,
+                )
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.TEXT,
                 title = stringResource(R.string.player_subtitles),
-                options = trackSelectionState.textTracks,
-                onSelect = trackSelectionState::select,
-                onDismiss = { openSheet = null },
-                onSelectOff = trackSelectionState::disableText,
-            )
-            TrackSheet.SPEED -> SpeedSelectionSheet(
-                speed = playbackSpeed,
-                onSelect = onPlaybackSpeedChange,
-                onDismiss = { openSheet = null },
-            )
-            null -> Unit
+                onDismiss = closeSheet,
+            ) { close ->
+                TrackSelectionList(
+                    options = trackSelectionState.textTracks,
+                    onSelect = trackSelectionState::select,
+                    onDone = close,
+                    onSelectOff = trackSelectionState::disableText,
+                )
+            }
+            AdaptiveSheet(
+                visible = openSheet == TrackSheet.CHAPTERS,
+                title = stringResource(R.string.player_chapters),
+                onDismiss = closeSheet,
+            ) { close ->
+                ChapterList(player = player, chapters = chapters, onDone = close)
+            }
         }
     }
 }
 
 /** The control layer: a dimming scrim with a top bar, center transport buttons and a seek bar. */
-@OptIn(UnstableApi::class, ExperimentalApi::class)
+@OptIn(UnstableApi::class)
 @Composable
 private fun Controls(
     player: Player,
@@ -308,6 +402,8 @@ private fun Controls(
     onBack: () -> Unit,
     isBuffering: Boolean,
     storyboard: Storyboard?,
+    chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
     showSpeedButton: Boolean,
     showQualityButton: Boolean,
     showAudioButton: Boolean,
@@ -315,6 +411,8 @@ private fun Controls(
     onOpenSheet: (TrackSheet) -> Unit,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
+    onSeekBarCenterChange: (Float) -> Unit,
+    onChapterNameBoundsChange: (Rect) -> Unit,
 ) {
     val playPauseState = rememberPlayPauseButtonState(player)
     val seekBackState = rememberSeekBackButtonState(player)
@@ -459,6 +557,14 @@ private fun Controls(
             positionMs = progressState.currentPositionMs,
             durationMs = progressState.durationMs,
             storyboard = storyboard,
+            chapters = chapters,
+            skipSegments = skipSegments,
+            onSeekBarCenterChange = onSeekBarCenterChange,
+            onChapterNameBoundsChange = onChapterNameBoundsChange,
+            onOpenChapters = {
+                onOpenSheet(TrackSheet.CHAPTERS)
+                onInteraction()
+            },
             onSeekingChange = onSeekingChange,
             onInteraction = onInteraction,
             modifier = Modifier
@@ -479,6 +585,8 @@ private val StoryboardPreviewGap = 8.dp
 /**
  * The elapsed time, the seek bar, and on the right either the total time or, for live streams,
  * a live button. The button is highlighted at the live edge and jumps back to it when behind.
+ * Above them, a video with [chapters] names the one playing, or while dragging the one the thumb
+ * is in; tapping it calls [onOpenChapters].
  *
  * While the seek bar is dragged, the elapsed time shows where it points. With a [storyboard],
  * its frame shows above the thumb and the video seeks once the thumb is let go; YouTube streams
@@ -493,6 +601,11 @@ private fun ProgressRow(
     positionMs: Long,
     durationMs: Long,
     storyboard: Storyboard?,
+    chapters: List<Chapter>,
+    skipSegments: List<SkipSegment>,
+    onSeekBarCenterChange: (Float) -> Unit,
+    onChapterNameBoundsChange: (Rect) -> Unit,
+    onOpenChapters: () -> Unit,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
     modifier: Modifier = Modifier,
@@ -509,53 +622,71 @@ private fun ProgressRow(
         onDispose { player.setScrubbing(false) }
     }
     Box(modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = formatTime(scrubPositionMs ?: positionMs), style = timeStyle, color = Color.White)
-            ProgressSlider(
-                player = player,
-                onValueChange = { fraction ->
-                    onSeekingChange(true)
-                    if (durationMs > 0) {
-                        val target = (fraction * durationMs).toLong()
-                        scrubPositionMs = target
-                        scrubFraction = fraction
-                        if (storyboard == null) {
-                            player.setScrubbing(true)
-                            player.seekTo(target)
+        Column {
+            if (chapters.isNotEmpty()) {
+                ChapterButton(
+                    title = chapters[chapters.indexAt(scrubPositionMs ?: positionMs)].title,
+                    onClick = onOpenChapters,
+                    modifier = Modifier.onGloballyPositioned { onChapterNameBoundsChange(it.boundsInWindow()) },
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                // The track runs through the row's middle.
+                modifier = Modifier.onGloballyPositioned {
+                    onSeekBarCenterChange(it.positionInWindow().y + it.size.height / 2f)
+                },
+            ) {
+                Text(text = formatTime(scrubPositionMs ?: positionMs), style = timeStyle, color = Color.White)
+                ChapterProgressSlider(
+                    player = player,
+                    chapters = chapters,
+                    skipSegments = skipSegments,
+                    durationMs = durationMs,
+                    onValueChange = { fraction ->
+                        onSeekingChange(true)
+                        if (durationMs > 0) {
+                            val target = (fraction * durationMs).toLong()
+                            scrubPositionMs = target
+                            scrubFraction = fraction
+                            if (storyboard == null) {
+                                player.setScrubbing(true)
+                                player.seekTo(target)
+                            }
                         }
-                    }
-                },
-                onValueChangeFinished = {
-                    if (storyboard == null) {
-                        // ProgressSlider seeks before calling this, still in scrubbing mode, which
-                        // may land on a nearby key frame. Seek again outside it to land exactly
-                        // where the thumb is.
-                        player.setScrubbing(false)
-                        scrubPositionMs?.let(player::seekTo)
-                    }
-                    scrubPositionMs = null
-                    onSeekingChange(false)
-                    onInteraction()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-                    .onPlaced {
-                        sliderLeftPx = it.positionInParent().x
-                        sliderWidthPx = it.size.width
                     },
-            )
-            // Read on every progress tick, which recomposes this row.
-            if (player.isCurrentMediaItemLive) {
-                LiveButton(
-                    atLiveEdge = player.isAtLiveEdge(),
-                    onClick = {
-                        player.seekToDefaultPosition()
+                    onValueChangeFinished = {
+                        if (storyboard == null) {
+                            // The slider seeks before calling this, still in scrubbing mode, which
+                            // may land on a nearby key frame. Seek again outside it to land exactly
+                            // where the thumb is.
+                            player.setScrubbing(false)
+                            scrubPositionMs?.let(player::seekTo)
+                        }
+                        scrubPositionMs = null
+                        onSeekingChange(false)
                         onInteraction()
                     },
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                        .onPlaced {
+                            sliderLeftPx = it.positionInParent().x
+                            sliderWidthPx = it.size.width
+                        },
                 )
-            } else {
-                Text(text = formatTime(durationMs), style = timeStyle, color = Color.White)
+                // Read on every progress tick, which recomposes this row.
+                if (player.isCurrentMediaItemLive) {
+                    LiveButton(
+                        atLiveEdge = player.isAtLiveEdge(),
+                        onClick = {
+                            player.seekToDefaultPosition()
+                            onInteraction()
+                        },
+                    )
+                } else {
+                    Text(text = formatTime(durationMs), style = timeStyle, color = Color.White)
+                }
             }
         }
 

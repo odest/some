@@ -17,12 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
@@ -39,6 +42,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
@@ -97,6 +102,7 @@ fun SettingsScreen(
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
+    val skipSponsors by viewModel.skipSponsors.collectAsStateWithLifecycle()
     val subscriptionCount by viewModel.subscriptionCount.collectAsStateWithLifecycle()
     val searchHistoryCount by viewModel.searchHistoryCount.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
@@ -146,8 +152,30 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_video_quality),
                 summary = videoQuality?.let { qualityLabel(it) },
                 index = 0,
-                count = 1,
+                count = 2,
                 onClick = { dialog = SettingsDialog.VIDEO_QUALITY },
+            )
+            val skipping = skipSponsors ?: true
+            SettingsItem(
+                icon = Icons.Outlined.FastForward,
+                title = stringResource(R.string.settings_sponsorblock),
+                summary = stringResource(R.string.settings_sponsorblock_summary),
+                index = 1,
+                count = 2,
+                // The whole row toggles; the switch only shows the state.
+                onClick = { viewModel.setSkipSponsors(!skipping) },
+                trailing = {
+                    Switch(
+                        checked = skipping,
+                        onCheckedChange = null,
+                        thumbContent = if (skipping) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.padding(start = IconGap),
+                    )
+                },
             )
         }
 
