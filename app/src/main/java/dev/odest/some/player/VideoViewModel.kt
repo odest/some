@@ -3,7 +3,11 @@ package dev.odest.some.player
 import android.app.Application
 import android.content.ContentResolver
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
@@ -14,6 +18,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -115,6 +120,48 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Whether playback may recover from an error by itself. It may once each time the video gets
+     * going, so an error that keeps coming back stops at the play button rather than retrying
+     * over and over.
+     */
+    private var canRecover = true
+
+    private val connectivity = application.getSystemService(ConnectivityManager::class.java)
+
+    /** Waits for a working connection to play on, after a lost one stopped the video. */
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    /**
+     * Plays on by itself after errors that pass: falling behind what a live stream keeps, or a
+     * lost connection. Only while the player still means to play, so a video the user or the app
+     * paused stays paused.
+     */
+    private val recoveryListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            if (exoPlayer?.playWhenReady != true || !canRecover) return
+            when (error.errorCode) {
+                // The connection is there, but too slow to keep up; catch up with the stream.
+                PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> recover()
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
+                -> waitForNetwork()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                canRecover = true
+                // Played on some other way, such as the play button.
+                stopWaitingForNetwork()
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (!playWhenReady) stopWaitingForNetwork()
+        }
+    }
+
     private val _playbackSpeed = MutableStateFlow(1f)
 
     /** The speed picked in the player. Live streams always play at normal speed. */
@@ -135,6 +182,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                     .setFractionalSeekTolerance(SCRUB_SEEK_TOLERANCE, SCRUB_SEEK_TOLERANCE)
                     .build()
                 it.addListener(tracksListener)
+                it.addListener(recoveryListener)
                 exoPlayer = it
             }
 
@@ -174,6 +222,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     fun open(source: VideoSource) {
         loadJob?.cancel()
         clearSkips()
+        stopWaitingForNetwork()
+        canRecover = true
         exoPlayer?.run {
             stop()
             clearMediaItems()
@@ -195,6 +245,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     fun close() {
         loadJob?.cancel()
         clearSkips()
+        stopWaitingForNetwork()
         exoPlayer?.run {
             stop()
             clearMediaItems()
@@ -340,7 +391,56 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         exoPlayer?.playbackParameters = PlaybackParameters(speed)
     }
 
+    /**
+     * Prepares the player again after an error, from the live edge for a live stream, which has
+     * moved on in the meantime; a video plays on from where it stopped.
+     */
+    private fun recover() {
+        stopWaitingForNetwork()
+        val player = exoPlayer ?: return
+        // Played on, paused or closed while waiting.
+        if (!player.playWhenReady || player.playerError == null) return
+        canRecover = false
+        Log.i(TAG, "Recovering from ${player.playerError?.errorCodeName}")
+        if (player.isCurrentMediaItemLive || _video.value?.isLive == true) player.seekToDefaultPosition()
+        player.prepare()
+    }
+
+    /**
+     * Recovers once a working connection is there: at once if there already is one, such as a
+     * weak Wi-Fi that dropped a request.
+     */
+    private fun waitForNetwork() {
+        if (networkCallback != null) return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) && networkCallback === this) {
+                    recover()
+                }
+            }
+        }
+        try {
+            // On the main thread, where the player is used.
+            connectivity.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
+            networkCallback = callback
+        } catch (e: RuntimeException) {
+            // The video then waits for the play button, as without this.
+            Log.w(TAG, "Couldn't watch for the connection to come back", e)
+        }
+    }
+
+    private fun stopWaitingForNetwork() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        try {
+            connectivity.unregisterNetworkCallback(callback)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "The connection callback was already gone", e)
+        }
+    }
+
     override fun onCleared() {
+        stopWaitingForNetwork()
         exoPlayer?.release()
     }
 
