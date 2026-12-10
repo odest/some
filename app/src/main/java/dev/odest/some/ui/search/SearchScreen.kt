@@ -80,6 +80,8 @@ import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.share.YouTubeLink
+import dev.odest.some.share.parseTypedYouTubeLink
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.flow.filter
@@ -97,8 +99,11 @@ import kotlin.math.roundToInt
  * and only comes back once they are scrolled back to the top, like part of the page; the switcher
  * stays.
  *
+ * A YouTube or YouTube Music link isn't searched; it opens right away.
+ *
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayTrack Called when a song is tapped.
+ * @param onOpenLink Called when a link to a video or song is entered instead of a search.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -106,6 +111,7 @@ fun SearchScreen(
     contentPadding: PaddingValues,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onOpenLink: (YouTubeLink) -> Unit,
     viewModel: SearchViewModel = viewModel(),
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
@@ -129,7 +135,8 @@ fun SearchScreen(
 
     val submit: (String) -> Unit = { text ->
         if (text.isNotBlank()) {
-            viewModel.search(text)
+            val link = parseTypedYouTubeLink(text)
+            if (link != null) onOpenLink(link) else viewModel.search(text)
             scope.launch { searchBarState.animateToCollapsed() }
         }
     }

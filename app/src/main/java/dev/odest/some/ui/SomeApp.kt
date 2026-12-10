@@ -87,6 +87,8 @@ import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.YouTubeLink
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 
 /** The tabbed main screen with the navigation bar. */
 @Serializable
@@ -180,10 +182,10 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 
     val playerSheet = rememberPlayerSheetState()
 
-    // A share opens in its player, as a tap on it in the app would.
+    // A share, or a link entered in Search, opens in its player, as a tap on it in the app would.
     val context = LocalContext.current
-    LaunchedEffect(mediaToPlay) {
-        val media = mediaToPlay ?: return@LaunchedEffect
+    val scope = rememberCoroutineScope()
+    suspend fun open(media: SharedMedia) {
         val opened = when (media) {
             is SharedMedia.File -> if (media.isAudio) {
                 musicViewModel.playFile(media.uri).also { if (it) videoViewModel.close() }
@@ -212,6 +214,10 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
         } else {
             Toast.makeText(context, R.string.share_open_failed, Toast.LENGTH_SHORT).show()
         }
+    }
+    LaunchedEffect(mediaToPlay) {
+        val media = mediaToPlay ?: return@LaunchedEffect
+        open(media)
         onMediaPlayed()
     }
     // A player draws on one surface at a time: the mini player's while the sheet is down.
@@ -317,6 +323,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                     videoViewModel.pause()
                     shortsViewModel.open(shorts, index)
                 },
+                onOpenLink = { link -> scope.launch { open(SharedMedia.Link(link)) } },
             )
         }
         // The Shorts cover everything, the player sheet too, until closed.
@@ -343,6 +350,7 @@ private fun TabsScaffold(
     onPlayAll: (List<MusicTrack>) -> Unit,
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
+    onOpenLink: (YouTubeLink) -> Unit,
 ) {
     Scaffold(
         bottomBar = {
@@ -381,6 +389,7 @@ private fun TabsScaffold(
                 onPlayAll = onPlayAll,
                 onPlayCollection = onPlayCollection,
                 onOpenShort = onOpenShort,
+                onOpenLink = onOpenLink,
             )
             Box(
                 Modifier
@@ -403,6 +412,7 @@ private fun TabContent(
     onPlayAll: (List<MusicTrack>) -> Unit,
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
+    onOpenLink: (YouTubeLink) -> Unit,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
         EmptyState(
@@ -430,6 +440,7 @@ private fun TabContent(
             contentPadding = contentPadding,
             onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
             onPlayTrack = onPlayTrack,
+            onOpenLink = onOpenLink,
         )
         Destination.LIBRARY -> LibraryScreen(
             contentPadding = contentPadding,
