@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.11.0](https://github.com/odest/some/compare/v0.10.0...v0.11.0) (2026-12-11)
+
+
+### Features
+
+* add local subscriptions ([993fd2f](https://github.com/odest/some/commit/993fd2fbc65d5fa9c017f586441fbe664b06a4d0))
+* **subscriptions:** merge imports and export as YouTube CSV ([ad956d5](https://github.com/odest/some/commit/ad956d50c046ba7a0cd4a472f6ce676ddf0363ce))
+* **ui:** add subscription strip and subscriptions list ([28661f3](https://github.com/odest/some/commit/28661f3cf3a733c71e85fd322c531a23a03eb182))
+* **ui:** narrow cover and avatar shapes to one shared pool ([c80a06a](https://github.com/odest/some/commit/c80a06aa3c6e953266b8fbae77479ee935d82218))
+* **ui:** subscribe and unsubscribe from channel page and list ([3b3aabc](https://github.com/odest/some/commit/3b3aabc29b96d7e0095917092549557d33aa2efd))
+
+
+### Bug Fixes
+
+* **ui:** seed channel avatar shape by channel id so skeleton matches ([6e798fb](https://github.com/odest/some/commit/6e798fb46f69a6a9c9afdc3f28b883d0752274b8))
+
 ## [0.10.0](https://github.com/odest/some/compare/v0.9.1...v0.10.0) (2026-12-11)
 
 
