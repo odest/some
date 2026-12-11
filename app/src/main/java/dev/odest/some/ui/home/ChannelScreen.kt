@@ -24,7 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -140,6 +142,14 @@ internal fun ChannelScreen(
     val details = rememberVideoDetails()
     val pager = rememberPagerState { tabs.size.coerceAtLeast(1) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val subscriptions = remember(context) { Subscriptions(context) }
+    // Null until read, so the button doesn't offer to subscribe to a channel already subscribed to.
+    val subscribed by subscriptions.channels.collectAsStateWithLifecycle(initialValue = null)
+    // Known from the address before the channel loads, when the address has it.
+    val channelId = channel?.id?.takeIf { it.isNotEmpty() }
+        ?: url.substringAfter("/channel/", "").substringBefore('/').substringBefore('?').takeIf { it.isNotEmpty() }
+    val isSubscribed = channelId != null && subscribed.orEmpty().any { it.channelId == channelId }
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val density = LocalDensity.current
@@ -170,8 +180,28 @@ internal fun ChannelScreen(
                         }
                     }
 
-                        Button(onClick = {}, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(Action)) {
-                            Text(stringResource(R.string.channel_subscribe), style = MaterialTheme.typography.titleMedium)
+                        // One button both ways: it subscribes, then offers to unsubscribe.
+                        if (isSubscribed) {
+                            FilledTonalButton(
+                                onClick = { scope.launch { subscriptions.remove(channelId) } },
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.fillMaxWidth().height(Action),
+                            ) {
+                                Text(stringResource(R.string.subscriptions_unsubscribe), style = MaterialTheme.typography.titleMedium)
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    val id = channelId
+                                    val name = channel?.name
+                                    if (id != null && name != null) scope.launch { subscriptions.add(Subscription(id, name)) }
+                                },
+                                enabled = channelId != null && channel != null && subscribed != null,
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.fillMaxWidth().height(Action),
+                            ) {
+                                Text(stringResource(R.string.channel_subscribe), style = MaterialTheme.typography.titleMedium)
+                            }
                         }
 
                 }

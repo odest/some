@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -38,6 +39,8 @@ import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -53,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.segmentedShape
 
@@ -170,7 +174,7 @@ private fun ChannelPicture(channel: FeedChannel, size: Dp) {
 /**
  * Every subscribed channel in a segmented list, the one that uploaded last first, under a
  * floating search bar that filters them by name. A row opens the channel's page; its button
- * will unsubscribe, but does nothing yet.
+ * unsubscribes, after asking.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -185,6 +189,7 @@ internal fun SubscriptionsScreen(
     val searchBarState = rememberSearchBarState()
     val query = queryState.text.toString()
     val state = feed
+    var leaving by remember { mutableStateOf<FeedChannel?>(null) }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (state) {
@@ -206,12 +211,12 @@ internal fun SubscriptionsScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     itemsIndexed(shown, key = { _, channel -> channel.id }) { index, channel ->
-                        SubscriptionRow(channel, segmentedShape(index, shown.size), now)
+                        SubscriptionRow(channel, segmentedShape(index, shown.size), now, onUnsubscribe = { leaving = channel })
                     }
                 }
                 if (shown.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.search_no_results),
+                        text = stringResource(if (state.channels.isEmpty()) R.string.subscriptions_empty else R.string.search_no_results),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center),
@@ -220,7 +225,8 @@ internal fun SubscriptionsScreen(
             }
             is FeedUiState.Loading -> LoadingIndicator(Modifier.align(Alignment.Center))
             else -> Text(
-                text = stringResource(R.string.home_feed_error),
+                // Off once the last channel is unsubscribed from.
+                text = stringResource(if (state == FeedUiState.Off) R.string.subscriptions_empty else R.string.home_feed_error),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.Center),
@@ -259,14 +265,29 @@ internal fun SubscriptionsScreen(
                 .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
         )
     }
+
+    leaving?.let { channel ->
+        ConfirmDialog(
+            icon = Icons.Outlined.PersonRemove,
+            title = stringResource(R.string.subscriptions_unsubscribe_title, channel.name),
+            message = stringResource(R.string.subscriptions_unsubscribe_message),
+            confirmLabel = stringResource(R.string.subscriptions_unsubscribe),
+            onConfirm = { viewModel.unsubscribe(channel) },
+            onDismiss = { leaving = null },
+        )
+    }
 }
 
 /**
- * A channel's row: its picture, name and when it last uploaded, and a button to unsubscribe, which
- * does nothing yet.
+ * A channel's row: its picture, name and when it last uploaded, and a button to unsubscribe.
  */
 @Composable
-private fun SubscriptionRow(channel: FeedChannel, shape: androidx.compose.ui.graphics.Shape, now: Long) {
+private fun SubscriptionRow(
+    channel: FeedChannel,
+    shape: androidx.compose.ui.graphics.Shape,
+    now: Long,
+    onUnsubscribe: () -> Unit,
+) {
     val openChannel = LocalOpenChannel.current
     Surface(
         onClick = { openChannel(channel.url) },
@@ -303,7 +324,7 @@ private fun SubscriptionRow(channel: FeedChannel, shape: androidx.compose.ui.gra
                 }
             }
             FilledTonalButton(
-                onClick = {},
+                onClick = onUnsubscribe,
                 contentPadding = PaddingValues(horizontal = ButtonHorizontalPadding),
             ) {
                 Text(stringResource(R.string.subscriptions_unsubscribe), maxLines = 1)

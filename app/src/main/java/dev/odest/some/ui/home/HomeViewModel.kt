@@ -163,6 +163,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** Fetches the feed again after it failed. */
     fun retryFeed() = loadFeed()
 
+    /** Unsubscribes from [channel]; its videos leave the feed. */
+    fun unsubscribe(channel: FeedChannel) {
+        viewModelScope.launch { subscriptions.remove(channel.id) }
+    }
+
     /**
      * Shows the saved feed at once, then fetches the channels that are no longer fresh, a few at a
      * time, and saves them. Fresh channels aren't fetched, since YouTube would answer with the same
