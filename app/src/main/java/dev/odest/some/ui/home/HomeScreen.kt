@@ -4,10 +4,10 @@ import android.icu.text.CompactDecimalFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -82,7 +82,8 @@ import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTubeVideo
 import dev.odest.some.ui.components.VideoMenu
-import dev.odest.some.ui.components.VideoRow
+import dev.odest.some.ui.components.VideoCard
+import dev.odest.some.ui.components.VideoCardGap
 import dev.odest.some.ui.components.rememberVideoDetails
 
 /** What the Home tab shows, in switcher order. */
@@ -191,7 +192,7 @@ private fun Videos(
         else -> false
     }
     val pullState = rememberPullToRefreshState()
-    val listPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = 8.dp + bottomPadding)
+    val listPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding)
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = {
@@ -224,7 +225,7 @@ private fun Videos(
                 } else {
                     LiveStreamList(
                         state = liveState,
-                        contentPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = bottomPadding),
+                        contentPadding = listPadding,
                         onOpenStream = onOpenStream,
                         onLoadMore = viewModel::loadMore,
                     )
@@ -278,6 +279,7 @@ private fun FeedList(
     val liveBadge = stringResource(R.string.live_badge)
     LazyColumn(
         contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (shorts.isNotEmpty()) {
@@ -286,12 +288,14 @@ private fun FeedList(
             }
         }
         items(videos, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
-            VideoRow(
+            VideoCard(
                 video = video,
                 details = details(video),
                 liveBadge = liveBadge,
                 onClick = { onOpenVideo(video) },
                 onLongClick = { menuVideo = video },
+                // Here rather than on the list, so the Shorts shelf still reaches the edges.
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
     }
@@ -314,9 +318,9 @@ private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> S
     val shape = MaterialTheme.shapes.large
     val titleStyle = MaterialTheme.typography.titleSmall
     val detailsStyle = MaterialTheme.typography.bodySmall
-    // The list already starts 16 dp below the switcher; the first video row adds 8 dp of its own
-    // padding to these 8, so the shelf sits 16 dp from both.
-    Column(Modifier.padding(bottom = 8.dp)) {
+    // The list already starts 16 dp below the switcher; the gap between the list's items adds
+    // 12 dp to these 4, so the shelf sits 16 dp from both.
+    Column(Modifier.padding(bottom = 4.dp)) {
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { shorts.size },
             itemWidth = ShortWidth,
@@ -418,13 +422,22 @@ private fun LiveStreamList(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(VideoCardGap),
     ) {
         items(state.streams, key = LiveStream::url, contentType = { CONTENT_TYPE_STREAM }) { stream ->
-            LiveStreamItem(
-                stream = stream,
+            VideoCard(
+                title = stream.title,
+                channelName = stream.channelName,
+                channelAvatarUrl = stream.channelAvatarUrl,
+                thumbnail = stream.thumbnailUrl,
+                isLive = true,
+                durationSeconds = null,
+                details = stream.viewerCount?.let(viewerText).orEmpty(),
                 liveBadge = liveBadge,
-                viewerText = viewerText,
+                downloadKey = null,
                 onClick = { onOpenStream(stream) },
+                onLongClick = null,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
@@ -464,68 +477,5 @@ private fun LoadError(@StringRes title: Int, onRetry: () -> Unit, modifier: Modi
             }
         },
     )
-}
-
-/** A thumbnail with a live badge, next to the title, channel and viewer count. */
-@Composable
-private fun LiveStreamItem(
-    stream: LiveStream,
-    liveBadge: String,
-    viewerText: (Long) -> String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .width(160.dp)
-                .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.medium)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-        ) {
-            AsyncImage(
-                model = stream.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            LiveBadge(
-                text = liveBadge,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(4.dp),
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stream.title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            stream.channelName?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            stream.viewerCount?.let { count ->
-                Text(
-                    text = viewerText(count),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
 }
 

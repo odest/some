@@ -72,7 +72,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.VideoMenu
-import dev.odest.some.ui.components.VideoRow
+import dev.odest.some.ui.components.VideoCard
+import dev.odest.some.ui.components.VideoCardGap
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.LoadMoreFooter
 import dev.odest.some.ui.components.PagerSection
@@ -531,11 +532,12 @@ private fun VideoResultList(
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(top = ResultsTop, bottom = 8.dp + bottomPadding),
+        contentPadding = PaddingValues(start = 16.dp, top = ResultsTop, end = 16.dp, bottom = 16.dp + bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         items(state.items, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
-            VideoRow(
+            VideoCard(
                 video = video,
                 details = details(video),
                 liveBadge = liveBadge,
