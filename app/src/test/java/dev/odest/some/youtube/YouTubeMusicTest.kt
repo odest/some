@@ -60,7 +60,7 @@ class YouTubeMusicTest {
 
     @Test
     fun searchFindsSongsAcrossPages() = runBlocking {
-        val first = YouTubeMusic.search("tarkan")
+        val first = YouTubeMusic.search("adele")
         first.tracks.forEach(::println)
         assertTrue("No songs found", first.tracks.isNotEmpty())
         assertTrue("Songs have no duration", first.tracks.all { it.durationSeconds != null })
@@ -73,7 +73,7 @@ class YouTubeMusicTest {
 
     @Test
     fun findsSongByVideoId() = runBlocking {
-        val found = YouTubeMusic.search("tarkan şımarık").tracks.first()
+        val found = YouTubeMusic.search("adele hello").tracks.first()
         val track = YouTubeMusic.track(found.videoId)
         println(track)
         assertEquals(found.videoId, track.videoId)
@@ -83,7 +83,7 @@ class YouTubeMusicTest {
 
     @Test
     fun radioContinues() = runBlocking {
-        val seed = YouTubeMusic.search("tarkan şımarık").tracks.first()
+        val seed = YouTubeMusic.search("adele hello").tracks.first()
         val first = YouTubeMusic.radio(seed.videoId)
         println("radio for ${seed.title}:")
         first.tracks.forEach(::println)

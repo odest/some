@@ -13,7 +13,7 @@ class SongDownloadTest {
 
     @Test
     fun downloadsTaggedM4a() = runBlocking {
-        val track = YouTubeMusic.search("tarkan şımarık").tracks.first()
+        val track = YouTubeMusic.search("adele hello").tracks.first()
         println(track)
         val stream = YouTubeMusic.m4aStream(track.videoId)
         assertEquals("audio/mp4", stream.mimeType?.substringBefore(';'))
