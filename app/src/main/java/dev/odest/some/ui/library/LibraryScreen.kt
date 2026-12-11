@@ -9,14 +9,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -53,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -84,6 +81,7 @@ import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.TrackRowEnding
+import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.currentTrackSemantics
 import dev.odest.some.ui.components.musicRowColor
 import dev.odest.some.ui.components.musicRowSupportingColor
@@ -270,6 +268,9 @@ private fun LibraryEmpty(icon: ImageVector, shape: RoundedPolygon, message: Stri
 }
 
 private const val CONTENT_TYPE_VIDEO = "video"
+/** Fits two videos side by side on a phone held upright. */
+private val VideoCellMinWidth = 160.dp
+private val VideoGridGap = 8.dp
 private const val CONTENT_TYPE_SONG = "song"
 
 @Composable
@@ -280,80 +281,31 @@ private fun VideoGrid(videos: List<LocalVideo>, bottomPadding: Dp, onOpenVideo: 
     val formatSize: (Long) -> String = remember(context, locales) { { bytes -> Formatter.formatShortFileSize(context, bytes) } }
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
+        columns = GridCells.Adaptive(minSize = VideoCellMinWidth),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(VideoGridGap),
+        verticalArrangement = Arrangement.spacedBy(VideoGridGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         items(videos, key = LocalVideo::id, contentType = { CONTENT_TYPE_VIDEO }) { video ->
-            VideoCell(
-                video = video,
-                size = formatSize(video.sizeBytes),
+            // The same card as the videos on Home and in Search, with the file size for details
+            // and no channel.
+            VideoCard(
+                title = video.title,
+                channelName = null,
+                channelAvatarUrl = null,
+                thumbnail = video.thumbnail,
+                isLive = false,
+                durationSeconds = video.durationMs.takeIf { it > 0 }?.div(1_000),
+                details = formatSize(video.sizeBytes),
+                liveBadge = "",
+                downloadKey = null,
                 onClick = { onOpenVideo(video.uri) },
+                onLongClick = null,
+                placeholder = Icons.Outlined.Movie,
+                titleMinLines = 2,
             )
         }
-    }
-}
-
-/** A frame from the video with its duration, above the title and file size. */
-@Composable
-private fun VideoCell(video: LocalVideo, size: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .clip(MaterialTheme.shapes.large)
-            .clickable(onClick = onClick),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Shows until the frame loads, and stays when the video has none.
-            Icon(
-                imageVector = Icons.Outlined.Movie,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            AsyncImage(
-                model = video.thumbnail,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-            if (video.durationMs > 0) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.7f),
-                    contentColor = Color.White,
-                    shape = MaterialTheme.shapes.small,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(6.dp),
-                ) {
-                    Text(
-                        text = formatTime(video.durationMs),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
-                }
-            }
-        }
-        Text(
-            text = video.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
-        )
-        Text(
-            text = size,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp),
-        )
     }
 }
 
