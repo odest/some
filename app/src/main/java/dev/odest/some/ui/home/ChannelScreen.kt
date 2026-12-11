@@ -160,7 +160,7 @@ internal fun ChannelScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Edge)) {
                         AsyncImage(channel?.avatars?.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(Avatar).clip(avatarShape(channel?.name.orEmpty())).background(MaterialTheme.colorScheme.secondaryContainer))
+                            modifier = Modifier.size(Avatar).clip(avatarShape(channel?.name.orEmpty(), url)).background(MaterialTheme.colorScheme.secondaryContainer))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Gap)) {
                             Text(channel?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
 

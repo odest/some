@@ -185,7 +185,7 @@ fun VideoCard(
                         .padding(start = AvatarStart)
                         .clickable(enabled = channelUrl != null) { channelUrl?.let(openChannel) },
                 ) {
-                    ChannelAvatar(channelName, channelAvatarUrl)
+                    ChannelAvatar(channelName, channelUrl, channelAvatarUrl)
                     Spacer(Modifier.width(AvatarGap))
                     Text(
                         text = channelName,
@@ -332,8 +332,8 @@ private fun Thumbnail(
  * inside a ring of the card's color.
  */
 @Composable
-private fun ChannelAvatar(channelName: String, url: String?) {
-    val shape = avatarShape(channelName)
+private fun ChannelAvatar(channelName: String, channelUrl: String?, url: String?) {
+    val shape = avatarShape(channelName, channelUrl)
     Box(
         modifier = Modifier
             .size(AvatarSize)
