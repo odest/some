@@ -104,6 +104,7 @@ import kotlin.math.roundToInt
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayTrack Called when a song is tapped.
  * @param onOpenLink Called when a link to a video or song is entered instead of a search.
+ * @param currentVideoId The YouTube Music song playing now, marked in the music results.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -112,6 +113,7 @@ fun SearchScreen(
     onOpenVideo: (YouTubeVideo) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
+    currentVideoId: String? = null,
     viewModel: SearchViewModel = viewModel(),
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
@@ -240,6 +242,7 @@ fun SearchScreen(
                             state = state,
                             listState = musicList,
                             bottomPadding = bottomPadding,
+                            currentVideoId = currentVideoId,
                             onPlayTrack = onPlayTrack,
                             onLoadMore = viewModel::loadMoreMusic,
                         )
@@ -476,6 +479,7 @@ private fun MusicResultList(
     state: SearchResults.Loaded<MusicTrack>,
     listState: LazyListState,
     bottomPadding: Dp,
+    currentVideoId: String?,
     onPlayTrack: (MusicTrack) -> Unit,
     onLoadMore: () -> Unit,
 ) {
@@ -494,6 +498,8 @@ private fun MusicResultList(
                 shape = segmentedShape(index, tracks.size),
                 onClick = { onPlayTrack(track) },
                 onLongClick = { menuTrack = track },
+                durationAtEnd = true,
+                isCurrent = track.videoId == currentVideoId,
             )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {

@@ -493,6 +493,7 @@ private fun TabContent(
             onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
             onPlayTrack = onPlayTrack,
             onOpenLink = onOpenLink,
+            currentVideoId = currentMusicUri?.youTubeMusicVideoId,
         )
         Destination.LIBRARY -> LibraryScreen(
             contentPadding = contentPadding,
