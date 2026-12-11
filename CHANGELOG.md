@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.10.0](https://github.com/odest/some/compare/v0.9.1...v0.10.0) (2026-12-11)
+
+
+### Features
+
+* **download:** show a toast for failed downloads while the app is on screen ([8a4a4a6](https://github.com/odest/some/commit/8a4a4a6f2eece6470407746adbbfab5802b9a0dd))
+* **feed:** fetch and cache channel pictures for the subscription feed ([eb897cb](https://github.com/odest/some/commit/eb897cbf521c927e893f153214cd22bfbb66c4f2))
+* **menu:** download as video or music, and add Library menus with share and delete ([867bcb9](https://github.com/odest/some/commit/867bcb93d9d7cd18e424ed9a4d1d1100c9aba667))
+* **music:** add album and playlist detail screens ([66470d9](https://github.com/odest/some/commit/66470d920a808af8d283bf403814ce34f727ca1d))
+* **search:** open YouTube and YouTube Music links directly ([424d4a7](https://github.com/odest/some/commit/424d4a721e0d02ab7a1df984fbbcd1f3be3eed4f))
+* **ui:** add channel and playlist pages with shared collection layouts ([af59cfd](https://github.com/odest/some/commit/af59cfd50cfd63572fd0e20940430a77b2bc9256))
+* **ui:** show videos as expressive cards with shaped channel avatars ([a2d2a63](https://github.com/odest/some/commit/a2d2a63d97072f0656db1c7624d64c4cdfc9cdb6))
+* **youtube:** add channel and playlist browsing ([37c648e](https://github.com/odest/some/commit/37c648e33ab24bc3940929699fbc3e631c33c7f0))
+
+
+### Bug Fixes
+
+* **player:** resume live streams after falling behind or losing the connection ([a971579](https://github.com/odest/some/commit/a971579670a5bb265dec22a533ad9519fa733d92))
+* **search:** show song durations at the end and mark the playing song ([d8a8d22](https://github.com/odest/some/commit/d8a8d22bab96ee505a944783fe49be60f485b9f9))
+
+
+### Refactoring
+
+* **library:** show device videos as the same cards ([041365f](https://github.com/odest/some/commit/041365fcafa7ea0e60676d4d0fe14fcac072f28c))
+* **library:** use the same section icons as Home and Search ([bb988f3](https://github.com/odest/some/commit/bb988f3e5db02b2fa5dc2310c73ce4fde3f4926c))
+* **music:** unify track row styling ([ccc1f94](https://github.com/odest/some/commit/ccc1f946b69428d414923daec9ebe644fe3098fd))
+* **ui:** make the section switcher a compact pill of toggle buttons ([2d042f6](https://github.com/odest/some/commit/2d042f614aa603a21019d3ba088207d50c0fb9ff))
+
+
+### Documentation
+
+* define layout spacing and collection page conventions ([8bb1183](https://github.com/odest/some/commit/8bb1183dd1202b043fdae209eeb81456bacc1b79))
+* limit AdaptiveSheet to player panels ([834a80c](https://github.com/odest/some/commit/834a80c7142c7a2aedc611bce80d266697a84980))
+
 ## [0.9.1](https://github.com/odest/some/compare/v0.9.0...v0.9.1) (2026-12-09)
 
 
