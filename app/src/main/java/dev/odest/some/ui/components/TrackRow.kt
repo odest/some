@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.stringResource
+import dev.odest.some.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -49,14 +54,17 @@ fun TrackRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    durationAtEnd: Boolean = false,
+    isCurrent: Boolean = false,
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = musicRowColor(isCurrent),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
+                .currentTrackSemantics(isCurrent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -71,6 +79,7 @@ fun TrackRow(
                 }
             }
             Spacer(Modifier.width(16.dp))
+            val duration = track.durationSeconds?.let { formatTime(it * 1_000) }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = track.title,
@@ -79,14 +88,15 @@ fun TrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = listOfNotNull(track.artists, track.durationSeconds?.let { formatTime(it * 1_000) })
+                    text = listOfNotNull(track.artists, duration.takeUnless { durationAtEnd })
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = musicRowSupportingColor(isCurrent),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (durationAtEnd) TrackRowEnding(isCurrent, duration)
         }
     }
 }
@@ -117,3 +127,36 @@ private fun Cover(track: MusicTrack) {
 }
 
 private val CoverSize = 52.dp
+private val DurationGap = 12.dp
+
+@Composable
+internal fun musicRowColor(isCurrent: Boolean) =
+    if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer
+
+@Composable
+internal fun musicRowSupportingColor(isCurrent: Boolean) =
+    if (isCurrent) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+
+@Composable
+internal fun Modifier.currentTrackSemantics(isCurrent: Boolean): Modifier {
+    if (!isCurrent) return this
+    val label = stringResource(R.string.music_now_playing)
+    return semantics { stateDescription = label }
+}
+
+/** The queue's now-playing marker takes the place of the duration on the current row. */
+@Composable
+internal fun TrackRowEnding(isCurrent: Boolean, duration: String?) {
+    if (!isCurrent && duration == null) return
+    Spacer(Modifier.width(DurationGap))
+    if (isCurrent) {
+        Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = musicRowSupportingColor(true))
+    } else if (duration != null) {
+        Text(
+            text = duration,
+            style = MaterialTheme.typography.labelMedium,
+            color = musicRowSupportingColor(false),
+            maxLines = 1,
+        )
+    }
+}

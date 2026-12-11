@@ -82,6 +82,10 @@ import dev.odest.some.ui.components.PagerSection
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.coverShape
+import dev.odest.some.ui.components.TrackRowEnding
+import dev.odest.some.ui.components.currentTrackSemantics
+import dev.odest.some.ui.components.musicRowColor
+import dev.odest.some.ui.components.musicRowSupportingColor
 import dev.odest.some.ui.components.segmentedShape
 
 /** The kinds of media the Library tab shows, in switcher order. */
@@ -105,6 +109,7 @@ fun LibraryScreen(
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
+    currentMusicUri: Uri? = null,
 ) {
     val context = LocalContext.current
     var videoGranted by remember { mutableStateOf(context.isGranted(LocalMedia.videoPermission)) }
@@ -183,7 +188,7 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_no_music),
                         modifier = fill,
                     )
-                    else -> MusicList(music!!, bottomPadding, onPlayMusic)
+                    else -> MusicList(music!!, bottomPadding, currentMusicUri, onPlayMusic)
                 }
             }
         }
@@ -356,7 +361,12 @@ private fun VideoCell(video: LocalVideo, size: String, onClick: () -> Unit) {
  * the song's own Material shape.
  */
 @Composable
-private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (List<LocalSong>, Int) -> Unit) {
+private fun MusicList(
+    music: List<LocalSong>,
+    bottomPadding: Dp,
+    currentMusicUri: Uri?,
+    onPlayMusic: (List<LocalSong>, Int) -> Unit,
+) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -367,6 +377,7 @@ private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (L
                 song = song,
                 shape = segmentedShape(index, music.size),
                 artShape = coverShape(song.id),
+                isCurrent = song.uri == currentMusicUri,
                 onClick = { onPlayMusic(music, index) },
             )
         }
@@ -375,12 +386,12 @@ private fun MusicList(music: List<LocalSong>, bottomPadding: Dp, onPlayMusic: (L
 
 /** The album cover next to the title, artist and duration. */
 @Composable
-private fun SongRow(song: LocalSong, shape: Shape, artShape: Shape, onClick: () -> Unit) {
+private fun SongRow(song: LocalSong, shape: Shape, artShape: Shape, isCurrent: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        color = musicRowColor(isCurrent),
+        modifier = Modifier.fillMaxWidth().currentTrackSemantics(isCurrent),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -415,14 +426,15 @@ private fun SongRow(song: LocalSong, shape: Shape, artShape: Shape, onClick: () 
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = listOfNotNull(song.artist, formatTime(song.durationMs).takeIf { song.durationMs > 0 })
-                        .joinToString(" · "),
+                    text = song.artist ?: stringResource(R.string.music_unknown_artist),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = musicRowSupportingColor(isCurrent),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            val duration = song.durationMs.takeIf { it > 0 }?.let(::formatTime)
+            TrackRowEnding(isCurrent, duration)
         }
     }
 }

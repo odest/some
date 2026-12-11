@@ -12,10 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -34,6 +31,10 @@ import dev.odest.some.R
 import dev.odest.some.music.cover
 import dev.odest.some.music.coverSeed
 import dev.odest.some.ui.components.coverShape
+import dev.odest.some.ui.components.TrackRowEnding
+import dev.odest.some.ui.components.currentTrackSemantics
+import dev.odest.some.ui.components.musicRowColor
+import dev.odest.some.ui.components.musicRowSupportingColor
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.player.formatTime
 
@@ -79,6 +80,7 @@ fun QueueSheet(player: Player, nowPlaying: NowPlayingState, onDismiss: () -> Uni
     }
 }
 
+private val QueueCoverSize = 52.dp
 private const val CONTENT_TYPE_QUEUE_ITEM = "queueItem"
 
 @Composable
@@ -87,8 +89,8 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick:
     Surface(
         onClick = onClick,
         shape = shape,
-        color = if (isCurrent) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        color = musicRowColor(isCurrent),
+        modifier = Modifier.fillMaxWidth().currentTrackSemantics(isCurrent),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -97,7 +99,7 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick:
             Cover(
                 model = item.cover,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(QueueCoverSize)
                     // The same shape the song has in the lists and the mini player.
                     .clip(coverShape(item.coverSeed)),
             )
@@ -112,28 +114,13 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick:
                 Text(
                     text = metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = musicRowSupportingColor(isCurrent),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(12.dp))
-            if (isCurrent) {
-                Icon(
-                    imageVector = Icons.Filled.GraphicEq,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            } else {
-                val durationMs = metadata.durationMs
-                if (durationMs != null && durationMs > 0) {
-                    Text(
-                        text = formatTime(durationMs),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            val duration = metadata.durationMs?.takeIf { it > 0 }?.let(::formatTime)
+            TrackRowEnding(isCurrent, duration)
         }
     }
 }
