@@ -59,6 +59,17 @@ sealed interface HomeUiState {
     ) : HomeUiState
 }
 
+/**
+ * A subscribed channel as the subscriptions list shows it.
+ *
+ * @property avatarUrl The channel's picture, or null until it is fetched.
+ * @property lastUploadAt When its newest video or Short was published, in epoch milliseconds, if known.
+ */
+data class FeedChannel(val id: String, val name: String, val avatarUrl: String?, val lastUploadAt: Long?) {
+    /** The address of the channel's page. */
+    val url: String get() = "https://www.youtube.com/channel/" + id
+}
+
 /** The newest videos of the imported subscriptions. */
 sealed interface FeedUiState {
     /** No subscriptions are imported, so Home shows live streams instead. */
@@ -71,11 +82,13 @@ sealed interface FeedUiState {
     /**
      * @property videos The videos, newest first.
      * @property shorts The Shorts, newest first.
+     * @property channels The subscribed channels, the one that uploaded last first.
      * @property isRefreshing Whether the channels are being fetched again.
      */
     data class Loaded(
         val videos: List<YouTubeVideo>,
         val shorts: List<YouTubeVideo>,
+        val channels: List<FeedChannel> = emptyList(),
         val isRefreshing: Boolean = false,
     ) : FeedUiState
 }
@@ -107,6 +120,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var loadJob: Job? = null
 
     private var channelIds: List<String> = emptyList()
+    private var channelNames: Map<String, String> = emptyMap()
     private var feedJob: Job? = null
     private var avatarJob: Job? = null
 
@@ -117,9 +131,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             // A new import replaces the feed.
             subscriptions.channels
-                .map { channels -> channels.map { it.channelId } }
+                .map { channels -> channels.associate { it.channelId to it.name } }
                 .distinctUntilChanged()
-                .collect { ids ->
+                .collect { names ->
+                    val ids = names.keys.toList()
+                    channelNames = names
                     channelIds = ids
                     if (ids.isEmpty()) {
                         feedJob?.cancel()
@@ -268,9 +284,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         val (shorts, videos) = mergeFeeds(channels.values, now).partition { it.isShort }
+        val subscribed = channelIds.map { id ->
+            val channel = channels[id]
+            FeedChannel(
+                id = id,
+                name = channelNames[id].orEmpty(),
+                avatarUrl = channel?.avatar?.url,
+                lastUploadAt = channel?.videos?.maxOfOrNull { it.publishedAt ?: Long.MIN_VALUE }?.takeIf { it != Long.MIN_VALUE },
+            )
+        }.sortedWith(compareByDescending(nullsFirst<Long>()) { it.lastUploadAt })
         return FeedUiState.Loaded(
             videos = videos.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = true).copy(channelUrl = channelUrls[it.url]) },
             shorts = shorts.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = false).copy(channelUrl = channelUrls[it.url]) },
+            channels = subscribed,
         )
     }
 

@@ -390,8 +390,12 @@ private fun TabsScaffold(
 ) {
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
-    androidx.compose.runtime.CompositionLocalProvider(dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null }) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
+        dev.odest.some.ui.home.LocalOpenSubscriptions provides { subscriptionsOpen = true },
+    ) {
     Scaffold(
         bottomBar = {
             // Material 3 Expressive flexible navigation bar; items stack icon over label.
@@ -404,6 +408,7 @@ private fun TabsScaffold(
                             onOpenCollection(null)
                             channelUrl = null
                             playlistUrl = null
+                            subscriptionsOpen = false
                             onSelect(destination)
                         },
                         icon = {
@@ -427,7 +432,7 @@ private fun TabsScaffold(
             }
             Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (collection == null && channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (collection == null && channelUrl == null && playlistUrl == null && !subscriptionsOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     TabContent(
                         current = current,
@@ -451,6 +456,15 @@ private fun TabsScaffold(
                             onBack = { onOpenCollection(null) },
                             onPlay = { tracks, index -> onPlayCollection(tracks, index, selected) },
                             onAddToQueue = { tracks -> onAddCollectionToQueue(tracks, selected) },
+                        )
+                    }
+                }
+                if (subscriptionsOpen) {
+                    // Kept under the channel pages it opens, so going back returns to the list.
+                    Box(if (channelUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
+                        dev.odest.some.ui.home.SubscriptionsScreen(
+                            bottomPadding = miniPlayerHeight,
+                            onBack = { subscriptionsOpen = false },
                         )
                     }
                 }

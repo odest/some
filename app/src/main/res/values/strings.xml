@@ -29,6 +29,9 @@
     <string name="home_music_playlist_failed">Couldn\'t play this.</string>
     <string name="live_load_error">Couldn\'t load live streams</string>
     <string name="home_feed_error">Couldn\'t load your subscriptions</string>
+    <string name="subscriptions_all">All</string>
+    <string name="subscriptions_unsubscribe">Unsubscribe</string>
+    <string name="subscriptions_last_upload">Uploaded %1$s</string>
     <string name="home_refresh_failed">Couldn\'t refresh.</string>
     <string name="home_feed_progress">%1$d%%</string>
     <string name="retry">Retry</string>

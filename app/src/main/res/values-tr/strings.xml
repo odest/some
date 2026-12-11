@@ -27,6 +27,9 @@
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
     <string name="live_load_error">Canlı yayınlar yüklenemedi</string>
     <string name="home_feed_error">Aboneliklerin yüklenemedi</string>
+    <string name="subscriptions_all">Tümü</string>
+    <string name="subscriptions_unsubscribe">Abonelikten çık</string>
+    <string name="subscriptions_last_upload">Son yükleme: %1$s</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
     <string name="home_feed_progress">%%%1$d</string>
     <string name="retry">Tekrar dene</string>
