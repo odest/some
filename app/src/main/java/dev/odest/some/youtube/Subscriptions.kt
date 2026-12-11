@@ -15,7 +15,10 @@ import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeSubscriptionExtractor
 import java.io.InputStream
 
-/** A YouTube channel subscribed to on YouTube, as imported from Google Takeout. */
+/**
+ * A subscribed YouTube channel, kept as YouTube's own Takeout keeps it, so the list can go back out
+ * as `subscriptions.csv`.
+ */
 @Serializable
 data class Subscription(val channelId: String, val name: String)
 
@@ -41,6 +44,23 @@ fun parseSubscriptions(input: InputStream, type: String?, fileName: String?): Li
 
 private const val CHANNEL_PATH = "/channel/"
 
+/** The address Takeout gives each channel in `subscriptions.csv`. */
+private const val TAKEOUT_CHANNEL_URL = "http://www.youtube.com/channel/"
+
+/**
+ * [channels] as Google Takeout writes `subscriptions.csv`, which Some, NewPipe and LibreTube all
+ * read back. Like Takeout, the names aren't quoted; the readers split the line at its commas, so a
+ * name with a comma comes back cut short, but the channel itself is kept.
+ */
+fun subscriptionsCsv(channels: List<Subscription>): String = buildString {
+    append("Channel Id,Channel Url,Channel Title\n")
+    channels.forEach { channel ->
+        append(channel.channelId).append(',')
+        append(TAKEOUT_CHANNEL_URL).append(channel.channelId).append(',')
+        append(channel.name.replace('\n', ' ')).append('\n')
+    }
+}
+
 /**
  * The extractor knows a file by a few exact MIME types, but devices report others for the same
  * files, such as `application/x-zip-compressed`, so the type is narrowed to `zip` or `csv`.
@@ -57,24 +77,46 @@ private fun sourceType(type: String?, fileName: String?): String {
 
 private val Context.subscriptionsDataStore: DataStore<Preferences> by preferencesDataStore(name = "subscriptions")
 
-/** The imported subscriptions, kept on the device. */
+/**
+ * The subscribed channels, kept on the device in the order they were added: imported from YouTube,
+ * subscribed to in Some, or both.
+ */
 class Subscriptions(context: Context) {
 
     private val store = context.applicationContext.subscriptionsDataStore
 
-    val channels: Flow<List<Subscription>> = store.data.map { prefs ->
-        prefs[KEY]?.let { json.decodeFromString<List<Subscription>>(it) }.orEmpty()
+    val channels: Flow<List<Subscription>> = store.data.map(::decode)
+
+    /** Subscribes to [channel], after the others, unless it is already subscribed to. */
+    suspend fun add(channel: Subscription) = update { current ->
+        if (current.any { it.channelId == channel.channelId }) current else current + channel
     }
 
-    /** Puts [channels] in place of the ones imported before. */
-    suspend fun replace(channels: List<Subscription>) {
-        store.edit { it[KEY] = json.encodeToString(channels) }
+    /** Unsubscribes from the channel with [channelId]. */
+    suspend fun remove(channelId: String) = update { current ->
+        current.filterNot { it.channelId == channelId }
     }
 
-    /** Drops the imported channels, after which Home shows live streams again. */
+    /**
+     * Adds the channels of [imported] not yet subscribed to, after the others, so subscriptions
+     * made in Some stay.
+     */
+    suspend fun merge(imported: List<Subscription>) = update { current ->
+        val subscribed = current.mapTo(HashSet()) { it.channelId }
+        current + imported.filter { it.channelId !in subscribed }
+    }
+
+    /** Drops every channel, after which Home shows live streams again. */
     suspend fun clear() {
         store.edit { it.remove(KEY) }
     }
+
+    private suspend fun update(transform: (List<Subscription>) -> List<Subscription>) {
+        store.edit { prefs -> prefs[KEY] = json.encodeToString(transform(decode(prefs))) }
+    }
+
+    private fun decode(prefs: Preferences): List<Subscription> =
+        prefs[KEY]?.let { json.decodeFromString<List<Subscription>>(it) }.orEmpty()
 
     private companion object {
         val KEY = stringPreferencesKey("channels")

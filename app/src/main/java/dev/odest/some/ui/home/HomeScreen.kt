@@ -236,7 +236,7 @@ private fun Videos(
             is FeedUiState.Loaded -> if (state.videos.isEmpty() && state.shorts.isEmpty()) {
                 emptyState(fill)
             } else {
-                FeedList(state.videos, state.shorts, listPadding, onOpenVideo, onOpenShort)
+                FeedList(state.videos, state.shorts, state.channels, listPadding, onOpenVideo, onOpenShort)
             }
         }
     }
@@ -263,13 +263,15 @@ private fun FeedLoading(progress: Float?, modifier: Modifier) {
 }
 
 /**
- * The subscriptions' Shorts on a shelf scrolling sideways, then their videos below, both newest
- * first. A long press on a video opens what else can be done with it.
+ * The channels that uploaded last on a shelf scrolling sideways, then the subscriptions' Shorts on
+ * another, then their videos below, both newest first. A long press on a video opens what else
+ * can be done with it.
  */
 @Composable
 private fun FeedList(
     videos: List<YouTubeVideo>,
     shorts: List<YouTubeVideo>,
+    channels: List<FeedChannel>,
     contentPadding: PaddingValues,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
@@ -282,6 +284,12 @@ private fun FeedList(
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
+        if (channels.isNotEmpty()) {
+            item(key = KEY_CHANNELS, contentType = KEY_CHANNELS) {
+                // The gap between the list's items adds 12 dp, so the shelves are 24 dp apart.
+                SubscriptionStrip(channels, Modifier.padding(bottom = ShelfGap - VideoCardGap))
+            }
+        }
         if (shorts.isNotEmpty()) {
             item(key = KEY_SHORTS, contentType = KEY_SHORTS) {
                 ShortsShelf(shorts, details, onOpen = { index -> onOpenShort(shorts, index) })
@@ -454,6 +462,10 @@ private const val CONTENT_TYPE_STREAM = "stream"
 private const val CONTENT_TYPE_VIDEO = "video"
 private const val KEY_FOOTER = "footer"
 private const val KEY_SHORTS = "shorts"
+private const val KEY_CHANNELS = "channels"
+
+/** The space between shelves. */
+private val ShelfGap = 24.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

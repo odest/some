@@ -27,6 +27,12 @@
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
     <string name="live_load_error">Canlı yayınlar yüklenemedi</string>
     <string name="home_feed_error">Aboneliklerin yüklenemedi</string>
+    <string name="subscriptions_all">Tümü</string>
+    <string name="subscriptions_unsubscribe">Abonelikten çık</string>
+    <string name="subscriptions_last_upload">Son yükleme: %1$s</string>
+    <string name="subscriptions_unsubscribe_title">%1$s aboneliğinden çıkılsın mı?</string>
+    <string name="subscriptions_unsubscribe_message">Videoları ana sayfandan kalkar.</string>
+    <string name="subscriptions_empty">Abonelik yok</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
     <string name="home_feed_progress">%%%1$d</string>
     <string name="retry">Tekrar dene</string>
@@ -57,7 +63,7 @@
 
     <string name="settings_section_appearance">Görünüm</string>
     <string name="settings_section_playback">Oynatma</string>
-    <string name="settings_section_subscriptions">YouTube abonelikleri</string>
+    <string name="settings_section_subscriptions">Abonelikler</string>
     <string name="settings_section_search">Arama</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_theme_system">Sistem</string>
@@ -74,8 +80,8 @@
     <string name="settings_remove_subscriptions_summary">Ana sayfa yeniden canlı yayınları gösterir</string>
     <string name="settings_remove_subscriptions_title">Abonelikler kaldırılsın mı?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">İçe aktarılan %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır. Kanalı yeniden içe aktarabilirsin.</item>
-        <item quantity="other">İçe aktarılan %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır. Kanalları yeniden içe aktarabilirsin.</item>
+        <item quantity="one">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
+        <item quantity="other">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
     </plurals>
     <string name="settings_remove">Kaldır</string>
     <string name="settings_clear_search_history">Arama geçmişini temizle</string>
@@ -91,11 +97,15 @@
     <string name="settings_import_subscriptions">YouTube aboneliklerini içe aktar</string>
     <string name="settings_subscriptions_none">subscriptions.csv dosyasını ya da Google Takeout zip\'ini seç</string>
     <plurals name="settings_subscriptions_count">
-        <item quantity="one">%1$d kanal içe aktarıldı</item>
-        <item quantity="other">%1$d kanal içe aktarıldı</item>
+        <item quantity="one">%1$d kanal</item>
+        <item quantity="other">%1$d kanal</item>
     </plurals>
     <string name="settings_subscriptions_importing">İçe aktarılıyor…</string>
     <string name="settings_subscriptions_failed">Bu dosya içe aktarılamadı.</string>
+    <string name="settings_export_subscriptions">Abonelikleri dışa aktar</string>
+    <string name="settings_export_subscriptions_summary">YouTube\'un dışa aktardığı gibi subscriptions.csv olarak</string>
+    <string name="settings_subscriptions_exported">Abonelikler dışa aktarıldı</string>
+    <string name="settings_subscriptions_export_failed">Abonelikler dışa aktarılamadı</string>
 
     <string name="library_videos">Video</string>
     <string name="library_music">Müzik</string>

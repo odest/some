@@ -25,12 +25,12 @@ import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FastForward
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Subscriptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +77,7 @@ import dev.odest.some.settings.AppLanguage
 import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
+import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.segmentedShape
 import java.util.Locale
 
@@ -86,6 +88,9 @@ private val SubscriptionFileTypes = arrayOf(
     "application/zip",
     "application/x-zip-compressed",
 )
+
+/** The name the exported subscriptions are offered under, as Takeout names them. */
+private const val EXPORT_FILE_NAME = "subscriptions.csv"
 
 /** The sheet or dialog open over the settings. */
 private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY }
@@ -115,6 +120,15 @@ fun SettingsScreen(
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importSubscriptions)
+    }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri?.let(viewModel::exportSubscriptions)
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.exportResults.collect { exported ->
+            val message = if (exported) R.string.settings_subscriptions_exported else R.string.settings_subscriptions_export_failed
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     Column(
@@ -196,7 +210,7 @@ fun SettingsScreen(
                     Color.Unspecified
                 },
                 index = 0,
-                count = 3,
+                count = 4,
                 enabled = !importing,
                 onClick = { pickFile.launch(SubscriptionFileTypes) },
                 trailing = if (importing) {
@@ -206,11 +220,20 @@ fun SettingsScreen(
                 },
             )
             SettingsItem(
+                icon = Icons.Outlined.FileUpload,
+                title = stringResource(R.string.settings_export_subscriptions),
+                summary = stringResource(R.string.settings_export_subscriptions_summary),
+                index = 1,
+                count = 4,
+                enabled = channels > 0 && !importing,
+                onClick = { exportFile.launch(EXPORT_FILE_NAME) },
+            )
+            SettingsItem(
                 icon = Icons.Outlined.CleaningServices,
                 title = stringResource(R.string.settings_clear_feed),
                 summary = stringResource(R.string.settings_clear_feed_summary),
-                index = 1,
-                count = 3,
+                index = 2,
+                count = 4,
                 enabled = channels > 0 && !importing,
                 onClick = {
                     viewModel.clearFeedCache()
@@ -221,8 +244,8 @@ fun SettingsScreen(
                 icon = Icons.Outlined.Delete,
                 title = stringResource(R.string.settings_remove_subscriptions),
                 summary = stringResource(R.string.settings_remove_subscriptions_summary),
-                index = 2,
-                count = 3,
+                index = 3,
+                count = 4,
                 enabled = channels > 0 && !importing,
                 onClick = { dialog = SettingsDialog.REMOVE_SUBSCRIPTIONS },
             )
@@ -480,37 +503,4 @@ private fun <T> ChoiceSheet(
             }
         }
     }
-}
-
-/** Asks before something is deleted, naming what goes. */
-@Composable
-private fun ConfirmDialog(
-    icon: ImageVector,
-    title: String,
-    message: String,
-    confirmLabel: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(icon, contentDescription = null) },
-        title = { Text(title) },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirm()
-                    onDismiss()
-                },
-            ) {
-                Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_cancel))
-            }
-        },
-    )
 }

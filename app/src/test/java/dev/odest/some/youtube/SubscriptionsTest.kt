@@ -35,6 +35,16 @@ class SubscriptionsTest {
         assertEquals(expected, parseSubscriptions(zip().inputStream(), "application/octet-stream", "takeout.zip"))
     }
 
+    @Test
+    fun writesCsvAsTakeoutDoes() {
+        assertEquals(csv + "\n", subscriptionsCsv(expected))
+    }
+
+    @Test
+    fun readsBackWhatItWrites() {
+        assertEquals(expected, parseSubscriptions(subscriptionsCsv(expected).byteInputStream(), "text/csv", "subscriptions.csv"))
+    }
+
     @Test(expected = ExtractionException::class)
     fun rejectsOtherFiles() {
         parseSubscriptions("hello".byteInputStream(), "text/plain", "notes.txt")

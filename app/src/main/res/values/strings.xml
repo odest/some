@@ -29,6 +29,12 @@
     <string name="home_music_playlist_failed">Couldn\'t play this.</string>
     <string name="live_load_error">Couldn\'t load live streams</string>
     <string name="home_feed_error">Couldn\'t load your subscriptions</string>
+    <string name="subscriptions_all">All</string>
+    <string name="subscriptions_unsubscribe">Unsubscribe</string>
+    <string name="subscriptions_last_upload">Uploaded %1$s</string>
+    <string name="subscriptions_unsubscribe_title">Unsubscribe from %1$s?</string>
+    <string name="subscriptions_unsubscribe_message">Its videos leave your Home feed.</string>
+    <string name="subscriptions_empty">No subscriptions</string>
     <string name="home_refresh_failed">Couldn\'t refresh.</string>
     <string name="home_feed_progress">%1$d%%</string>
     <string name="retry">Retry</string>
@@ -59,7 +65,7 @@
 
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_playback">Playback</string>
-    <string name="settings_section_subscriptions">YouTube subscriptions</string>
+    <string name="settings_section_subscriptions">Subscriptions</string>
     <string name="settings_section_search">Search</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
@@ -76,8 +82,8 @@
     <string name="settings_remove_subscriptions_summary">Home shows live streams again</string>
     <string name="settings_remove_subscriptions_title">Remove subscriptions?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">The %1$d imported channel and its saved videos are removed from this device. You can import it again.</item>
-        <item quantity="other">The %1$d imported channels and their saved videos are removed from this device. You can import them again.</item>
+        <item quantity="one">The %1$d channel you\'re subscribed to and its saved videos are removed from this device.</item>
+        <item quantity="other">The %1$d channels you\'re subscribed to and their saved videos are removed from this device.</item>
     </plurals>
     <string name="settings_remove">Remove</string>
     <string name="settings_clear_search_history">Clear search history</string>
@@ -93,11 +99,15 @@
     <string name="settings_import_subscriptions">Import YouTube subscriptions</string>
     <string name="settings_subscriptions_none">Choose subscriptions.csv or a Google Takeout zip</string>
     <plurals name="settings_subscriptions_count">
-        <item quantity="one">%1$d channel imported</item>
-        <item quantity="other">%1$d channels imported</item>
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
     </plurals>
     <string name="settings_subscriptions_importing">Importing…</string>
     <string name="settings_subscriptions_failed">Couldn\'t import this file.</string>
+    <string name="settings_export_subscriptions">Export subscriptions</string>
+    <string name="settings_export_subscriptions_summary">As subscriptions.csv, the way YouTube exports it</string>
+    <string name="settings_subscriptions_exported">Subscriptions exported</string>
+    <string name="settings_subscriptions_export_failed">Couldn\'t export subscriptions</string>
 
     <string name="library_videos">Video</string>
     <string name="library_music">Music</string>
