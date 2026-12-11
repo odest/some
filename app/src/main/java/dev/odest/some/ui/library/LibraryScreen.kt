@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -90,8 +91,8 @@ import dev.odest.some.ui.components.segmentedShape
 
 /** The kinds of media the Library tab shows, in switcher order. */
 private enum class LibrarySection(override val label: Int, override val icon: ImageVector) : PagerSection {
-    MUSIC(R.string.library_music, Icons.Outlined.LibraryMusic),
-    VIDEOS(R.string.library_videos, Icons.Outlined.VideoLibrary),
+    MUSIC(R.string.library_music, Icons.Outlined.MusicNote),
+    VIDEOS(R.string.library_videos, Icons.Outlined.SmartDisplay),
 }
 
 /**
