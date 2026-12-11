@@ -1,5 +1,6 @@
 package dev.odest.some.download
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -90,7 +91,11 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         Log.e(TAG, "Couldn't download $key", e)
         deleteParts()
         notifications.showFailed(reason)
-        toastIfSilent(R.string.download_failed)
+        // The notification keeps the outcome for later; while the app is on screen, where a new
+        // icon in the status bar is easy to miss, a toast says it at once.
+        if (!notifications.canShow() || isAppOnScreen()) {
+            if (reason == R.string.download_notification_failed) toast(R.string.download_failed) else toast(reason)
+        }
         return Result.failure()
     }
 
@@ -243,10 +248,21 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
 
     /** Without notifications, a toast tells how the download ended. */
     private suspend fun toastIfSilent(@StringRes message: Int) {
-        if (notifications.canShow()) return
-        withContext(Dispatchers.Main) {
-            Toast.makeText(applicationContext, applicationContext.getString(message, notifications.title), Toast.LENGTH_SHORT).show()
-        }
+        if (!notifications.canShow()) toast(message)
+    }
+
+    /** Shows [message], given the download's title for its placeholder if it has one. */
+    private suspend fun toast(@StringRes message: Int) = withContext(Dispatchers.Main) {
+        Toast.makeText(applicationContext, applicationContext.getString(message, notifications.title), Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * Whether one of the app's screens is showing. The download's own foreground service ranks
+     * lower, so it doesn't count.
+     */
+    private fun isAppOnScreen(): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+        return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private fun deleteParts() {
