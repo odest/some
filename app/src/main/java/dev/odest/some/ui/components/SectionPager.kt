@@ -3,28 +3,33 @@ package dev.odest.some.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ShortNavigationBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -41,8 +46,8 @@ interface PagerSection {
 }
 
 /**
- * Sections side by side in a pager, with connected toggle buttons for them floating over the top
- * in a toolbar. Swiping and the buttons stay in step, and the page shown is saved.
+ * Sections side by side in a pager, with a segmented switcher floating over the top. Swiping
+ * and the buttons stay in step, and the page shown is saved.
  *
  * Each page fills the pager and scrolls under the switcher; its content should start
  * [SectionSwitcherAreaHeight] from the top, plus the height of [header] if there is one.
@@ -90,15 +95,19 @@ fun SectionPager(
     }
 }
 
-/** The switcher's distance from the sides and the status bar, and from the content below it. */
+/** The switcher's distance from the sides and its neighboring content. */
 private val SwitcherEdgeMargin = 16.dp
+private val SwitcherWidth = 224.dp
+private val SwitcherInset = 4.dp
+private val SectionButtonHeight = 48.dp
+private val SwitcherElevation = 4.dp
 
-/** The room the floating switcher takes at the top, which a page's content starts below. */
-val SectionSwitcherAreaHeight = SwitcherEdgeMargin + FloatingToolbarDefaults.ContainerSize + SwitcherEdgeMargin
+/** The room the floating switcher takes at the top, including its margins. */
+val SectionSwitcherAreaHeight = (SwitcherEdgeMargin + SwitcherInset) * 2 + SectionButtonHeight
 
 /**
- * Connected toggle buttons that switch between the sections, in a floating toolbar whose
- * container and shadow set it apart from the content scrolling underneath.
+ * Toggle buttons that switch between the sections, in a compact pill that floats over the content
+ * like the navigation bar. The buttons stay round and squeeze while pressed.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -108,28 +117,43 @@ private fun SectionSwitcher(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    HorizontalFloatingToolbar(
-        expanded = true,
-        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
-        modifier = modifier,
-    ) {
-        sections.forEachIndexed { index, section ->
-            if (index > 0) Spacer(Modifier.width(ButtonGroupDefaults.ConnectedSpaceBetween))
-            ToggleButton(
-                checked = index == selected,
-                onCheckedChange = { onSelect(index) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    sections.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton },
-            ) {
-                Icon(section.icon, contentDescription = null)
-                Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                Text(stringResource(section.label))
+    val colors = MaterialTheme.colorScheme
+    val buttonColors = ToggleButtonDefaults.colors(
+        containerColor = Color.Transparent,
+        contentColor = ShortNavigationBarDefaults.contentColor,
+        // The same as the navigation bar's selected item, so the two read as a pair.
+        checkedContainerColor = colors.secondaryContainer,
+        checkedContentColor = colors.onSecondaryContainer,
+    )
+    val buttonShapes = ToggleButtonShapes(
+        shape = CircleShape,
+        pressedShape = ToggleButtonDefaults.pressedShape,
+        checkedShape = CircleShape,
+    )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Surface(
+            modifier = Modifier.widthIn(max = SwitcherWidth).fillMaxWidth(),
+            shape = CircleShape,
+            color = ShortNavigationBarDefaults.containerColor,
+            shadowElevation = SwitcherElevation,
+        ) {
+            Row(Modifier.fillMaxWidth().padding(SwitcherInset)) {
+                sections.forEachIndexed { index, section ->
+                    ToggleButton(
+                        checked = index == selected,
+                        onCheckedChange = { onSelect(index) },
+                        shapes = buttonShapes,
+                        colors = buttonColors,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(SectionButtonHeight)
+                            .semantics { role = Role.RadioButton },
+                    ) {
+                        Icon(section.icon, contentDescription = null)
+                        Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                        Text(stringResource(section.label), maxLines = 1)
+                    }
+                }
             }
         }
     }
