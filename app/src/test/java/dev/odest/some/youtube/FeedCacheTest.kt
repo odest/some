@@ -33,6 +33,19 @@ class FeedCacheTest {
     }
 
     @Test
+    fun missingAndOldAvatarsAreOutdated() {
+        val day = TimeUnit.DAYS.toMillis(1)
+        val cached = mapOf(
+            "fresh" to CachedChannel(now, emptyList(), CachedAvatar("https://example.com/a.jpg", now - day)),
+            // A channel without a picture isn't asked again until its answer is old.
+            "none" to CachedChannel(now, emptyList(), CachedAvatar(null, now - day)),
+            "old" to CachedChannel(now, emptyList(), CachedAvatar("https://example.com/b.jpg", now - AVATAR_FRESH_MILLIS - day)),
+            "missing" to CachedChannel(now, emptyList()),
+        )
+        assertEquals(listOf("old", "missing"), outdatedAvatars(cached, now))
+    }
+
+    @Test
     fun mergesNewestFirstWithoutRepeatsOrOldVideos() {
         val hour = TimeUnit.HOURS.toMillis(1)
         val channels = listOf(

@@ -28,18 +28,35 @@ data class CachedVideo(
 )
 
 /**
- * A channel's feed as last fetched.
+ * A channel's picture as last fetched.
  *
+ * @property url Null if the channel has none.
  * @property fetchedAt When it was fetched, in epoch milliseconds.
  */
 @Serializable
-data class CachedChannel(val fetchedAt: Long, val videos: List<CachedVideo>)
+data class CachedAvatar(val url: String?, val fetchedAt: Long)
+
+/**
+ * A channel's feed as last fetched.
+ *
+ * @property fetchedAt When it was fetched, in epoch milliseconds.
+ * @property avatar The channel's picture, which the feed leaves out, so it is fetched on its own;
+ * null until it is.
+ */
+@Serializable
+data class CachedChannel(val fetchedAt: Long, val videos: List<CachedVideo>, val avatar: CachedAvatar? = null)
 
 /**
  * How long a fetched feed stays fresh. YouTube serves the feeds with `max-age=900`, so fetching
  * one again sooner would only bring back the same copy.
  */
 val FEED_FRESH_MILLIS = TimeUnit.MINUTES.toMillis(15)
+
+/**
+ * How long a channel's picture is kept before it is fetched again. Channels rarely change it, and
+ * fetching all of them takes a request per channel.
+ */
+val AVATAR_FRESH_MILLIS = TimeUnit.DAYS.toMillis(30)
 
 /** Videos older than this drop out of the feed, as in NewPipe, which keeps 13 weeks. */
 val FEED_MAX_AGE_MILLIS = TimeUnit.DAYS.toMillis(13 * 7)
@@ -50,6 +67,13 @@ fun outdatedChannels(channelIds: List<String>, cached: Map<String, CachedChannel
         val fetchedAt = cached[id]?.fetchedAt ?: return@filter true
         now - fetchedAt !in 0 until FEED_FRESH_MILLIS
     }
+
+/** The channels of [cached] whose picture is missing or no longer fresh at [now]. */
+fun outdatedAvatars(cached: Map<String, CachedChannel>, now: Long): List<String> =
+    cached.filterValues { channel ->
+        val fetchedAt = channel.avatar?.fetchedAt ?: return@filterValues true
+        now - fetchedAt !in 0 until AVATAR_FRESH_MILLIS
+    }.keys.toList()
 
 /** The videos of [channels] newest first, without repeats or videos too old to show at [now]. */
 fun mergeFeeds(channels: Collection<CachedChannel>, now: Long): List<CachedVideo> =
@@ -92,8 +116,14 @@ class FeedCache(context: Context) {
         memory ?: withContext(Dispatchers.IO) { load() }.also { memory = it }
     }
 
-    /** Puts [channels] in place of what is kept. */
-    suspend fun write(channels: Map<String, CachedChannel>) = lock.withLock {
+    /**
+     * Puts what [transform] makes of what is kept in its place, and returns it. Nothing else is
+     * written in between, so the feeds and the channels' pictures, fetched apart, don't undo each
+     * other.
+     */
+    suspend fun update(transform: (Map<String, CachedChannel>) -> Map<String, CachedChannel>) = lock.withLock {
+        val current = memory ?: withContext(Dispatchers.IO) { load() }
+        val channels = transform(current)
         memory = channels
         withContext(Dispatchers.IO) {
             val stream = file.startWrite()
@@ -105,6 +135,7 @@ class FeedCache(context: Context) {
                 Log.w(TAG, "Couldn't save the feed", e)
             }
         }
+        channels
     }
 
     /** Drops what is kept, so every channel is fetched again on the next refresh. */

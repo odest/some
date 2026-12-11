@@ -44,6 +44,8 @@ data class LiveStream(
     val url: String,
     val title: String,
     val channelName: String?,
+    /** The channel's picture, or null if YouTube doesn't give one. */
+    val channelAvatarUrl: String?,
     val thumbnailUrl: String?,
     /** Number of people watching, or null if YouTube doesn't report it. */
     val viewerCount: Long?,
@@ -54,6 +56,8 @@ data class YouTubeVideo(
     val url: String,
     val title: String,
     val channelName: String?,
+    /** The channel's picture, or null if it isn't known (yet). */
+    val channelAvatarUrl: String?,
     val thumbnailUrl: String?,
     val isLive: Boolean,
     /** Length in seconds, or null for live streams and when YouTube doesn't report it. */
@@ -196,6 +200,7 @@ object YouTube {
                     url = item.url,
                     title = item.name,
                     channelName = item.uploaderName?.takeIf { it.isNotBlank() },
+                    channelAvatarUrl = item.uploaderAvatars.maxByOrNull { it.height }?.url,
                     thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
                     viewerCount = item.viewCount.takeIf { it >= 0 },
                 )
@@ -248,6 +253,8 @@ object YouTube {
                         url = item.url,
                         title = item.name,
                         channelName = item.uploaderName?.takeIf { it.isNotBlank() },
+                        // The feed has no channel pictures; channelAvatarUrl fetches them.
+                        channelAvatarUrl = null,
                         // The feed links the 320 px thumbnail; the 480 px one is sharper. For
                         // Shorts it is the vertical frame between black bars, which a 9:16 crop
                         // cuts away.
@@ -266,7 +273,22 @@ object YouTube {
             }
     }
 
+    /**
+     * The picture of the channel [channelId], from the channel's page, or null if it has none.
+     * The smallest one that is still sharp at the size it shows.
+     */
+    suspend fun channelAvatarUrl(channelId: String): String? = withContext(Dispatchers.IO) {
+        initialized
+        val extractor = ServiceList.YouTube.getChannelExtractor(CHANNEL_URL + channelId)
+        extractor.fetchPage()
+        val avatars = extractor.avatars
+        (avatars.filter { it.height >= AVATAR_MIN_HEIGHT }.minByOrNull { it.height } ?: avatars.maxByOrNull { it.height })?.url
+    }
+
     private const val CHANNEL_URL = "https://www.youtube.com/channel/"
+
+    /** In pixels; the picture shows at 48 dp, which is 126 px on a phone like the Pixel 9. */
+    private const val AVATAR_MIN_HEIGHT = 176
     private const val SHORTS_PATH = "/shorts/"
 
     /** What YouTube suggests searching for as [query] is being typed. */
@@ -283,6 +305,7 @@ object YouTube {
                 url = item.url,
                 title = item.name,
                 channelName = item.uploaderName?.takeIf { it.isNotBlank() },
+                channelAvatarUrl = item.uploaderAvatars.maxByOrNull { it.height }?.url,
                 thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
                 isLive = isLive,
                 durationSeconds = item.duration.takeIf { !isLive && it > 0 },

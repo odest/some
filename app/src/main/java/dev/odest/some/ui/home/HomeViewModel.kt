@@ -5,12 +5,14 @@ import android.text.format.DateUtils
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.odest.some.youtube.CachedAvatar
 import dev.odest.some.youtube.CachedChannel
 import dev.odest.some.youtube.CachedVideo
 import dev.odest.some.youtube.FeedCache
 import dev.odest.some.youtube.FeedVideo
 import dev.odest.some.youtube.cachedChannel
 import dev.odest.some.youtube.mergeFeeds
+import dev.odest.some.youtube.outdatedAvatars
 import dev.odest.some.youtube.outdatedChannels
 import dev.odest.some.youtube.LiveStream
 import dev.odest.some.youtube.LiveStreamsPage
@@ -106,6 +108,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private var channelIds: List<String> = emptyList()
     private var feedJob: Job? = null
+    private var avatarJob: Job? = null
 
     /** The channels whose videos the feed shows. */
     private var shownChannels: Map<String, CachedChannel>? = null
@@ -120,6 +123,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     channelIds = ids
                     if (ids.isEmpty()) {
                         feedJob?.cancel()
+                        avatarJob?.cancel()
                         _feed.value = FeedUiState.Off
                         // Live streams load only once they are what Home shows.
                         if (loadJob == null) load()
@@ -147,7 +151,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Shows the saved feed at once, then fetches the channels that are no longer fresh, a few at a
      * time, and saves them. Fresh channels aren't fetched, since YouTube would answer with the same
      * copy. A channel that fails keeps what was saved for it; only when nothing is saved and every
-     * channel fails does the feed fail.
+     * channel fails does the feed fail. Then [loadAvatars] fetches the pictures the channels lack.
      */
     private fun loadFeed() {
         val ids = channelIds
@@ -159,25 +163,57 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val saved = feedCache.read().filterKeys { it in subscribed }
             val outdated = outdatedChannels(ids, saved, System.currentTimeMillis())
             if (saved.isNotEmpty()) show(saved, isRefreshing = outdated.isNotEmpty()) else _feed.value = FeedUiState.Loading(progress = null)
-            if (outdated.isEmpty()) return@launch
 
-            val fetched = AtomicInteger()
+            val channels = if (outdated.isEmpty()) saved else {
+                val fetched = AtomicInteger()
+                val permits = Semaphore(FEED_PARALLELISM)
+                val fresh = coroutineScope {
+                    outdated.map { id ->
+                        async {
+                            val videos = permits.withPermit { channelFeed(id) }
+                            val progress = fetched.incrementAndGet().toFloat() / outdated.size
+                            _feed.update { state -> if (state is FeedUiState.Loading) FeedUiState.Loading(progress) else state }
+                            videos?.let { id to cachedChannel(it, System.currentTimeMillis()) }
+                        }
+                    }.awaitAll()
+                }.filterNotNull().toMap()
+
+                val merged = if (fresh.isEmpty()) saved else feedCache.update { current ->
+                    val kept = current.filterKeys { it in subscribed }
+                    // The feed has no picture, so the one kept, perhaps fetched meanwhile, stays.
+                    kept + fresh.mapValues { (id, channel) -> channel.copy(avatar = kept[id]?.avatar) }
+                }
+                if (fresh.isEmpty() && saved.isNotEmpty()) _refreshFailures.tryEmit(Unit)
+                if (merged.isEmpty()) _feed.value = FeedUiState.Error else show(merged, isRefreshing = false)
+                merged
+            }
+            loadAvatars(channels)
+        }
+    }
+
+    /**
+     * Fetches the pictures of [channels] that are missing or old, which the feeds leave out, then
+     * saves and shows them. The first time that is every channel, so it runs apart from the feed,
+     * after the videos are on screen, and a refresh meanwhile isn't held up.
+     */
+    private fun loadAvatars(channels: Map<String, CachedChannel>) {
+        if (avatarJob?.isActive == true) return
+        val missing = outdatedAvatars(channels, System.currentTimeMillis())
+        if (missing.isEmpty()) return
+        avatarJob = viewModelScope.launch {
             val permits = Semaphore(FEED_PARALLELISM)
-            val fresh = coroutineScope {
-                outdated.map { id ->
-                    async {
-                        val videos = permits.withPermit { channelFeed(id) }
-                        val progress = fetched.incrementAndGet().toFloat() / outdated.size
-                        _feed.update { state -> if (state is FeedUiState.Loading) FeedUiState.Loading(progress) else state }
-                        videos?.let { id to cachedChannel(it, System.currentTimeMillis()) }
-                    }
-                }.awaitAll()
+            val avatars = coroutineScope {
+                missing.map { id -> async { permits.withPermit { channelAvatar(id) }?.let { id to it } } }.awaitAll()
             }.filterNotNull().toMap()
-
-            val channels = saved + fresh
-            if (fresh.isNotEmpty()) feedCache.write(channels)
-            if (fresh.isEmpty() && saved.isNotEmpty()) _refreshFailures.tryEmit(Unit)
-            if (channels.isEmpty()) _feed.value = FeedUiState.Error else show(channels, isRefreshing = false)
+            if (avatars.isEmpty()) return@launch
+            val subscribed = channelIds.toSet()
+            val updated = feedCache.update { current ->
+                current.filterKeys { it in subscribed }
+                    .mapValues { (id, channel) -> avatars[id]?.let { channel.copy(avatar = it) } ?: channel }
+            }
+            // While a new import loads, its feed shows once it is in, with these pictures.
+            val shown = _feed.value as? FeedUiState.Loaded ?: return@launch
+            show(updated, isRefreshing = shown.isRefreshing)
         }
     }
 
@@ -206,23 +242,40 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         null
     }
 
+    /** The channel's picture, or null if it couldn't be fetched. */
+    private suspend fun channelAvatar(channelId: String): CachedAvatar? = try {
+        CachedAvatar(YouTube.channelAvatarUrl(channelId), System.currentTimeMillis())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Couldn't load the picture of $channelId", e)
+        null
+    }
+
     /**
      * The videos and Shorts of [channels] newest first. Videos say how long ago they were
      * published; Shorts, like on YouTube, don't.
      */
     private fun toFeed(channels: Map<String, CachedChannel>): FeedUiState.Loaded {
         val now = System.currentTimeMillis()
+        // The videos don't say which channel they are from, so their pictures go by video.
+        val avatars = HashMap<String, String>()
+        channels.values.forEach { channel ->
+            val avatar = channel.avatar?.url ?: return@forEach
+            channel.videos.forEach { avatars[it.url] = avatar }
+        }
         val (shorts, videos) = mergeFeeds(channels.values, now).partition { it.isShort }
         return FeedUiState.Loaded(
-            videos = videos.map { it.toYouTubeVideo(now, withUploaded = true) },
-            shorts = shorts.map { it.toYouTubeVideo(now, withUploaded = false) },
+            videos = videos.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = true) },
+            shorts = shorts.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = false) },
         )
     }
 
-    private fun CachedVideo.toYouTubeVideo(now: Long, withUploaded: Boolean) = YouTubeVideo(
+    private fun CachedVideo.toYouTubeVideo(now: Long, avatarUrl: String?, withUploaded: Boolean) = YouTubeVideo(
         url = url,
         title = title,
         channelName = channelName,
+        channelAvatarUrl = avatarUrl,
         thumbnailUrl = thumbnailUrl,
         isLive = false,
         durationSeconds = null,
