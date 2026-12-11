@@ -47,7 +47,7 @@ Use `gradlew.bat` on Windows.
 
 Every screen uses the same spacing. Before laying out a screen, read how an existing one does it (`ui/home/MusicShelves.kt` keeps the values in one place), and reuse its parts instead of Material defaults that look different.
 
-- Spacing is on a 4 dp grid. The only exception is the 2 dp gap between the rows of a segmented group.
+- Spacing is on a 4 dp grid. The exceptions are the 2 dp gap between segmented rows and the established 10 dp vertical padding inside cover-led list rows.
 - Content sits 16 dp from the screen's sides.
 - Tabs have no page title; the navigation bar already names them.
 - A floating control at the top, such as the section switcher or the search bar, sits 16 dp from the status bar and the sides. Content starts 16 dp below it (`SectionSwitcherAreaHeight`). Without such a control, content starts 16 dp below the status bar.
@@ -62,3 +62,59 @@ Every screen uses the same spacing. Before laying out a screen, read how an exis
 - Touch targets are at least 48 dp, with at least 8 dp between them.
 - Name spacing values as constants at the top of the file, not as bare numbers.
 - After changing a layout, compare a screenshot of it with another tab.
+
+### Required layout workflow
+
+These are implementation requirements, not optional styling suggestions.
+
+1. Read this section and the closest existing screen before editing a layout. Use `ui/home/MusicShelves.kt`, `ui/home/CollectionScreen.kt`, `ui/components/ListParts.kt`, and `ui/home/ChannelScreen.kt` as the relevant references.
+2. Reuse existing components and shared spacing constants. Use Material 3 Expressive components and motion; do not substitute a different layout just because it is a Material default.
+3. Calculate the final visible spacing, including parent padding, child padding, lazy-list arrangement, and built-in component padding. Two individually correct values can still produce an incorrect total.
+4. Verify both horizontal and vertical spacing. Check the expanded and collapsed header, every content tab, the last item, and loading/error/empty states.
+5. Compare emulator screenshots with an existing tab. A successful build alone does not verify layout. Test a short list as well as a long one, and check that content starts at the top.
+
+### Spacing reference
+
+| Relationship | Required spacing |
+| --- | --- |
+| Screen edge to content | 16 dp on both sides |
+| Status bar to floating control | 16 dp |
+| Floating control or content tabs to list content | 16 dp |
+| Groups, shelves, cover to detail heading, information group to primary action | 24 dp |
+| Primary action to list on a collection/playlist detail page | 24 dp total |
+| Sibling cards or grid cells, horizontally and vertically | 8 dp |
+| Rows within one segmented group | 2 dp |
+| Cover or leading icon to row text | 16 dp |
+| Row title to supporting text in video/playlist rows | 4 dp |
+| Detail heading to its metadata group | 8 dp |
+| Channel avatar to author label in playlist metadata | 8 dp |
+| Author group to trailing video count | At least 16 dp; count aligns to the right content edge |
+| Error message to retry action | 8 dp |
+| Final content item to mini player | 16 dp, in addition to the supplied mini-player height |
+
+- Do not add row padding on top of `Arrangement.spacedBy` to create the same gap. An 8 dp item margin plus a 2 dp list gap is 10 dp, not an 8 dp grid.
+- Do not leave an empty padded footer in a list. Compose a loading/error/empty footer only when it has visible content. A pagination trigger must not add a visible spacer.
+- The list's final 16 dp clearance must not include an extra empty footer or trailing item margin.
+- Do not retain a padded tab container on a page with no tabs. This must not turn a 24 dp action-to-list gap into 48 dp.
+- Use start/end padding so alignment follows layout direction. Match both text and cover insets between equivalent rows; do not add an extra end inset to only one row type.
+
+### Rows, Shorts, and badges
+
+- Icon-led rows use 16 dp horizontal and 12 dp vertical padding.
+- Cover-led list rows, including horizontal channel video and playlist rows, use 12 dp horizontal and 10 dp vertical padding. Their text starts 16 dp after the cover. Do not apply these row insets to full video cards, which retain `VideoCard`'s own padding.
+- Video and playlist row titles use `titleMedium`, at most two lines, and ellipsis. Supporting text uses `bodyMedium` in `onSurfaceVariant`, separated by 4 dp.
+- Home and channel Shorts use the shared `ShortTextPadding` (12 dp on the sides and bottom) and `ShortDetailsGap` (4 dp). The gradient area starts with 24 dp top padding. Keep text at the bottom of the image, inside the same rounded clip. Channel Shorts show only the title. Do not fetch individual video details to fill in missing Shorts view counts; Home may show counts already supplied by its RSS feed.
+- Duration badges use 8 dp horizontal and 4 dp vertical inner padding, with an 8 dp inset from the thumbnail edge.
+- Playlist cover stacks reserve their own 8 dp at the top, in 4 dp steps. This is part of the cover, not an extra gap between rows. The playlist title and video count sit beside the cover, with the count below the title.
+- Primary collection actions are 64 dp tall. Group headers and author-row touch targets are at least 48 dp tall.
+
+### Channel and playlist structure
+
+- Use official Compose `HorizontalPager`, `PrimaryTabRow`, and `Tab` for channel content tabs.
+- The shared channel header is outside the horizontal pager. A horizontal swipe changes only the content page.
+- Vertical scrolling collapses the shared header; content tabs remain above the content. Scrolling back to the top restores the header. Use `TwoRowsTopAppBar` with its official nested-scroll behavior, not manual drag handling.
+- Set pager page alignment to the top and let each lazy list fill its page. A single item must not appear centered vertically.
+- Account for the app bar's built-in padding before adding local padding. Keep the visible cover edge at 16 dp and the visible gap below the top control consistent with the rest of the app.
+- Playlist detail metadata is one row: channel avatar and localized “by channel name” on the left, video count right-aligned on the same row. The title is above it. Keep the author group at least 48 dp tall.
+- The playlist detail page has no ordering chips or reversal behavior. Do not leave spacing reserved for removed controls.
+- Music album/playlist and video playlist detail pages share the artwork-backdrop layout: blur extends behind the status bar, content scrolls under floating controls, and the toolbar has no panel background. Neither page pins the collection title: the large heading scrolls away with the content, leaving only the floating back/action buttons over the artwork. Use `CollectionToolbar` and `CollectionContentTop` for both. Keep the collapsing app bar only on channel pages. Video playlist covers remain horizontal; Music covers remain square.
