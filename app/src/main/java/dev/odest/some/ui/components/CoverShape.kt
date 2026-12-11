@@ -7,14 +7,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Shape
 import kotlin.random.Random
 
-/** The Material shapes song covers are cut to. */
+/** The Material shapes that show a picture well, shared by song covers and channel pictures. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val CoverPolygons = with(MaterialShapes) {
+private val PicturePolygons = with(MaterialShapes) {
     listOf(
-        Circle, Square, Slanted, Arch, Fan, Arrow, SemiCircle, Oval, Pill, Triangle, Diamond,
-        ClamShell, Pentagon, Gem, Sunny, VerySunny, Cookie4Sided, Cookie6Sided, Cookie7Sided,
-        Cookie9Sided, Cookie12Sided, Ghostish, Clover4Leaf, Clover8Leaf, Burst, SoftBurst, Boom,
-        SoftBoom, Flower, Puffy, PuffyDiamond, PixelCircle, PixelTriangle, Bun, Heart,
+        Circle, Square, Slanted, Arch, Pentagon, Gem, VerySunny, Sunny, Cookie4Sided, Cookie6Sided,
+        Cookie7Sided, Cookie9Sided, Cookie12Sided, Ghostish, Clover4Leaf, Clover8Leaf,
     )
 }
 
@@ -24,19 +22,16 @@ private val CoverPolygons = with(MaterialShapes) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun coverShape(songId: Long): Shape = CoverPolygons[Random(songId).nextInt(CoverPolygons.size)].toShape()
+fun coverShape(songId: Long): Shape = PicturePolygons[Random(songId).nextInt(PicturePolygons.size)].toShape()
 
-/** The rounder of the cover shapes, which still read as a face or a logo. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private val AvatarPolygons = with(MaterialShapes) {
-    listOf(
-        Circle, Cookie4Sided, Cookie6Sided, Cookie7Sided, Cookie9Sided, Cookie12Sided, Clover4Leaf,
-        Clover8Leaf, Sunny, VerySunny, SoftBurst, Flower, Puffy, PuffyDiamond,
-    )
-}
-
-/** The shape the picture of the channel named [channelName] is cut to, the same wherever it shows. */
+/**
+ * The shape the picture of a channel is cut to, the same wherever it shows. It is seeded by the
+ * channel's id from [channelUrl], which is known before the channel loads, and falls back to
+ * [channelName] when there is no URL.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun avatarShape(channelName: String): Shape =
-    AvatarPolygons[Random(channelName.hashCode()).nextInt(AvatarPolygons.size)].toShape()
+fun avatarShape(channelName: String, channelUrl: String? = null): Shape {
+    val seed = channelUrl?.trimEnd('/')?.substringAfterLast('/')?.takeIf { it.isNotEmpty() } ?: channelName
+    return PicturePolygons[Random(seed.hashCode()).nextInt(PicturePolygons.size)].toShape()
+}
