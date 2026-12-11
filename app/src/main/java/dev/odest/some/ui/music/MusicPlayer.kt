@@ -4,6 +4,10 @@ import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -51,10 +55,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
 import androidx.media3.common.util.ExperimentalApi
@@ -68,11 +74,43 @@ import androidx.media3.ui.compose.state.rememberRepeatButtonState
 import androidx.media3.ui.compose.state.rememberShuffleButtonState
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.music.cover
 import dev.odest.some.player.formatTime
 
 /** The widest the cover grows, so it stays reasonable on tablets. */
 private val MaxCoverSize = 500.dp
+private val ArtworkBlur = 16.dp
+private val SourceTitlePadding = 8.dp
+private val SourceTargetHeight = 48.dp
+private val SourceArrowSize = 16.dp
+private val SourceArrowGap = 4.dp
+
+@Composable
+internal fun MusicArtworkBackdrop(cover: Any?, baseColor: Color = MaterialTheme.colorScheme.surface) {
+    // Blur needs Android 12; older versions keep the plain surface.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        AsyncImage(
+            model = cover,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = 0.5f }
+                .blur(ArtworkBlur),
+        )
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to baseColor.copy(alpha = 0.3f),
+                    1f to baseColor,
+                ),
+            ),
+    )
+}
 
 /**
  * The full-screen music player: a large cover over a blurred copy of it, the title and artist,
@@ -84,6 +122,8 @@ private val MaxCoverSize = 500.dp
 fun MusicPlayer(
     player: Player,
     nowPlaying: NowPlayingState,
+    source: MusicCollection?,
+    onOpenSource: (MusicCollection) -> Unit,
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -91,28 +131,7 @@ fun MusicPlayer(
     val cover = nowPlaying.mediaItem?.cover
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        // Blur needs Android 12; older versions keep the plain surface.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            AsyncImage(
-                model = cover,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = 0.5f }
-                    .blur(16.dp),
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to MaterialTheme.colorScheme.surface.copy(alpha = 0.3f),
-                        1f to MaterialTheme.colorScheme.surface,
-                    ),
-                ),
-        )
+        MusicArtworkBackdrop(cover)
 
         BoxWithConstraints(
             Modifier
@@ -121,7 +140,12 @@ fun MusicPlayer(
         ) {
             val landscape = maxWidth > maxHeight
             Column(Modifier.fillMaxSize()) {
-                TopBar(onCollapse = onCollapse, onOpenQueue = { showQueue = true })
+                TopBar(
+                    sourceTitle = source?.title,
+                    onOpenSource = { source?.let(onOpenSource) },
+                    onCollapse = onCollapse,
+                    onOpenQueue = { showQueue = true },
+                )
                 if (landscape) {
                     Row(
                         modifier = Modifier
@@ -186,7 +210,12 @@ fun MusicPlayer(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TopBar(onCollapse: () -> Unit, onOpenQueue: () -> Unit) {
+private fun TopBar(
+    sourceTitle: String?,
+    onOpenSource: () -> Unit,
+    onCollapse: () -> Unit,
+    onOpenQueue: () -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -196,12 +225,38 @@ private fun TopBar(onCollapse: () -> Unit, onOpenQueue: () -> Unit) {
         FilledTonalIconButton(onClick = onCollapse, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.music_collapse))
         }
-        Text(
-            text = stringResource(R.string.music_now_playing),
-            style = MaterialTheme.typography.titleSmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f),
-        )
+        if (sourceTitle.isNullOrBlank()) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            Column(
+                modifier = Modifier.weight(1f).padding(horizontal = SourceTitlePadding)
+                    .clip(MaterialTheme.shapes.large)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.music_open_source), onClick = onOpenSource)
+                    .heightIn(min = SourceTargetHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.music_playing_from),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(SourceArrowGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = sourceTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(SourceArrowSize))
+                }
+            }
+        }
         FilledTonalIconButton(onClick = onOpenQueue, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.music_up_next))
         }
@@ -237,19 +292,21 @@ private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifi
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Details(player: Player, nowPlaying: NowPlayingState) {
-    Text(
-        text = nowPlaying.metadata.title?.toString().orEmpty(),
-        style = MaterialTheme.typography.headlineSmall,
-        maxLines = 1,
-        modifier = Modifier.basicMarquee(),
-    )
-    Text(
-        text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        modifier = Modifier.basicMarquee(),
-    )
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = nowPlaying.metadata.title?.toString().orEmpty(),
+            style = MaterialTheme.typography.headlineSmall,
+            maxLines = 1,
+            modifier = Modifier.basicMarquee(),
+        )
+        Text(
+            text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.basicMarquee(),
+        )
+    }
     Spacer(Modifier.height(16.dp))
 
     val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 1_000)

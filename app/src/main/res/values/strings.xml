@@ -168,4 +168,12 @@
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 surround</string>
     <string name="player_audio_surround_7_1">7.1 surround</string>
+    <string name="collection_tracks">Tracks</string>
+    <plurals name="collection_count"><item quantity="one">%1$d track</item><item quantity="other">%1$d tracks</item></plurals>
+    <string name="collection_count_more">%1$d+ tracks</string>
+    <string name="collection_empty">No tracks available.</string>
+    <string name="collection_queued">Added to queue</string>
+    <string name="collection_queue_failed">Couldn\'t add to queue.</string>
+    <string name="music_playing_from">Playing from</string>
+    <string name="music_open_source">Open source collection</string>
 </resources>

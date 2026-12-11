@@ -17,6 +17,7 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.music.PlaybackService
 import dev.odest.some.music.toMediaItem
 import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.youtube.MusicCollection
 import androidx.media3.common.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,7 +78,8 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
      *
      * @return false if the service isn't connected yet, so nothing plays.
      */
-    fun playAll(tracks: List<MusicTrack>): Boolean = playItems(tracks.map { it.toMediaItem() }, 0)
+    fun playAll(tracks: List<MusicTrack>, index: Int = 0, collection: MusicCollection? = null): Boolean =
+        playItems(tracks.map { it.toMediaItem(collection = collection) }, index)
 
     private var playlistJob: Job? = null
 
@@ -164,6 +166,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     /** Queues [track] at the end, or plays it if nothing is queued. */
     fun addToQueue(track: MusicTrack) = enqueue(track.toMediaItem()) { controller, item ->
         controller.addMediaItem(item)
+    }
+
+    /** Appends the collection in order, or starts it if the queue is empty. */
+    fun addToQueue(tracks: List<MusicTrack>, collection: MusicCollection): Boolean {
+        val controller = _controller.value
+        if (controller == null || tracks.isEmpty()) {
+            val reason = if (controller == null) "playback controller disconnected" else "collection is empty"
+            Log.w(TAG, "Could not queue ${collection.playlistId}: $reason")
+            return false
+        }
+        val items = tracks.map { it.toMediaItem(collection = collection) }
+        if (controller.mediaItemCount == 0) {
+            if (!playItems(items, 0)) {
+                Log.w(TAG, "Could not start ${collection.playlistId}: playback controller disconnected")
+                return false
+            }
+        } else {
+            controller.addMediaItems(items)
+        }
+        return true
     }
 
     private fun enqueue(item: MediaItem, add: (MediaController, MediaItem) -> Unit): Boolean {

@@ -15,9 +15,14 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.library.MediaThumbnail
 import dev.odest.some.ui.components.coverSeed
 import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.youtube.MusicCollection
 
 private const val EXTRA_ALBUM_ID = "dev.odest.some.ALBUM_ID"
 private const val EXTRA_COVER_SEED = "dev.odest.some.COVER_SEED"
+private const val EXTRA_COLLECTION_TITLE = "dev.odest.some.COLLECTION_TITLE"
+private const val EXTRA_COLLECTION_ID = "dev.odest.some.COLLECTION_ID"
+private const val EXTRA_COLLECTION_SUBTITLE = "dev.odest.some.COLLECTION_SUBTITLE"
+private const val EXTRA_COLLECTION_COVER = "dev.odest.some.COLLECTION_COVER"
 private const val EXTRA_START_RADIO = "dev.odest.some.START_RADIO"
 
 /**
@@ -52,7 +57,7 @@ fun LocalSong.toMediaItem(): MediaItem = MediaItem.Builder()
  *
  * @param startsRadio Whether the service follows the song with its radio when it is queued alone.
  */
-fun MusicTrack.toMediaItem(startsRadio: Boolean = false): MediaItem {
+fun MusicTrack.toMediaItem(startsRadio: Boolean = false, collection: MusicCollection? = null): MediaItem {
     val uri = Uri.fromParts(YOUTUBE_MUSIC_SCHEME, videoId, null)
     return MediaItem.Builder()
         .setMediaId(uri.toString())
@@ -72,11 +77,31 @@ fun MusicTrack.toMediaItem(startsRadio: Boolean = false): MediaItem {
                 .setDurationMs(durationSeconds?.times(1_000))
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
-                .setExtras(Bundle().apply { putLong(EXTRA_COVER_SEED, coverSeed) })
+                .setExtras(Bundle().apply {
+                    putLong(EXTRA_COVER_SEED, coverSeed)
+                    if (collection != null) {
+                        putString(EXTRA_COLLECTION_ID, collection.playlistId)
+                        putString(EXTRA_COLLECTION_TITLE, collection.title)
+                        putString(EXTRA_COLLECTION_SUBTITLE, collection.subtitle)
+                        putString(EXTRA_COLLECTION_COVER, collection.thumbnailUrl)
+                    }
+                })
                 .build(),
         )
         .build()
 }
+
+/** The collection this item was queued from, when it can be reopened. */
+internal val MediaItem.sourceCollection: MusicCollection?
+    get() {
+        val extras = mediaMetadata.extras ?: return null
+        return MusicCollection(
+            playlistId = extras.getString(EXTRA_COLLECTION_ID) ?: return null,
+            title = extras.getString(EXTRA_COLLECTION_TITLE) ?: return null,
+            subtitle = extras.getString(EXTRA_COLLECTION_SUBTITLE),
+            thumbnailUrl = extras.getString(EXTRA_COLLECTION_COVER),
+        )
+    }
 
 /** The video ID of a YouTube Music song queued to start its radio, or null for other items. */
 internal val MediaItem.radioSeed: String?

@@ -1,8 +1,17 @@
 package dev.odest.some.ui
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
+import dev.odest.some.music.youTubeMusicVideoId
+import dev.odest.some.music.sourceCollection
+import androidx.compose.runtime.key
+import dev.odest.some.ui.music.MusicArtworkBackdrop
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.runtime.remember
@@ -57,6 +66,8 @@ import dev.odest.some.ui.assistant.AssistantFab
 import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.home.HomeScreen
+import dev.odest.some.ui.home.CollectionScreen
+import kotlinx.serialization.json.Json
 import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.search.SearchScreen
 import dev.odest.some.ui.settings.SettingsScreen
@@ -148,6 +159,13 @@ fun SomeApp(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
+    var collectionJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val collection = remember(collectionJson) {
+        collectionJson?.let { Json.decodeFromString<MusicCollection>(it) }
+    }
+    val openCollection: (MusicCollection?) -> Unit = { selected ->
+        collectionJson = selected?.let { Json.encodeToString(it) }
+    }
     var current by rememberSaveable { mutableStateOf(Destination.HOME) }
 
     // Back from another destination returns to Home before leaving the app.
@@ -160,6 +178,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
     val musicPlayer = controller
     val nowPlaying = musicPlayer?.let { rememberNowPlayingState(it) }
     val hasMusic = nowPlaying?.mediaItem != null
+    val musicSource = nowPlaying?.mediaItem?.sourceCollection
 
     val videoViewModel: VideoViewModel = viewModel()
     val video by videoViewModel.video.collectAsStateWithLifecycle()
@@ -266,6 +285,11 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                     musicPlayer != null && nowPlaying != null -> MusicPlayer(
                         player = musicPlayer,
                         nowPlaying = nowPlaying,
+                        source = musicSource,
+                        onOpenSource = { selected ->
+                            openCollection(selected)
+                            playerSheet.collapse()
+                        },
                         onCollapse = playerSheet::collapse,
                         modifier = modifier,
                     )
@@ -274,6 +298,9 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
         ) {
             TabsScaffold(
                 current = current,
+                currentMusicUri = nowPlaying?.mediaItem?.requestMetadata?.mediaUri,
+                collection = collection,
+                onOpenCollection = openCollection,
                 onSelect = { current = it },
                 miniPlayer = {
                     MiniPlayerToolbar(
@@ -311,12 +338,12 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                         playerSheet.expand()
                     }
                 },
-                onPlayCollection = { collection ->
-                    if (musicViewModel.playPlaylist(collection.playlistId)) {
-                        videoViewModel.close()
-                        playerSheet.expand()
-                    } else {
-                        Toast.makeText(context, R.string.home_music_playlist_failed, Toast.LENGTH_SHORT).show()
+                onPlayCollection = { tracks, index, source ->
+                    if (musicViewModel.playAll(tracks, index, source)) videoViewModel.close()
+                },
+                onAddCollectionToQueue = { tracks, source ->
+                    musicViewModel.addToQueue(tracks, source).also { added ->
+                        if (added && !hasMusic) videoViewModel.close()
                     }
                 },
                 onOpenShort = { shorts, index ->
@@ -342,13 +369,17 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 @Composable
 private fun TabsScaffold(
     current: Destination,
+    currentMusicUri: Uri?,
+    collection: MusicCollection?,
+    onOpenCollection: (MusicCollection?) -> Unit,
     onSelect: (Destination) -> Unit,
     miniPlayer: @Composable () -> Unit,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
     onPlayAll: (List<MusicTrack>) -> Unit,
-    onPlayCollection: suspend (MusicCollection) -> Unit,
+    onPlayCollection: (List<MusicTrack>, Int, MusicCollection) -> Unit,
+    onAddCollectionToQueue: (List<MusicTrack>, MusicCollection) -> Boolean,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
 ) {
@@ -360,7 +391,10 @@ private fun TabsScaffold(
                     val selected = destination == current
                     ShortNavigationBarItem(
                         selected = selected,
-                        onClick = { onSelect(destination) },
+                        onClick = {
+                            onOpenCollection(null)
+                            onSelect(destination)
+                        },
                         icon = {
                             Icon(
                                 imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
@@ -375,28 +409,45 @@ private fun TabsScaffold(
     ) { innerPadding ->
         val density = LocalDensity.current
         var miniPlayerHeight by remember { mutableStateOf(0.dp) }
-        Box(
-            Modifier
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding),
-        ) {
-            TabContent(
-                current = current,
-                extraBottomPadding = miniPlayerHeight,
-                onOpenVideo = onOpenVideo,
-                onPlayMusic = onPlayMusic,
-                onPlayTrack = onPlayTrack,
-                onPlayAll = onPlayAll,
-                onPlayCollection = onPlayCollection,
-                onOpenShort = onOpenShort,
-                onOpenLink = onOpenLink,
-            )
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
-            ) {
-                miniPlayer()
+        Box(Modifier.fillMaxSize()) {
+            collection?.let {
+                MusicArtworkBackdrop(it.thumbnailUrl, MaterialTheme.colorScheme.background)
+            }
+            Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+                // Keep the shelf and its scroll position while the collection is open.
+                Box(if (collection == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                    .semantics { hideFromAccessibility() }) {
+                    TabContent(
+                        current = current,
+                        currentMusicUri = currentMusicUri,
+                        extraBottomPadding = miniPlayerHeight,
+                        onOpenVideo = onOpenVideo,
+                        onPlayMusic = onPlayMusic,
+                        onPlayTrack = onPlayTrack,
+                        onPlayAll = onPlayAll,
+                        onPlayCollection = { onOpenCollection(it) },
+                        onOpenShort = onOpenShort,
+                        onOpenLink = onOpenLink,
+                    )
+                }
+                collection?.let { selected ->
+                    key(selected.playlistId) {
+                        CollectionScreen(
+                            collection = selected,
+                            bottomPadding = miniPlayerHeight,
+                            currentVideoId = currentMusicUri?.youTubeMusicVideoId,
+                            onBack = { onOpenCollection(null) },
+                            onPlay = { tracks, index -> onPlayCollection(tracks, index, selected) },
+                            onAddToQueue = { tracks -> onAddCollectionToQueue(tracks, selected) },
+                        )
+                    }
+                }
+                Box(
+                    Modifier.align(Alignment.BottomCenter)
+                        .onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
+                ) {
+                    miniPlayer()
+                }
             }
         }
     }
@@ -405,6 +456,7 @@ private fun TabsScaffold(
 @Composable
 private fun TabContent(
     current: Destination,
+    currentMusicUri: Uri?,
     extraBottomPadding: Dp,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
@@ -444,6 +496,7 @@ private fun TabContent(
         )
         Destination.LIBRARY -> LibraryScreen(
             contentPadding = contentPadding,
+            currentMusicUri = currentMusicUri,
             onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
             onPlayMusic = onPlayMusic,
         )

@@ -162,4 +162,12 @@
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 çevresel ses</string>
     <string name="player_audio_surround_7_1">7.1 çevresel ses</string>
+    <string name="collection_tracks">Şarkılar</string>
+    <plurals name="collection_count"><item quantity="one">%1$d şarkı</item><item quantity="other">%1$d şarkı</item></plurals>
+    <string name="collection_count_more">%1$d+ şarkı</string>
+    <string name="collection_empty">Gösterilecek şarkı yok.</string>
+    <string name="collection_queued">Sıraya eklendi</string>
+    <string name="collection_queue_failed">Sıraya eklenemedi.</string>
+    <string name="music_playing_from">Çalınan kaynak</string>
+    <string name="music_open_source">Kaynak albümü veya çalma listesini aç</string>
 </resources>
