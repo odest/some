@@ -49,6 +49,7 @@ data class LiveStream(
     val thumbnailUrl: String?,
     /** Number of people watching, or null if YouTube doesn't report it. */
     val viewerCount: Long?,
+    val channelUrl: String? = null,
 )
 
 /** A video or live stream found by a search. */
@@ -66,6 +67,7 @@ data class YouTubeVideo(
     val viewCount: Long?,
     /** When it was uploaded, in YouTube's own words, such as "2 days ago". */
     val uploaded: String?,
+    val channelUrl: String? = null,
 )
 
 /** One page of search results, and where the next one starts. */
@@ -154,6 +156,35 @@ private fun List<StreamSegment>.chapters(): List<Chapter> =
 /** Fetches YouTube content anonymously through NewPipe Extractor. */
 object YouTube {
 
+    suspend fun channel(url: String) = withContext(Dispatchers.IO) {
+        initialized
+        org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(ServiceList.YouTube, url)
+    }
+
+    internal suspend fun channelItems(handler: org.schabi.newpipe.extractor.linkhandler.ListLinkHandler, page: Page? = null) = withContext(Dispatchers.IO) {
+        initialized
+        if (page == null) {
+            val info = org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(ServiceList.YouTube, handler)
+            BrowsePage(info.relatedItems, info.nextPage)
+        } else {
+            val info = org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getMoreItems(ServiceList.YouTube, handler, page)
+            BrowsePage(info.items, info.nextPage)
+        }
+    }
+
+    suspend fun playlist(url: String) = withContext(Dispatchers.IO) {
+        initialized
+        org.schabi.newpipe.extractor.playlist.PlaylistInfo.getInfo(ServiceList.YouTube, url)
+    }
+
+    internal suspend fun playlistAfter(url: String, page: Page) = withContext(Dispatchers.IO) {
+        initialized
+        val info = org.schabi.newpipe.extractor.playlist.PlaylistInfo.getMoreItems(ServiceList.YouTube, url, page)
+        BrowsePage(info.items, info.nextPage)
+    }
+
+    internal fun videos(items: List<InfoItem>) = items.toVideos()
+
     /** ID of YouTube's "Live" kiosk in NewPipe Extractor. */
     private const val LIVE_KIOSK_ID = "live"
 
@@ -203,6 +234,7 @@ object YouTube {
                     channelAvatarUrl = item.uploaderAvatars.maxByOrNull { it.height }?.url,
                     thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
                     viewerCount = item.viewCount.takeIf { it >= 0 },
+                    channelUrl = item.uploaderUrl,
                 )
             },
         next = nextPage?.takeIf { hasNextPage() },
@@ -265,6 +297,7 @@ object YouTube {
                         durationSeconds = null,
                         viewCount = item.viewCount.takeIf { it >= 0 },
                         uploaded = null,
+                        channelUrl = CHANNEL_URL + channelId,
                     ),
                     publishedAt = item.uploadDate?.offsetDateTime()?.toInstant(),
                     // The feed links Shorts under /shorts/ and videos under /watch.
@@ -311,6 +344,7 @@ object YouTube {
                 durationSeconds = item.duration.takeIf { !isLive && it > 0 },
                 viewCount = item.viewCount.takeIf { it >= 0 },
                 uploaded = item.textualUploadDate?.takeIf { it.isNotBlank() },
+                channelUrl = item.uploaderUrl,
             )
         }
 
