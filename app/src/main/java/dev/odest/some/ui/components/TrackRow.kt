@@ -69,7 +69,10 @@ fun TrackRow(
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val progress = downloadProgress(Downloads.songKey(track.videoId))
+            // Downloading as music or as video.
+            val songProgress = downloadProgress(Downloads.songKey(track.videoId))
+            val videoProgress = downloadProgress(Downloads.videoKey(track.videoId))
+            val progress = songProgress ?: videoProgress
             Crossfade(targetState = progress != null, label = "cover") { downloading ->
                 if (downloading) {
                     // Full while fading out, once the song has left the downloads.

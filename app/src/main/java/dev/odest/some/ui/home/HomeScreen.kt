@@ -434,7 +434,7 @@ private fun LiveStreamList(
                 durationSeconds = null,
                 details = stream.viewerCount?.let(viewerText).orEmpty(),
                 liveBadge = liveBadge,
-                downloadKey = null,
+                downloadKeys = emptyList(),
                 onClick = { onOpenStream(stream) },
                 onLongClick = null,
                 modifier = Modifier.padding(horizontal = 16.dp),

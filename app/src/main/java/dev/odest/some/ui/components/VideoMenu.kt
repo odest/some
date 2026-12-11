@@ -2,6 +2,7 @@ package dev.odest.some.ui.components
 
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,8 +53,10 @@ private class VideoAction(val icon: ImageVector, val label: Int, val onClick: ()
 
 /**
  * What can be done with a YouTube video besides watching it, in a bottom sheet opened by a long
- * press on its row: the video on top, its choices below as one segmented group. Live streams
- * can't be downloaded, so they offer only sharing.
+ * press on its row: the video on top, its choices below as one segmented group. It downloads as
+ * a video or as music, as the share sheet's entries do; YouTube Music knows every video, so its
+ * audio gets the title and channel. A live stream has no file to download, which a tap on either
+ * says.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -68,10 +72,25 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
 
     val videoId = video.videoId
+    val download = { start: (String) -> Unit ->
+        if (video.isLive) {
+            Toast.makeText(context, R.string.download_live_unsupported, Toast.LENGTH_SHORT).show()
+            close()
+        } else if (videoId != null) {
+            requestDownload { start(videoId) }
+        }
+    }
     val actions = listOfNotNull(
-        if (!video.isLive && videoId != null) {
-            VideoAction(Icons.Outlined.Download, R.string.track_download) {
-                requestDownload { Downloads.downloadVideo(context, videoId, video.title) }
+        if (videoId != null) {
+            VideoAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
+                download { id -> Downloads.downloadVideo(context, id, video.title) }
+            }
+        } else {
+            null
+        },
+        if (videoId != null) {
+            VideoAction(Icons.Outlined.MusicNote, R.string.track_download_music) {
+                download { id -> Downloads.downloadSong(context, id) }
             }
         } else {
             null

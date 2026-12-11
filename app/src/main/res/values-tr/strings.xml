@@ -99,6 +99,11 @@
     <string name="library_open_settings">Ayarları aç</string>
     <string name="library_no_videos">Bu cihazda video yok.</string>
     <string name="library_no_music">Bu cihazda müzik yok.</string>
+    <string name="library_delete">Sil</string>
+    <string name="library_delete_title">%1$s silinsin mi?</string>
+    <string name="library_delete_message">Dosya bu cihazdan kalıcı olarak silinir.</string>
+    <string name="library_delete_cancel">İptal</string>
+    <string name="library_delete_failed">%1$s silinemedi</string>
 
     <string name="music_now_playing">Şimdi çalıyor</string>
     <string name="music_collapse">Oynatıcıyı küçült</string>
@@ -113,7 +118,8 @@
 
     <string name="track_play_next">Sonra çal</string>
     <string name="track_add_to_queue">Sıraya ekle</string>
-    <string name="track_download">İndir</string>
+    <string name="track_download_music">Müzik olarak indir</string>
+    <string name="track_download_video">Video olarak indir</string>
     <string name="track_share">Paylaş</string>
     <string name="download_done">%1$s indirildi</string>
     <string name="download_failed">%1$s indirilemedi</string>

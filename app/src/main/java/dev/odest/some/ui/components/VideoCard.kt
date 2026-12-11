@@ -113,7 +113,8 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
  * @param placeholder Shows until the thumbnail loads, and stays when there is none.
  * @param details The views or viewers and the upload time, from [rememberVideoDetails].
  * @param durationSeconds Shown on the thumbnail; null for live streams and when unknown.
- * @param downloadKey The video's key in the downloads, or null if it can't be downloaded.
+ * @param downloadKeys The video's keys in the downloads, as a video and as music; empty if it
+ * can't be downloaded.
  * @param onLongClick Opens what else can be done with the video, or null if there is nothing.
  * @param titleMinLines Keeps cards side by side the same height when their titles differ.
  */
@@ -127,7 +128,7 @@ fun VideoCard(
     durationSeconds: Long?,
     details: String,
     liveBadge: String,
-    downloadKey: String?,
+    downloadKeys: List<String>,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -169,7 +170,7 @@ fun VideoCard(
                 )
                 .padding(start = CardPadding, top = CardPadding, end = CardPadding, bottom = CardBottomPadding),
         ) {
-            Thumbnail(thumbnail, placeholder, isLive, durationSeconds, liveBadge, downloadKey)
+            Thumbnail(thumbnail, placeholder, isLive, durationSeconds, liveBadge, downloadKeys)
             if (channelName != null) {
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -242,7 +243,7 @@ fun VideoCard(
         durationSeconds = video.durationSeconds,
         details = details,
         liveBadge = liveBadge,
-        downloadKey = video.videoId?.let(Downloads::videoKey),
+        downloadKeys = video.videoId?.let { listOf(Downloads.videoKey(it), Downloads.songKey(it)) }.orEmpty(),
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
@@ -257,7 +258,7 @@ private fun Thumbnail(
     isLive: Boolean,
     durationSeconds: Long?,
     liveBadge: String,
-    downloadKey: String?,
+    downloadKeys: List<String>,
 ) {
     Box(
         modifier = Modifier
@@ -298,7 +299,8 @@ private fun Thumbnail(
                 )
             }
         }
-        val progress = downloadProgress(downloadKey)
+        // The same keys every time, so each is read on every pass.
+        val progress = downloadKeys.map { downloadProgress(it) }.firstOrNull { it != null }
         AnimatedVisibility(visible = progress != null, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 modifier = Modifier

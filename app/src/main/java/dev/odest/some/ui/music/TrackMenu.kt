@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -84,8 +84,13 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
         MenuAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) {
             choose { music.addToQueue(track) }
         },
-        MenuAction(Icons.Outlined.Download, R.string.track_download) {
+        MenuAction(Icons.Outlined.MusicNote, R.string.track_download_music) {
             requestDownload { Downloads.downloadSong(context, track) }
+        },
+        // The song itself if it is a video, or its music video; a song that is only audio has
+        // none, which the download says once it has looked.
+        MenuAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
+            requestDownload { Downloads.downloadSongVideo(context, track.videoId) }
         },
         MenuAction(Icons.Outlined.Share, R.string.track_share) {
             choose { context.share(track) }

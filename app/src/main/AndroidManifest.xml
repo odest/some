@@ -16,8 +16,8 @@
         android:maxSdkVersion="32" />
 
     <!--
-        Downloaded songs are saved into the Music folder and videos into the Movies folder; Android
-        10 and later need no permission.
+        Downloaded songs are saved into the Music folder and videos into the Movies folder, and the
+        Library deletes files; Android 10 and later need no permission for either.
     -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

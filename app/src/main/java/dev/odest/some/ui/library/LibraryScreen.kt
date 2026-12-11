@@ -9,11 +9,13 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -29,6 +31,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.automirrored.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
@@ -58,7 +64,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,6 +87,7 @@ import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.TrackRowEnding
 import dev.odest.some.ui.components.VideoCard
+import dev.odest.some.ui.music.MusicViewModel
 import dev.odest.some.ui.components.currentTrackSemantics
 import dev.odest.some.ui.components.musicRowColor
 import dev.odest.some.ui.components.musicRowSupportingColor
@@ -96,7 +102,8 @@ private enum class LibrarySection(override val label: Int, override val icon: Im
 /**
  * The Library tab: the videos and music on the device, each behind its own read permission, side
  * by side in a [SectionPager]. The lists reload whenever the screen resumes, so new files and newly
- * granted access show up.
+ * granted access show up. A long press on a file opens its menu: sharing and deleting it, and for
+ * a song, queueing it.
  *
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayMusic Called when a song is tapped, with the whole list and the tapped song's index.
@@ -128,6 +135,14 @@ fun LibraryScreen(
     val fill = Modifier
         .fillMaxSize()
         .padding(top = SectionSwitcherAreaHeight, bottom = bottomPadding)
+
+    var menuVideo by remember { mutableStateOf<LocalVideo?>(null) }
+    var menuSong by remember { mutableStateOf<LocalSong?>(null) }
+    val deleteVideo = rememberMediaDelete(onDeleted = { viewModel.refresh(videos = true, music = false) })
+    val deleteSong = rememberMediaDelete(onDeleted = { viewModel.refresh(videos = false, music = true) })
+    // The queue actions go to the same MusicViewModel as the player.
+    val player: MusicViewModel = viewModel()
+
     SectionPager(
         sections = LibrarySection.entries,
         modifier = Modifier
@@ -162,7 +177,12 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_no_videos),
                         modifier = fill,
                     )
-                    else -> VideoGrid(videos!!, bottomPadding, onOpenVideo)
+                    else -> VideoGrid(
+                        videos = videos!!,
+                        bottomPadding = bottomPadding,
+                        onOpenVideo = onOpenVideo,
+                        onLongClick = { menuVideo = it },
+                    )
                 }
             }
             LibrarySection.MUSIC -> if (!musicGranted) {
@@ -187,10 +207,73 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_no_music),
                         modifier = fill,
                     )
-                    else -> MusicList(music!!, bottomPadding, currentMusicUri, onPlayMusic)
+                    else -> MusicList(
+                        music = music!!,
+                        bottomPadding = bottomPadding,
+                        currentMusicUri = currentMusicUri,
+                        onPlayMusic = onPlayMusic,
+                        onLongClick = { menuSong = it },
+                    )
                 }
             }
         }
+    }
+
+    menuVideo?.let { video ->
+        LibraryMenu(
+            title = video.title,
+            subtitle = Formatter.formatShortFileSize(context, video.sizeBytes),
+            actions = listOf(
+                LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(video.uri, video.title, "video/*") },
+                LibraryAction(Icons.Outlined.Delete, R.string.library_delete) { deleteVideo(video.uri, video.title) },
+            ),
+            onDismiss = { menuVideo = null },
+        ) {
+            VideoMenuArt(video)
+        }
+    }
+    menuSong?.let { song ->
+        LibraryMenu(
+            title = song.title,
+            subtitle = song.artist ?: stringResource(R.string.music_unknown_artist),
+            actions = listOf(
+                LibraryAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) { player.playNext(song) },
+                LibraryAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) { player.addToQueue(song) },
+                LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(song.uri, song.title, "audio/*") },
+                LibraryAction(Icons.Outlined.Delete, R.string.library_delete) { deleteSong(song.uri, song.title) },
+            ),
+            onDismiss = { menuSong = null },
+        ) {
+            SongCover(song, coverShape(song.id), MenuCoverSize)
+        }
+    }
+}
+
+private val MenuThumbnailWidth = 112.dp
+private val MenuCoverSize = 64.dp
+
+/** The video's frame in its menu, as the YouTube video menu shows its thumbnail. */
+@Composable
+private fun VideoMenuArt(video: LocalVideo) {
+    Box(
+        modifier = Modifier
+            .width(MenuThumbnailWidth)
+            .aspectRatio(16f / 9f)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Movie,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AsyncImage(
+            model = video.thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 
@@ -274,7 +357,12 @@ private val VideoGridGap = 8.dp
 private const val CONTENT_TYPE_SONG = "song"
 
 @Composable
-private fun VideoGrid(videos: List<LocalVideo>, bottomPadding: Dp, onOpenVideo: (Uri) -> Unit) {
+private fun VideoGrid(
+    videos: List<LocalVideo>,
+    bottomPadding: Dp,
+    onOpenVideo: (Uri) -> Unit,
+    onLongClick: (LocalVideo) -> Unit,
+) {
     // Resolved once here rather than in every cell, and again when the language changes.
     val context = LocalContext.current
     val locales = LocalConfiguration.current.locales
@@ -299,9 +387,9 @@ private fun VideoGrid(videos: List<LocalVideo>, bottomPadding: Dp, onOpenVideo: 
                 durationSeconds = video.durationMs.takeIf { it > 0 }?.div(1_000),
                 details = formatSize(video.sizeBytes),
                 liveBadge = "",
-                downloadKey = null,
+                downloadKeys = emptyList(),
                 onClick = { onOpenVideo(video.uri) },
-                onLongClick = null,
+                onLongClick = { onLongClick(video) },
                 placeholder = Icons.Outlined.Movie,
                 titleMinLines = 2,
             )
@@ -319,6 +407,7 @@ private fun MusicList(
     bottomPadding: Dp,
     currentMusicUri: Uri?,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onLongClick: (LocalSong) -> Unit,
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
@@ -332,6 +421,7 @@ private fun MusicList(
                 artShape = coverShape(song.id),
                 isCurrent = song.uri == currentMusicUri,
                 onClick = { onPlayMusic(music, index) },
+                onLongClick = { onLongClick(song) },
             )
         }
     }
@@ -339,37 +429,27 @@ private fun MusicList(
 
 /** The album cover next to the title, artist and duration. */
 @Composable
-private fun SongRow(song: LocalSong, shape: Shape, artShape: Shape, isCurrent: Boolean, onClick: () -> Unit) {
+private fun SongRow(
+    song: LocalSong,
+    shape: Shape,
+    artShape: Shape,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     Surface(
-        onClick = onClick,
         shape = shape,
         color = musicRowColor(isCurrent),
-        modifier = Modifier.fillMaxWidth().currentTrackSemantics(isCurrent),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier
+                .currentTrackSemantics(isCurrent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(artShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MusicNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                // Covers the note when the song has a cover.
-                AsyncImage(
-                    model = song.thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+            SongCover(song, artShape, RowCoverSize)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -389,5 +469,32 @@ private fun SongRow(song: LocalSong, shape: Shape, artShape: Shape, isCurrent: B
             val duration = song.durationMs.takeIf { it > 0 }?.let(::formatTime)
             TrackRowEnding(isCurrent, duration)
         }
+    }
+}
+
+private val RowCoverSize = 52.dp
+
+/** The song's cover, or a note while it has none. */
+@Composable
+private fun SongCover(song: LocalSong, shape: Shape, size: Dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.MusicNote,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        // Covers the note when the song has a cover.
+        AsyncImage(
+            model = song.thumbnail,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
