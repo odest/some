@@ -1,4 +1,12 @@
 <resources>
+    <string name="channel_subscribers">%1$d subscribers</string>
+    <string name="channel_subscribe">Subscribe</string>
+    <string name="channel_shorts" translatable="false">Shorts</string>
+    <string name="channel_live">Live</string>
+    <string name="channel_playlists">Playlists</string>
+    <string name="channel_videos">Videos</string>
+    <string name="channel_by">by %1$s</string>
+    <string name="channel_video_count">Videos: %1$d</string>
     <string name="app_name" translatable="false">Some</string>
 
     <string name="tab_home">Home</string>

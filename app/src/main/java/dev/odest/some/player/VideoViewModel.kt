@@ -102,6 +102,12 @@ data class SkipNotice(val segment: SkipSegment, val id: Int)
 class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     private var exoPlayer: ExoPlayer? = null
+    private var remainingVideos = emptyList<VideoSource>()
+    fun playAll(sources: List<VideoSource>) {
+        val first = sources.firstOrNull() ?: return
+        open(first)
+        remainingVideos = sources.drop(1)
+    }
 
     /** The quality picked in Settings for videos to start in. */
     private val defaultQuality = AppSettings(application).videoQuality
@@ -150,6 +156,12 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED && remainingVideos.isNotEmpty()) {
+                val next = remainingVideos.first()
+                val rest = remainingVideos.drop(1)
+                open(next)
+                remainingVideos = rest
+            }
             if (playbackState == Player.STATE_READY) {
                 canRecover = true
                 // Played on some other way, such as the play button.
@@ -220,6 +232,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Opens [source] in place of the current video and plays it, at normal speed. */
     fun open(source: VideoSource) {
+        remainingVideos = emptyList()
         loadJob?.cancel()
         clearSkips()
         stopWaitingForNetwork()
@@ -243,6 +256,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Stops the video and closes it. */
     fun close() {
+        remainingVideos = emptyList()
         loadJob?.cancel()
         clearSkips()
         stopWaitingForNetwork()

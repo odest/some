@@ -1,0 +1,340 @@
+package dev.odest.some.ui.home
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import dev.odest.some.ui.components.VideoMenu
+import dev.odest.some.ui.components.ShortTextPadding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil3.compose.AsyncImage
+import dev.odest.some.R
+import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.ui.components.rememberVideoDetails
+import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.youtube.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.channel.ChannelInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
+
+val LocalOpenChannel = staticCompositionLocalOf<(String) -> Unit> { {} }
+private val Edge = 16.dp
+private val Gap = 8.dp
+private val Group = 24.dp
+private val Header = 48.dp
+private val Action = 64.dp
+private val Avatar = 80.dp
+private val Cover = 140.dp
+private val Corner = 28.dp
+private val RowGap = 2.dp
+private val StackStep = 4.dp
+private val StackInset = 8.dp
+private val RowHorizontalPadding = 12.dp
+private val RowVerticalPadding = 10.dp
+private val SupportingGap = 4.dp
+private val BadgeVerticalPadding = 4.dp
+private val BackButtonInset = 12.dp
+
+internal class ChannelViewModel : ViewModel() {
+    var channel by mutableStateOf<ChannelInfo?>(null)
+    var playlist by mutableStateOf<PlaylistInfo?>(null)
+    var items by mutableStateOf(emptyList<InfoItem>())
+    var next: Page? = null
+    var loading by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+    fun playAll(url: String, onReady: (List<YouTubeVideo>) -> Unit) {
+        if (loading) return
+        loading = true
+        failed = false
+        viewModelScope.launch {
+            try {
+                val seen = mutableSetOf<Page>()
+                while (next != null && seen.add(checkNotNull(next))) {
+                    val page = YouTube.playlistAfter(url, checkNotNull(next))
+                    items = (items + page.items).distinctBy { it.url }
+                    next = page.next
+                }
+                val videos = YouTube.videos(items)
+                onReady(videos)
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { failed = true }
+            finally { loading = false }
+        }
+    }
+    private var request = 0
+    fun load(url: String, tab: Int, playlistMode: Boolean, more: Boolean = false) {
+        val generation = ++request
+        loading = true
+        failed = false
+        if (!more) { items = emptyList(); next = null }
+        viewModelScope.launch {
+            try {
+                val page = if (playlistMode) {
+                    if (more) YouTube.playlistAfter(url, checkNotNull(next))
+                    else YouTube.playlist(url).let { playlist = it; BrowsePage(it.relatedItems, it.nextPage) }
+                } else {
+                    val info = channel ?: YouTube.channel(url).also { channel = it }
+                    val tabs = info.tabs.filter { it.contentFilters.firstOrNull() in listOf("videos", "shorts", "livestreams", "playlists") }
+                    tabs.getOrNull(tab)?.let { YouTube.channelItems(it, if (more) next else null) }
+                        ?: BrowsePage(emptyList(), null)
+                }
+                if (generation == request) {
+                    items = (items + page.items).distinctBy { it.url }
+                    next = page.next
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { if (generation == request) failed = true }
+            finally { if (generation == request) loading = false }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ChannelScreen(
+    url: String, bottomPadding: Dp, onBack: () -> Unit,
+    onPlaylist: (String) -> Unit, onVideo: (YouTubeVideo) -> Unit,
+    onShort: (List<YouTubeVideo>, Int) -> Unit,
+    onPlayAll: (List<YouTubeVideo>) -> Unit,
+    playlistMode: Boolean = false,
+    onArtwork: (String?) -> Unit = {},
+) {
+    if (playlistMode) {
+        VideoPlaylistScreen(url, bottomPadding, onBack, onVideo, onPlayAll, onArtwork)
+        return
+    }
+    val model: ChannelViewModel = viewModel(key = url)
+    LaunchedEffect(url) { if (model.items.isEmpty()) model.load(url, 0, false) }
+    BackHandler(onBack = onBack)
+    val channel = model.channel
+    val tabs = channel?.tabs.orEmpty().filter { it.contentFilters.firstOrNull() in listOf("videos", "shorts", "livestreams", "playlists") }
+    val details = rememberVideoDetails()
+    val pager = rememberPagerState { tabs.size.coerceAtLeast(1) }
+    val scope = rememberCoroutineScope()
+    var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableStateOf(Avatar + Action + Group * 3) }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+        .nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        TwoRowsTopAppBar(
+            title = { expanded ->
+                if (expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(Group),
+                    modifier = Modifier.fillMaxWidth()
+                        .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
+                        .padding(end = Gap, bottom = Group)) {
+                    val banner = channel?.banners?.maxByOrNull { it.height }?.url
+                    banner?.let {
+                        AsyncImage(it, null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(Corner)))
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Edge)) {
+                        AsyncImage(channel?.avatars?.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(Avatar).clip(avatarShape(channel?.name.orEmpty())).background(MaterialTheme.colorScheme.secondaryContainer))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Gap)) {
+                            Text(channel?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
+
+                                channel?.originalUrl?.substringAfterLast('/')?.takeIf { it.startsWith("@") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                                channel?.subscriberCount?.takeIf { it >= 0 }?.let { Text(stringResource(R.string.channel_subscribers, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+
+                        }
+                    }
+
+                        Button(onClick = {}, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().height(Action)) {
+                            Text(stringResource(R.string.channel_subscribe), style = MaterialTheme.typography.titleMedium)
+                        }
+
+                }
+                } else {
+                    Text(channel?.name.orEmpty(),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            navigationIcon = {
+                FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.padding(start = BackButtonInset)) {
+                    Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.player_back))
+                }
+            },
+            collapsedHeight = Header + Edge * 2,
+            expandedHeight = headerHeight + Header + Edge * 2,
+            windowInsets = WindowInsets(0),
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background),
+            scrollBehavior = scrollBehavior,
+        )
+        if (tabs.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Edge)) {
+                        PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = Color.Transparent) {
+                            tabs.forEachIndexed { index, handler ->
+                                val label = when (handler.contentFilters.firstOrNull()) {
+                                    "shorts" -> R.string.channel_shorts
+                                    "livestreams" -> R.string.channel_live
+                                    "playlists" -> R.string.channel_playlists
+                                    else -> R.string.channel_videos
+                                }
+                                Tab(selected = index == pager.currentPage,
+                                    onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                                    text = { Text(stringResource(label), maxLines = 1) })
+                            }
+                        }
+                    }
+        }
+        HorizontalPager(state = pager, verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().weight(1f)) { tab ->
+        val pageModel: ChannelViewModel = if (tab == 0) model else viewModel(key = "$url-tab-$tab")
+        LaunchedEffect(url, tab) {
+            if (tab != 0 && pageModel.items.isEmpty()) {
+                pageModel.channel = channel
+                pageModel.load(url, tab, false)
+            }
+        }
+        val videos = YouTube.videos(pageModel.items)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Edge, end = Edge,
+                top = Edge, bottom = bottomPadding + Edge),
+            verticalArrangement = Arrangement.spacedBy(
+                if (tabs.getOrNull(tab)?.contentFilters?.firstOrNull() in listOf("shorts", "playlists")) Gap else RowGap),
+        ) {
+            if (tabs.getOrNull(tab)?.contentFilters?.firstOrNull() == "shorts") {
+                items(videos.chunked(2)) { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                        pair.forEach { video ->
+                            ShortTile(video, Modifier.weight(1f),
+                                onClick = { onShort(videos, videos.indexOf(video)) },
+                                onLongClick = { menuVideo = video })
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            } else {
+                items(videos.indices.toList()) { index ->
+                    val video = videos[index]
+                    Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Box(Modifier.combinedClickable(onClick = { onVideo(video) }, onLongClick = { menuVideo = video })) {
+                        MediaRow(video.thumbnailUrl, video.title,
+                            details(if (tabs.getOrNull(tab)?.contentFilters?.firstOrNull() == "livestreams")
+                                video.copy(uploaded = video.uploaded?.removePrefix("Streamed live ")?.removePrefix("Streamed "))
+                            else video), video.durationSeconds)
+                        }
+                    }
+                }
+            }
+            items(pageModel.items.filterIsInstance<PlaylistInfoItem>(), key = { it.url }) { item ->
+                PlaylistTile(item, Modifier.fillMaxWidth(), onClick = { onPlaylist(item.url) })
+            }
+            if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
+                item { LaunchedEffect(pageModel.items.size) { pageModel.load(url, tab, false, true) } }
+            }
+            if (pageModel.loading || pageModel.failed || pageModel.items.isEmpty()) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(top = Edge),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Gap)) {
+                    when {
+                        pageModel.loading -> LoadingIndicator()
+                        pageModel.failed -> {
+                            Text(stringResource(R.string.load_error_message))
+                            Button(onClick = { pageModel.load(url, tab, false, pageModel.items.isNotEmpty()) }) { Text(stringResource(R.string.retry)) }
+                        }
+                        pageModel.items.isEmpty() -> Text(stringResource(R.string.collection_empty))
+                    }
+                }
+            }
+        }
+        }
+    }
+    }
+    menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
+}
+
+@Composable
+internal fun MediaRow(image: String?, title: String, details: String, duration: Long? = null) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(Edge), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            duration?.let {
+                Surface(color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), contentColor = androidx.compose.ui.graphics.Color.White,
+                    shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.BottomEnd).padding(Gap)) {
+                    Text(dev.odest.some.player.formatTime(it * 1000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Gap, vertical = BadgeVerticalPadding))
+                }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ShortTile(video: YouTubeVideo, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Box(modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(Corner))
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        AsyncImage(video.thumbnailUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
+            .padding(start = ShortTextPadding, end = ShortTextPadding, top = Group, bottom = ShortTextPadding),
+        ) {
+            Text(video.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistTile(item: PlaylistInfoItem, modifier: Modifier, onClick: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(Corner)).background(MaterialTheme.colorScheme.surfaceContainer)
+        .clickable(onClick = onClick).padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Edge)) {
+        Box(Modifier.width(Cover).padding(top = StackStep * 2)) {
+            Box(Modifier.matchParentSize().offset(y = -StackStep * 2).padding(horizontal = StackInset * 2)
+                .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+            Box(Modifier.matchParentSize().offset(y = -StackStep).padding(horizontal = StackInset)
+                .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.outlineVariant))
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+                AsyncImage(item.thumbnails.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
+            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+            if (item.streamCount >= 0) {
+                Text(stringResource(R.string.channel_video_count, item.streamCount),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

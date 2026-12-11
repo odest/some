@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.automirrored.outlined.QueueMusic
@@ -118,7 +117,7 @@ internal fun CollectionScreen(
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = Edge, end = Edge,
-                    top = Edge + HeaderHeight + Edge, bottom = Edge + bottomPadding,
+                    top = CollectionContentTop, bottom = Edge + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
             ) {
@@ -195,6 +194,10 @@ internal fun CollectionScreen(
                         isCurrent = track.videoId == currentVideoId,
                     )
                 }
+                if (model.hasNext && !model.loading && !model.failed) {
+                    item { LaunchedEffect(tracks.size) { model.load(collection.playlistId) } }
+                }
+                if (model.loading || model.failed || tracks.isEmpty()) {
                 item {
                     Column(
                         Modifier.fillMaxWidth().padding(top = GroupGap),
@@ -208,21 +211,13 @@ internal fun CollectionScreen(
                                 Text(stringResource(R.string.load_error_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Button(onClick = { model.load(collection.playlistId) }) { Text(stringResource(R.string.retry)) }
                             }
-                            model.hasNext -> {
-                                LaunchedEffect(tracks.size) { model.load(collection.playlistId) }
-                            }
                             tracks.isEmpty() -> Text(stringResource(R.string.collection_empty))
                         }
                     }
                 }
             }
-            FilledTonalIconButton(
-                onClick = onBack,
-                shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.align(Alignment.TopStart).padding(Edge),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
             }
+            CollectionToolbar(onBack) {
             FilledTonalIconButton(
                 onClick = {
                     fun showResult(added: Boolean) {
@@ -237,9 +232,9 @@ internal fun CollectionScreen(
                 },
                 enabled = tracks.isNotEmpty() && !model.loading,
                 shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.align(Alignment.TopEnd).padding(Edge),
             ) {
                 Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.track_add_to_queue))
+            }
             }
             menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
         }

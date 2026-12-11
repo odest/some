@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import dev.odest.some.ui.home.LocalOpenChannel
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -61,6 +63,8 @@ private val CardPadding = 8.dp
 private val CardBottomPadding = 12.dp
 private val ThumbnailCorner = 20.dp
 private val BadgeInset = 8.dp
+private val BadgeHorizontalPadding = 8.dp
+private val BadgeVerticalPadding = 4.dp
 private val AvatarSize = 56.dp
 /** The card's color around the avatar, setting it apart from the thumbnail it overlaps. */
 private val AvatarRing = 4.dp
@@ -134,7 +138,9 @@ fun VideoCard(
     modifier: Modifier = Modifier,
     placeholder: ImageVector? = null,
     titleMinLines: Int = 1,
+    channelUrl: String? = null,
 ) {
+    val openChannel = LocalOpenChannel.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -176,7 +182,8 @@ fun VideoCard(
                     verticalAlignment = Alignment.Bottom,
                     modifier = Modifier
                         .overlapUp(AvatarOverlap)
-                        .padding(start = AvatarStart),
+                        .padding(start = AvatarStart)
+                        .clickable(enabled = channelUrl != null) { channelUrl?.let(openChannel) },
                 ) {
                     ChannelAvatar(channelName, channelAvatarUrl)
                     Spacer(Modifier.width(AvatarGap))
@@ -238,6 +245,7 @@ fun VideoCard(
         title = video.title,
         channelName = video.channelName,
         channelAvatarUrl = video.channelAvatarUrl,
+        channelUrl = video.channelUrl,
         thumbnail = video.thumbnailUrl,
         isLive = video.isLive,
         durationSeconds = video.durationSeconds,
@@ -295,7 +303,7 @@ private fun Thumbnail(
                 Text(
                     text = formatTime(durationSeconds * 1_000),
                     style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.padding(horizontal = BadgeHorizontalPadding, vertical = BadgeVerticalPadding),
                 )
             }
         }

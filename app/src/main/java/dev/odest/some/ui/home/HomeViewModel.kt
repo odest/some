@@ -260,14 +260,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val now = System.currentTimeMillis()
         // The videos don't say which channel they are from, so their pictures go by video.
         val avatars = HashMap<String, String>()
-        channels.values.forEach { channel ->
-            val avatar = channel.avatar?.url ?: return@forEach
-            channel.videos.forEach { avatars[it.url] = avatar }
+        val channelUrls = HashMap<String, String>()
+        channels.forEach { (id, channel) ->
+            channel.videos.forEach {
+                channelUrls[it.url] = "https://www.youtube.com/channel/" + id
+                channel.avatar?.url?.let { avatar -> avatars[it.url] = avatar }
+            }
         }
         val (shorts, videos) = mergeFeeds(channels.values, now).partition { it.isShort }
         return FeedUiState.Loaded(
-            videos = videos.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = true) },
-            shorts = shorts.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = false) },
+            videos = videos.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = true).copy(channelUrl = channelUrls[it.url]) },
+            shorts = shorts.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = false).copy(channelUrl = channelUrls[it.url]) },
         )
     }
 

@@ -18,6 +18,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.odest.some.R
 
+internal val ShortTextPadding = 12.dp
+internal val ShortDetailsGap = 4.dp
+
 /** The end of a paged list: a loading indicator while the next page loads, or a retry button. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

@@ -351,6 +351,10 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                     shortsViewModel.open(shorts, index)
                 },
                 onOpenLink = { link -> scope.launch { open(SharedMedia.Link(link)) } },
+                onPlayVideos = { videos ->
+                    videoViewModel.playAll(videos.map { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) })
+                    playerSheet.expand()
+                },
             )
         }
         // The Shorts cover everything, the player sheet too, until closed.
@@ -382,7 +386,12 @@ private fun TabsScaffold(
     onAddCollectionToQueue: (List<MusicTrack>, MusicCollection) -> Boolean,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
+    onPlayVideos: (List<YouTubeVideo>) -> Unit,
 ) {
+    var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.CompositionLocalProvider(dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null }) {
     Scaffold(
         bottomBar = {
             // Material 3 Expressive flexible navigation bar; items stack icon over label.
@@ -393,6 +402,8 @@ private fun TabsScaffold(
                         selected = selected,
                         onClick = {
                             onOpenCollection(null)
+                            channelUrl = null
+                            playlistUrl = null
                             onSelect(destination)
                         },
                         icon = {
@@ -410,12 +421,13 @@ private fun TabsScaffold(
         val density = LocalDensity.current
         var miniPlayerHeight by remember { mutableStateOf(0.dp) }
         Box(Modifier.fillMaxSize()) {
-            collection?.let {
-                MusicArtworkBackdrop(it.thumbnailUrl, MaterialTheme.colorScheme.background)
+            if (playlistUrl != null || collection != null) {
+                MusicArtworkBackdrop(if (playlistUrl != null) playlistArtwork else collection?.thumbnailUrl,
+                    MaterialTheme.colorScheme.background)
             }
             Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (collection == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (collection == null && channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     TabContent(
                         current = current,
@@ -442,6 +454,22 @@ private fun TabsScaffold(
                         )
                     }
                 }
+                listOfNotNull(channelUrl, playlistUrl).distinct().forEach { url ->
+                    key(url) {
+                        Box(if (url == channelUrl && playlistUrl != null) Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() } else Modifier) {
+                        dev.odest.some.ui.home.ChannelScreen(
+                            url = url, bottomPadding = miniPlayerHeight,
+                            playlistMode = url == playlistUrl,
+                            onArtwork = { playlistArtwork = it },
+                            onBack = { if (playlistUrl != null) playlistUrl = null else channelUrl = null },
+                            onPlaylist = { playlistUrl = it },
+                            onVideo = { onOpenVideo(VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName)) },
+                            onShort = onOpenShort,
+                            onPlayAll = onPlayVideos,
+                        )
+                        }
+                    }
+                }
                 Box(
                     Modifier.align(Alignment.BottomCenter)
                         .onSizeChanged { miniPlayerHeight = with(density) { it.height.toDp() } },
@@ -451,6 +479,8 @@ private fun TabsScaffold(
             }
         }
     }
+}
+
 }
 
 @Composable

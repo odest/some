@@ -347,7 +347,8 @@ private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> S
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .background(scrim)
-                        .padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 10.dp),
+                        .padding(start = dev.odest.some.ui.components.ShortTextPadding, end = dev.odest.some.ui.components.ShortTextPadding, top = 24.dp, bottom = dev.odest.some.ui.components.ShortTextPadding),
+                    verticalArrangement = Arrangement.spacedBy(dev.odest.some.ui.components.ShortDetailsGap),
                 ) {
                     Text(
                         text = short.title,
@@ -429,6 +430,7 @@ private fun LiveStreamList(
                 title = stream.title,
                 channelName = stream.channelName,
                 channelAvatarUrl = stream.channelAvatarUrl,
+                channelUrl = stream.channelUrl,
                 thumbnail = stream.thumbnailUrl,
                 isLive = true,
                 durationSeconds = null,
