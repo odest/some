@@ -14,13 +14,18 @@ import dev.odest.some.youtube.FeedCache
 import dev.odest.some.youtube.Subscription
 import dev.odest.some.youtube.Subscriptions
 import dev.odest.some.youtube.parseSubscriptions
+import dev.odest.some.youtube.subscriptionsCsv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,7 +50,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** Whether videos skip what SponsorBlock marks, or null until it is read. */
     val skipSponsors: StateFlow<Boolean?> = settings.skipSponsors.stateInScope()
 
-    /** How many channels are imported, or null until that is read. */
+    /** How many channels are subscribed to, or null until that is read. */
     val subscriptionCount: StateFlow<Int?> = subscriptions.channels.map { it.size }.stateInScope()
 
     /** How many searches the history holds, or null until that is read. */
@@ -53,6 +58,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private val _importState = MutableStateFlow(ImportState.IDLE)
     val importState: StateFlow<ImportState> = _importState.asStateFlow()
+
+    private val _exportResults = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
+    /** Emits whether each export succeeded. */
+    val exportResults: SharedFlow<Boolean> = _exportResults.asSharedFlow()
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
@@ -66,13 +76,16 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { settings.setSkipSponsors(skip) }
     }
 
-    /** Reads the subscriptions in the file at [uri] and puts them in place of the imported ones. */
+    /**
+     * Reads the subscriptions in the file at [uri] and adds the channels not yet subscribed to,
+     * keeping the ones subscribed to in Some.
+     */
     fun importSubscriptions(uri: Uri) {
         if (_importState.value == ImportState.IMPORTING) return
         _importState.value = ImportState.IMPORTING
         viewModelScope.launch {
             _importState.value = try {
-                subscriptions.replace(read(uri))
+                subscriptions.merge(read(uri))
                 ImportState.IDLE
             } catch (e: CancellationException) {
                 throw e
@@ -83,7 +96,28 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Drops the imported subscriptions and their saved videos; Home goes back to live streams. */
+    /** Writes the subscriptions to the file at [uri] as YouTube's `subscriptions.csv`. */
+    fun exportSubscriptions(uri: Uri) {
+        viewModelScope.launch {
+            val exported = try {
+                val csv = subscriptionsCsv(subscriptions.channels.first())
+                withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    checkNotNull(resolver.openOutputStream(uri, "wt")) { "Couldn't open $uri" }
+                        .use { it.write(csv.toByteArray()) }
+                }
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Couldn't export subscriptions to $uri", e)
+                false
+            }
+            _exportResults.tryEmit(exported)
+        }
+    }
+
+    /** Drops every subscription and their saved videos; Home goes back to live streams. */
     fun removeSubscriptions() {
         viewModelScope.launch {
             subscriptions.clear()
