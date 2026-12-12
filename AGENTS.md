@@ -67,6 +67,27 @@ Every screen uses the same spacing. Before laying out a screen, read how an exis
 - Name spacing values as constants at the top of the file, not as bare numbers.
 - After changing a layout, compare a screenshot of it with another tab.
 
+### Adaptive layout
+
+The app adapts to the window's width, not to the kind of device. A foldable, split screen, or desktop window changes the width at runtime.
+
+- Feeds of video cards are a `LazyVerticalGrid` with `GridCells.Adaptive(VideoCardMinWidth)` from `ui/components/VideoCard.kt`, so a phone shows one column and wider windows more. Do not hard-code column counts or write your own width breakpoints for this.
+- Cards in such a grid are `VideoCardGap` apart, both between rows and between columns. The grid's `contentPadding` holds the 16 dp side edges; cards add no side padding of their own.
+- Shelves, headers, and footers in a grid span every column with `GridItemSpan(maxLineSpan)`. Shelves that scroll sideways reach the screen edges with `fullBleed` and keep the 16 dp inside themselves, as in `ui/home/HomeScreen.kt`.
+- Pages of rows, such as segmented groups, stay one column. The scrolling container fills the window so it scrolls everywhere, but the rows, and a search bar above them, are at most `ListMaxWidth` (640 dp, from `ui/components/ListParts.kt`) wide and centred, as in `ui/home/SubscriptionsScreen.kt` and `ui/settings/SettingsScreen.kt`. Don't stretch rows from edge to edge on a wide window. 640 dp is also the widest a Material bottom sheet gets, so sheets line up with the rows they open from.
+- Feeds of cards fill the width with more columns instead; don't give them a maximum width.
+- Detail pages about one thing, such as a channel, a playlist, or an album, keep everything — header, primary action, tabs, and content — in one `ListMaxWidth` column centred on a wide window, as in `ui/home/ChannelScreen.kt`, `ui/home/VideoPlaylistScreen.kt`, and `ui/home/CollectionScreen.kt`. A grid inside such a page, like the channel's Shorts, stays in that column: `BoxWithConstraints` gives its side padding as `max(16 dp, (maxWidth - ListMaxWidth) / 2)`, so the grid still scrolls across the whole window.
+- Don't build a grid by chunking items into `Row`s; use `LazyVerticalGrid` with `GridCells.Adaptive`.
+- A single page whose choices open in sheets or dialogs, such as Settings, is not a list-detail layout. Use list-detail (Navigation 3 `ListDetailSceneStrategy`) only when rows open pages of their own.
+- When a layout must change by window size rather than by available width, use the window size class from `currentWindowAdaptiveInfoV2()` (`libs.androidx.material3.adaptive`) and `isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)` and the like: compact below 600 dp, medium 600–840 dp, expanded 840 dp and above. For example, a row's icon button gains its label from medium up.
+- The tabs' navigation is a `NavigationSuiteScaffold` (`libs.androidx.material3.navigation.suite`) with the type from `NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())`: a short navigation bar on a narrow window, a navigation rail on a wide one. It takes its own side's insets, so the content pads only for what is left of `WindowInsets.systemBars`.
+- The mini player bar is at most `ListMaxWidth` wide and centred, in line with pages of rows.
+- A Short keeps its 9:16 frame: on a window wider than that, its thumbnail, details, and progress stay in a centred column `maxHeight * 9 / 16` wide, with the video, instead of spreading to the edges.
+- Shelves of song columns that scroll sideways, as in `ui/home/MusicShelves.kt`, cap each column at `ListMaxWidth`, so a wide window shows more columns instead of stretched rows.
+- The music player puts the cover beside the controls only when the window's height is compact (below `WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND`, 480 dp), as on a phone held sideways; then each takes half the width. Otherwise the cover sits above the controls and shrinks to the room left. Don't decide this by comparing width with height: an unfolded foldable is nearly square.
+- A shape drawn to line up with a sized child, such as the cover mask on music cards, converts dp with `roundToPx()`, as `Modifier.height` does. Converting with `toPx()` leaves a hairline on densities that don't divide evenly.
+- Verify adaptive layouts on a foldable emulator both unfolded and folded (`adb emu fold` / `adb emu unfold`), and check that the scroll position survives the change.
+
 ### Required layout workflow
 
 These are implementation requirements, not optional styling suggestions.
