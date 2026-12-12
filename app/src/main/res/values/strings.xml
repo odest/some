@@ -115,8 +115,8 @@
     <string name="library_music_permission_title">Music on this device</string>
     <string name="library_video_permission">Allow access to show the videos on this device.</string>
     <string name="library_music_permission">Allow access to show the music on this device.</string>
-    <string name="library_allow_access">Allow access</string>
-    <string name="library_open_settings">Open settings</string>
+    <string name="allow_access">Allow access</string>
+    <string name="open_settings">Open settings</string>
     <string name="library_no_videos">No videos on this device.</string>
     <string name="library_no_music">No music on this device.</string>
     <string name="library_delete">Delete</string>

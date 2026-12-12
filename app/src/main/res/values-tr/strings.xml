@@ -113,8 +113,8 @@
     <string name="library_music_permission_title">Bu cihazdaki müzikler</string>
     <string name="library_video_permission">Bu cihazdaki videoları göstermek için erişim izni ver.</string>
     <string name="library_music_permission">Bu cihazdaki müzikleri göstermek için erişim izni ver.</string>
-    <string name="library_allow_access">Erişime izin ver</string>
-    <string name="library_open_settings">Ayarları aç</string>
+    <string name="allow_access">Erişime izin ver</string>
+    <string name="open_settings">Ayarları aç</string>
     <string name="library_no_videos">Bu cihazda video yok.</string>
     <string name="library_no_music">Bu cihazda müzik yok.</string>
     <string name="library_delete">Sil</string>
