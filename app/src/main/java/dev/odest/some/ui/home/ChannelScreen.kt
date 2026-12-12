@@ -13,6 +13,12 @@ import dev.odest.some.ui.components.ShortTextPadding
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.LiveBadge
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -65,6 +71,8 @@ private val RowVerticalPadding = 10.dp
 private val SupportingGap = 4.dp
 private val BadgeVerticalPadding = 4.dp
 private val BackButtonInset = 12.dp
+/** The narrowest a Short gets in its grid: two side by side on a phone, more on wider windows. */
+private val ShortMinWidth = 160.dp
 
 internal class ChannelViewModel : ViewModel() {
     var channel by mutableStateOf<ChannelInfo?>(null)
@@ -159,10 +167,13 @@ internal fun ChannelScreen(
         TwoRowsTopAppBar(
             title = { expanded ->
                 if (expanded) {
+                // In the same centred column as the tabs and the content on a wide window.
                 Column(verticalArrangement = Arrangement.spacedBy(Group),
                     modifier = Modifier.fillMaxWidth()
                         .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
-                        .padding(end = Gap, bottom = Group)) {
+                        .padding(end = Gap, bottom = Group)
+                        .wrapContentWidth()
+                        .widthIn(max = ListMaxWidth)) {
                     val banner = channel?.banners?.maxByOrNull { it.height }?.url
                     banner?.let {
                         AsyncImage(it, null, contentScale = ContentScale.Crop,
@@ -225,7 +236,7 @@ internal fun ChannelScreen(
             scrollBehavior = scrollBehavior,
         )
         if (tabs.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Edge)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = Edge).wrapContentWidth().widthIn(max = ListMaxWidth)) {
                         PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 0.dp, containerColor = Color.Transparent) {
                             tabs.forEachIndexed { index, handler ->
                                 val label = when (handler.contentFilters.firstOrNull()) {
@@ -250,71 +261,103 @@ internal fun ChannelScreen(
             }
         }
         val videos = YouTube.videos(pageModel.items)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Edge, end = Edge,
-                top = Edge, bottom = bottomPadding + Edge),
-            verticalArrangement = Arrangement.spacedBy(
-                if (tabs.getOrNull(tab)?.contentFilters?.firstOrNull() in listOf("shorts", "playlists")) Gap else RowGap),
-        ) {
-            if (tabs.getOrNull(tab)?.contentFilters?.firstOrNull() == "shorts") {
-                items(videos.chunked(2)) { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                        pair.forEach { video ->
-                            ShortTile(video, Modifier.weight(1f),
-                                onClick = { onShort(videos, videos.indexOf(video)) },
-                                onLongClick = { menuVideo = video })
-                        }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+        val filter = tabs.getOrNull(tab)?.contentFilters?.firstOrNull()
+        if (filter == "shorts") {
+            // The grid fills the page so it scrolls everywhere, while its cells keep to the same
+            // centred column as the rest of the page.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val side = maxOf(Edge, (maxWidth - ListMaxWidth) / 2)
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(ShortMinWidth),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = side, end = side,
+                        top = Edge, bottom = bottomPadding + Edge),
+                    horizontalArrangement = Arrangement.spacedBy(Gap),
+                    verticalArrangement = Arrangement.spacedBy(Gap),
+                ) {
+                    itemsIndexed(videos, key = { _, video -> video.url }) { index, video ->
+                        ShortTile(video, Modifier,
+                            onClick = { onShort(videos, index) },
+                            onLongClick = { menuVideo = video })
                     }
-                }
-            } else {
-                items(videos.indices.toList()) { index ->
-                    val video = videos[index]
-                    Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Box(Modifier.combinedClickable(onClick = { onVideo(video) }, onLongClick = { menuVideo = video })) {
-                        MediaRow(video.thumbnailUrl, video.title,
-                            details(if (tabs.getOrNull(tab)?.contentFilters?.firstOrNull() == "livestreams")
-                                video.copy(uploaded = video.uploaded?.removePrefix("Streamed live ")?.removePrefix("Streamed "))
-                            else video), video.durationSeconds)
+                    if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            LaunchedEffect(pageModel.items.size) { pageModel.load(url, tab, false, true) }
+                        }
+                    }
+                    if (pageModel.loading || pageModel.failed || pageModel.items.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            PageStatus(pageModel, onRetry = { pageModel.load(url, tab, false, pageModel.items.isNotEmpty()) })
                         }
                     }
                 }
             }
+            return@HorizontalPager
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Edge, end = Edge,
+                top = Edge, bottom = bottomPadding + Edge),
+            verticalArrangement = Arrangement.spacedBy(if (filter == "playlists") Gap else RowGap),
+            // The whole width scrolls, even beside the rows.
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items(videos.indices.toList()) { index ->
+                val video = videos[index]
+                Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.widthIn(max = ListMaxWidth)) {
+                    Box(Modifier.combinedClickable(onClick = { onVideo(video) }, onLongClick = { menuVideo = video })) {
+                        MediaRow(video.thumbnailUrl, video.title,
+                            details(if (filter == "livestreams")
+                                video.copy(uploaded = video.uploaded?.removePrefix("Streamed live ")?.removePrefix("Streamed "))
+                            else video), video.durationSeconds, video.isLive)
+                    }
+                }
+            }
             items(pageModel.items.filterIsInstance<PlaylistInfoItem>(), key = { it.url }) { item ->
-                PlaylistTile(item, Modifier.fillMaxWidth(), onClick = { onPlaylist(item.url) })
+                PlaylistTile(item, Modifier.widthIn(max = ListMaxWidth).fillMaxWidth(), onClick = { onPlaylist(item.url) })
             }
             if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
                 item { LaunchedEffect(pageModel.items.size) { pageModel.load(url, tab, false, true) } }
             }
             if (pageModel.loading || pageModel.failed || pageModel.items.isEmpty()) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(top = Edge),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Gap)) {
-                    when {
-                        pageModel.loading -> LoadingIndicator()
-                        pageModel.failed -> {
-                            Text(stringResource(R.string.load_error_message))
-                            Button(onClick = { pageModel.load(url, tab, false, pageModel.items.isNotEmpty()) }) { Text(stringResource(R.string.retry)) }
-                        }
-                        pageModel.items.isEmpty() -> Text(stringResource(R.string.collection_empty))
-                    }
+                item {
+                    PageStatus(pageModel, onRetry = { pageModel.load(url, tab, false, pageModel.items.isNotEmpty()) })
                 }
             }
         }
         }
     }
-    }
     menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
 }
 
+/** A tab's loading indicator, its error with a retry button, or that it is empty. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun MediaRow(image: String?, title: String, details: String, duration: Long? = null) {
+private fun PageStatus(pageModel: ChannelViewModel, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(top = Edge),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Gap)) {
+        when {
+            pageModel.loading -> LoadingIndicator()
+            pageModel.failed -> {
+                Text(stringResource(R.string.load_error_message))
+                Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
+            pageModel.items.isEmpty() -> Text(stringResource(R.string.collection_empty))
+        }
+    }
+}
+
+@Composable
+internal fun MediaRow(image: String?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(Edge), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            duration?.let {
+            // The live badge takes the length's place, since a stream has none, as on the cards.
+            if (isLive) {
+                LiveBadge(stringResource(R.string.live_badge), Modifier.align(Alignment.BottomEnd).padding(Gap))
+            } else duration?.let {
                 Surface(color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), contentColor = androidx.compose.ui.graphics.Color.White,
                     shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.BottomEnd).padding(Gap)) {
                     Text(dev.odest.some.player.formatTime(it * 1000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Gap, vertical = BadgeVerticalPadding))

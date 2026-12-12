@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
@@ -68,9 +69,11 @@ internal fun VideoPlaylistScreen(
                 contentPadding = PaddingValues(start = Edge, end = Edge,
                     top = CollectionContentTop, bottom = bottomPadding + Edge),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
+                // The whole width scrolls, even beside the column the page keeps to.
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 item {
-                    Column(Modifier.fillMaxWidth().padding(bottom = GroupGap - RowGap),
+                    Column(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - RowGap),
                         verticalArrangement = Arrangement.spacedBy(GroupGap)) {
                         AsyncImage(cover, null, contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -110,9 +113,10 @@ internal fun VideoPlaylistScreen(
                     }
                 }
                 itemsIndexed(videos, key = { _, video -> video.url }) { index, video ->
-                    Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.widthIn(max = ListMaxWidth)) {
                         Box(Modifier.combinedClickable(onClick = { onVideo(video) }, onLongClick = { menuVideo = video })) {
-                            MediaRow(video.thumbnailUrl, video.title, details(video), video.durationSeconds)
+                            MediaRow(video.thumbnailUrl, video.title, details(video), video.durationSeconds, video.isLive)
                         }
                     }
                 }
