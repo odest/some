@@ -44,9 +44,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -85,6 +83,7 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.rememberDownloadRequest
+import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.launch
 
@@ -141,12 +140,7 @@ internal fun RecognitionSheet(
     viewModel: RecognitionViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    // Opens to its full height at once: on a short screen it would otherwise stop halfway,
-    // cutting the song and its choices off.
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
+    val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
 

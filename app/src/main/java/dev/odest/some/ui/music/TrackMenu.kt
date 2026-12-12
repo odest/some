@@ -25,9 +25,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -46,6 +44,7 @@ import dev.odest.some.download.Downloads
 import dev.odest.some.ui.components.coverSeed
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.rememberDownloadRequest
+import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.launch
 
@@ -64,7 +63,7 @@ private class MenuAction(val icon: ImageVector, val label: Int, val onClick: () 
 fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val music: MusicViewModel = viewModel()
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
 
     // Slides the sheet away before it leaves, instead of cutting it off.
