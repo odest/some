@@ -10,6 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -75,6 +78,9 @@ import dev.odest.some.youtube.YouTubeVideo
 
 /** Gap between the status bar and the 2x indicator shown while a Short is held down. */
 private val SpeedUpIndicatorTopPadding = 16.dp
+
+/** A Short's width to its height. */
+private const val ShortAspectRatio = 9f / 16f
 
 /**
  * The Shorts of [session] full screen, one per page: swiping up goes to the next, down to the one
@@ -160,7 +166,7 @@ private fun ShortPage(
     val playPause = player?.let { rememberPlayPauseButtonState(it) }
     val isPlaying = playPause != null && !playPause.showPlay
     val holdToSpeedUp = player?.let { rememberHoldToSpeedUpState(it) }
-    Box(
+    BoxWithConstraints(
         Modifier
             .fillMaxSize()
             .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
@@ -189,28 +195,52 @@ private fun ShortPage(
                     .resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
             )
         }
-        if (presentation == null || presentation.coverSurface) {
-            // YouTube's thumbnail is the vertical frame between black bars; a 9:16 crop cuts them away.
-            AsyncImage(
-                model = short.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxWidth()
-                    .aspectRatio(9f / 16f),
-            )
-        }
-
-        AnimatedVisibility(
-            visible = showDetails,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomStart)
+        // The Short's own frame: the whole screen on a phone, and on a wider window a 9:16 column
+        // in the middle, so the thumbnail, details and progress stay with the video.
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .fillMaxHeight()
+                .widthIn(max = maxHeight * ShortAspectRatio)
                 .fillMaxWidth(),
         ) {
-            Details(short = short, modifier = Modifier.fillMaxWidth())
+            if (presentation == null || presentation.coverSurface) {
+                // YouTube's thumbnail is the vertical frame between black bars; a 9:16 crop cuts them away.
+                AsyncImage(
+                    model = short.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .aspectRatio(ShortAspectRatio),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showDetails,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth(),
+            ) {
+                Details(short = short, modifier = Modifier.fillMaxWidth())
+            }
+
+            if (player != null) {
+                AnimatedVisibility(
+                    visible = showDetails,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+                ) {
+                    Progress(player = player, modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
 
         val isBuffering = player != null && rememberIsBuffering(player)
@@ -248,19 +278,6 @@ private fun ShortPage(
             )
         }
 
-        if (player != null) {
-            AnimatedVisibility(
-                visible = showDetails,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
-            ) {
-                Progress(player = player, modifier = Modifier.fillMaxWidth())
-            }
-        }
     }
 }
 
