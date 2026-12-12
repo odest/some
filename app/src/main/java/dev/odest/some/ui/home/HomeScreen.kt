@@ -3,6 +3,7 @@ package dev.odest.some.ui.home
 import android.icu.text.CompactDecimalFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -292,7 +293,7 @@ private fun FeedList(
         }
         if (shorts.isNotEmpty()) {
             item(key = KEY_SHORTS, contentType = KEY_SHORTS) {
-                ShortsShelf(shorts, details, onOpen = { index -> onOpenShort(shorts, index) })
+                ShortsShelf(shorts, details, onOpen = { index -> onOpenShort(shorts, index) }, onLongClick = { menuVideo = it })
             }
         }
         items(videos, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
@@ -319,7 +320,7 @@ private val ShortWidth = 136.dp
  * @param onOpen Called with the index of the Short tapped.
  */
 @Composable
-private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String, onOpen: (Int) -> Unit) {
+private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String, onOpen: (Int) -> Unit, onLongClick: (YouTubeVideo) -> Unit) {
     // Resolved once here rather than in every card.
     val scrim = remember { Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)) }
     // The same corners as the album and playlist cards on the Music page.
@@ -342,7 +343,7 @@ private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> S
                     .fillMaxSize()
                     .maskClip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .clickable { onOpen(index) },
+                    .combinedClickable(onClick = { onOpen(index) }, onLongClick = { onLongClick(short) }),
             ) {
                 AsyncImage(
                     model = short.thumbnailUrl,
