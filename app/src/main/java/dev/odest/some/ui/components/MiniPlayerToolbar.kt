@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.runtime.Composable
@@ -39,6 +41,10 @@ fun MiniPlayerToolbar(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = FloatingToolbarDefaults.ScreenOffset, end = FloatingToolbarDefaults.ScreenOffset, bottom = 8.dp)
+            // On a wide window, as wide as a page of rows and centred, so it lines up with them.
+            .wrapContentWidth()
+            .widthIn(max = ListMaxWidth)
+            .fillMaxWidth()
             // The toolbar would otherwise stretch to the height it is offered.
             .height(FloatingToolbarDefaults.ContainerSize),
         horizontalArrangement = Arrangement.spacedBy(ToolbarToFabGap, Alignment.End),

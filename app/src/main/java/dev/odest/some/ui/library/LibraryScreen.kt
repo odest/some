@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -81,12 +82,16 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.library.LocalVideo
 import dev.odest.some.player.formatTime
 import dev.odest.some.ui.components.EmptyState
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.PagerSection
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.TrackRowEnding
 import dev.odest.some.ui.components.VideoCard
+import dev.odest.some.ui.components.VideoCardGap
+import dev.odest.some.ui.components.VideoCardGridTitleLines
+import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.music.MusicViewModel
 import dev.odest.some.ui.components.currentTrackSemantics
 import dev.odest.some.ui.components.musicRowColor
@@ -351,9 +356,6 @@ private fun LibraryEmpty(icon: ImageVector, shape: RoundedPolygon, message: Stri
 }
 
 private const val CONTENT_TYPE_VIDEO = "video"
-/** Fits two videos side by side on a phone held upright. */
-private val VideoCellMinWidth = 160.dp
-private val VideoGridGap = 8.dp
 private const val CONTENT_TYPE_SONG = "song"
 
 @Composable
@@ -368,11 +370,12 @@ private fun VideoGrid(
     val locales = LocalConfiguration.current.locales
     val formatSize: (Long) -> String = remember(context, locales) { { bytes -> Formatter.formatShortFileSize(context, bytes) } }
 
+    // The same columns as the videos on Home: one on a phone, more on wider windows.
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = VideoCellMinWidth),
+        columns = GridCells.Adaptive(minSize = VideoCardMinWidth),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
-        horizontalArrangement = Arrangement.spacedBy(VideoGridGap),
-        verticalArrangement = Arrangement.spacedBy(VideoGridGap),
+        horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
+        verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         items(videos, key = LocalVideo::id, contentType = { CONTENT_TYPE_VIDEO }) { video ->
@@ -391,7 +394,7 @@ private fun VideoGrid(
                 onClick = { onOpenVideo(video.uri) },
                 onLongClick = { onLongClick(video) },
                 placeholder = Icons.Outlined.Movie,
-                titleMinLines = 2,
+                titleMinLines = VideoCardGridTitleLines,
             )
         }
     }
@@ -412,6 +415,8 @@ private fun MusicList(
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(music, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
@@ -422,6 +427,7 @@ private fun MusicList(
                 isCurrent = song.uri == currentMusicUri,
                 onClick = { onPlayMusic(music, index) },
                 onLongClick = { onLongClick(song) },
+                modifier = Modifier.widthIn(max = ListMaxWidth),
             )
         }
     }
@@ -436,11 +442,12 @@ private fun SongRow(
     isCurrent: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = shape,
         color = musicRowColor(isCurrent),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier

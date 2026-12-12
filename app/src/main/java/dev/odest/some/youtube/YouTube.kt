@@ -322,7 +322,7 @@ object YouTube {
 
     private const val CHANNEL_URL = "https://www.youtube.com/channel/"
 
-    /** In pixels; the picture shows at 48 dp, which is 126 px on a phone like the Pixel 9. */
+    /** In pixels; the picture shows at 48 dp, which is 126 px on a 420 dpi screen. */
     private const val AVATAR_MIN_HEIGHT = 176
     private const val SHORTS_PATH = "/shorts/"
 

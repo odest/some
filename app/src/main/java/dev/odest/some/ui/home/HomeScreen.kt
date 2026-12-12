@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SmartDisplay
@@ -60,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -85,6 +88,8 @@ import dev.odest.some.youtube.YouTubeVideo
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.VideoCardGap
+import dev.odest.some.ui.components.VideoCardGridTitleLines
+import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.components.rememberVideoDetails
 
 /** What the Home tab shows, in switcher order. */
@@ -193,7 +198,12 @@ private fun Videos(
         else -> false
     }
     val pullState = rememberPullToRefreshState()
-    val listPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding)
+    val listPadding = PaddingValues(
+        start = EdgePadding,
+        top = SectionSwitcherAreaHeight,
+        end = EdgePadding,
+        bottom = EdgePadding + bottomPadding,
+    )
     PullToRefreshBox(
         isRefreshing = isRefreshing,
         onRefresh = {
@@ -280,20 +290,34 @@ private fun FeedList(
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val details = rememberVideoDetails()
     val liveBadge = stringResource(R.string.live_badge)
-    LazyColumn(
+    // As many columns as fit: one on a phone, more on wider windows. The shelves span them all.
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(VideoCardMinWidth),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
+        horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         if (channels.isNotEmpty()) {
-            item(key = KEY_CHANNELS, contentType = KEY_CHANNELS) {
-                // The gap between the list's items adds 12 dp, so the shelves are 24 dp apart.
-                SubscriptionStrip(channels, Modifier.padding(bottom = ShelfGap - VideoCardGap))
+            item(key = KEY_CHANNELS, contentType = KEY_CHANNELS, span = { GridItemSpan(maxLineSpan) }) {
+                // The gap between the rows adds 12 dp, so the shelves are 24 dp apart.
+                SubscriptionStrip(
+                    channels,
+                    Modifier
+                        .fullBleed(EdgePadding)
+                        .padding(bottom = ShelfGap - VideoCardGap),
+                )
             }
         }
         if (shorts.isNotEmpty()) {
-            item(key = KEY_SHORTS, contentType = KEY_SHORTS) {
-                ShortsShelf(shorts, details, onOpen = { index -> onOpenShort(shorts, index) }, onLongClick = { menuVideo = it })
+            item(key = KEY_SHORTS, contentType = KEY_SHORTS, span = { GridItemSpan(maxLineSpan) }) {
+                ShortsShelf(
+                    shorts,
+                    details,
+                    onOpen = { index -> onOpenShort(shorts, index) },
+                    onLongClick = { menuVideo = it },
+                    modifier = Modifier.fullBleed(EdgePadding),
+                )
             }
         }
         items(videos, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
@@ -303,8 +327,7 @@ private fun FeedList(
                 liveBadge = liveBadge,
                 onClick = { onOpenVideo(video) },
                 onLongClick = { menuVideo = video },
-                // Here rather than on the list, so the Shorts shelf still reaches the edges.
-                modifier = Modifier.padding(horizontal = 16.dp),
+                titleMinLines = VideoCardGridTitleLines,
             )
         }
     }
@@ -320,7 +343,13 @@ private val ShortWidth = 136.dp
  * @param onOpen Called with the index of the Short tapped.
  */
 @Composable
-private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> String, onOpen: (Int) -> Unit, onLongClick: (YouTubeVideo) -> Unit) {
+private fun ShortsShelf(
+    shorts: List<YouTubeVideo>,
+    details: (YouTubeVideo) -> String,
+    onOpen: (Int) -> Unit,
+    onLongClick: (YouTubeVideo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     // Resolved once here rather than in every card.
     val scrim = remember { Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)) }
     // The same corners as the album and playlist cards on the Music page.
@@ -329,7 +358,7 @@ private fun ShortsShelf(shorts: List<YouTubeVideo>, details: (YouTubeVideo) -> S
     val detailsStyle = MaterialTheme.typography.bodySmall
     // The list already starts 16 dp below the switcher; the gap between the list's items adds
     // 12 dp to these 4, so the shelf sits 16 dp from both.
-    Column(Modifier.padding(bottom = 4.dp)) {
+    Column(modifier.padding(bottom = 4.dp)) {
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { shorts.size },
             itemWidth = ShortWidth,
@@ -398,7 +427,7 @@ private fun LiveStreamList(
     onOpenStream: (LiveStream) -> Unit,
     onLoadMore: () -> Unit,
 ) {
-    val listState = rememberLazyListState()
+    val listState = rememberLazyGridState()
     val isNearEnd by remember(listState) {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
@@ -428,11 +457,13 @@ private fun LiveStreamList(
     }
     val liveBadge = stringResource(R.string.live_badge)
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(VideoCardMinWidth),
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
+        horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
     ) {
         items(state.streams, key = LiveStream::url, contentType = { CONTENT_TYPE_STREAM }) { stream ->
             VideoCard(
@@ -448,11 +479,11 @@ private fun LiveStreamList(
                 downloadKeys = emptyList(),
                 onClick = { onOpenStream(stream) },
                 onLongClick = null,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                titleMinLines = VideoCardGridTitleLines,
             )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
-            item(key = KEY_FOOTER, contentType = KEY_FOOTER) {
+            item(key = KEY_FOOTER, contentType = KEY_FOOTER, span = { GridItemSpan(maxLineSpan) }) {
                 LoadMoreFooter(failed = state.loadMoreFailed, onRetry = onLoadMore)
             }
         }
@@ -467,6 +498,22 @@ private const val KEY_CHANNELS = "channels"
 
 /** The space between shelves. */
 private val ShelfGap = 24.dp
+
+/** The cards' distance from the sides of the screen. */
+private val EdgePadding = 16.dp
+
+/**
+ * Lets a shelf that spans every column reach past the grid's side padding to the edges of the
+ * screen, where it scrolls sideways; the shelf keeps the same padding inside itself instead.
+ */
+private fun Modifier.fullBleed(edge: Dp): Modifier = layout { measurable, constraints ->
+    val extra = edge.roundToPx() * 2
+    val width = constraints.maxWidth + extra
+    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, placeable.height) {
+        placeable.place(-extra / 2, 0)
+    }
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

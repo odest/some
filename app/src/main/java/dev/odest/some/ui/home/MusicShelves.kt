@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.EmptyState
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
@@ -363,7 +364,8 @@ private fun SongShelf(
         }
         val gridState = rememberLazyGridState()
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val columnWidth = maxWidth - EdgePadding - ItemGap - ColumnPeek
+            // No wider than a page of rows, so on a wide window more columns show side by side.
+            val columnWidth = minOf(maxWidth - EdgePadding - ItemGap - ColumnPeek, ListMaxWidth)
             LazyHorizontalGrid(
                 rows = GridCells.Fixed(rows),
                 state = gridState,
@@ -446,7 +448,9 @@ private fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollect
  */
 private class CoverMaskShape(private val coverHeight: Dp, private val corner: Dp) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val cover = with(density) { coverHeight.toPx() }.coerceAtMost(size.height)
+        // Rounded to whole pixels as the cover's height is, so on a density where the cover isn't
+        // a whole number of pixels tall, no sliver of it falls below the rounded corners.
+        val cover = with(density) { coverHeight.roundToPx() }.toFloat().coerceAtMost(size.height)
         val radius = with(density) { corner.toPx() }
         val path = Path().apply {
             addRoundRect(RoundRect(0f, 0f, size.width, cover, CornerRadius(radius)))

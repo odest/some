@@ -41,7 +41,7 @@ val MusicTrack.coverSeed: Long get() = videoId.hashCode().toLong()
 
 /**
  * A YouTube Music song as a row of a segmented group: its cover cut to the song's own Material
- * shape, next to the title, artists and duration. While the song downloads, its progress takes
+ * shape, next to the title and artists, with the duration at the row's end. While the song downloads, its progress takes
  * the cover's place.
  *
  * @param shape The row's place in the group, from [segmentedShape].
@@ -54,7 +54,6 @@ fun TrackRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    durationAtEnd: Boolean = false,
     isCurrent: Boolean = false,
 ) {
     Surface(
@@ -91,15 +90,14 @@ fun TrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = listOfNotNull(track.artists, duration.takeUnless { durationAtEnd })
-                        .joinToString(" · "),
+                    text = track.artists.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = musicRowSupportingColor(isCurrent),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (durationAtEnd) TrackRowEnding(isCurrent, duration)
+            TrackRowEnding(isCurrent, duration)
         }
     }
 }

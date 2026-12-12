@@ -11,11 +11,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
@@ -74,6 +80,9 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.VideoCardGap
+import dev.odest.some.ui.components.VideoCardGridTitleLines
+import dev.odest.some.ui.components.VideoCardMinWidth
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.LoadMoreFooter
 import dev.odest.some.ui.components.PagerSection
@@ -130,11 +139,11 @@ fun SearchScreen(
 
     val pagerState = rememberPagerState { SearchSection.entries.size }
     // Hoisted so the bar can follow them. A new search starts each list again from the top.
-    val videoList = remember((videos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) { LazyListState() }
+    val videoList = remember((videos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) { LazyGridState() }
     val musicList = remember((music as? SearchResults.Loaded)?.items?.firstOrNull()?.videoId) { LazyListState() }
     val barPx = with(LocalDensity.current) { BarHeight.toPx() }
-    SnapBarEffect(videoList, barPx)
-    SnapBarEffect(musicList, barPx)
+    SnapBarEffect(videoList, barPx) { videoList.barOffset(barPx) }
+    SnapBarEffect(musicList, barPx) { musicList.barOffset(barPx) }
 
     val submit: (String) -> Unit = { text ->
         if (text.isNotBlank()) {
@@ -315,6 +324,7 @@ private fun SuggestionList(
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
             // Keeps the last entries above the keyboard.
@@ -326,6 +336,7 @@ private fun SuggestionList(
                 icon = Icons.Filled.History,
                 shape = segmentedShape(index, count),
                 onClick = { onSelect(entry) },
+                modifier = Modifier.widthIn(max = ListMaxWidth),
             ) {
                 IconButton(onClick = { onRemove(entry) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_remove_from_history))
@@ -338,6 +349,7 @@ private fun SuggestionList(
                 icon = Icons.Filled.Search,
                 shape = segmentedShape(history.size + index, count),
                 onClick = { onSelect(entry) },
+                modifier = Modifier.widthIn(max = ListMaxWidth),
             ) {
                 IconButton(onClick = { onFill(entry) }, shapes = IconButtonDefaults.shapes()) {
                     Icon(
@@ -363,13 +375,14 @@ private fun SuggestionRow(
     icon: ImageVector,
     shape: Shape,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     action: @Composable () -> Unit,
 ) {
     Surface(
         onClick = onClick,
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -435,21 +448,28 @@ private fun <T> Results(
  * is the bar.
  */
 private fun LazyListState.barOffset(max: Float): Float =
-    if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat().coerceAtMost(max) else max
+    barOffset(firstVisibleItemIndex, firstVisibleItemScrollOffset, max)
+
+/** The same as for a list, for the grid of videos. */
+private fun LazyGridState.barOffset(max: Float): Float =
+    barOffset(firstVisibleItemIndex, firstVisibleItemScrollOffset, max)
+
+private fun barOffset(firstVisibleIndex: Int, firstVisibleOffset: Int, max: Float): Float =
+    if (firstVisibleIndex == 0) firstVisibleOffset.toFloat().coerceAtMost(max) else max
 
 /**
- * When the list stops with the bar partly scrolled away, scrolls on to show or hide it in full,
- * whichever is closer, as a collapsing top app bar settles.
+ * When [state] stops with the bar partly scrolled away, by [offset], scrolls on to show or hide it
+ * in full, whichever is closer, as a collapsing top app bar settles.
  */
 @Composable
-private fun SnapBarEffect(listState: LazyListState, barPx: Float) {
-    LaunchedEffect(listState, barPx) {
-        snapshotFlow { listState.isScrollInProgress }
+private fun SnapBarEffect(state: ScrollableState, barPx: Float, offset: () -> Float) {
+    LaunchedEffect(state, barPx) {
+        snapshotFlow { state.isScrollInProgress }
             .filter { scrolling -> !scrolling }
             .collect {
-                val offset = listState.barOffset(barPx)
-                if (offset > 0f && offset < barPx) {
-                    listState.animateScrollBy(if (offset < barPx / 2) -offset else barPx - offset)
+                val current = offset()
+                if (current > 0f && current < barPx) {
+                    state.animateScrollBy(if (current < barPx / 2) -current else barPx - current)
                 }
             }
     }
@@ -458,11 +478,34 @@ private fun SnapBarEffect(listState: LazyListState, barPx: Float) {
 /** Loads the next page once [listState] scrolls near the end of its [count] results. */
 @Composable
 private fun LoadMoreEffect(listState: LazyListState, count: Int, onLoadMore: () -> Unit) {
-    val isNearEnd by remember(listState) {
+    LoadMoreEffect(listState, count, onLoadMore) {
+        listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to listState.layoutInfo.totalItemsCount
+    }
+}
+
+/** The same as for a list, for the grid of videos. */
+@Composable
+private fun LoadMoreEffect(gridState: LazyGridState, count: Int, onLoadMore: () -> Unit) {
+    LoadMoreEffect(gridState, count, onLoadMore) {
+        gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to gridState.layoutInfo.totalItemsCount
+    }
+}
+
+/**
+ * Loads the next page once the last item in view, of the total that [lastVisibleAndTotal] gives,
+ * is near the end.
+ */
+@Composable
+private fun LoadMoreEffect(
+    state: ScrollableState,
+    count: Int,
+    onLoadMore: () -> Unit,
+    lastVisibleAndTotal: () -> Pair<Int?, Int>,
+) {
+    val isNearEnd by remember(state) {
         derivedStateOf {
-            val layoutInfo = listState.layoutInfo
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
-            lastVisible >= layoutInfo.totalItemsCount - 1 - LOAD_MORE_THRESHOLD
+            val (lastVisible, total) = lastVisibleAndTotal()
+            lastVisible != null && lastVisible >= total - 1 - LOAD_MORE_THRESHOLD
         }
     }
     // Keyed on the count too, so a page too short to fill the screen still pulls the next one.
@@ -491,6 +534,8 @@ private fun MusicResultList(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ResultsTop, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
         itemsIndexed(tracks, key = { _, track -> track.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, track ->
@@ -499,7 +544,7 @@ private fun MusicResultList(
                 shape = segmentedShape(index, tracks.size),
                 onClick = { onPlayTrack(track) },
                 onLongClick = { menuTrack = track },
-                durationAtEnd = true,
+                modifier = Modifier.widthIn(max = ListMaxWidth),
                 isCurrent = track.videoId == currentVideoId,
             )
         }
@@ -513,13 +558,14 @@ private fun MusicResultList(
 }
 
 /**
- * The videos in a lazy list, which composes only the rows on screen. Scrolling near the end
- * loads the next page; a footer shows its progress or a retry button.
+ * The videos in a lazy grid, which composes only the cards on screen, with the same columns as the
+ * videos on Home. Scrolling near the end loads the next page; a footer shows its progress or a
+ * retry button.
  */
 @Composable
 private fun VideoResultList(
     state: SearchResults.Loaded<YouTubeVideo>,
-    listState: LazyListState,
+    listState: LazyGridState,
     bottomPadding: Dp,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onLoadMore: () -> Unit,
@@ -530,10 +576,12 @@ private fun VideoResultList(
     val details = rememberVideoDetails()
     val liveBadge = stringResource(R.string.live_badge)
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(VideoCardMinWidth),
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, top = ResultsTop, end = 16.dp, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
+        horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         items(state.items, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
@@ -543,10 +591,11 @@ private fun VideoResultList(
                 liveBadge = liveBadge,
                 onClick = { onOpenVideo(video) },
                 onLongClick = { menuVideo = video },
+                titleMinLines = VideoCardGridTitleLines,
             )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
-            item(key = KEY_FOOTER, contentType = KEY_FOOTER) {
+            item(key = KEY_FOOTER, contentType = KEY_FOOTER, span = { GridItemSpan(maxLineSpan) }) {
                 LoadMoreFooter(failed = state.loadMoreFailed, onRetry = onLoadMore)
             }
         }

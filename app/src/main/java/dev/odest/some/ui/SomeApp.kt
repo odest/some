@@ -13,14 +13,15 @@ import dev.odest.some.music.sourceCollection
 import androidx.compose.runtime.key
 import dev.odest.some.ui.music.MusicArtworkBackdrop
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
@@ -33,9 +34,10 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.ShortNavigationBar
-import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -365,7 +367,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 }
 
 /**
- * The navigation bar, the current destination's screen, and the mini player bar floating over the
+ * The navigation bar or rail, the current destination's screen, and the mini player bar floating over the
  * bottom of the screen. Screens get the bar's height as extra bottom padding, so their lists
  * scroll under it but can still reveal their last items.
  */
@@ -396,33 +398,35 @@ private fun TabsScaffold(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
         dev.odest.some.ui.home.LocalOpenSubscriptions provides { subscriptionsOpen = true },
     ) {
-    Scaffold(
-        bottomBar = {
-            // Material 3 Expressive flexible navigation bar; items stack icon over label.
-            ShortNavigationBar {
-                Destination.entries.forEach { destination ->
-                    val selected = destination == current
-                    ShortNavigationBarItem(
-                        selected = selected,
-                        onClick = {
-                            onOpenCollection(null)
-                            channelUrl = null
-                            playlistUrl = null
-                            subscriptionsOpen = false
-                            onSelect(destination)
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                contentDescription = null,
-                            )
-                        },
-                        label = { Text(stringResource(destination.label)) },
-                    )
-                }
+    // A navigation bar on a narrow window and a navigation rail at the start on a wide one, as
+    // Material 3 Expressive picks from the window size class.
+    val navigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())
+    NavigationSuiteScaffold(
+        navigationSuiteType = navigationSuiteType,
+        navigationItems = {
+            Destination.entries.forEach { destination ->
+                val selected = destination == current
+                NavigationSuiteItem(
+                    navigationSuiteType = navigationSuiteType,
+                    selected = selected,
+                    onClick = {
+                        onOpenCollection(null)
+                        channelUrl = null
+                        playlistUrl = null
+                        subscriptionsOpen = false
+                        onSelect(destination)
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
+                            contentDescription = null,
+                        )
+                    },
+                    label = { Text(stringResource(destination.label)) },
+                )
             }
         },
-    ) { innerPadding ->
+    ) {
         val density = LocalDensity.current
         var miniPlayerHeight by remember { mutableStateOf(0.dp) }
         Box(Modifier.fillMaxSize()) {
@@ -430,7 +434,8 @@ private fun TabsScaffold(
                 MusicArtworkBackdrop(if (playlistUrl != null) playlistArtwork else collection?.thumbnailUrl,
                     MaterialTheme.colorScheme.background)
             }
-            Box(Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            // The navigation component has already taken its side's insets.
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Keep the shelf and its scroll position while the collection is open.
                 Box(if (collection == null && channelUrl == null && playlistUrl == null && !subscriptionsOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {

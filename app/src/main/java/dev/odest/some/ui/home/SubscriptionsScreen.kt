@@ -28,7 +28,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.window.core.layout.WindowSizeClass
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -61,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ConfirmDialog
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.segmentedShape
 
@@ -87,6 +94,7 @@ private val RowVerticalPadding = 10.dp
 private val RowContentGap = 16.dp
 private val SupportingGap = 4.dp
 private val SearchElevation = 6.dp
+
 
 /** The bar's height with its margin above, which is where the list starts below the status bar. */
 private val BarHeight = EdgePadding + SearchBarDefaults.InputFieldHeight
@@ -194,6 +202,9 @@ internal fun SubscriptionsScreen(
     val locale = LocalConfiguration.current.locales[0]
     val timeFormat = remember(locale) { uploadTimeFormatter(locale) }
     var leaving by remember { mutableStateOf<FeedChannel?>(null) }
+    // From a medium window up, the rows are wide enough to spell out the unsubscribe button.
+    val labeledUnsubscribe = currentWindowAdaptiveInfoV2().windowSizeClass
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         when (state) {
@@ -212,10 +223,20 @@ internal fun SubscriptionsScreen(
                         bottom = EdgePadding + bottomPadding,
                     ),
                     verticalArrangement = Arrangement.spacedBy(RowGap),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    // The whole width scrolls, even beside the rows.
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     itemsIndexed(shown, key = { _, channel -> channel.id }) { index, channel ->
-                        SubscriptionRow(channel, segmentedShape(index, shown.size), now, timeFormat, onUnsubscribe = { leaving = channel })
+                        SubscriptionRow(
+                            channel = channel,
+                            shape = segmentedShape(index, shown.size),
+                            now = now,
+                            timeFormat = timeFormat,
+                            labeledUnsubscribe = labeledUnsubscribe,
+                            onUnsubscribe = { leaving = channel },
+                            modifier = Modifier.widthIn(max = ListMaxWidth),
+                        )
                     }
                 }
                 if (shown.isEmpty()) {
@@ -246,8 +267,9 @@ internal fun SubscriptionsScreen(
             shadowElevation = SearchElevation,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
+                .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding)
+                .widthIn(max = ListMaxWidth)
+                .fillMaxWidth(),
         ) {
             TextField(
                 state = queryState,
@@ -298,14 +320,16 @@ private fun SubscriptionRow(
     shape: androidx.compose.ui.graphics.Shape,
     now: Long,
     timeFormat: android.icu.text.RelativeDateTimeFormatter,
+    labeledUnsubscribe: Boolean,
     onUnsubscribe: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val openChannel = LocalOpenChannel.current
     Surface(
         onClick = { openChannel(channel.url) },
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -333,8 +357,20 @@ private fun SubscriptionRow(
                     )
                 }
             }
-            FilledTonalIconButton(onClick = onUnsubscribe, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.Outlined.PersonRemove, contentDescription = stringResource(R.string.subscriptions_unsubscribe))
+            if (labeledUnsubscribe) {
+                FilledTonalButton(
+                    onClick = onUnsubscribe,
+                    shapes = ButtonDefaults.shapes(),
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                ) {
+                    Icon(Icons.Outlined.PersonRemove, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.subscriptions_unsubscribe), maxLines = 1)
+                }
+            } else {
+                FilledTonalIconButton(onClick = onUnsubscribe, shapes = IconButtonDefaults.shapes()) {
+                    Icon(Icons.Outlined.PersonRemove, contentDescription = stringResource(R.string.subscriptions_unsubscribe))
+                }
             }
         }
     }
