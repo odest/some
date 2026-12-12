@@ -51,8 +51,20 @@ import dev.odest.some.download.Downloads
 import dev.odest.some.player.formatTime
 import dev.odest.some.youtube.YouTubeVideo
 
-/** Between two cards in a list. */
+/** Between two cards in a list, and between the columns of a grid of them. */
 val VideoCardGap = 12.dp
+
+/**
+ * The narrowest a card gets in an adaptive grid. A grid fits as many columns of at least this
+ * width as it can: one on a phone, two on an unfolded foldable or a tablet held upright.
+ */
+val VideoCardMinWidth = 320.dp
+
+/**
+ * The lines a card's title takes in a grid, even when it is shorter, so cards side by side are the
+ * same height and their details lines up.
+ */
+const val VideoCardGridTitleLines = 2
 
 private val CardCorner = 28.dp
 /** The corners while pressed, which spring back once let go. */
@@ -241,6 +253,7 @@ fun VideoCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    titleMinLines: Int = 1,
 ) {
     VideoCard(
         title = video.title,
@@ -256,6 +269,7 @@ fun VideoCard(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = modifier,
+        titleMinLines = titleMinLines,
     )
 }
 
@@ -293,7 +307,11 @@ private fun Thumbnail(
         // At the top, so the bottom edge stays clear for the avatar. The live badge takes the
         // length's place, since a stream has none.
         if (isLive) {
-            LiveBadge(text = liveBadge, modifier = Modifier.align(Alignment.TopEnd).padding(BadgeInset))
+            LiveBadge(
+                text = liveBadge,
+                modifier = Modifier.align(Alignment.TopEnd).padding(BadgeInset),
+                style = MaterialTheme.typography.labelMedium,
+            )
         } else if (durationSeconds != null) {
             Surface(
                 color = Color.Black.copy(alpha = 0.7f),
