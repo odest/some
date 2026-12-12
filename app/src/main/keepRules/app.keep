@@ -14,3 +14,9 @@
 
 # The extractor loads the patterns for relative upload dates ("3 days ago") by class name.
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
+
+
+# NewPipe's generated protobuf-lite messages (playlist and channel continuations) are read by reflection by field name; R8 would otherwise remove or rename those fields.
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
+    <fields>;
+}
