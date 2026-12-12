@@ -68,6 +68,8 @@ data class YouTubeVideo(
     /** When it was uploaded, in YouTube's own words, such as "2 days ago". */
     val uploaded: String?,
     val channelUrl: String? = null,
+    /** When it was uploaded, in epoch milliseconds, so the app can word it in its own language; null if unknown. */
+    val publishedAt: Long? = null,
 )
 
 /** One page of search results, and where the next one starts. */
@@ -345,6 +347,7 @@ object YouTube {
                 viewCount = item.viewCount.takeIf { it >= 0 },
                 uploaded = item.textualUploadDate?.takeIf { it.isNotBlank() },
                 channelUrl = item.uploaderUrl,
+                publishedAt = item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
             )
         }
 

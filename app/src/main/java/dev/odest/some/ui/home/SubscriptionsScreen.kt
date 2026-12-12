@@ -1,6 +1,8 @@
 package dev.odest.some.ui.home
 
-import android.text.format.DateUtils
+import dev.odest.some.ui.components.relativeUploadTime
+import dev.odest.some.ui.components.uploadTimeFormatter
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,16 +28,18 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberSearchBarState
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,7 +86,6 @@ private val RowHorizontalPadding = 12.dp
 private val RowVerticalPadding = 10.dp
 private val RowContentGap = 16.dp
 private val SupportingGap = 4.dp
-private val ButtonHorizontalPadding = 16.dp
 private val SearchElevation = 6.dp
 
 /** The bar's height with its margin above, which is where the list starts below the status bar. */
@@ -186,9 +189,10 @@ internal fun SubscriptionsScreen(
     BackHandler(onBack = onBack)
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val queryState = rememberTextFieldState()
-    val searchBarState = rememberSearchBarState()
     val query = queryState.text.toString()
     val state = feed
+    val locale = LocalConfiguration.current.locales[0]
+    val timeFormat = remember(locale) { uploadTimeFormatter(locale) }
     var leaving by remember { mutableStateOf<FeedChannel?>(null) }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -211,7 +215,7 @@ internal fun SubscriptionsScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     itemsIndexed(shown, key = { _, channel -> channel.id }) { index, channel ->
-                        SubscriptionRow(channel, segmentedShape(index, shown.size), now, onUnsubscribe = { leaving = channel })
+                        SubscriptionRow(channel, segmentedShape(index, shown.size), now, timeFormat, onUnsubscribe = { leaving = channel })
                     }
                 }
                 if (shown.isEmpty()) {
@@ -234,36 +238,43 @@ internal fun SubscriptionsScreen(
         }
 
         // As far from the status bar as from the sides, like the search bar on the Search tab.
-        SearchBar(
-            state = searchBarState,
-            inputField = {
-                SearchBarDefaults.InputField(
-                    textFieldState = queryState,
-                    searchBarState = searchBarState,
-                    onSearch = {},
-                    placeholder = { Text(stringResource(R.string.search_hint)) },
-                    leadingIcon = {
-                        IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
-                        }
-                    },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = queryState::clearText, shapes = IconButtonDefaults.shapes()) {
-                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                )
-            },
+        // A collapsed SearchBar only opens its full-screen search when tapped and never takes
+        // text, so this is a plain text field on a surface that looks like the search bar.
+        Surface(
+            shape = SearchBarDefaults.inputFieldShape,
+            color = SearchBarDefaults.colors().containerColor,
             shadowElevation = SearchElevation,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
-        )
+        ) {
+            TextField(
+                state = queryState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                placeholder = { Text(stringResource(R.string.search_hint)) },
+                leadingIcon = {
+                    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
+                    }
+                },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = queryState::clearText, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                        }
+                    }
+                } else {
+                    null
+                },
+            )
+        }
     }
 
     leaving?.let { channel ->
@@ -286,6 +297,7 @@ private fun SubscriptionRow(
     channel: FeedChannel,
     shape: androidx.compose.ui.graphics.Shape,
     now: Long,
+    timeFormat: android.icu.text.RelativeDateTimeFormatter,
     onUnsubscribe: () -> Unit,
 ) {
     val openChannel = LocalOpenChannel.current
@@ -312,9 +324,7 @@ private fun SubscriptionRow(
                     Text(
                         text = stringResource(
                             R.string.subscriptions_last_upload,
-                            DateUtils.getRelativeTimeSpanString(
-                                uploaded, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE,
-                            ).toString(),
+                            relativeUploadTime(uploaded, now, timeFormat),
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -323,11 +333,8 @@ private fun SubscriptionRow(
                     )
                 }
             }
-            FilledTonalButton(
-                onClick = onUnsubscribe,
-                contentPadding = PaddingValues(horizontal = ButtonHorizontalPadding),
-            ) {
-                Text(stringResource(R.string.subscriptions_unsubscribe), maxLines = 1)
+            FilledTonalIconButton(onClick = onUnsubscribe, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.Outlined.PersonRemove, contentDescription = stringResource(R.string.subscriptions_unsubscribe))
             }
         }
     }

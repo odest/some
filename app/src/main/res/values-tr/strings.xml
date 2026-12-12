@@ -29,7 +29,7 @@
     <string name="home_feed_error">Aboneliklerin yüklenemedi</string>
     <string name="subscriptions_all">Tümü</string>
     <string name="subscriptions_unsubscribe">Abonelikten çık</string>
-    <string name="subscriptions_last_upload">Son yükleme: %1$s</string>
+    <string name="subscriptions_last_upload">%1$s yüklendi</string>
     <string name="subscriptions_unsubscribe_title">%1$s aboneliğinden çıkılsın mı?</string>
     <string name="subscriptions_unsubscribe_message">Videoları ana sayfandan kalkar.</string>
     <string name="subscriptions_empty">Abonelik yok</string>
@@ -55,8 +55,8 @@
     <string name="search_no_results">Sonuç yok</string>
     <string name="search_no_results_message">Farklı kelimelerle dene.</string>
     <plurals name="search_views">
-        <item quantity="one">%1$s görüntüleme</item>
-        <item quantity="other">%1$s görüntüleme</item>
+        <item quantity="one">%1$s izlenme</item>
+        <item quantity="other">%1$s izlenme</item>
     </plurals>
 
     <string name="assistant_open">Asistan</string>

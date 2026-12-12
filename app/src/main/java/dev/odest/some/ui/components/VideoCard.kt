@@ -92,6 +92,7 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
     val resources = LocalContext.current.resources
     return remember(locale, resources) {
         val countFormat = CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT)
+        val timeFormat = uploadTimeFormatter(locale)
         val text: (YouTubeVideo) -> String = { video ->
             val count = video.viewCount?.let { views ->
                 resources.getQuantityString(
@@ -100,7 +101,7 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
                     countFormat.format(views),
                 )
             }
-            listOfNotNull(count, video.uploaded).joinToString(" · ")
+            listOfNotNull(count, video.publishedAt?.let { relativeUploadTime(it, System.currentTimeMillis(), timeFormat) } ?: video.uploaded).joinToString(" · ")
         }
         text
     }

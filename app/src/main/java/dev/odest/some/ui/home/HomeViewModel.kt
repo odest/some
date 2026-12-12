@@ -1,7 +1,6 @@
 package dev.odest.some.ui.home
 
 import android.app.Application
-import android.text.format.DateUtils
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -299,13 +298,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         }.sortedWith(compareByDescending(nullsFirst<Long>()) { it.lastUploadAt })
         return FeedUiState.Loaded(
-            videos = videos.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = true).copy(channelUrl = channelUrls[it.url]) },
-            shorts = shorts.map { it.toYouTubeVideo(now, avatars[it.url], withUploaded = false).copy(channelUrl = channelUrls[it.url]) },
+            videos = videos.map { it.toYouTubeVideo(avatars[it.url], withUploaded = true).copy(channelUrl = channelUrls[it.url]) },
+            shorts = shorts.map { it.toYouTubeVideo(avatars[it.url], withUploaded = false).copy(channelUrl = channelUrls[it.url]) },
             channels = subscribed,
         )
     }
 
-    private fun CachedVideo.toYouTubeVideo(now: Long, avatarUrl: String?, withUploaded: Boolean) = YouTubeVideo(
+    private fun CachedVideo.toYouTubeVideo(avatarUrl: String?, withUploaded: Boolean) = YouTubeVideo(
         url = url,
         title = title,
         channelName = channelName,
@@ -314,9 +313,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         isLive = false,
         durationSeconds = null,
         viewCount = viewCount,
-        uploaded = publishedAt?.takeIf { withUploaded }?.let { published ->
-            DateUtils.getRelativeTimeSpanString(published, now, DateUtils.MINUTE_IN_MILLIS).toString()
-        },
+        uploaded = null,
+        publishedAt = publishedAt?.takeIf { withUploaded },
     )
 
     /** Loads the first page, replacing everything shown. */
