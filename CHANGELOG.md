@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.13.0](https://github.com/odest/some/compare/v0.12.0...v0.13.0) (2026-12-12)
+
+
+### Features
+
+* **recognition:** ask about a song while still listening ([e6ef222](https://github.com/odest/some/commit/e6ef2225689f31ab009425faa384405094d30986))
+* **recognition:** generate Shazam signatures from PCM audio ([bf72681](https://github.com/odest/some/commit/bf7268138e607b6016818547c8b9b22be749afb6))
+* **recognition:** identify signatures with Shazam ([e2d1b67](https://github.com/odest/some/commit/e2d1b6713fe089418ee6fd67f7c04d251bceac5a))
+* **recognition:** listen through the microphone ([539a411](https://github.com/odest/some/commit/539a4117db09bc3d7e2e615d1f93ed8f008ff00e))
+* **recognition:** tell microphone errors apart ([5f0f45d](https://github.com/odest/some/commit/5f0f45df2d9ff14a71848dcc53acc6b7e664a923))
+* **search:** identify music playing nearby with the microphone ([c214599](https://github.com/odest/some/commit/c214599d7d4a9d356c3fa41e269e35bda662d70d))
+* **search:** identify the music playing nearby ([0fb8fce](https://github.com/odest/some/commit/0fb8fce1130d74881c3b704e3fbf8647f1e7c678))
+
+
+### Bug Fixes
+
+* **search:** open the recognition sheet at full height ([3f6cd01](https://github.com/odest/some/commit/3f6cd0161169a0f56dab9ed889538dd7708777ff))
+* **ui:** open panel sheets at their full height ([cdc1406](https://github.com/odest/some/commit/cdc14069eb0aaeb9bba9208c2dc8d1091f5ea014))
+
+
+### Refactoring
+
+* **ui:** share the permission request ([0091637](https://github.com/odest/some/commit/00916376b3bf5a2cfa69adb129c084e868e0c534))
+
+
+### Documentation
+
+* add panel sheet state rule ([d43e8bf](https://github.com/odest/some/commit/d43e8bf410fbfbc621b037edbc2831740e059b9c))
+* mention music recognition ([0fed4a4](https://github.com/odest/some/commit/0fed4a4b1b074d8c4bbafa58051266551d98a133))
+
 ## [0.12.0](https://github.com/odest/some/compare/v0.11.0...v0.12.0) (2026-12-12)
 
 
