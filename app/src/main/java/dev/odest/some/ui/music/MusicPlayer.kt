@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -138,7 +139,10 @@ fun MusicPlayer(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            val landscape = maxWidth > maxHeight
+            // Side by side only when the window is too short to stack a cover over the controls,
+            // as on a phone held sideways: a compact height, below 480 dp. A square window, such
+            // as an unfolded foldable, has room to stack them.
+            val sideBySide = maxHeight < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
             Column(Modifier.fillMaxSize()) {
                 TopBar(
                     sourceTitle = source?.title,
@@ -146,7 +150,7 @@ fun MusicPlayer(
                     onCollapse = onCollapse,
                     onOpenQueue = { showQueue = true },
                 )
-                if (landscape) {
+                if (sideBySide) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -154,14 +158,28 @@ fun MusicPlayer(
                         horizontalArrangement = Arrangement.spacedBy(32.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PlayerCover(
-                            player = player,
-                            model = cover,
+                        // The cover and the controls share the width; the cover is as large a
+                        // square as fits its half, so it never crowds the controls out.
+                        Box(
                             modifier = Modifier
-                                .fillMaxHeight()
-                                .aspectRatio(1f),
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PlayerCover(
+                                player = player,
+                                model = cover,
+                                modifier = Modifier
+                                    .widthIn(max = MaxCoverSize)
+                                    .aspectRatio(1f, matchHeightConstraintsFirst = true),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .widthIn(max = MaxCoverSize),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
                             Details(player, nowPlaying)
                         }
                     }

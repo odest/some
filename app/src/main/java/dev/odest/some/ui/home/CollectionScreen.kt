@@ -29,6 +29,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.music.TrackMenu
@@ -120,10 +121,13 @@ internal fun CollectionScreen(
                     top = CollectionContentTop, bottom = Edge + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
+                // The whole width scrolls, even beside the column the page keeps to.
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 item {
                     Column(
-                        Modifier.fillMaxWidth().padding(bottom = GroupGap),
+                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AsyncImage(
@@ -173,7 +177,7 @@ internal fun CollectionScreen(
                 }
                 if (tracks.isNotEmpty()) {
                     item {
-                        Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.collection_tracks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             Text(
                                 if (model.hasNext) stringResource(R.string.collection_count_more, tracks.size)
@@ -190,7 +194,7 @@ internal fun CollectionScreen(
                         shape = segmentedShape(index, tracks.size),
                         onClick = { onPlay(tracks, index) },
                         onLongClick = { menuTrack = track },
-                        durationAtEnd = true,
+                        modifier = Modifier.widthIn(max = ListMaxWidth),
                         isCurrent = track.videoId == currentVideoId,
                     )
                 }
