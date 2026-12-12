@@ -226,7 +226,7 @@ internal fun ChannelScreen(
         )
         if (tabs.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = Edge)) {
-                        PrimaryTabRow(selectedTabIndex = pager.currentPage, containerColor = Color.Transparent) {
+                        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 0.dp, containerColor = Color.Transparent) {
                             tabs.forEachIndexed { index, handler ->
                                 val label = when (handler.contentFilters.firstOrNull()) {
                                     "shorts" -> R.string.channel_shorts
@@ -323,7 +323,7 @@ internal fun MediaRow(image: String?, title: String, details: String, duration: 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
