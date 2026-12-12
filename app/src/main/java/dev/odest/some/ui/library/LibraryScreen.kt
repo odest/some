@@ -1,13 +1,8 @@
 package dev.odest.some.ui.library
 
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.Settings
 import android.text.format.Formatter
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +36,6 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -53,7 +47,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.net.toUri
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +74,7 @@ import dev.odest.some.library.LocalVideo
 import dev.odest.some.player.formatTime
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.PagerSection
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
@@ -284,57 +276,6 @@ private fun VideoMenuArt(video: LocalVideo) {
 
 private fun android.content.Context.isGranted(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-
-/**
- * Explains why access is needed, with a button that asks for it. Once the system stops showing
- * the dialog (after the user denies it repeatedly), the button opens the app's settings instead.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PermissionRequest(
-    permission: String,
-    icon: ImageVector,
-    title: String,
-    message: String,
-    onGranted: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val context = LocalContext.current
-    val activity = LocalActivity.current
-    var blocked by rememberSaveable(permission) { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        if (granted) {
-            onGranted()
-        } else if (activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)) {
-            blocked = true
-        }
-    }
-
-    EmptyState(
-        icon = icon,
-        shape = MaterialShapes.Clover4Leaf,
-        title = title,
-        message = message,
-        modifier = modifier,
-        action = {
-            if (blocked) {
-                Button(
-                    onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
-                        )
-                    },
-                ) {
-                    Text(stringResource(R.string.library_open_settings))
-                }
-            } else {
-                Button(onClick = { launcher.launch(permission) }) {
-                    Text(stringResource(R.string.library_allow_access))
-                }
-            }
-        },
-    )
-}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

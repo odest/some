@@ -81,6 +81,7 @@ import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.ui.components.segmentedShape
 import java.util.Locale
 
@@ -481,7 +482,7 @@ private fun <T> ChoiceSheet(
     onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberPanelSheetState()) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,

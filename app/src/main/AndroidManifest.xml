@@ -29,6 +29,16 @@
     <!-- Downloads keep running in a foreground service while the app is away. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!--
+        Identifying a song listens to it through the microphone, only while the panel that does it
+        is open. The audio isn't kept or sent; only its fingerprint is.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The rest of the app works without one; the button is hidden on devices that have none. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <!-- Music keeps playing in the background, with its media notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
