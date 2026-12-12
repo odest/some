@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.12.0](https://github.com/odest/some/compare/v0.11.0...v0.12.0) (2026-12-12)
+
+
+### Features
+
+* adapt layouts to wide and foldable windows ([0897166](https://github.com/odest/some/commit/08971662627f30393fa92a96459359604c7a3904))
+* **music:** adapt shelves, album page and player to wide windows ([dd26b6b](https://github.com/odest/some/commit/dd26b6b1bdd6f3b55ffe4ddd841477297f1d6d61))
+* **music:** show song duration at the row end ([1e9918f](https://github.com/odest/some/commit/1e9918fc02d1cc020d25c9d1f859030f8f3c26ca))
+* **shorts:** keep shorts in a 9:16 frame on wide windows ([c342b2a](https://github.com/odest/some/commit/c342b2a04370fd2c8cce0718cf5ec45271592b1a))
+* **ui:** add shared list max width and live badge style ([fe61cf3](https://github.com/odest/some/commit/fe61cf3826708ca628325c4d555ea5c7b134f304))
+* **ui:** center channel and playlist pages and badge live rows ([3905d1e](https://github.com/odest/some/commit/3905d1eb9f479a8ca1ee66c81df9157f4997e2ec))
+* **ui:** center subscriptions and settings on wide windows ([8ff531d](https://github.com/odest/some/commit/8ff531d7a5a34d93e38ed6f4747d369038a7edc2))
+* **ui:** lay out video feeds in adaptive grids ([313cec6](https://github.com/odest/some/commit/313cec683b92861a182b0ce1e154f393a5199271))
+* **ui:** switch to a navigation rail on wide windows ([f783a6b](https://github.com/odest/some/commit/f783a6b7715d40300c47fffa97f88c5e3fa4e743))
+
+
+### Bug Fixes
+
+* **home:** open video menu on Shorts long press ([85adcdf](https://github.com/odest/some/commit/85adcdfb9cafd10a3b6fd67b9fc5760fd414485f))
+* **r8:** keep protobuf message fields for channel playlists ([e9f7ddb](https://github.com/odest/some/commit/e9f7ddbc41b436f2b5ef1c35916def618e46890f))
+* **ui:** localize short upload times and make subscriptions search editable ([48dedeb](https://github.com/odest/some/commit/48dedeb54bec6ef07ca02e56ba4c6fb8bef7e7f6))
+* **ui:** scroll channel tabs and keep row details on one line ([47de49d](https://github.com/odest/some/commit/47de49d0f578f0d7699138a3e638b4b3f4cfc553))
+
+
+### Documentation
+
+* add adaptive layout rules ([49a5888](https://github.com/odest/some/commit/49a5888c00493f9fce19b94b04566c4d6ef56302))
+* add device verification rule and scrollable channel tabs ([1d2b74a](https://github.com/odest/some/commit/1d2b74a684c07056b743ff12003918d57c4b468b))
+
 ## [0.11.0](https://github.com/odest/some/compare/v0.10.0...v0.11.0) (2026-12-11)
 
 
