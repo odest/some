@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import java.io.IOException
 
+/** The microphone couldn't be opened or read, such as while another app holds it. */
+class MicrophoneException(message: String) : IOException(message)
+
 /**
  * The sound around the phone, through its microphone, as the 16 kHz mono 16-bit audio signatures
  * are made from. Android converts from whatever the microphone records at; every device supports
@@ -30,12 +33,12 @@ internal object Microphone {
     /**
      * Records while collected, in chunks of a tenth of a second, and stops once collection stops.
      *
-     * @throws IOException If the microphone can't be opened or read, such as while another app holds it.
+     * @throws MicrophoneException If the microphone can't be opened or read.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
     fun listen(): Flow<ShortArray> = flow {
         val minBuffer = AudioRecord.getMinBufferSize(ShazamSignature.SAMPLE_RATE, CHANNEL, ENCODING)
-        if (minBuffer <= 0) throw IOException("Can't record at ${ShazamSignature.SAMPLE_RATE} Hz ($minBuffer)")
+        if (minBuffer <= 0) throw MicrophoneException("Can't record at ${ShazamSignature.SAMPLE_RATE} Hz ($minBuffer)")
         val record = AudioRecord(
             MediaRecorder.AudioSource.MIC,
             ShazamSignature.SAMPLE_RATE,
@@ -44,17 +47,17 @@ internal object Microphone {
             maxOf(minBuffer, BUFFER_BYTES),
         )
         try {
-            if (record.state != AudioRecord.STATE_INITIALIZED) throw IOException("Couldn't open the microphone")
+            if (record.state != AudioRecord.STATE_INITIALIZED) throw MicrophoneException("Couldn't open the microphone")
             record.startRecording()
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-                throw IOException("Couldn't start recording")
+                throw MicrophoneException("Couldn't start recording")
             }
             while (true) {
                 val chunk = ShortArray(CHUNK_SAMPLES)
                 var filled = 0
                 while (filled < chunk.size) {
                     val read = record.read(chunk, filled, chunk.size - filled)
-                    if (read < 0) throw IOException("Couldn't read the microphone ($read)")
+                    if (read < 0) throw MicrophoneException("Couldn't read the microphone ($read)")
                     filled += read
                 }
                 emit(chunk)
