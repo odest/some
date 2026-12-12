@@ -36,6 +36,10 @@ app/src/androidTest/                   Instrumented tests (device)
 
 Use `gradlew.bat` on Windows.
 
+## Device verification
+
+- Verify text input by tapping it with the emulator hardware keyboard disabled and checking that the on-screen keyboard appears and typing filters/submits correctly. A focused field or injected adb text is not proof that the keyboard works.
+
 ## Conventions
 
 - UI is written in Compose. Do not add XML layouts.
@@ -110,7 +114,7 @@ These are implementation requirements, not optional styling suggestions.
 
 ### Channel and playlist structure
 
-- Use official Compose `HorizontalPager`, `PrimaryTabRow`, and `Tab` for channel content tabs.
+- Use official Compose `HorizontalPager`, `PrimaryTabRow` (or `PrimaryScrollableTabRow` when localized labels do not fit), and `Tab` for channel content tabs.
 - The shared channel header is outside the horizontal pager. A horizontal swipe changes only the content page.
 - Vertical scrolling collapses the shared header; content tabs remain above the content. Scrolling back to the top restores the header. Use `TwoRowsTopAppBar` with its official nested-scroll behavior, not manual drag handling.
 - Set pager page alignment to the top and let each lazy list fill its page. A single item must not appear centered vertically.
