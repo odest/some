@@ -141,7 +141,12 @@ internal fun RecognitionSheet(
     viewModel: RecognitionViewModel = viewModel(),
 ) {
     val context = LocalContext.current
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
+    // Opens to its full height at once: on a short screen it would otherwise stop halfway,
+    // cutting the song and its choices off.
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val scope = rememberCoroutineScope()
     val state by viewModel.state.collectAsStateWithLifecycle()
 
