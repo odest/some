@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -78,6 +80,7 @@ import dev.odest.some.settings.DefaultVideoQuality
 import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
+import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.segmentedShape
 import java.util.Locale
 
@@ -131,12 +134,16 @@ fun SettingsScreen(
         }
     }
 
+    // The whole window scrolls, even beside the groups, which stay at most ListMaxWidth wide in
+    // the middle on a wide window.
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(contentPadding)
-            .padding(EdgePadding),
+            .padding(EdgePadding)
+            .wrapContentWidth()
+            .widthIn(max = ListMaxWidth),
     ) {
         SettingsSection(R.string.settings_section_appearance, isFirst = true) {
             // Before Android 13 the app can't have a language of its own.
