@@ -1,5 +1,6 @@
 package dev.odest.some.ui.search
 
+import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fitInside
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,12 +25,14 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NorthWest
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -37,6 +41,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -45,6 +50,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
@@ -61,11 +67,14 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.WindowInsetsRulers
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -131,6 +140,11 @@ fun SearchScreen(
     val history by viewModel.historyEntries.collectAsStateWithLifecycle()
     val searchBarState = rememberSearchBarState()
     val scope = rememberCoroutineScope()
+    var recognizing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // Identifying music needs a microphone; the rest of the tab works without one.
+    val canRecognize = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }
+    val keyboard = LocalSoftwareKeyboardController.current
 
     // The expanded bar focuses its field itself, which brings up the keyboard.
     LaunchedEffect(Unit) {
@@ -153,6 +167,12 @@ fun SearchScreen(
         }
     }
 
+    val openRecognition = {
+        // The sheet would open under the keyboard of the expanded bar.
+        keyboard?.hide()
+        recognizing = true
+    }
+
     // Shared by the collapsed and the expanded bar, as the search bar API expects.
     val inputField = @Composable {
         SearchBarDefaults.InputField(
@@ -161,36 +181,67 @@ fun SearchScreen(
             onSearch = submit,
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = if (viewModel.query.text.isNotEmpty()) {
-                {
-                    IconButton(
-                        onClick = {
-                            // Back to the history, ready to type again.
-                            viewModel.clear()
-                            scope.launch { searchBarState.animateToExpanded() }
-                        },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+            trailingIcon = when {
+                viewModel.query.text.isNotEmpty() -> {
+                    {
+                        IconButton(
+                            onClick = {
+                                // Back to the history, ready to type again.
+                                viewModel.clear()
+                                scope.launch { searchBarState.animateToExpanded() }
+                            },
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                        }
                     }
                 }
-            } else {
-                null
+                // The page opens with the bar expanded, which has no button beside it as the collapsed
+                // one does, so the way to a song is in the field until something is typed.
+                canRecognize && searchBarState.targetValue == SearchBarValue.Expanded -> {
+                    {
+                        IconButton(onClick = openRecognition, shapes = IconButtonDefaults.shapes()) {
+                            Icon(
+                                Icons.Outlined.GraphicEq,
+                                contentDescription = stringResource(R.string.recognition_button),
+                            )
+                        }
+                    }
+                }
+                else -> null
             },
         )
     }
 
     val searchBar = @Composable { modifier: Modifier ->
-        SearchBar(
-            state = searchBarState,
-            inputField = inputField,
-            // Lifts it off the list scrolling underneath.
-            shadowElevation = 6.dp,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(BarButtonGap),
+            verticalAlignment = Alignment.CenterVertically,
             modifier = modifier
                 .fillMaxWidth()
                 // As far from the status bar as from the sides.
                 .padding(start = BarEdgeMargin, top = BarEdgeMargin, end = BarEdgeMargin),
-        )
+        ) {
+            SearchBar(
+                state = searchBarState,
+                inputField = inputField,
+                // Lifts it off the list scrolling underneath.
+                shadowElevation = 6.dp,
+                modifier = Modifier.weight(1f),
+            )
+            // Beside the bar rather than in it: typing a search and listening for a song are two things.
+            if (canRecognize) {
+                FilledTonalIconButton(
+                    onClick = openRecognition,
+                    shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier
+                        .size(SearchBarDefaults.InputFieldHeight)
+                        .shadow(6.dp, CircleShape),
+                ) {
+                    Icon(Icons.Outlined.GraphicEq, contentDescription = stringResource(R.string.recognition_button))
+                }
+            }
+        }
     }
 
     // The padding goes inside the lists, so they scroll under what floats over them: the search
@@ -262,6 +313,21 @@ fun SearchScreen(
         }
     }
 
+    if (recognizing) {
+        RecognitionSheet(
+            onPlay = { track ->
+                onPlayTrack(track)
+                // Out of the way of the player, which the expanded bar would cover.
+                scope.launch { searchBarState.animateToCollapsed() }
+            },
+            onSearch = { text ->
+                viewModel.query.setTextAndPlaceCursorAtEnd(text)
+                submit(text)
+            },
+            onDismiss = { recognizing = false },
+        )
+    }
+
     ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
         val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
         val typed = viewModel.query.text.toString().trim()
@@ -295,6 +361,9 @@ private enum class SearchSection(override val label: Int, override val icon: Ima
 
 /** The bar's distance from the sides and the status bar, and from what is below it. */
 private val BarEdgeMargin = 16.dp
+
+/** Between the search bar and the button to its right. */
+private val BarButtonGap = 8.dp
 
 /** The bar with its margin above, which is how far it slides away. */
 private val BarHeight = BarEdgeMargin + SearchBarDefaults.InputFieldHeight
