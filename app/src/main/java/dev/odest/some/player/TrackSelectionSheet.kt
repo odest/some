@@ -94,7 +94,7 @@ fun QualitySelectionList(
 }
 
 /** The playback speeds offered, in the order shown. */
-private val PlaybackSpeeds = listOf(0.25f, 0.5f, 1f, 1.25f, 1.5f, 2f, 3f)
+internal val PlaybackSpeeds = listOf(0.25f, 0.5f, 1f, 1.25f, 1.5f, 2f, 3f)
 
 /** The playback speeds as radio choices, for a panel. Picking one calls [onDone] after it. */
 @Composable

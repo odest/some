@@ -64,7 +64,15 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.library.MediaThumbnailFetcher
+import dev.odest.some.settings.AppSettings
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import dev.odest.some.assistant.PlaybackAction
+import dev.odest.some.ui.assistant.AssistantControl
 import dev.odest.some.ui.assistant.AssistantFab
+import dev.odest.some.ui.assistant.AssistantSheet
+import dev.odest.some.ui.assistant.ControlResult
+import kotlinx.coroutines.flow.map
 import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.home.HomeScreen
@@ -80,6 +88,8 @@ import dev.odest.some.ui.music.PlayerSheetLayout
 import dev.odest.some.ui.music.playerSheetDrag
 import dev.odest.some.ui.music.rememberNowPlayingState
 import dev.odest.some.ui.music.rememberPlayerSheetState
+import dev.odest.some.player.OpenVideo
+import dev.odest.some.player.PlaybackSpeeds
 import dev.odest.some.player.VideoSource
 import dev.odest.some.player.VideoViewModel
 import dev.odest.some.ui.player.VideoMiniPlayer
@@ -203,8 +213,26 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 
     val playerSheet = rememberPlayerSheetState()
 
-    // A share, or a link entered in Search, opens in its player, as a tap on it in the app would.
+    // The assistant's button shows only once the assistant is turned on in Settings.
     val context = LocalContext.current
+    val assistantOn by remember { AppSettings(context).assistantKey.map { it != null } }
+        .collectAsStateWithLifecycle(initialValue = false)
+    var assistantOpen by rememberSaveable { mutableStateOf(false) }
+    // The music or video the assistant paused, which plays on if it closes without playing
+    // something else instead, or being asked to stop.
+    var resumeMusic by rememberSaveable { mutableStateOf(false) }
+    var resumeVideo by rememberSaveable { mutableStateOf(false) }
+    // Talking over music or a video would drown both out, so they pause as the assistant opens.
+    fun openAssistant() {
+        resumeMusic = controller?.isPlaying == true
+        resumeVideo = openVideo != null && videoViewModel.player.isPlaying
+        controller?.pause()
+        videoViewModel.pause()
+        shortsViewModel.pause()
+        assistantOpen = true
+    }
+
+    // A share, or a link entered in Search, opens in its player, as a tap on it in the app would.
     val scope = rememberCoroutineScope()
     suspend fun open(media: SharedMedia) {
         val opened = when (media) {
@@ -307,9 +335,10 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                 miniPlayer = {
                     MiniPlayerToolbar(
                         expanded = miniPlayerContent != null,
-                        floatingActionButton = {
-                            // The assistant isn't built yet, so its button does nothing for now.
-                            AssistantFab(onClick = {})
+                        floatingActionButton = if (assistantOn) {
+                            { AssistantFab(onClick = ::openAssistant) }
+                        } else {
+                            null
                         },
                         // Fades out as the full player is dragged up over it.
                         modifier = Modifier.graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) },
@@ -362,6 +391,145 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
         // The Shorts cover everything, the player sheet too, until closed.
         shortsSession?.let { session ->
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
+        }
+        if (assistantOpen) {
+            AssistantSheet(
+                onDismiss = {
+                    assistantOpen = false
+                    if (resumeMusic) controller?.play()
+                    if (resumeVideo && video != null) videoViewModel.player.play()
+                    resumeMusic = false
+                    resumeVideo = false
+                },
+                onPlay = { end ->
+                    resumeMusic = false
+                    resumeVideo = false
+                    val videoSource = end.video
+                        ?.let { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) }
+                        ?: end.localVideo?.let { VideoSource.Local(it.uri) }
+                    if (videoSource != null) {
+                        videoViewModel.open(videoSource)
+                        playerSheet.expand()
+                        return@AssistantSheet
+                    }
+                    scope.launch {
+                        val local = end.local
+                        val track = end.song
+                        val started = when {
+                            local != null -> musicViewModel.playWhenConnected(local.songs, local.index)
+                            track != null -> musicViewModel.playWhenConnected(track)
+                            else -> false
+                        }
+                        // The music takes the sheet back from a video.
+                        if (started) videoViewModel.close()
+                    }
+                },
+                onQueue = { request ->
+                    val track = request.track
+                    val local = request.local
+                    // Queuing with nothing queued would start the song over the conversation.
+                    when {
+                        (controller?.mediaItemCount ?: 0) == 0 -> false
+                        track != null -> if (request.next) musicViewModel.playNext(track) else musicViewModel.addToQueue(track)
+                        local != null -> if (request.next) musicViewModel.playNext(local) else musicViewModel.addToQueue(local)
+                        else -> false
+                    }
+                },
+                onControl = { request ->
+                    controlPlayback(
+                        request = request,
+                        music = controller.takeIf { hasMusic },
+                        video = openVideo,
+                        videoViewModel = videoViewModel,
+                        onStop = {
+                            resumeMusic = false
+                            resumeVideo = false
+                        },
+                    )
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Does what the assistant asked, as the players' own controls would: song actions to [music], the
+ * music's queue if there is one, and video actions to [video], the open video. [onStop] keeps what
+ * is playing paused once the assistant closes.
+ */
+private fun controlPlayback(
+    request: AssistantControl,
+    music: Player?,
+    video: OpenVideo?,
+    videoViewModel: VideoViewModel,
+    onStop: () -> Unit,
+): ControlResult {
+    val noMusic = ControlResult.Failed("No music is playing.")
+    val noVideo = ControlResult.Failed("No video is open.")
+    // From the queued item: the controller moves to it at once, while the player's metadata
+    // follows only once the music service answers, so right after a skip it is still the last song's.
+    fun Player.songTitle(): String? {
+        val metadata = currentMediaItem?.mediaMetadata ?: return null
+        val title = metadata.title?.toString() ?: return null
+        return metadata.artist?.let { "$title by $it" } ?: title
+    }
+    fun Player.musicDone(change: Player.() -> Unit) = ControlResult.Done(also(change).songTitle())
+    return when (request.action) {
+        PlaybackAction.STOP -> if (music == null && video == null) {
+            ControlResult.Failed("Nothing is playing.")
+        } else {
+            onStop()
+            ControlResult.Done()
+        }
+        PlaybackAction.NEXT -> when {
+            music == null -> noMusic
+            !music.hasNextMediaItem() -> ControlResult.Failed("This is the last song in the queue.")
+            else -> music.musicDone { seekToNextMediaItem() }
+        }
+        // Back to the start of the song, or to the one before it near its start, as the button does.
+        PlaybackAction.PREVIOUS -> music?.musicDone { seekToPrevious() } ?: noMusic
+        PlaybackAction.SHUFFLE_ON -> music?.musicDone { shuffleModeEnabled = true } ?: noMusic
+        PlaybackAction.SHUFFLE_OFF -> music?.musicDone { shuffleModeEnabled = false } ?: noMusic
+        PlaybackAction.REPEAT_OFF -> music?.musicDone { repeatMode = Player.REPEAT_MODE_OFF } ?: noMusic
+        PlaybackAction.REPEAT_ALL -> music?.musicDone { repeatMode = Player.REPEAT_MODE_ALL } ?: noMusic
+        PlaybackAction.REPEAT_ONE -> music?.musicDone { repeatMode = Player.REPEAT_MODE_ONE } ?: noMusic
+        PlaybackAction.SEEK -> {
+            val seconds = request.seconds
+            when {
+                video == null -> noVideo
+                seconds == null -> ControlResult.Failed("No seconds were given.")
+                else -> {
+                    val player = videoViewModel.player
+                    val end = player.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+                    val target = (player.currentPosition + (seconds * 1_000).toLong()).coerceIn(0, end)
+                    player.seekTo(target)
+                    val total = target / 1_000
+                    ControlResult.Done("at %d:%02d".format(total / 60, total % 60))
+                }
+            }
+        }
+        PlaybackAction.LIVE -> when {
+            video == null -> noVideo
+            !video.isLive -> ControlResult.Failed("This video isn't a live stream.")
+            else -> {
+                videoViewModel.player.seekToDefaultPosition()
+                ControlResult.Done()
+            }
+        }
+        PlaybackAction.SPEED -> {
+            val speed = request.speed
+            when {
+                video == null -> noVideo
+                // As in the player, which hides its speed button for them.
+                video.isLive -> ControlResult.Failed("Live streams play at normal speed.")
+                speed == null -> ControlResult.Failed("No speed was given.")
+                else -> {
+                    // The nearest of the speeds the player offers.
+                    val picked = PlaybackSpeeds.minBy { kotlin.math.abs(it - speed) }
+                    videoViewModel.setPlaybackSpeed(picked)
+                    ControlResult.Done("at ${picked}x speed")
+                }
+            }
         }
     }
 }

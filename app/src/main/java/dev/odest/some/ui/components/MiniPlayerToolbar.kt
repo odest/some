@@ -1,6 +1,7 @@
 package dev.odest.some.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -27,16 +29,26 @@ import androidx.compose.ui.unit.dp
  * larger when collapsed. Laid out side by side here instead, the button keeps one size, as tall
  * as the toolbar, so the two line up.
  *
+ * Without a button the toolbar takes the whole width, and with neither it takes no room at all, so
+ * the lists above it run to the navigation bar.
+ *
  * @param expanded Whether something is playing, so the toolbar shows [content].
+ * @param floatingActionButton The button beside the toolbar, or null for none.
  * @param content The mini player. It gets a modifier that makes it fill the toolbar.
  */
 @Composable
 fun MiniPlayerToolbar(
     expanded: Boolean,
-    floatingActionButton: @Composable () -> Unit,
+    floatingActionButton: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     content: @Composable (Modifier) -> Unit,
 ) {
+    val toolbar = remember { MutableTransitionState(expanded) }
+    toolbar.targetState = expanded
+    // Still there while it slides away, so it isn't cut off.
+    val toolbarShown = toolbar.currentState || toolbar.targetState
+    if (!toolbarShown && floatingActionButton == null) return
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -51,7 +63,7 @@ fun MiniPlayerToolbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AnimatedVisibility(
-            visible = expanded,
+            visibleState = toolbar,
             enter = FloatingToolbarDefaults.horizontalEnterTransition(expandFrom = Alignment.End),
             exit = FloatingToolbarDefaults.horizontalExitTransition(shrinkTowards = Alignment.End),
             modifier = Modifier.weight(1f),
@@ -69,8 +81,10 @@ fun MiniPlayerToolbar(
                 content(Modifier.weight(1f))
             }
         }
-        Box(Modifier.size(FloatingToolbarDefaults.ContainerSize)) {
-            floatingActionButton()
+        if (floatingActionButton != null) {
+            Box(Modifier.size(FloatingToolbarDefaults.ContainerSize)) {
+                floatingActionButton()
+            }
         }
     }
 }

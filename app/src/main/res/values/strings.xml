@@ -76,11 +76,35 @@
     </plurals>
 
     <string name="assistant_open">Assistant</string>
+    <string name="assistant_connecting">Connecting…</string>
+    <string name="assistant_listening">Listening…</string>
+    <string name="assistant_searching">Searching…</string>
+    <string name="assistant_paused">Tap to talk</string>
+    <string name="assistant_talk">Talk</string>
+    <string name="assistant_permission_title">Allow the microphone</string>
+    <string name="assistant_permission_message">The assistant listens only while this panel is open.</string>
+    <string name="assistant_error_key">The API key no longer works. Check it in Settings.</string>
+    <string name="assistant_error_connection">Couldn\'t connect. Check your internet and try again.</string>
+    <string name="assistant_error_microphone">Couldn\'t open the microphone.</string>
 
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_playback">Playback</string>
     <string name="settings_section_subscriptions">Subscriptions</string>
     <string name="settings_section_search">Search</string>
+    <string name="settings_section_assistant">Assistant</string>
+    <string name="settings_assistant">Use the assistant</string>
+    <string name="settings_assistant_summary">Find, play and download by voice</string>
+    <string name="settings_assistant_key_title">Gemini API key</string>
+    <string name="settings_assistant_key_label">API key</string>
+    <string name="settings_assistant_key_paste">Paste</string>
+    <string name="settings_assistant_turn_on">Turn on</string>
+    <string name="settings_assistant_key_checking">Checking the key…</string>
+    <string name="settings_assistant_key_invalid">This key doesn\'t work. Check it and try again.</string>
+    <string name="settings_assistant_key_offline">No connection. Check your internet and try again.</string>
+    <string name="settings_assistant_key_failed">Couldn\'t check the key. Try again.</string>
+    <string name="settings_assistant_off_title">Turn off the assistant?</string>
+    <string name="settings_assistant_off_message">Your API key is removed from this device. To turn the assistant on again, you\'ll need to enter it again.</string>
+    <string name="settings_assistant_turn_off">Turn off</string>
     <string name="settings_theme">Theme</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
