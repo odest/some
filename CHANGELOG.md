@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.14.1](https://github.com/odest/some/compare/v0.14.0...v0.14.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **ui:** vertically center navigation rail items ([95893e7](https://github.com/odest/some/commit/95893e71d2a0a1428483d2f000321f1afaaf212d))
+
+
+### Documentation
+
+* add app screenshots and logo ([bceb968](https://github.com/odest/some/commit/bceb968eaf7291679a27db3c237458c2866a7e50))
+* fix screenshot sizes and move video player to the bottom ([928a3ed](https://github.com/odest/some/commit/928a3ed9aa5208a745bf238a568f989a83e6d19b))
+* update README with screenshot gallery ([e8c22d6](https://github.com/odest/some/commit/e8c22d63d34556a0c14edd48d038cfc015e851b0))
+
 ## [0.14.0](https://github.com/odest/some/compare/v0.13.0...v0.14.0) (2026-12-13)
 
 
