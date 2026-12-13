@@ -39,6 +39,7 @@ Use `gradlew.bat` on Windows.
 ## Device verification
 
 - Verify text input by tapping it with the emulator hardware keyboard disabled and checking that the on-screen keyboard appears and typing filters/submits correctly. A focused field or injected adb text is not proof that the keyboard works.
+- Verify the voice assistant on a real phone, through its own speaker and microphone. The emulator uses the computer's audio, so it proves neither echo cancellation nor how the assistant hears itself.
 
 ## Conventions
 
@@ -46,6 +47,34 @@ Use `gradlew.bat` on Windows.
 - Keep user-facing strings in `res/values/strings.xml` (English, the default) and translate each one into Turkish in `res/values-tr/strings.xml`. Mark strings that never change, such as the app name or "720p", `translatable="false"`. A new language goes into `localeFilters` in `app/build.gradle.kts`.
 - Request only the permissions a feature needs, and declare them in the manifest alongside the feature that uses them.
 - Commit messages follow Conventional Commits.
+
+## Voice assistant
+
+The assistant is a voice conversation with Gemini over the Live API (`gemini-4-live`), opened from the FAB in the mini player bar. The model calls tools to do things in the app.
+
+- It is off by default. Settings turns it on only after the user's own Gemini API key passes a check (`assistant/GeminiKey.kt`); turning it off deletes the key. While it is off, nothing of it shows: no FAB, no microphone request, no requests to Gemini. `AppSettings.assistantKey` being non-null is what "on" means.
+- The microphone permission is asked for when the assistant first opens, not in Settings.
+- One conversation per opening: nothing is saved, and there is no history or typed chat.
+- Music and video pause while it is open and play on once it closes, unless it played something else or was asked to stop.
+
+### Tools
+
+Tools wrap features the app already has, such as playing, queuing, downloading, and the player's controls. Don't add a tool for something the app can't do on its own, like web search. When a new feature is worth doing by voice, give it a tool in the same change or a following one.
+
+A tool runs through these files:
+
+1. `assistant/LiveConnection.kt`: the declaration in `setup` (name, description, parameters, `"behavior": "BLOCKING"` so the model speaks only once it has the result), parsing the call into a `LiveEvent`, and an `answerX` function for its response.
+2. `ui/assistant/AssistantViewModel.kt`: handling the event, mostly through `startSearch` or `lookUp`, and a line in `INSTRUCTION` saying when to call the tool and what to say after it. Update the instruction's list of what the assistant can't do yet.
+3. `ui/assistant/AssistantSheet.kt` and `ui/SomeApp.kt`: anything that needs the UI or the players, handed over through a flow and, when the model must hear the outcome, a `CompletableDeferred`.
+
+Rules for tools:
+
+- Reuse the app's own code for the feature, such as `MusicViewModel`, `VideoViewModel`, `Downloads`, `rememberDownloadRequest`, and `SongSearch`, so the assistant behaves as a tap in the app would.
+- Check what would fail before acting, and answer with an error the model can say: a live stream can't be downloaded, a song without a video can't be saved as one, a queue can't be added to with nothing playing.
+- Nothing may start playing over the conversation. Playing tools end it: what was found plays once the model has said what it is. Other tools keep the conversation going.
+- Tool descriptions, results, errors, and `INSTRUCTION` are written in English for the model and are not user-facing strings. The model answers in the user's language.
+- Only search the phone when the user said so, or when the tool's own rule says so (songs look on the phone first, then YouTube Music; videos only on the phone when asked).
+- Read the player's state from what changes at once, such as `currentMediaItem` on the `MediaController`, not from what follows the music service's answer, such as `mediaMetadata`.
 
 ## Layout and spacing
 
