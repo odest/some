@@ -1,0 +1,174 @@
+package dev.odest.some.assistant
+
+import android.util.Base64
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** What the Live API says during a conversation. */
+internal sealed interface LiveEvent {
+    /** The session is set up; the user's voice can go now. */
+    data object Ready : LiveEvent
+
+    /** More of what the assistant says, as it says it. */
+    data class AssistantText(val text: String) : LiveEvent
+
+    /** More of the assistant's voice, as 24 kHz mono 16-bit PCM. */
+    class Voice(val pcm: ByteArray) : LiveEvent
+
+    /** The assistant has finished its turn. */
+    data object TurnComplete : LiveEvent
+
+    /** The user spoke over the assistant, so what it was saying is dropped. */
+    data object Interrupted : LiveEvent
+}
+
+/**
+ * The conversation ended other than by [LiveConnection.close].
+ *
+ * @property keyRejected Whether Gemini turned the API key down, rather than the connection failing.
+ */
+internal class LiveConnectionException(val keyRejected: Boolean, message: String, cause: Throwable? = null) :
+    IOException(message, cause)
+
+/**
+ * A conversation with Gemini over the Live API's WebSocket: the user's voice goes in as it is
+ * recorded, and the assistant's voice and words come back in [events].
+ *
+ * It connects at once. [events] ends when the conversation does: normally after [close] or when
+ * Gemini ends it, with a [LiveConnectionException] otherwise.
+ */
+internal class LiveConnection(key: String, instruction: String) {
+
+    private val channel = Channel<LiveEvent>(Channel.UNLIMITED)
+
+    val events: Flow<LiveEvent> = channel.receiveAsFlow()
+
+    private val socket: WebSocket
+
+    init {
+        val url = URL.toHttpUrl().newBuilder().addQueryParameter("key", key).build()
+        socket = client.newWebSocket(Request.Builder().url(url).build(), Listener(setup(instruction)))
+    }
+
+    /** Sends a chunk of the user's voice, 16 kHz mono 16-bit PCM. */
+    fun sendVoice(pcm: ByteArray) {
+        val message = buildJsonObject {
+            putJsonObject("realtimeInput") {
+                putJsonObject("audio") {
+                    put("data", Base64.encodeToString(pcm, Base64.NO_WRAP))
+                    put("mimeType", "audio/pcm;rate=${LiveMicrophone.SAMPLE_RATE}")
+                }
+            }
+        }
+        socket.send(message.toString())
+    }
+
+    /** Ends the conversation; [events] then ends normally. */
+    fun close() {
+        socket.close(NORMAL_CLOSURE, null)
+    }
+
+    private inner class Listener(private val setup: String) : WebSocketListener() {
+
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+            webSocket.send(setup)
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) = read(text)
+
+        // Gemini sends its messages as binary frames as well as text ones, both holding JSON.
+        override fun onMessage(webSocket: WebSocket, bytes: ByteString) = read(bytes.utf8())
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(NORMAL_CLOSURE, null)
+            if (code == NORMAL_CLOSURE) {
+                channel.close()
+            } else {
+                channel.close(LiveConnectionException(keyRejected = reason.isKeyRejection(), "Closed with $code: $reason"))
+            }
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            channel.close()
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            val code = response?.code
+            channel.close(LiveConnectionException(keyRejected = code in KEY_REJECTED_CODES, "Failed (${code ?: "no response"})", t))
+        }
+    }
+
+    private fun read(message: String) {
+        val json = runCatching { Json.parseToJsonElement(message).jsonObject }.getOrNull() ?: return
+        if ("setupComplete" in json) channel.trySend(LiveEvent.Ready)
+        val content = json["serverContent"] as? JsonObject ?: return
+        if (content.flag("interrupted")) channel.trySend(LiveEvent.Interrupted)
+        content.text("outputTranscription")?.let { channel.trySend(LiveEvent.AssistantText(it)) }
+        (content["modelTurn"] as? JsonObject)?.get("parts")?.jsonArray?.forEach { part ->
+            val data = (part.jsonObject["inlineData"] as? JsonObject)?.get("data")?.jsonPrimitive?.content
+            if (data != null) channel.trySend(LiveEvent.Voice(Base64.decode(data, Base64.DEFAULT)))
+        }
+        if (content.flag("turnComplete")) channel.trySend(LiveEvent.TurnComplete)
+    }
+
+    private companion object {
+        const val URL =
+            "https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
+        const val MODEL = "models/gemini-4-live"
+        const val NORMAL_CLOSURE = 1000
+
+        /** The handshake's answers when the key is wrong or can't use the Live API. */
+        val KEY_REJECTED_CODES = setOf(400, 401, 403)
+
+        val client: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            // The connection stays open while the user is quiet.
+            .readTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+
+        /** The first message: the model, a spoken answer, and its words written out. */
+        fun setup(instruction: String) = buildJsonObject {
+            putJsonObject("setup") {
+                put("model", MODEL)
+                putJsonObject("generationConfig") {
+                    putJsonArray("responseModalities") { add("AUDIO") }
+                }
+                putJsonObject("systemInstruction") {
+                    putJsonArray("parts") {
+                        add(buildJsonObject { put("text", instruction) })
+                    }
+                }
+                putJsonObject("outputAudioTranscription") {}
+            }
+        }.toString()
+
+        fun JsonObject.flag(name: String) = this[name]?.jsonPrimitive?.booleanOrNull == true
+
+        fun JsonObject.text(name: String) =
+            (this[name] as? JsonObject)?.get("text")?.jsonPrimitive?.content?.takeIf { it.isNotEmpty() }
+
+        /** Whether Gemini closed the connection over the API key. */
+        fun String.isKeyRejection() = contains("API key", ignoreCase = true)
+    }
+}

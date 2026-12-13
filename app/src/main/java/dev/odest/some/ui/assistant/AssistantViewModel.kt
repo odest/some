@@ -1,0 +1,252 @@
+package dev.odest.some.ui.assistant
+
+import android.Manifest
+import android.app.Application
+import android.os.SystemClock
+import android.util.Log
+import androidx.annotation.RequiresPermission
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.odest.some.assistant.LiveConnection
+import dev.odest.some.assistant.LiveConnectionException
+import dev.odest.some.assistant.LiveEvent
+import dev.odest.some.assistant.LiveMicrophone
+import dev.odest.some.assistant.LiveMicrophoneException
+import dev.odest.some.assistant.LiveSpeaker
+import dev.odest.some.settings.AppSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
+
+/** Where the conversation with the assistant stands. */
+sealed interface AssistantStatus {
+    data object Connecting : AssistantStatus
+
+    /** Connected: the user and the assistant talk. */
+    data object Talking : AssistantStatus
+
+    /** Disconnected after a quiet while, or by Gemini; a tap talks again. */
+    data object Paused : AssistantStatus
+
+    data class Failed(val reason: Reason) : AssistantStatus
+
+    enum class Reason { KEY, CONNECTION, MICROPHONE }
+}
+
+/** What the assistant said in one go. */
+data class AssistantTurn(val text: String)
+
+/**
+ * The conversation with the assistant over the Gemini Live API, while its sheet is open: the
+ * user's voice goes in as they speak, and the assistant answers aloud, with its words written
+ * out in [turns].
+ *
+ * Nobody speaking for [IDLE_TIMEOUT] ends the connection, rather than streaming silence; the
+ * conversation so far stays until the sheet closes.
+ */
+class AssistantViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val settings = AppSettings(application)
+
+    private val _status = MutableStateFlow<AssistantStatus>(AssistantStatus.Connecting)
+    val status: StateFlow<AssistantStatus> = _status.asStateFlow()
+
+    private val _turns = MutableStateFlow<List<AssistantTurn>>(emptyList())
+
+    /** The conversation, oldest first. */
+    val turns: StateFlow<List<AssistantTurn>> = _turns.asStateFlow()
+
+    private val _level = MutableStateFlow(0f)
+
+    /** How loud the user is right now, from 0 to 1. */
+    val level: StateFlow<Float> = _level.asStateFlow()
+
+    private val _assistantSpeaking = MutableStateFlow(false)
+
+    /** Whether the assistant is answering aloud. */
+    val assistantSpeaking: StateFlow<Boolean> = _assistantSpeaking.asStateFlow()
+
+    private var session: Job? = null
+
+    /** Whether the next words start a turn of their own, as after the assistant finished one. */
+    private var turnEnded = true
+
+    /** Connects and starts talking, unless already. */
+    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
+    fun start() {
+        if (session?.isActive == true) return
+        _status.value = AssistantStatus.Connecting
+        session = viewModelScope.launch {
+            val key = settings.assistantKey.first()
+            if (key == null) {
+                _status.value = AssistantStatus.Failed(AssistantStatus.Reason.KEY)
+                return@launch
+            }
+            val connection = LiveConnection(key, INSTRUCTION)
+            val speaker = LiveSpeaker()
+            try {
+                talk(connection, speaker)
+                // Ended quietly: by the idle timeout, or by Gemini.
+                _status.value = AssistantStatus.Paused
+            } catch (e: LiveConnectionException) {
+                Log.w(TAG, "The conversation failed", e)
+                val reason = if (e.keyRejected) AssistantStatus.Reason.KEY else AssistantStatus.Reason.CONNECTION
+                _status.value = AssistantStatus.Failed(reason)
+            } catch (e: LiveMicrophoneException) {
+                Log.w(TAG, "The microphone failed", e)
+                _status.value = AssistantStatus.Failed(AssistantStatus.Reason.MICROPHONE)
+            } finally {
+                connection.close()
+                speaker.release()
+                turnEnded = true
+                _level.value = 0f
+                _assistantSpeaking.value = false
+            }
+        }
+    }
+
+    /** Disconnects, keeping the conversation, as when the app leaves the screen. */
+    fun pause() {
+        session?.cancel()
+        session = null
+        _status.value = AssistantStatus.Paused
+    }
+
+    /** Disconnects and forgets the conversation, once the sheet has closed. */
+    fun reset() {
+        session?.cancel()
+        session = null
+        _turns.value = emptyList()
+        _status.value = AssistantStatus.Connecting
+    }
+
+    @RequiresPermission(Manifest.permission.RECORD_AUDIO)
+    private suspend fun talk(connection: LiveConnection, speaker: LiveSpeaker) = coroutineScope {
+        // The voice plays on its own thread, so writing it never holds up the words.
+        val voice = Channel<ByteArray>(Channel.UNLIMITED)
+        // The assistant is speaking for as long as voice is queued or playing; Gemini says its turn is
+        // complete well before that, as it makes the voice faster than it plays.
+        val queued = AtomicInteger(0)
+        launch(Dispatchers.IO) {
+            for (pcm in voice) {
+                speaker.play(pcm)
+                _assistantSpeaking.value = queued.updateAndGet { maxOf(0, it - 1) } > 0
+            }
+        }
+        var lastHeard = SystemClock.elapsedRealtime()
+        var listening: Job? = null
+        var idleWatch: Job? = null
+        connection.events.collect { event ->
+            when (event) {
+                LiveEvent.Ready -> {
+                    _status.value = AssistantStatus.Talking
+                    lastHeard = SystemClock.elapsedRealtime()
+                    listening = launch {
+                        LiveMicrophone.listen().collect { pcm ->
+                            val loudness = loudness(pcm)
+                            _level.value = loudness
+                            // The user speaking counts as the conversation going on.
+                            if (loudness > SPEECH_LEVEL) lastHeard = SystemClock.elapsedRealtime()
+                            connection.sendVoice(pcm)
+                        }
+                    }
+                    idleWatch = launch {
+                        while (isActive) {
+                            delay(IDLE_CHECK)
+                            if (SystemClock.elapsedRealtime() - lastHeard > IDLE_TIMEOUT.inWholeMilliseconds) {
+                                connection.close()
+                                break
+                            }
+                        }
+                    }
+                }
+                is LiveEvent.AssistantText -> {
+                    lastHeard = SystemClock.elapsedRealtime()
+                    add(event.text)
+                }
+                is LiveEvent.Voice -> {
+                    lastHeard = SystemClock.elapsedRealtime()
+                    queued.incrementAndGet()
+                    _assistantSpeaking.value = true
+                    voice.trySend(event.pcm)
+                }
+                LiveEvent.TurnComplete -> turnEnded = true
+                LiveEvent.Interrupted -> {
+                    queued.set(0)
+                    _assistantSpeaking.value = false
+                    // Drops what was still to be said, then what is playing.
+                    do {
+                        val dropped = voice.tryReceive().isSuccess
+                    } while (dropped)
+                    speaker.clear()
+                    turnEnded = true
+                }
+            }
+        }
+        listening?.cancel()
+        idleWatch?.cancel()
+        voice.close()
+    }
+
+    /** How loud 16-bit little-endian [pcm] is, from 0 to 1; speech sits well below full scale. */
+    private fun loudness(pcm: ByteArray): Float {
+        val samples = pcm.size / 2
+        if (samples == 0) return 0f
+        var sum = 0.0
+        for (i in 0 until samples) {
+            val sample = ((pcm[2 * i + 1].toInt() shl 8) or (pcm[2 * i].toInt() and 0xFF)).toShort().toInt()
+            sum += sample.toDouble() * sample
+        }
+        val rms = kotlin.math.sqrt(sum / samples) / Short.MAX_VALUE
+        // Square-rooted, so quiet speech moves the shape too.
+        return kotlin.math.sqrt(rms * LOUDNESS_GAIN).toFloat().coerceIn(0f, 1f)
+    }
+
+    /** Adds words to the last turn if it is still going, or starts one. */
+    private fun add(text: String) {
+        _turns.update { turns ->
+            val last = turns.lastOrNull()
+            if (last != null && !turnEnded) {
+                turns.dropLast(1) + AssistantTurn(last.text + text)
+            } else {
+                turnEnded = false
+                turns + AssistantTurn(text.trimStart())
+            }
+        }
+    }
+
+    override fun onCleared() {
+        session?.cancel()
+    }
+
+    private companion object {
+        const val TAG = "AssistantViewModel"
+
+        val IDLE_TIMEOUT = 20.seconds
+        val IDLE_CHECK = 1.seconds
+
+        /** Scales a speaking voice's level up to fill the range. */
+        const val LOUDNESS_GAIN = 10.0
+
+        /** The level above which the microphone is hearing speech rather than a room. */
+        const val SPEECH_LEVEL = 0.3f
+
+        /** For now the assistant only talks: it can't act in the app yet. */
+        const val INSTRUCTION =
+            "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
+                "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
+                "conversation. Always reply in the language the user speaks. You can't do anything in " +
+                "the app yet, such as playing, searching or downloading; if you are asked to, say so briefly."
+    }
+}
