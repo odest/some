@@ -151,8 +151,8 @@ private const val IdleIconAlpha = 0.55f
  * The assistant, in a sheet: it connects as it opens and talks while it is open and the app is in
  * view; closing it ends the conversation. Asks for the microphone first if it can't use it yet.
  *
- * @param onPlay plays the song the assistant found, from YouTube Music or the phone, as the sheet
- * closes.
+ * @param onPlay plays the song the assistant found, from YouTube Music or the phone, or the video
+ * it found on YouTube, as the sheet closes.
  */
 @SuppressLint("MissingPermission") // Talking starts only once the permission is granted.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,11 +171,11 @@ fun AssistantSheet(
     val finished by viewModel.finished.collectAsStateWithLifecycle()
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
-    // The assistant ended the conversation: the song it found starts, and the sheet slides away
+    // The assistant ended the conversation: what it found starts, and the sheet slides away
     // instead of being cut off.
     LaunchedEffect(finished) {
         val end = finished ?: return@LaunchedEffect
-        if (end.song != null || end.local != null) onPlay(end)
+        if (end.playsSomething) onPlay(end)
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 

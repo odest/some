@@ -66,6 +66,12 @@ internal sealed interface LiveEvent {
      */
     class PlayRequested(val id: String?, val query: String, val source: PlaySource) : LiveEvent
 
+    /**
+     * The assistant asks for a YouTube video matching [query] to play. It waits for
+     * [LiveConnection.answerVideo] before it speaks again.
+     */
+    class VideoRequested(val id: String?, val query: String) : LiveEvent
+
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
 }
@@ -115,14 +121,24 @@ internal class LiveConnection(key: String, instruction: String) {
      * Answers the play call [id] with what happened: [output] when a song was found, or [error]
      * when not, for the assistant to tell the user.
      */
-    fun answerPlay(id: String?, output: JsonObject? = null, error: String? = null) {
+    fun answerPlay(id: String?, output: JsonObject? = null, error: String? = null) =
+        answer(PLAY_MUSIC, id, output, error)
+
+    /**
+     * Answers the video call [id] with what happened: [output] when a video was found, or [error]
+     * when not, for the assistant to tell the user.
+     */
+    fun answerVideo(id: String?, output: JsonObject? = null, error: String? = null) =
+        answer(PLAY_VIDEO, id, output, error)
+
+    private fun answer(name: String, id: String?, output: JsonObject?, error: String?) {
         val message = buildJsonObject {
             putJsonObject("toolResponse") {
                 putJsonArray("functionResponses") {
                     add(
                         buildJsonObject {
                             if (id != null) put("id", id)
-                            put("name", PLAY_MUSIC)
+                            put("name", name)
                             putJsonObject("response") {
                                 if (output != null) put("output", output)
                                 if (error != null) put("error", error)
@@ -193,6 +209,14 @@ internal class LiveConnection(key: String, instruction: String) {
                         channel.trySend(LiveEvent.PlayRequested(id, query, source))
                     }
                 }
+                PLAY_VIDEO -> {
+                    val query = (function["args"] as? JsonObject)?.get("query")?.jsonPrimitive?.content
+                    if (query.isNullOrBlank()) {
+                        answerVideo(id, error = "No query was given.")
+                    } else {
+                        channel.trySend(LiveEvent.VideoRequested(id, query))
+                    }
+                }
             }
         }
         (json["toolCallCancellation"] as? JsonObject)?.get("ids")?.jsonArray?.let { ids ->
@@ -219,6 +243,9 @@ internal class LiveConnection(key: String, instruction: String) {
 
         /** The tool the assistant calls to play a song. */
         const val PLAY_MUSIC = "play_music"
+
+        /** The tool the assistant calls to play a YouTube video. */
+        const val PLAY_VIDEO = "play_video"
 
         /** The values of its `source`: where to look, when the user has said. */
         const val SOURCE_PHONE = "phone"
@@ -259,6 +286,7 @@ internal class LiveConnection(key: String, instruction: String) {
                                     },
                                 )
                                 add(playTool())
+                                add(videoTool())
                             }
                         },
                     )
@@ -296,6 +324,33 @@ internal class LiveConnection(key: String, instruction: String) {
                 putJsonArray("required") { add("query") }
             }
         }
+
+        /** The tool that plays a YouTube video: what to search for. */
+        fun videoTool() = buildJsonObject {
+            put("name", PLAY_VIDEO)
+            put("description", PLAY_VIDEO_DESCRIPTION)
+            // Blocking, so the assistant says what plays only once it is found.
+            put("behavior", "BLOCKING")
+            putJsonObject("parameters") {
+                put("type", "OBJECT")
+                putJsonObject("properties") {
+                    putJsonObject("query") {
+                        put("type", "STRING")
+                        put("description", PLAY_VIDEO_QUERY_DESCRIPTION)
+                    }
+                }
+                putJsonArray("required") { add("query") }
+            }
+        }
+
+        const val PLAY_VIDEO_DESCRIPTION =
+            "Plays a video or live stream from YouTube in the video player: the best match for the " +
+                "search. Returns the title and channel of the video that plays, and whether it is live, " +
+                "or an error if none was found."
+
+        const val PLAY_VIDEO_QUERY_DESCRIPTION =
+            "What to search YouTube for, as the user asked for it: the video's title, its channel, its " +
+                "topic, or a mix. Keep names as they are spelled, not translated."
 
         const val PLAY_MUSIC_DESCRIPTION =
             "Plays a song, followed by songs like it: the best match for the search among the music on " +
