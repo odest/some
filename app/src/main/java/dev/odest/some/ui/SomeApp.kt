@@ -64,7 +64,9 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.library.MediaThumbnailFetcher
+import dev.odest.some.settings.AppSettings
 import dev.odest.some.ui.assistant.AssistantFab
+import kotlinx.coroutines.flow.map
 import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.home.HomeScreen
@@ -203,8 +205,12 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
 
     val playerSheet = rememberPlayerSheetState()
 
-    // A share, or a link entered in Search, opens in its player, as a tap on it in the app would.
+    // The assistant's button shows only once the assistant is turned on in Settings.
     val context = LocalContext.current
+    val assistantOn by remember { AppSettings(context).assistantKey.map { it != null } }
+        .collectAsStateWithLifecycle(initialValue = false)
+
+    // A share, or a link entered in Search, opens in its player, as a tap on it in the app would.
     val scope = rememberCoroutineScope()
     suspend fun open(media: SharedMedia) {
         val opened = when (media) {
@@ -307,9 +313,11 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                 miniPlayer = {
                     MiniPlayerToolbar(
                         expanded = miniPlayerContent != null,
-                        floatingActionButton = {
+                        floatingActionButton = if (assistantOn) {
                             // The assistant isn't built yet, so its button does nothing for now.
-                            AssistantFab(onClick = {})
+                            { AssistantFab(onClick = {}) }
+                        } else {
+                            null
                         },
                         // Fades out as the full player is dragged up over it.
                         modifier = Modifier.graphicsLayer { alpha = 1f - (playerSheet.fraction * 4f).coerceAtMost(1f) },
