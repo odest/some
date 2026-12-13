@@ -167,6 +167,7 @@ fun AssistantSheet(
     val turns by viewModel.turns.collectAsStateWithLifecycle()
     val level = viewModel.level.collectAsStateWithLifecycle()
     val assistantSpeaking by viewModel.assistantSpeaking.collectAsStateWithLifecycle()
+    val searching by viewModel.searching.collectAsStateWithLifecycle()
     val finished by viewModel.finished.collectAsStateWithLifecycle()
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
@@ -220,6 +221,7 @@ fun AssistantSheet(
                     turns = turns,
                     level = level,
                     assistantSpeaking = assistantSpeaking,
+                    searching = searching,
                     onTalk = viewModel::start,
                 )
             }
@@ -241,13 +243,14 @@ private fun Conversation(
     turns: List<AssistantTurn>,
     level: State<Float>,
     assistantSpeaking: Boolean,
+    searching: Boolean,
     onTalk: () -> Unit,
 ) {
     val paused = status == AssistantStatus.Paused
     val failed = status as? AssistantStatus.Failed
     val label = when (status) {
         AssistantStatus.Connecting -> stringResource(R.string.assistant_connecting)
-        AssistantStatus.Talking -> stringResource(R.string.assistant_listening)
+        AssistantStatus.Talking -> stringResource(if (searching) R.string.assistant_searching else R.string.assistant_listening)
         AssistantStatus.Paused -> stringResource(R.string.assistant_paused)
         is AssistantStatus.Failed -> stringResource(
             when (status.reason) {
@@ -269,7 +272,7 @@ private fun Conversation(
     }
     // While talking, the moving shape says it all, and so does the answer once there is one; the label
     // is there for when there is not.
-    val labelShown = status != AssistantStatus.Talking || !textShown || lastText == null
+    val labelShown = status != AssistantStatus.Talking || !textShown || lastText == null || searching
     val talkLabel = stringResource(R.string.assistant_talk)
     val shapeModifier = Modifier
         .size(ShapeSize)
@@ -307,7 +310,7 @@ private fun Conversation(
             Spacer(Modifier.height(LabelToTextGap))
         }
     }
-    val textAlpha by animateFloatAsState(if (textShown) 1f else 0f, label = "TranscriptAlpha")
+    val textAlpha by animateFloatAsState(if (textShown && !searching) 1f else 0f, label = "TranscriptAlpha")
     TranscriptText(turns.lastOrNull(), turns.size, Modifier.graphicsLayer { alpha = textAlpha })
     if (failed != null) {
         Spacer(Modifier.height(TextToButtonGap))

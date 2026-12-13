@@ -87,6 +87,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     /** Whether the assistant is answering aloud. */
     val assistantSpeaking: StateFlow<Boolean> = _assistantSpeaking.asStateFlow()
 
+    private val _searching = MutableStateFlow(false)
+
+    /** Whether the assistant is looking for a song, from the moment it asks until it says what it found. */
+    val searching: StateFlow<Boolean> = _searching.asStateFlow()
+
     private val _finished = MutableStateFlow<AssistantEnd?>(null)
 
     /**
@@ -130,6 +135,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 speaker.release()
                 turnEnded = true
                 _level.value = 0f
+                _searching.value = false
                 _assistantSpeaking.value = false
             }
         }
@@ -206,6 +212,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 is LiveEvent.Voice -> {
                     lastHeard = SystemClock.elapsedRealtime()
+                    _searching.value = false
                     queued.incrementAndGet()
                     _assistantSpeaking.value = true
                     voice.trySend(event.pcm)
@@ -220,6 +227,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     ending = launch { endAfterSpeaking(song) }
                 }
                 is LiveEvent.PlayRequested -> {
+                    _searching.value = true
                     search?.cancel()
                     ending?.cancel()
                     song = null
@@ -253,10 +261,12 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                         ending?.cancel()
                         song = null
                         playCallId = null
+                        _searching.value = false
                     }
                 }
                 LiveEvent.Interrupted -> {
                     // The user spoke over the goodbye or over what is about to play, perhaps to change it.
+                    _searching.value = false
                     ending?.cancel()
                     // A song found is waiting for the assistant to say what it is; it no longer plays.
                     if (song != null) search?.cancel()
