@@ -90,7 +90,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
+import dev.odest.some.download.Downloads
 import dev.odest.some.ui.components.PermissionRequest
+import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -177,6 +179,21 @@ fun AssistantSheet(
         val end = finished ?: return@LaunchedEffect
         if (end.playsSomething) onPlay(end)
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    // The downloads the assistant starts, once the permissions they use are settled, as from a menu.
+    val requestDownload = rememberDownloadRequest(onFinished = {})
+    LaunchedEffect(viewModel) {
+        viewModel.downloads.collect { download ->
+            requestDownload {
+                when (download) {
+                    is AssistantDownload.Song -> Downloads.downloadSong(context, download.track)
+                    is AssistantDownload.SongVideo -> Downloads.downloadSongVideo(context, download.videoId)
+                    is AssistantDownload.Video -> Downloads.downloadVideo(context, download.videoId, download.title)
+                    is AssistantDownload.VideoAudio -> Downloads.downloadSong(context, download.videoId)
+                }
+            }
+        }
     }
 
     var granted by remember { mutableStateOf(context.canRecordAudio()) }

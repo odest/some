@@ -73,6 +73,13 @@ internal sealed interface LiveEvent {
      */
     class VideoRequested(val id: String?, val query: String, val onPhone: Boolean) : LiveEvent
 
+    /**
+     * The assistant asks to download what matches [query]: a song on YouTube Music, or a video on
+     * YouTube if [isVideo]; saved as a video if [asVideo], or else as music. It waits for
+     * [LiveConnection.answerDownload] before it speaks again.
+     */
+    class DownloadRequested(val id: String?, val query: String, val isVideo: Boolean, val asVideo: Boolean) : LiveEvent
+
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
 }
@@ -131,6 +138,13 @@ internal class LiveConnection(key: String, instruction: String) {
      */
     fun answerVideo(id: String?, output: JsonObject? = null, error: String? = null) =
         answer(PLAY_VIDEO, id, output, error)
+
+    /**
+     * Answers the download call [id] with what happened: [output] when the download started, or
+     * [error] when not, for the assistant to tell the user.
+     */
+    fun answerDownload(id: String?, output: JsonObject? = null, error: String? = null) =
+        answer(DOWNLOAD, id, output, error)
 
     private fun answer(name: String, id: String?, output: JsonObject?, error: String?) {
         val message = buildJsonObject {
@@ -220,6 +234,22 @@ internal class LiveConnection(key: String, instruction: String) {
                         channel.trySend(LiveEvent.VideoRequested(id, query, onPhone))
                     }
                 }
+                DOWNLOAD -> {
+                    val args = function["args"] as? JsonObject
+                    val query = args?.get("query")?.jsonPrimitive?.content
+                    val isVideo = args?.get("kind")?.jsonPrimitive?.content == KIND_VIDEO
+                    // Saved as what it is, unless the user asked otherwise.
+                    val asVideo = when (args?.get("format")?.jsonPrimitive?.content) {
+                        FORMAT_VIDEO -> true
+                        FORMAT_MUSIC -> false
+                        else -> isVideo
+                    }
+                    if (query.isNullOrBlank()) {
+                        answerDownload(id, error = "No query was given.")
+                    } else {
+                        channel.trySend(LiveEvent.DownloadRequested(id, query, isVideo, asVideo))
+                    }
+                }
             }
         }
         (json["toolCallCancellation"] as? JsonObject)?.get("ids")?.jsonArray?.let { ids ->
@@ -249,6 +279,15 @@ internal class LiveConnection(key: String, instruction: String) {
 
         /** The tool the assistant calls to play a video, from YouTube or the phone. */
         const val PLAY_VIDEO = "play_video"
+
+        /** The tool the assistant calls to download a song or a video. */
+        const val DOWNLOAD = "download"
+
+        /** The values of its `kind`, what to look for, and its `format`, what to save it as. */
+        const val KIND_SONG = "song"
+        const val KIND_VIDEO = "video"
+        const val FORMAT_MUSIC = "music"
+        const val FORMAT_VIDEO = "video"
 
         /** The values of its `source`: where to look, when the user has said. */
         const val SOURCE_PHONE = "phone"
@@ -290,6 +329,7 @@ internal class LiveConnection(key: String, instruction: String) {
                                 )
                                 add(playTool())
                                 add(videoTool())
+                                add(downloadTool())
                             }
                         },
                     )
@@ -353,6 +393,63 @@ internal class LiveConnection(key: String, instruction: String) {
                 putJsonArray("required") { add("query") }
             }
         }
+
+        /** The tool that downloads: what to search for, whether a song or a video, and as what. */
+        fun downloadTool() = buildJsonObject {
+            put("name", DOWNLOAD)
+            put("description", DOWNLOAD_DESCRIPTION)
+            // Blocking, so the assistant says what downloads only once it is found.
+            put("behavior", "BLOCKING")
+            putJsonObject("parameters") {
+                put("type", "OBJECT")
+                putJsonObject("properties") {
+                    putJsonObject("query") {
+                        put("type", "STRING")
+                        put("description", DOWNLOAD_QUERY_DESCRIPTION)
+                    }
+                    putJsonObject("kind") {
+                        put("type", "STRING")
+                        putJsonArray("enum") {
+                            add(KIND_SONG)
+                            add(KIND_VIDEO)
+                        }
+                        put("description", DOWNLOAD_KIND_DESCRIPTION)
+                    }
+                    putJsonObject("format") {
+                        put("type", "STRING")
+                        putJsonArray("enum") {
+                            add(FORMAT_MUSIC)
+                            add(FORMAT_VIDEO)
+                        }
+                        put("description", DOWNLOAD_FORMAT_DESCRIPTION)
+                    }
+                }
+                putJsonArray("required") {
+                    add("query")
+                    add("kind")
+                }
+            }
+        }
+
+        const val DOWNLOAD_DESCRIPTION =
+            "Downloads the best match for the search to the phone: a song from YouTube Music, or a " +
+                "video from YouTube, saved as music or as a video. Returns the title, with the artists or " +
+                "channel, of what started downloading, or an error if nothing was found or it can't be " +
+                "downloaded as asked: live streams can't be downloaded, and a song that is only audio " +
+                "has no video."
+
+        const val DOWNLOAD_QUERY_DESCRIPTION =
+            "What to search for, as the user asked for it: a song's title and artist, or a video's " +
+                "title, channel or topic. Keep names as they are spelled, not translated."
+
+        const val DOWNLOAD_KIND_DESCRIPTION =
+            "What the user is looking for: 'song' for a song or music, found on YouTube Music, " +
+                "including asking for a song's music video; 'video' for any other video on YouTube."
+
+        const val DOWNLOAD_FORMAT_DESCRIPTION =
+            "What to save it as, only when the user has said: 'music' for the audio alone, 'video' for " +
+                "the video, as for a song's music video. Otherwise leave it out: a song is saved as " +
+                "music and a video as a video."
 
         const val PLAY_VIDEO_DESCRIPTION =
             "Plays a video in the video player: the best match for the search on YouTube, videos and " +

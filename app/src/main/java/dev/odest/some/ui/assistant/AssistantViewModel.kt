@@ -21,6 +21,7 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.library.LocalVideo
 import dev.odest.some.library.SongSearch
 import dev.odest.some.settings.AppSettings
+import dev.odest.some.ui.components.videoId
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeMusic
@@ -30,10 +31,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -79,6 +82,28 @@ data class AssistantEnd(
     val localVideo: LocalVideo? = null,
 ) {
     val playsSomething: Boolean get() = song != null || local != null || video != null || localVideo != null
+}
+
+/** A download the assistant started, which its sheet hands on once the permissions are settled. */
+sealed interface AssistantDownload {
+    /** A song from YouTube Music, as music. */
+    data class Song(val track: MusicTrack) : AssistantDownload
+
+    /** The video of the YouTube Music song with [videoId]: the song itself, or its music video. */
+    data class SongVideo(val videoId: String) : AssistantDownload
+
+    /** A YouTube video, as a video. */
+    data class Video(val videoId: String, val title: String) : AssistantDownload
+
+    /** A YouTube video's audio, as music. */
+    data class VideoAudio(val videoId: String) : AssistantDownload
+}
+
+/** What looking for something to download came to: the download, with what the assistant is told, or why not. */
+private sealed interface DownloadLookup {
+    class Found(val download: AssistantDownload, val output: JsonObject) : DownloadLookup
+
+    class Failed(val reason: String) : DownloadLookup
 }
 
 /**
@@ -136,6 +161,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
      * so its sheet can close and the song play.
      */
     val finished: StateFlow<AssistantEnd?> = _finished.asStateFlow()
+
+    private val _downloads = Channel<AssistantDownload>(Channel.UNLIMITED)
+
+    /** The downloads the assistant asks for, each once, to start. */
+    val downloads: Flow<AssistantDownload> = _downloads.receiveAsFlow()
 
     private var session: Job? = null
 
@@ -303,6 +333,23 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 is LiveEvent.VideoRequested -> lookUp(event.id, connection::answerVideo) {
                     if (event.onPhone) findLocalVideo(event.query) else findVideo(event.query)
                 }
+                is LiveEvent.DownloadRequested -> {
+                    // Nothing plays, so the conversation goes on once the download has started.
+                    _searching.value = true
+                    search?.cancel()
+                    ending?.cancel()
+                    playback = null
+                    playCallId = event.id
+                    search = launch {
+                        when (val found = findDownload(event.query, event.isVideo, event.asVideo)) {
+                            is DownloadLookup.Found -> {
+                                _downloads.send(found.download)
+                                connection.answerDownload(event.id, output = found.output)
+                            }
+                            is DownloadLookup.Failed -> connection.answerDownload(event.id, error = found.reason)
+                        }
+                    }
+                }
                 is LiveEvent.Cancelled -> {
                     // The user spoke over the assistant, so the conversation goes on.
                     if (endCallId != null && endCallId in event.ids) {
@@ -415,6 +462,50 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         Lookup.Failed("The search failed.")
     }
 
+    /**
+     * The download for [query]: the best song on YouTube Music, or the best video on YouTube if
+     * [isVideo], as a video if [asVideo] and as music otherwise. Live streams and songs without a
+     * video are turned down here, so the assistant can say so instead of the download failing later.
+     */
+    private suspend fun findDownload(query: String, isVideo: Boolean, asVideo: Boolean): DownloadLookup = try {
+        if (isVideo) {
+            val video = YouTube.search(query).videos.firstOrNull()
+            val id = video?.videoId
+            when {
+                video == null || id == null -> DownloadLookup.Failed("No video was found.")
+                video.isLive -> DownloadLookup.Failed("\"${video.title}\" is a live stream, which can't be downloaded.")
+                else -> DownloadLookup.Found(
+                    download = if (asVideo) AssistantDownload.Video(id, video.title) else AssistantDownload.VideoAudio(id),
+                    output = buildJsonObject {
+                        put("title", video.title)
+                        video.channelName?.let { put("channel", it) }
+                        put("savedAs", if (asVideo) "video" else "music")
+                    },
+                )
+            }
+        } else {
+            val track = YouTubeMusic.search(query).tracks.firstOrNull()
+            when {
+                track == null -> DownloadLookup.Failed("No song was found.")
+                asVideo && YouTubeMusic.musicVideoId(track.videoId) == null ->
+                    DownloadLookup.Failed("\"${track.title}\" is only audio and has no video; it can be downloaded as music.")
+                else -> DownloadLookup.Found(
+                    download = if (asVideo) AssistantDownload.SongVideo(track.videoId) else AssistantDownload.Song(track),
+                    output = buildJsonObject {
+                        put("title", track.title)
+                        track.artists?.let { put("artists", it) }
+                        put("savedAs", if (asVideo) "video" else "music")
+                    },
+                )
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Couldn't look up a download", e)
+        DownloadLookup.Failed("The search failed.")
+    }
+
     /** The best video file on the phone for [query], by its name. */
     private suspend fun findLocalVideo(query: String): Lookup {
         val app = getApplication<Application>()
@@ -486,7 +577,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant talks, plays songs and videos, and can end the conversation. */
+        /** For now the assistant talks, plays and downloads songs and videos, and can end the conversation. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
@@ -506,8 +597,15 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 "you are done. If it returns an error, say you couldn't find it; and if the source was " +
                 "phone, ask whether to look on YouTube, and call it again without the source only if " +
                 "the user agrees. " +
-                "You can't do anything else in the app yet, such as playing playlists or albums, or " +
-                "downloading; if you are asked to, say so briefly. " +
+                "When the user asks to download a song or a video, call download, and say nothing before " +
+                "its result. Set its kind to song for songs and music, including a song's music video, " +
+                "and to video for other videos. Set its format only when the user has said what to save " +
+                "it as: music for the audio alone, video for the video. Then say in a few words what is " +
+                "downloading and as what, and ask if there is anything else; the conversation goes on. " +
+                "If it returns an error, say why in a few words; when a song has no video, offer to " +
+                "download it as music instead. " +
+                "You can't do anything else in the app yet, such as playing playlists or albums; if you " +
+                "are asked to, say so briefly. " +
                 "Call end_conversation only when the user's last turn clearly says they want to stop, leave " +
                 "or say goodbye: then say a short, warm goodbye and call it in the same turn. Never end the " +
                 "conversation on your own. Plans or suggestions inside the conversation are not goodbyes. " +
