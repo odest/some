@@ -181,9 +181,10 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     _status.value = AssistantStatus.Talking
                     lastHeard = SystemClock.elapsedRealtime()
                     listening = launch {
+                        val meter = LevelMeter()
                         LiveMicrophone.listen().collect { pcm ->
                             val loudness = loudness(pcm)
-                            _level.value = loudness
+                            _level.value = meter.normalize(loudness)
                             // The user speaking counts as the conversation going on.
                             if (loudness > SPEECH_LEVEL) lastHeard = SystemClock.elapsedRealtime()
                             connection.sendVoice(pcm)
