@@ -66,6 +66,7 @@ import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.library.MediaThumbnailFetcher
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.ui.assistant.AssistantFab
+import dev.odest.some.ui.assistant.AssistantSheet
 import kotlinx.coroutines.flow.map
 import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
@@ -209,6 +210,14 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
     val context = LocalContext.current
     val assistantOn by remember { AppSettings(context).assistantKey.map { it != null } }
         .collectAsStateWithLifecycle(initialValue = false)
+    var assistantOpen by rememberSaveable { mutableStateOf(false) }
+    // Talking over music or a video would drown both out, so they pause as the assistant opens.
+    fun openAssistant() {
+        controller?.pause()
+        videoViewModel.pause()
+        shortsViewModel.pause()
+        assistantOpen = true
+    }
 
     // A share, or a link entered in Search, opens in its player, as a tap on it in the app would.
     val scope = rememberCoroutineScope()
@@ -314,8 +323,7 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                     MiniPlayerToolbar(
                         expanded = miniPlayerContent != null,
                         floatingActionButton = if (assistantOn) {
-                            // The assistant isn't built yet, so its button does nothing for now.
-                            { AssistantFab(onClick = {}) }
+                            { AssistantFab(onClick = ::openAssistant) }
                         } else {
                             null
                         },
@@ -370,6 +378,9 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
         // The Shorts cover everything, the player sheet too, until closed.
         shortsSession?.let { session ->
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
+        }
+        if (assistantOpen) {
+            AssistantSheet(onDismiss = { assistantOpen = false })
         }
     }
 }

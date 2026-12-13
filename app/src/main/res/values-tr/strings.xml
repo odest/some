@@ -74,6 +74,15 @@
     </plurals>
 
     <string name="assistant_open">Asistan</string>
+    <string name="assistant_connecting">Bağlanıyor…</string>
+    <string name="assistant_listening">Dinliyorum…</string>
+    <string name="assistant_paused">Konuşmak için dokun</string>
+    <string name="assistant_talk">Konuş</string>
+    <string name="assistant_permission_title">Mikrofona izin ver</string>
+    <string name="assistant_permission_message">Asistan yalnızca bu panel açıkken dinler.</string>
+    <string name="assistant_error_key">API anahtarı artık çalışmıyor. Ayarlar\'dan kontrol et.</string>
+    <string name="assistant_error_connection">Bağlanılamadı. İnternetini kontrol edip tekrar dene.</string>
+    <string name="assistant_error_microphone">Mikrofon açılamadı.</string>
 
     <string name="settings_section_appearance">Görünüm</string>
     <string name="settings_section_playback">Oynatma</string>
