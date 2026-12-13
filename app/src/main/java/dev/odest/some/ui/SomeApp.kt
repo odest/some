@@ -411,6 +411,17 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                         if (started) videoViewModel.close()
                     }
                 },
+                onQueue = { request ->
+                    val track = request.track
+                    val local = request.local
+                    // Queuing with nothing queued would start the song over the conversation.
+                    when {
+                        (controller?.mediaItemCount ?: 0) == 0 -> false
+                        track != null -> if (request.next) musicViewModel.playNext(track) else musicViewModel.addToQueue(track)
+                        local != null -> if (request.next) musicViewModel.playNext(local) else musicViewModel.addToQueue(local)
+                        else -> false
+                    }
+                },
             )
         }
     }

@@ -26,6 +26,7 @@ import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeMusic
 import dev.odest.some.youtube.YouTubeVideo
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -42,6 +43,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.coroutines.cancellation.CancellationException
@@ -97,6 +99,15 @@ sealed interface AssistantDownload {
 
     /** A YouTube video's audio, as music. */
     data class VideoAudio(val videoId: String) : AssistantDownload
+}
+
+/**
+ * A song the assistant asks to queue: [track] from YouTube Music or [local] from the phone, right
+ * after the current song if [next], or else at the end. Whoever queues it completes [queued] with
+ * whether there was a queue to add it to.
+ */
+class AssistantQueue(val track: MusicTrack?, val local: LocalSong?, val next: Boolean) {
+    val queued = CompletableDeferred<Boolean>()
 }
 
 /** What looking for something to download came to: the download, with what the assistant is told, or why not. */
@@ -166,6 +177,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     /** The downloads the assistant asks for, each once, to start. */
     val downloads: Flow<AssistantDownload> = _downloads.receiveAsFlow()
+
+    private val _queues = Channel<AssistantQueue>(Channel.UNLIMITED)
+
+    /** The songs the assistant asks to queue, each once, to add to the queue and complete. */
+    val queues: Flow<AssistantQueue> = _queues.receiveAsFlow()
 
     private var session: Job? = null
 
@@ -249,6 +265,16 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         val answered = MutableStateFlow(false)
         var ending: Job? = null
 
+        /** Starts the [work] the call [id] asks for, in place of any before it. */
+        fun startSearch(id: String?, work: suspend () -> Unit) {
+            _searching.value = true
+            search?.cancel()
+            ending?.cancel()
+            playback = null
+            playCallId = id
+            search = launch { work() }
+        }
+
         /**
          * Looks up what the call [id] asks to play with [find], and tells the assistant through
          * [answer]; what was found plays once the assistant has said what it is.
@@ -258,16 +284,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
             answer: (id: String?, output: JsonObject?, error: String?) -> Unit,
             find: suspend () -> Lookup,
         ) {
-            _searching.value = true
-            search?.cancel()
-            ending?.cancel()
-            playback = null
-            playCallId = id
-            search = launch {
+            startSearch(id) {
                 val found = find()
                 if (found !is Lookup.Found) {
                     answer(id, null, (found as Lookup.Failed).reason)
-                    return@launch
+                    return@startSearch
                 }
                 playback = found.end
                 answered.value = false
@@ -322,32 +343,39 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     ending = launch { endAfterSpeaking(playback) }
                 }
                 is LiveEvent.PlayRequested -> lookUp(event.id, connection::answerPlay) {
-                    when (event.source) {
-                        PlaySource.PHONE -> findLocalSong(event.query)
-                        PlaySource.YOUTUBE -> findSong(event.query)
-                        // The user's own music first, then YouTube Music.
-                        PlaySource.ANY -> findLocalSong(event.query).takeIf { it is Lookup.Found }
-                            ?: findSong(event.query)
+                    findSong(event.query, event.source)
+                }
+                is LiveEvent.QueueRequested -> startSearch(event.id) {
+                    // Nothing plays in its place, so the conversation goes on once it is queued.
+                    val found = findSong(event.query, event.source)
+                    if (found !is Lookup.Found) {
+                        connection.answerQueue(event.id, error = (found as Lookup.Failed).reason)
+                        return@startSearch
+                    }
+                    val local = found.end.local?.let { it.songs[it.index] }
+                    val request = AssistantQueue(found.end.song, local, event.next)
+                    _queues.send(request)
+                    if (withTimeoutOrNull(QUEUE_TIMEOUT) { request.queued.await() } == true) {
+                        val position = JsonPrimitive(if (event.next) "next" else "end of the queue")
+                        connection.answerQueue(event.id, output = JsonObject(found.output + ("position" to position)))
+                    } else {
+                        connection.answerQueue(
+                            event.id,
+                            error = "Nothing is playing, so there is no queue to add to; play_music can play it now.",
+                        )
                     }
                 }
                 is LiveEvent.VideoRequested -> lookUp(event.id, connection::answerVideo) {
                     if (event.onPhone) findLocalVideo(event.query) else findVideo(event.query)
                 }
-                is LiveEvent.DownloadRequested -> {
+                is LiveEvent.DownloadRequested -> startSearch(event.id) {
                     // Nothing plays, so the conversation goes on once the download has started.
-                    _searching.value = true
-                    search?.cancel()
-                    ending?.cancel()
-                    playback = null
-                    playCallId = event.id
-                    search = launch {
-                        when (val found = findDownload(event.query, event.isVideo, event.asVideo)) {
-                            is DownloadLookup.Found -> {
-                                _downloads.send(found.download)
-                                connection.answerDownload(event.id, output = found.output)
-                            }
-                            is DownloadLookup.Failed -> connection.answerDownload(event.id, error = found.reason)
+                    when (val found = findDownload(event.query, event.isVideo, event.asVideo)) {
+                        is DownloadLookup.Found -> {
+                            _downloads.send(found.download)
+                            connection.answerDownload(event.id, output = found.output)
                         }
+                        is DownloadLookup.Failed -> connection.answerDownload(event.id, error = found.reason)
                     }
                 }
                 is LiveEvent.Cancelled -> {
@@ -399,6 +427,14 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         withTimeoutOrNull(GOODBYE_TIMEOUT) { _assistantSpeaking.first { !it } }
         delay(GOODBYE_TAIL)
         _finished.value = playback ?: AssistantEnd()
+    }
+
+    /** The best song for [query] from [source]. */
+    private suspend fun findSong(query: String, source: PlaySource): Lookup = when (source) {
+        PlaySource.PHONE -> findLocalSong(query)
+        PlaySource.YOUTUBE -> findSong(query)
+        // The user's own music first, then YouTube Music.
+        PlaySource.ANY -> findLocalSong(query).takeIf { it is Lookup.Found } ?: findSong(query)
     }
 
     /** The best song on YouTube Music for [query]. */
@@ -571,13 +607,16 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         /** How long the assistant may take to say what plays, before the song plays anyway. */
         val ANSWER_TIMEOUT = 15.seconds
 
+        /** How long the sheet may take to queue a song, before the assistant hears it couldn't. */
+        val QUEUE_TIMEOUT = 5.seconds
+
         /** Scales a speaking voice's level up to fill the range. */
         const val LOUDNESS_GAIN = 10.0
 
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant talks, plays and downloads songs and videos, and can end the conversation. */
+        /** For now the assistant talks, plays, queues and downloads, and can end the conversation. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
@@ -597,6 +636,12 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 "you are done. If it returns an error, say you couldn't find it; and if the source was " +
                 "phone, ask whether to look on YouTube, and call it again without the source only if " +
                 "the user agrees. " +
+                "When the user asks to add a song to the queue, or to play one next or after this one, " +
+                "call queue_music instead of play_music, and say nothing before its result; set next to " +
+                "true only when they said next or after this one, and its source as for play_music. Then " +
+                "say in a few words what was queued and where, and ask if there is anything else; the " +
+                "conversation goes on, and the music carries on once it closes. If it returns that " +
+                "nothing is playing, offer to play the song now instead. " +
                 "When the user asks to download a song or a video, call download, and say nothing before " +
                 "its result. Set its kind to song for songs and music, including a song's music video, " +
                 "and to video for other videos. Set its format only when the user has said what to save " +

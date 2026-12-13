@@ -80,6 +80,13 @@ internal sealed interface LiveEvent {
      */
     class DownloadRequested(val id: String?, val query: String, val isVideo: Boolean, val asVideo: Boolean) : LiveEvent
 
+    /**
+     * The assistant asks to queue a song matching [query], from [source]: right after the current
+     * one if [next], or else at the end. It waits for [LiveConnection.answerQueue] before it speaks
+     * again.
+     */
+    class QueueRequested(val id: String?, val query: String, val source: PlaySource, val next: Boolean) : LiveEvent
+
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
 }
@@ -145,6 +152,13 @@ internal class LiveConnection(key: String, instruction: String) {
      */
     fun answerDownload(id: String?, output: JsonObject? = null, error: String? = null) =
         answer(DOWNLOAD, id, output, error)
+
+    /**
+     * Answers the queue call [id] with what happened: [output] when the song was queued, or
+     * [error] when not, for the assistant to tell the user.
+     */
+    fun answerQueue(id: String?, output: JsonObject? = null, error: String? = null) =
+        answer(QUEUE_MUSIC, id, output, error)
 
     private fun answer(name: String, id: String?, output: JsonObject?, error: String?) {
         val message = buildJsonObject {
@@ -212,16 +226,21 @@ internal class LiveConnection(key: String, instruction: String) {
                 PLAY_MUSIC -> {
                     val args = function["args"] as? JsonObject
                     val query = args?.get("query")?.jsonPrimitive?.content
-                    val source = when (args?.get("source")?.jsonPrimitive?.content) {
-                        SOURCE_PHONE -> PlaySource.PHONE
-                        SOURCE_YOUTUBE -> PlaySource.YOUTUBE
-                        else -> PlaySource.ANY
-                    }
                     // Without a query there is nothing to search for; the assistant hears so.
                     if (query.isNullOrBlank()) {
                         answerPlay(id, error = "No query was given.")
                     } else {
-                        channel.trySend(LiveEvent.PlayRequested(id, query, source))
+                        channel.trySend(LiveEvent.PlayRequested(id, query, args.source()))
+                    }
+                }
+                QUEUE_MUSIC -> {
+                    val args = function["args"] as? JsonObject
+                    val query = args?.get("query")?.jsonPrimitive?.content
+                    val next = args?.get("next")?.jsonPrimitive?.booleanOrNull == true
+                    if (query.isNullOrBlank()) {
+                        answerQueue(id, error = "No query was given.")
+                    } else {
+                        channel.trySend(LiveEvent.QueueRequested(id, query, args.source(), next))
                     }
                 }
                 PLAY_VIDEO -> {
@@ -280,6 +299,9 @@ internal class LiveConnection(key: String, instruction: String) {
         /** The tool the assistant calls to play a video, from YouTube or the phone. */
         const val PLAY_VIDEO = "play_video"
 
+        /** The tool the assistant calls to queue a song, next or at the end. */
+        const val QUEUE_MUSIC = "queue_music"
+
         /** The tool the assistant calls to download a song or a video. */
         const val DOWNLOAD = "download"
 
@@ -330,6 +352,7 @@ internal class LiveConnection(key: String, instruction: String) {
                                 add(playTool())
                                 add(videoTool())
                                 add(downloadTool())
+                                add(queueTool())
                             }
                         },
                     )
@@ -393,6 +416,46 @@ internal class LiveConnection(key: String, instruction: String) {
                 putJsonArray("required") { add("query") }
             }
         }
+
+        /** The tool that queues a song: what to search for, where, and whether next or at the end. */
+        fun queueTool() = buildJsonObject {
+            put("name", QUEUE_MUSIC)
+            put("description", QUEUE_MUSIC_DESCRIPTION)
+            // Blocking, so the assistant says what was queued only once it is.
+            put("behavior", "BLOCKING")
+            putJsonObject("parameters") {
+                put("type", "OBJECT")
+                putJsonObject("properties") {
+                    putJsonObject("query") {
+                        put("type", "STRING")
+                        put("description", PLAY_MUSIC_QUERY_DESCRIPTION)
+                    }
+                    putJsonObject("source") {
+                        put("type", "STRING")
+                        putJsonArray("enum") {
+                            add(SOURCE_PHONE)
+                            add(SOURCE_YOUTUBE)
+                        }
+                        put("description", PLAY_MUSIC_SOURCE_DESCRIPTION)
+                    }
+                    putJsonObject("next") {
+                        put("type", "BOOLEAN")
+                        put("description", QUEUE_MUSIC_NEXT_DESCRIPTION)
+                    }
+                }
+                putJsonArray("required") { add("query") }
+            }
+        }
+
+        const val QUEUE_MUSIC_DESCRIPTION =
+            "Adds a song to the queue of the music playing, without interrupting it: the best match " +
+                "for the search among the music on the phone, or if there is none, on YouTube Music. " +
+                "Returns the title and artists of the song queued and where, or an error if none was " +
+                "found or nothing is playing, as there is then no queue."
+
+        const val QUEUE_MUSIC_NEXT_DESCRIPTION =
+            "True to play it right after the current song, when the user says next or after this " +
+                "one; otherwise leave it out, and it goes to the end of the queue."
 
         /** The tool that downloads: what to search for, whether a song or a video, and as what. */
         fun downloadTool() = buildJsonObject {
@@ -480,6 +543,13 @@ internal class LiveConnection(key: String, instruction: String) {
         const val PLAY_MUSIC_QUERY_DESCRIPTION =
             "What to search for, as the user asked for it: a song's title, its artist, or both, the " +
                 "title first. Keep the names as they are spelled, not translated."
+
+        /** Where the user said a song is, from a call's `source`. */
+        fun JsonObject?.source() = when (this?.get("source")?.jsonPrimitive?.content) {
+            SOURCE_PHONE -> PlaySource.PHONE
+            SOURCE_YOUTUBE -> PlaySource.YOUTUBE
+            else -> PlaySource.ANY
+        }
 
         fun JsonObject.flag(name: String) = this[name]?.jsonPrimitive?.booleanOrNull == true
 
