@@ -153,6 +153,15 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         return play(track)
     }
 
+    /**
+     * Plays [songs] from [index] like [play], once the service is connected, as the assistant ends
+     * its conversation first.
+     */
+    suspend fun playWhenConnected(songs: List<LocalSong>, index: Int): Boolean {
+        awaitController()
+        return play(songs, index)
+    }
+
     private suspend fun awaitController() {
         // A failed connection never arrives; the caller then gives up after the timeout.
         withTimeoutOrNull(CONNECT_TIMEOUT_MS) { controller.filterNotNull().first() }

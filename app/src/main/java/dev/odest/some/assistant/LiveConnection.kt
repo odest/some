@@ -25,6 +25,18 @@ import okio.ByteString
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+/** Where a song may come from. */
+internal enum class PlaySource {
+    /** The music on the phone first, then YouTube Music. */
+    ANY,
+
+    /** Only the music on the phone. */
+    PHONE,
+
+    /** Only YouTube Music. */
+    YOUTUBE,
+}
+
 /** What the Live API says during a conversation. */
 internal sealed interface LiveEvent {
     /** The session is set up; the user's voice can go now. */
@@ -49,10 +61,10 @@ internal sealed interface LiveEvent {
     class EndRequested(val id: String?) : LiveEvent
 
     /**
-     * The assistant asks for a song matching [query] to play. It waits for [LiveConnection.answerPlay]
-     * before it speaks again.
+     * The assistant asks for a song matching [query] to play, from [source]. It waits for
+     * [LiveConnection.answerPlay] before it speaks again.
      */
-    class PlayRequested(val id: String?, val query: String) : LiveEvent
+    class PlayRequested(val id: String?, val query: String, val source: PlaySource) : LiveEvent
 
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
@@ -167,9 +179,19 @@ internal class LiveConnection(key: String, instruction: String) {
             when (function["name"]?.jsonPrimitive?.content) {
                 END_CONVERSATION -> channel.trySend(LiveEvent.EndRequested(id))
                 PLAY_MUSIC -> {
-                    val query = (function["args"] as? JsonObject)?.get("query")?.jsonPrimitive?.content
+                    val args = function["args"] as? JsonObject
+                    val query = args?.get("query")?.jsonPrimitive?.content
+                    val source = when (args?.get("source")?.jsonPrimitive?.content) {
+                        SOURCE_PHONE -> PlaySource.PHONE
+                        SOURCE_YOUTUBE -> PlaySource.YOUTUBE
+                        else -> PlaySource.ANY
+                    }
                     // Without a query there is nothing to search for; the assistant hears so.
-                    if (query.isNullOrBlank()) answerPlay(id, error = "No query was given.") else channel.trySend(LiveEvent.PlayRequested(id, query))
+                    if (query.isNullOrBlank()) {
+                        answerPlay(id, error = "No query was given.")
+                    } else {
+                        channel.trySend(LiveEvent.PlayRequested(id, query, source))
+                    }
                 }
             }
         }
@@ -197,6 +219,10 @@ internal class LiveConnection(key: String, instruction: String) {
 
         /** The tool the assistant calls to play a song. */
         const val PLAY_MUSIC = "play_music"
+
+        /** The values of its `source`: where to look, when the user has said. */
+        const val SOURCE_PHONE = "phone"
+        const val SOURCE_YOUTUBE = "youtube"
 
         /** The handshake's answers when the key is wrong or can't use the Live API. */
         val KEY_REJECTED_CODES = setOf(400, 401, 403)
@@ -232,24 +258,7 @@ internal class LiveConnection(key: String, instruction: String) {
                                         put("behavior", "BLOCKING")
                                     },
                                 )
-                                add(
-                                    buildJsonObject {
-                                        put("name", PLAY_MUSIC)
-                                        put("description", PLAY_MUSIC_DESCRIPTION)
-                                        // Blocking, so the assistant says what plays only once it is found.
-                                        put("behavior", "BLOCKING")
-                                        putJsonObject("parameters") {
-                                            put("type", "OBJECT")
-                                            putJsonObject("properties") {
-                                                putJsonObject("query") {
-                                                    put("type", "STRING")
-                                                    put("description", PLAY_MUSIC_QUERY_DESCRIPTION)
-                                                }
-                                            }
-                                            putJsonArray("required") { add("query") }
-                                        }
-                                    },
-                                )
+                                add(playTool())
                             }
                         },
                     )
@@ -262,9 +271,41 @@ internal class LiveConnection(key: String, instruction: String) {
                 "short goodbye, right after the user's last turn clearly said they want to stop, leave or " +
                 "say goodbye."
 
+        /** The tool that plays a song: what to search for, and where when the user has said. */
+        fun playTool() = buildJsonObject {
+            put("name", PLAY_MUSIC)
+            put("description", PLAY_MUSIC_DESCRIPTION)
+            // Blocking, so the assistant says what plays only once it is found.
+            put("behavior", "BLOCKING")
+            putJsonObject("parameters") {
+                put("type", "OBJECT")
+                putJsonObject("properties") {
+                    putJsonObject("query") {
+                        put("type", "STRING")
+                        put("description", PLAY_MUSIC_QUERY_DESCRIPTION)
+                    }
+                    putJsonObject("source") {
+                        put("type", "STRING")
+                        putJsonArray("enum") {
+                            add(SOURCE_PHONE)
+                            add(SOURCE_YOUTUBE)
+                        }
+                        put("description", PLAY_MUSIC_SOURCE_DESCRIPTION)
+                    }
+                }
+                putJsonArray("required") { add("query") }
+            }
+        }
+
         const val PLAY_MUSIC_DESCRIPTION =
-            "Searches YouTube Music for a song and plays the best match, followed by songs like it. " +
-                "Returns the title and artists of the song that plays, or an error if none was found."
+            "Plays a song, followed by songs like it: the best match for the search among the music on " +
+                "the phone, or if there is none, on YouTube Music. Returns the title and artists of the " +
+                "song that plays, or an error if none was found."
+
+        const val PLAY_MUSIC_SOURCE_DESCRIPTION =
+            "Set it only when the user has said where the song is: 'phone' if it is on the phone, " +
+                "downloaded or their own music, 'youtube' if it is on YouTube or YouTube Music. Otherwise " +
+                "leave it out."
 
         const val PLAY_MUSIC_QUERY_DESCRIPTION =
             "What to search for, as the user asked for it: a song's title, its artist, or both, the " +

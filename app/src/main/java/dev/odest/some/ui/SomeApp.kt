@@ -389,11 +389,18 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                     if (resumeMusic) controller?.play()
                     resumeMusic = false
                 },
-                onPlay = { track ->
+                onPlay = { end ->
                     resumeMusic = false
                     scope.launch {
+                        val local = end.local
+                        val track = end.song
+                        val started = when {
+                            local != null -> musicViewModel.playWhenConnected(local.songs, local.index)
+                            track != null -> musicViewModel.playWhenConnected(track)
+                            else -> false
+                        }
                         // The music takes the sheet back from a video.
-                        if (musicViewModel.playWhenConnected(track)) videoViewModel.close()
+                        if (started) videoViewModel.close()
                     }
                 },
             )

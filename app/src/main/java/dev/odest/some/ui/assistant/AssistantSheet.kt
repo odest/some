@@ -92,7 +92,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.rememberPanelSheetState
-import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -152,14 +151,15 @@ private const val IdleIconAlpha = 0.55f
  * The assistant, in a sheet: it connects as it opens and talks while it is open and the app is in
  * view; closing it ends the conversation. Asks for the microphone first if it can't use it yet.
  *
- * @param onPlay plays the song the assistant found, as the sheet closes.
+ * @param onPlay plays the song the assistant found, from YouTube Music or the phone, as the sheet
+ * closes.
  */
 @SuppressLint("MissingPermission") // Talking starts only once the permission is granted.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssistantSheet(
     onDismiss: () -> Unit,
-    onPlay: (MusicTrack) -> Unit,
+    onPlay: (AssistantEnd) -> Unit,
     viewModel: AssistantViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -175,7 +175,7 @@ fun AssistantSheet(
     // instead of being cut off.
     LaunchedEffect(finished) {
         val end = finished ?: return@LaunchedEffect
-        end.song?.let(onPlay)
+        if (end.song != null || end.local != null) onPlay(end)
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 

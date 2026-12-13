@@ -2,9 +2,11 @@ package dev.odest.some.ui.assistant
 
 import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.RequiresPermission
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.some.assistant.LiveConnection
@@ -13,6 +15,10 @@ import dev.odest.some.assistant.LiveEvent
 import dev.odest.some.assistant.LiveMicrophone
 import dev.odest.some.assistant.LiveMicrophoneException
 import dev.odest.some.assistant.LiveSpeaker
+import dev.odest.some.assistant.PlaySource
+import dev.odest.some.library.LocalMedia
+import dev.odest.some.library.LocalSong
+import dev.odest.some.library.SongSearch
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTubeMusic
@@ -54,8 +60,21 @@ sealed interface AssistantStatus {
 /** What the assistant said in one go. */
 data class AssistantTurn(val text: String)
 
-/** The assistant ended the conversation, having found [song] to play, if it was asked for one. */
-data class AssistantEnd(val song: MusicTrack?)
+/** The songs on the phone to queue, and which of them to start with. */
+data class LocalPlayback(val songs: List<LocalSong>, val index: Int)
+
+/**
+ * The assistant ended the conversation, having found a song to play if it was asked for one: [song]
+ * from YouTube Music, or [local] from the phone.
+ */
+data class AssistantEnd(val song: MusicTrack? = null, val local: LocalPlayback? = null)
+
+/** What looking for a song came to: the song to play, with what the assistant says of it, or why not. */
+private sealed interface Lookup {
+    class Found(val end: AssistantEnd, val title: String, val artists: String?) : Lookup
+
+    class Failed(val reason: String) : Lookup
+}
 
 /**
  * The conversation with the assistant over the Gemini Live API, while its sheet is open: the
@@ -177,7 +196,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         var playCallId: String? = null
         var search: Job? = null
         // The song found, which plays once the assistant has said what it is.
-        var song: MusicTrack? = null
+        var playback: AssistantEnd? = null
         // Whether the assistant has finished its turn since the song's details went to it.
         val answered = MutableStateFlow(false)
         var ending: Job? = null
@@ -224,21 +243,27 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 is LiveEvent.EndRequested -> {
                     ending?.cancel()
                     endCallId = event.id
-                    ending = launch { endAfterSpeaking(song) }
+                    ending = launch { endAfterSpeaking(playback) }
                 }
                 is LiveEvent.PlayRequested -> {
                     _searching.value = true
                     search?.cancel()
                     ending?.cancel()
-                    song = null
+                    playback = null
                     playCallId = event.id
                     search = launch {
-                        val found = findSong(event.query)
-                        if (found == null) {
-                            connection.answerPlay(event.id, error = "No song was found, or the search failed.")
+                        val found = when (event.source) {
+                            PlaySource.PHONE -> findLocalSong(event.query)
+                            PlaySource.YOUTUBE -> findSong(event.query)
+                            // The user's own music first, then YouTube Music.
+                            PlaySource.ANY -> findLocalSong(event.query).takeIf { it is Lookup.Found }
+                                ?: findSong(event.query)
+                        }
+                        if (found !is Lookup.Found) {
+                            connection.answerPlay(event.id, error = (found as Lookup.Failed).reason)
                             return@launch
                         }
-                        song = found
+                        playback = found.end
                         answered.value = false
                         val output = buildJsonObject {
                             put("title", found.title)
@@ -247,7 +272,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                         connection.answerPlay(event.id, output = output)
                         // The song plays once the assistant has said what it is.
                         withTimeoutOrNull(ANSWER_TIMEOUT) { answered.first { it } }
-                        ending = launch { endAfterSpeaking(found) }
+                        ending = launch { endAfterSpeaking(found.end) }
                     }
                 }
                 is LiveEvent.Cancelled -> {
@@ -259,7 +284,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     if (playCallId != null && playCallId in event.ids) {
                         search?.cancel()
                         ending?.cancel()
-                        song = null
+                        playback = null
                         playCallId = null
                         _searching.value = false
                     }
@@ -269,8 +294,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     _searching.value = false
                     ending?.cancel()
                     // A song found is waiting for the assistant to say what it is; it no longer plays.
-                    if (song != null) search?.cancel()
-                    song = null
+                    if (playback != null) search?.cancel()
+                    playback = null
                     queued.set(0)
                     _assistantSpeaking.value = false
                     // Drops what was still to be said, then what is playing.
@@ -291,24 +316,49 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     /**
      * Ends the conversation once the assistant's last words have been heard in full, then a beat of
-     * silence; [song] then plays.
+     * silence; the song in [playback] then plays.
      */
-    private suspend fun endAfterSpeaking(song: MusicTrack?) {
+    private suspend fun endAfterSpeaking(playback: AssistantEnd?) {
         // Gemini makes the voice before it calls a tool or finishes, but it may not have played yet.
         delay(GOODBYE_GRACE)
         withTimeoutOrNull(GOODBYE_TIMEOUT) { _assistantSpeaking.first { !it } }
         delay(GOODBYE_TAIL)
-        _finished.value = AssistantEnd(song)
+        _finished.value = playback ?: AssistantEnd()
     }
 
-    /** The best song for [query], or null if none matched or the search failed. */
-    private suspend fun findSong(query: String): MusicTrack? = try {
-        YouTubeMusic.search(query).tracks.firstOrNull()
+    /** The best song on YouTube Music for [query]. */
+    private suspend fun findSong(query: String): Lookup = try {
+        val track = YouTubeMusic.search(query).tracks.firstOrNull()
+        if (track == null) {
+            Lookup.Failed("No song was found.")
+        } else {
+            Lookup.Found(AssistantEnd(song = track), track.title, track.artists)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         Log.w(TAG, "Couldn't search for a song", e)
-        null
+        Lookup.Failed("The search failed.")
+    }
+
+    /** The best song on the phone for [query]; the rest of the music on the phone follows it. */
+    private suspend fun findLocalSong(query: String): Lookup {
+        val app = getApplication<Application>()
+        if (ContextCompat.checkSelfPermission(app, LocalMedia.musicPermission) != PackageManager.PERMISSION_GRANTED) {
+            return Lookup.Failed("The app isn't allowed to read the music on this phone.")
+        }
+        val songs = try {
+            LocalMedia.music(app.contentResolver)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't read the music on the phone", e)
+            return Lookup.Failed("The music on this phone couldn't be read.")
+        }
+        val hit = SongSearch.search(songs, query, LocalSong::title, LocalSong::artist).firstOrNull()
+            ?: return Lookup.Failed("No song on this phone matches.")
+        val song = hit.song
+        return Lookup.Found(AssistantEnd(local = LocalPlayback(songs, songs.indexOf(song))), song.title, song.artist)
     }
 
     /** How loud 16-bit little-endian [pcm] is, from 0 to 1; speech sits well below full scale. */
@@ -368,9 +418,12 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
                 "conversation. Always reply in the language the user speaks. " +
                 "When the user asks for a song or an artist, call play_music, and say nothing before its " +
-                "result. Then say in a few words what is playing, with the title and artists it returns, " +
+                "result. Set its source only when the user has said where the song is: phone, or youtube. " +
+                "Then say in a few words what is playing, with the title and artists it returns, " +
                 "and nothing more: the app starts the song and closes once you are done, so don't call " +
-                "end_conversation after it. If it returns an error, say you couldn't find it. " +
+                "end_conversation after it. If it returns an error, say you couldn't find it; and if the " +
+                "source was phone, ask whether to look on YouTube Music, and call it again with the " +
+                "source youtube only if the user agrees. " +
                 "You can't do anything else in the app yet, such as playing videos, playlists or albums, " +
                 "or downloading; if you are asked to, say so briefly. " +
                 "Call end_conversation only when the user's last turn clearly says they want to stop, leave " +
