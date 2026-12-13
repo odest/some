@@ -36,6 +36,13 @@ app/src/androidTest/                   Instrumented tests (device)
 
 Use `gradlew.bat` on Windows.
 
+## Screenshot tool
+
+- Project asset generators live under `tools/`, alongside `tools/logo/generate_logo.py`.
+- From the project root, run `./tools/screenshots/capture.ps1 music-player` in PowerShell to capture the current screen and save `assets/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
+- Requires `adb`, ImageMagick (`magick`), and `cwebp` on PATH. The tool captures the main display, reads its current dimensions and status/navigation bar sizes (including the camera cutout) from Android, crops the top/bottom in portrait and only actual left/right cutout or system-bar bounds in landscape. Android already rotates these bounds: never map a bottom gesture bar onto a side or assume equal output lengths across orientations, then converts with `cwebp -q 80`. Do not hard-code device sizes or bar heights. Wait for rotation/folding to finish before capturing.
+- Use lowercase, hyphenated names without an extension, matching the existing assets. A successful capture replaces the WebP with that name; intermediate PNGs are temporary and removed afterward. Navigate to the intended screen and wait for artwork/loading to finish before capturing.
+
 ## Device verification
 
 - Verify text input by tapping it with the emulator hardware keyboard disabled and checking that the on-screen keyboard appears and typing filters/submits correctly. A focused field or injected adb text is not proof that the keyboard works.
