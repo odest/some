@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -35,6 +36,28 @@ internal enum class PlaySource {
 
     /** Only YouTube Music. */
     YOUTUBE,
+}
+
+/** What the assistant can do to what is playing, as the players' own controls do. */
+enum class PlaybackAction(internal val value: String) {
+    /** The music: the next song, or the previous one or the start of this one. */
+    NEXT("next"),
+    PREVIOUS("previous"),
+
+    /** The music: shuffle on or off, and repeat off, the whole queue, or one song. */
+    SHUFFLE_ON("shuffle_on"),
+    SHUFFLE_OFF("shuffle_off"),
+    REPEAT_OFF("repeat_off"),
+    REPEAT_ALL("repeat_all"),
+    REPEAT_ONE("repeat_one"),
+
+    /** The video: forward or back by some seconds, to the live edge of a stream, or another speed. */
+    SEEK("seek"),
+    LIVE("live"),
+    SPEED("speed"),
+
+    /** Either: stays paused once the assistant closes, instead of playing on. */
+    STOP("stop"),
 }
 
 /** What the Live API says during a conversation. */
@@ -86,6 +109,13 @@ internal sealed interface LiveEvent {
      * again.
      */
     class QueueRequested(val id: String?, val query: String, val source: PlaySource, val next: Boolean) : LiveEvent
+
+    /**
+     * The assistant asks to do [action] to what is playing: seeking by [seconds], or playing at
+     * [speed]. It waits for [LiveConnection.answerControl] before it speaks again.
+     */
+    class ControlRequested(val id: String?, val action: PlaybackAction, val seconds: Double?, val speed: Double?) :
+        LiveEvent
 
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
@@ -159,6 +189,13 @@ internal class LiveConnection(key: String, instruction: String) {
      */
     fun answerQueue(id: String?, output: JsonObject? = null, error: String? = null) =
         answer(QUEUE_MUSIC, id, output, error)
+
+    /**
+     * Answers the control call [id] with what happened: [output] when it was done, or [error] when
+     * not, for the assistant to tell the user.
+     */
+    fun answerControl(id: String?, output: JsonObject? = null, error: String? = null) =
+        answer(CONTROL_PLAYBACK, id, output, error)
 
     private fun answer(name: String, id: String?, output: JsonObject?, error: String?) {
         val message = buildJsonObject {
@@ -253,6 +290,18 @@ internal class LiveConnection(key: String, instruction: String) {
                         channel.trySend(LiveEvent.VideoRequested(id, query, onPhone))
                     }
                 }
+                CONTROL_PLAYBACK -> {
+                    val args = function["args"] as? JsonObject
+                    val value = args?.get("action")?.jsonPrimitive?.content
+                    val action = PlaybackAction.entries.firstOrNull { it.value == value }
+                    if (action == null) {
+                        answerControl(id, error = "No known action was given.")
+                    } else {
+                        val seconds = args?.get("seconds")?.jsonPrimitive?.doubleOrNull
+                        val speed = args?.get("speed")?.jsonPrimitive?.doubleOrNull
+                        channel.trySend(LiveEvent.ControlRequested(id, action, seconds, speed))
+                    }
+                }
                 DOWNLOAD -> {
                     val args = function["args"] as? JsonObject
                     val query = args?.get("query")?.jsonPrimitive?.content
@@ -298,6 +347,9 @@ internal class LiveConnection(key: String, instruction: String) {
 
         /** The tool the assistant calls to play a video, from YouTube or the phone. */
         const val PLAY_VIDEO = "play_video"
+
+        /** The tool the assistant calls to control what is playing. */
+        const val CONTROL_PLAYBACK = "control_playback"
 
         /** The tool the assistant calls to queue a song, next or at the end. */
         const val QUEUE_MUSIC = "queue_music"
@@ -353,6 +405,7 @@ internal class LiveConnection(key: String, instruction: String) {
                                 add(videoTool())
                                 add(downloadTool())
                                 add(queueTool())
+                                add(controlTool())
                             }
                         },
                     )
@@ -416,6 +469,50 @@ internal class LiveConnection(key: String, instruction: String) {
                 putJsonArray("required") { add("query") }
             }
         }
+
+        /** The tool that controls what is playing: what to do, and by how much. */
+        fun controlTool() = buildJsonObject {
+            put("name", CONTROL_PLAYBACK)
+            put("description", CONTROL_PLAYBACK_DESCRIPTION)
+            // Blocking, so the assistant says what was done only once it is.
+            put("behavior", "BLOCKING")
+            putJsonObject("parameters") {
+                put("type", "OBJECT")
+                putJsonObject("properties") {
+                    putJsonObject("action") {
+                        put("type", "STRING")
+                        putJsonArray("enum") { PlaybackAction.entries.forEach { add(it.value) } }
+                        put("description", CONTROL_ACTION_DESCRIPTION)
+                    }
+                    putJsonObject("seconds") {
+                        put("type", "NUMBER")
+                        put("description", CONTROL_SECONDS_DESCRIPTION)
+                    }
+                    putJsonObject("speed") {
+                        put("type", "NUMBER")
+                        put("description", CONTROL_SPEED_DESCRIPTION)
+                    }
+                }
+                putJsonArray("required") { add("action") }
+            }
+        }
+
+        const val CONTROL_PLAYBACK_DESCRIPTION =
+            "Controls what is playing, as the player's buttons do: the music, or the video when one is " +
+                "open. Everything stays paused while you talk and plays on once you close, unless the " +
+                "action is stop. Returns what is playing after it, or an error if it can't be done."
+
+        const val CONTROL_ACTION_DESCRIPTION =
+            "For music: 'next' song, 'previous' song or back to the start of this one, 'shuffle_on', " +
+                "'shuffle_off', 'repeat_off', 'repeat_all' for the queue, 'repeat_one' for this song. For " +
+                "a video: 'seek' forward or back, 'live' back to the live edge of a live stream, 'speed' " +
+                "to play faster or slower. For either: 'stop', when the user wants it to stay stopped."
+
+        const val CONTROL_SECONDS_DESCRIPTION =
+            "For seek: how many seconds to go forward, or back when negative, such as 30 or -600."
+
+        const val CONTROL_SPEED_DESCRIPTION =
+            "For speed: one of 0.25, 0.5, 1, 1.25, 1.5, 2 and 3; 1 is normal speed."
 
         /** The tool that queues a song: what to search for, where, and whether next or at the end. */
         fun queueTool() = buildJsonObject {

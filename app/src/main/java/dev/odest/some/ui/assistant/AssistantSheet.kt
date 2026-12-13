@@ -157,6 +157,7 @@ private const val IdleIconAlpha = 0.55f
  * it found on YouTube, as the sheet closes.
  * @param onQueue adds the song the assistant asked to queue, and says whether there was a queue to
  * add it to; with nothing playing there is none, and nothing starts over the conversation.
+ * @param onControl does what the assistant asked to the music or the open video, and says how it went.
  */
 @SuppressLint("MissingPermission") // Talking starts only once the permission is granted.
 @OptIn(ExperimentalMaterial3Api::class)
@@ -165,6 +166,7 @@ fun AssistantSheet(
     onDismiss: () -> Unit,
     onPlay: (AssistantEnd) -> Unit,
     onQueue: (AssistantQueue) -> Boolean,
+    onControl: (AssistantControl) -> ControlResult,
     viewModel: AssistantViewModel = viewModel(),
 ) {
     val context = LocalContext.current
@@ -202,6 +204,10 @@ fun AssistantSheet(
     val queue by rememberUpdatedState(onQueue)
     LaunchedEffect(viewModel) {
         viewModel.queues.collect { request -> request.queued.complete(queue(request)) }
+    }
+    val control by rememberUpdatedState(onControl)
+    LaunchedEffect(viewModel) {
+        viewModel.controls.collect { request -> request.result.complete(control(request)) }
     }
 
     var granted by remember { mutableStateOf(context.canRecordAudio()) }

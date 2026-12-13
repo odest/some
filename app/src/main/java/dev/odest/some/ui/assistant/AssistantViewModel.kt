@@ -15,6 +15,7 @@ import dev.odest.some.assistant.LiveEvent
 import dev.odest.some.assistant.LiveMicrophone
 import dev.odest.some.assistant.LiveMicrophoneException
 import dev.odest.some.assistant.LiveSpeaker
+import dev.odest.some.assistant.PlaybackAction
 import dev.odest.some.assistant.PlaySource
 import dev.odest.some.library.LocalMedia
 import dev.odest.some.library.LocalSong
@@ -110,6 +111,23 @@ class AssistantQueue(val track: MusicTrack?, val local: LocalSong?, val next: Bo
     val queued = CompletableDeferred<Boolean>()
 }
 
+/**
+ * What the assistant asks to do to what is playing: [action], seeking by [seconds] or playing at
+ * [speed]. Whoever does it completes [result].
+ */
+class AssistantControl(val action: PlaybackAction, val seconds: Double?, val speed: Double?) {
+    val result = CompletableDeferred<ControlResult>()
+}
+
+/** What controlling playback came to. */
+sealed interface ControlResult {
+    /** Done; [playing] says what plays now, such as the next song's title, if that changed. */
+    data class Done(val playing: String? = null) : ControlResult
+
+    /** Not done, and [reason] says why, for the assistant to tell the user. */
+    data class Failed(val reason: String) : ControlResult
+}
+
 /** What looking for something to download came to: the download, with what the assistant is told, or why not. */
 private sealed interface DownloadLookup {
     class Found(val download: AssistantDownload, val output: JsonObject) : DownloadLookup
@@ -182,6 +200,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
 
     /** The songs the assistant asks to queue, each once, to add to the queue and complete. */
     val queues: Flow<AssistantQueue> = _queues.receiveAsFlow()
+
+    private val _controls = Channel<AssistantControl>(Channel.UNLIMITED)
+
+    /** What the assistant asks to do to what is playing, each once, to do and complete. */
+    val controls: Flow<AssistantControl> = _controls.receiveAsFlow()
 
     private var session: Job? = null
 
@@ -355,7 +378,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     val local = found.end.local?.let { it.songs[it.index] }
                     val request = AssistantQueue(found.end.song, local, event.next)
                     _queues.send(request)
-                    if (withTimeoutOrNull(QUEUE_TIMEOUT) { request.queued.await() } == true) {
+                    if (withTimeoutOrNull(APP_TIMEOUT) { request.queued.await() } == true) {
                         val position = JsonPrimitive(if (event.next) "next" else "end of the queue")
                         connection.answerQueue(event.id, output = JsonObject(found.output + ("position" to position)))
                     } else {
@@ -367,6 +390,23 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 is LiveEvent.VideoRequested -> lookUp(event.id, connection::answerVideo) {
                     if (event.onPhone) findLocalVideo(event.query) else findVideo(event.query)
+                }
+                is LiveEvent.ControlRequested -> launch {
+                    // Done at once on the players; nothing is looked up.
+                    val request = AssistantControl(event.action, event.seconds, event.speed)
+                    _controls.send(request)
+                    val result = withTimeoutOrNull(APP_TIMEOUT) { request.result.await() }
+                        ?: ControlResult.Failed("The player didn't respond.")
+                    when (result) {
+                        is ControlResult.Done -> connection.answerControl(
+                            event.id,
+                            output = buildJsonObject {
+                                put("done", event.action.value)
+                                result.playing?.let { put("playing", it) }
+                            },
+                        )
+                        is ControlResult.Failed -> connection.answerControl(event.id, error = result.reason)
+                    }
                 }
                 is LiveEvent.DownloadRequested -> startSearch(event.id) {
                     // Nothing plays, so the conversation goes on once the download has started.
@@ -607,8 +647,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         /** How long the assistant may take to say what plays, before the song plays anyway. */
         val ANSWER_TIMEOUT = 15.seconds
 
-        /** How long the sheet may take to queue a song, before the assistant hears it couldn't. */
-        val QUEUE_TIMEOUT = 5.seconds
+        /** How long the app may take to queue a song or control playback, before the assistant hears it couldn't. */
+        val APP_TIMEOUT = 5.seconds
 
         /** Scales a speaking voice's level up to fill the range. */
         const val LOUDNESS_GAIN = 10.0
@@ -616,7 +656,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant talks, plays, queues and downloads, and can end the conversation. */
+        /** For now the assistant talks, plays, queues, controls and downloads, and can end the conversation. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
@@ -642,6 +682,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 "say in a few words what was queued and where, and ask if there is anything else; the " +
                 "conversation goes on, and the music carries on once it closes. If it returns that " +
                 "nothing is playing, offer to play the song now instead. " +
+                "When the user asks to skip, go back, shuffle, repeat, seek, go back to live, change the " +
+                "speed or stop what is playing, call control_playback, and say nothing before its " +
+                "result. Then say in a few words what was done, with what plays now if it returns it, " +
+                "and ask if there is anything else; the conversation goes on, and what is playing carries " +
+                "on once it closes, unless it was stopped. If it returns an error, say why in a few words. " +
                 "When the user asks to download a song or a video, call download, and say nothing before " +
                 "its result. Set its kind to song for songs and music, including a song's music video, " +
                 "and to video for other videos. Set its format only when the user has said what to save " +
