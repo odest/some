@@ -18,6 +18,7 @@ import dev.odest.some.assistant.LiveSpeaker
 import dev.odest.some.assistant.PlaySource
 import dev.odest.some.library.LocalMedia
 import dev.odest.some.library.LocalSong
+import dev.odest.some.library.LocalVideo
 import dev.odest.some.library.SongSearch
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.youtube.MusicTrack
@@ -68,14 +69,16 @@ data class LocalPlayback(val songs: List<LocalSong>, val index: Int)
 
 /**
  * The assistant ended the conversation, having found something to play if it was asked for it:
- * [song] from YouTube Music, [local] from the phone, or [video] from YouTube.
+ * [song] from YouTube Music, [local] music from the phone, [video] from YouTube, or [localVideo]
+ * from the phone.
  */
 data class AssistantEnd(
     val song: MusicTrack? = null,
     val local: LocalPlayback? = null,
     val video: YouTubeVideo? = null,
+    val localVideo: LocalVideo? = null,
 ) {
-    val playsSomething: Boolean get() = song != null || local != null || video != null
+    val playsSomething: Boolean get() = song != null || local != null || video != null || localVideo != null
 }
 
 /**
@@ -298,7 +301,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
                 is LiveEvent.VideoRequested -> lookUp(event.id, connection::answerVideo) {
-                    findVideo(event.query)
+                    if (event.onPhone) findLocalVideo(event.query) else findVideo(event.query)
                 }
                 is LiveEvent.Cancelled -> {
                     // The user spoke over the assistant, so the conversation goes on.
@@ -412,6 +415,26 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         Lookup.Failed("The search failed.")
     }
 
+    /** The best video file on the phone for [query], by its name. */
+    private suspend fun findLocalVideo(query: String): Lookup {
+        val app = getApplication<Application>()
+        if (ContextCompat.checkSelfPermission(app, LocalMedia.videoPermission) != PackageManager.PERMISSION_GRANTED) {
+            return Lookup.Failed("The app isn't allowed to read the videos on this phone.")
+        }
+        val videos = try {
+            LocalMedia.videos(app.contentResolver)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't read the videos on the phone", e)
+            return Lookup.Failed("The videos on this phone couldn't be read.")
+        }
+        // A file has only its name to go by, so it is searched as a title without an artist.
+        val video = SongSearch.search(videos, query, LocalVideo::title) { null }.firstOrNull()?.song
+            ?: return Lookup.Failed("No video on this phone matches.")
+        return Lookup.Found(AssistantEnd(localVideo = video), buildJsonObject { put("title", video.title) })
+    }
+
     /** How loud 16-bit little-endian [pcm] is, from 0 to 1; speech sits well below full scale. */
     private fun loudness(pcm: ByteArray): Float {
         val samples = pcm.size / 2
@@ -463,7 +486,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant talks, plays songs and YouTube videos, and can end the conversation. */
+        /** For now the assistant talks, plays songs and videos, and can end the conversation. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
@@ -476,12 +499,15 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 "source was phone, ask whether to look on YouTube Music, and call it again with the " +
                 "source youtube only if the user agrees. " +
                 "When the user asks to watch something, or for a video, a music video or a live stream, " +
-                "call play_video instead, and say nothing before its result. Then say in a few words " +
-                "what is playing, with the title and channel it returns, and nothing more: the app " +
-                "starts the video and closes once you are done. If it returns an error, say you " +
-                "couldn't find it. " +
-                "You can't do anything else in the app yet, such as playing the videos on the phone, " +
-                "playlists or albums, or downloading; if you are asked to, say so briefly. " +
+                "call play_video instead, and say nothing before its result. Set its source to phone " +
+                "only when the user has said the video is on the phone; otherwise leave it out, and " +
+                "YouTube is searched. Then say in a few words what is playing, with the title, and the " +
+                "channel if it returns one, and nothing more: the app starts the video and closes once " +
+                "you are done. If it returns an error, say you couldn't find it; and if the source was " +
+                "phone, ask whether to look on YouTube, and call it again without the source only if " +
+                "the user agrees. " +
+                "You can't do anything else in the app yet, such as playing playlists or albums, or " +
+                "downloading; if you are asked to, say so briefly. " +
                 "Call end_conversation only when the user's last turn clearly says they want to stop, leave " +
                 "or say goodbye: then say a short, warm goodbye and call it in the same turn. Never end the " +
                 "conversation on your own. Plans or suggestions inside the conversation are not goodbyes. " +

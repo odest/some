@@ -67,10 +67,11 @@ internal sealed interface LiveEvent {
     class PlayRequested(val id: String?, val query: String, val source: PlaySource) : LiveEvent
 
     /**
-     * The assistant asks for a YouTube video matching [query] to play. It waits for
-     * [LiveConnection.answerVideo] before it speaks again.
+     * The assistant asks for a video matching [query] to play: one on the phone if [onPhone], as
+     * the user said, or else one on YouTube. It waits for [LiveConnection.answerVideo] before it
+     * speaks again.
      */
-    class VideoRequested(val id: String?, val query: String) : LiveEvent
+    class VideoRequested(val id: String?, val query: String, val onPhone: Boolean) : LiveEvent
 
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
@@ -210,11 +211,13 @@ internal class LiveConnection(key: String, instruction: String) {
                     }
                 }
                 PLAY_VIDEO -> {
-                    val query = (function["args"] as? JsonObject)?.get("query")?.jsonPrimitive?.content
+                    val args = function["args"] as? JsonObject
+                    val query = args?.get("query")?.jsonPrimitive?.content
+                    val onPhone = args?.get("source")?.jsonPrimitive?.content == SOURCE_PHONE
                     if (query.isNullOrBlank()) {
                         answerVideo(id, error = "No query was given.")
                     } else {
-                        channel.trySend(LiveEvent.VideoRequested(id, query))
+                        channel.trySend(LiveEvent.VideoRequested(id, query, onPhone))
                     }
                 }
             }
@@ -244,7 +247,7 @@ internal class LiveConnection(key: String, instruction: String) {
         /** The tool the assistant calls to play a song. */
         const val PLAY_MUSIC = "play_music"
 
-        /** The tool the assistant calls to play a YouTube video. */
+        /** The tool the assistant calls to play a video, from YouTube or the phone. */
         const val PLAY_VIDEO = "play_video"
 
         /** The values of its `source`: where to look, when the user has said. */
@@ -325,7 +328,7 @@ internal class LiveConnection(key: String, instruction: String) {
             }
         }
 
-        /** The tool that plays a YouTube video: what to search for. */
+        /** The tool that plays a video: what to search for, and whether on the phone. */
         fun videoTool() = buildJsonObject {
             put("name", PLAY_VIDEO)
             put("description", PLAY_VIDEO_DESCRIPTION)
@@ -338,19 +341,34 @@ internal class LiveConnection(key: String, instruction: String) {
                         put("type", "STRING")
                         put("description", PLAY_VIDEO_QUERY_DESCRIPTION)
                     }
+                    putJsonObject("source") {
+                        put("type", "STRING")
+                        putJsonArray("enum") {
+                            add(SOURCE_PHONE)
+                            add(SOURCE_YOUTUBE)
+                        }
+                        put("description", PLAY_VIDEO_SOURCE_DESCRIPTION)
+                    }
                 }
                 putJsonArray("required") { add("query") }
             }
         }
 
         const val PLAY_VIDEO_DESCRIPTION =
-            "Plays a video or live stream from YouTube in the video player: the best match for the " +
-                "search. Returns the title and channel of the video that plays, and whether it is live, " +
-                "or an error if none was found."
+            "Plays a video in the video player: the best match for the search on YouTube, videos and " +
+                "live streams, or among the video files on the phone when the source is 'phone'. " +
+                "Returns the title of the video that plays, with its channel and whether it is live for " +
+                "YouTube, or an error if none was found."
+
+        const val PLAY_VIDEO_SOURCE_DESCRIPTION =
+            "Set it to 'phone' only when the user has said the video is on the phone: a file, a " +
+                "download, or a film or video of their own. Otherwise leave it out, and YouTube is " +
+                "searched."
 
         const val PLAY_VIDEO_QUERY_DESCRIPTION =
-            "What to search YouTube for, as the user asked for it: the video's title, its channel, its " +
-                "topic, or a mix. Keep names as they are spelled, not translated."
+            "What to search for, as the user asked for it: the video's title, its channel, its " +
+                "topic, or a mix; on the phone, words of the file's name. Keep names as they are " +
+                "spelled, not translated."
 
         const val PLAY_MUSIC_DESCRIPTION =
             "Plays a song, followed by songs like it: the best match for the search among the music on " +

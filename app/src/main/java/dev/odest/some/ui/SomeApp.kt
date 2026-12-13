@@ -391,9 +391,11 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
                 },
                 onPlay = { end ->
                     resumeMusic = false
-                    val found = end.video
-                    if (found != null) {
-                        videoViewModel.open(VideoSource.YouTube(found.url, found.title, found.isLive, found.channelName))
+                    val videoSource = end.video
+                        ?.let { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) }
+                        ?: end.localVideo?.let { VideoSource.Local(it.uri) }
+                    if (videoSource != null) {
+                        videoViewModel.open(videoSource)
                         playerSheet.expand()
                         return@AssistantSheet
                     }
