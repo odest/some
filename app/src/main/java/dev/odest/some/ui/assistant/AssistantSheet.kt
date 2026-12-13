@@ -92,6 +92,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.rememberPanelSheetState
+import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -150,11 +151,17 @@ private const val IdleIconAlpha = 0.55f
 /**
  * The assistant, in a sheet: it connects as it opens and talks while it is open and the app is in
  * view; closing it ends the conversation. Asks for the microphone first if it can't use it yet.
+ *
+ * @param onPlay plays the song the assistant found, as the sheet closes.
  */
 @SuppressLint("MissingPermission") // Talking starts only once the permission is granted.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AssistantSheet(onDismiss: () -> Unit, viewModel: AssistantViewModel = viewModel()) {
+fun AssistantSheet(
+    onDismiss: () -> Unit,
+    onPlay: (MusicTrack) -> Unit,
+    viewModel: AssistantViewModel = viewModel(),
+) {
     val context = LocalContext.current
     val status by viewModel.status.collectAsStateWithLifecycle()
     val turns by viewModel.turns.collectAsStateWithLifecycle()
@@ -163,9 +170,12 @@ fun AssistantSheet(onDismiss: () -> Unit, viewModel: AssistantViewModel = viewMo
     val finished by viewModel.finished.collectAsStateWithLifecycle()
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
-    // The assistant ended the conversation: the sheet slides away, instead of being cut off.
+    // The assistant ended the conversation: the song it found starts, and the sheet slides away
+    // instead of being cut off.
     LaunchedEffect(finished) {
-        if (finished) scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        val end = finished ?: return@LaunchedEffect
+        end.song?.let(onPlay)
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 
     var granted by remember { mutableStateOf(context.canRecordAudio()) }

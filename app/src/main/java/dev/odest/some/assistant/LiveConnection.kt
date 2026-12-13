@@ -48,6 +48,12 @@ internal sealed interface LiveEvent {
      */
     class EndRequested(val id: String?) : LiveEvent
 
+    /**
+     * The assistant asks for a song matching [query] to play. It waits for [LiveConnection.answerPlay]
+     * before it speaks again.
+     */
+    class PlayRequested(val id: String?, val query: String) : LiveEvent
+
     /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
     class Cancelled(val ids: List<String>) : LiveEvent
 }
@@ -87,6 +93,30 @@ internal class LiveConnection(key: String, instruction: String) {
                 putJsonObject("audio") {
                     put("data", Base64.encodeToString(pcm, Base64.NO_WRAP))
                     put("mimeType", "audio/pcm;rate=${LiveMicrophone.SAMPLE_RATE}")
+                }
+            }
+        }
+        socket.send(message.toString())
+    }
+
+    /**
+     * Answers the play call [id] with what happened: [output] when a song was found, or [error]
+     * when not, for the assistant to tell the user.
+     */
+    fun answerPlay(id: String?, output: JsonObject? = null, error: String? = null) {
+        val message = buildJsonObject {
+            putJsonObject("toolResponse") {
+                putJsonArray("functionResponses") {
+                    add(
+                        buildJsonObject {
+                            if (id != null) put("id", id)
+                            put("name", PLAY_MUSIC)
+                            putJsonObject("response") {
+                                if (output != null) put("output", output)
+                                if (error != null) put("error", error)
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -133,8 +163,14 @@ internal class LiveConnection(key: String, instruction: String) {
         if ("setupComplete" in json) channel.trySend(LiveEvent.Ready)
         (json["toolCall"] as? JsonObject)?.get("functionCalls")?.jsonArray?.forEach { call ->
             val function = call.jsonObject
-            if (function["name"]?.jsonPrimitive?.content == END_CONVERSATION) {
-                channel.trySend(LiveEvent.EndRequested(function["id"]?.jsonPrimitive?.content))
+            val id = function["id"]?.jsonPrimitive?.content
+            when (function["name"]?.jsonPrimitive?.content) {
+                END_CONVERSATION -> channel.trySend(LiveEvent.EndRequested(id))
+                PLAY_MUSIC -> {
+                    val query = (function["args"] as? JsonObject)?.get("query")?.jsonPrimitive?.content
+                    // Without a query there is nothing to search for; the assistant hears so.
+                    if (query.isNullOrBlank()) answerPlay(id, error = "No query was given.") else channel.trySend(LiveEvent.PlayRequested(id, query))
+                }
             }
         }
         (json["toolCallCancellation"] as? JsonObject)?.get("ids")?.jsonArray?.let { ids ->
@@ -158,6 +194,9 @@ internal class LiveConnection(key: String, instruction: String) {
 
         /** The tool the assistant calls to end the conversation, once it has said goodbye. */
         const val END_CONVERSATION = "end_conversation"
+
+        /** The tool the assistant calls to play a song. */
+        const val PLAY_MUSIC = "play_music"
 
         /** The handshake's answers when the key is wrong or can't use the Live API. */
         val KEY_REJECTED_CODES = setOf(400, 401, 403)
@@ -193,6 +232,24 @@ internal class LiveConnection(key: String, instruction: String) {
                                         put("behavior", "BLOCKING")
                                     },
                                 )
+                                add(
+                                    buildJsonObject {
+                                        put("name", PLAY_MUSIC)
+                                        put("description", PLAY_MUSIC_DESCRIPTION)
+                                        // Blocking, so the assistant says what plays only once it is found.
+                                        put("behavior", "BLOCKING")
+                                        putJsonObject("parameters") {
+                                            put("type", "OBJECT")
+                                            putJsonObject("properties") {
+                                                putJsonObject("query") {
+                                                    put("type", "STRING")
+                                                    put("description", PLAY_MUSIC_QUERY_DESCRIPTION)
+                                                }
+                                            }
+                                            putJsonArray("required") { add("query") }
+                                        }
+                                    },
+                                )
                             }
                         },
                     )
@@ -204,6 +261,14 @@ internal class LiveConnection(key: String, instruction: String) {
             "Ends the voice conversation and closes the assistant. Call it only after you have said a " +
                 "short goodbye, right after the user's last turn clearly said they want to stop, leave or " +
                 "say goodbye."
+
+        const val PLAY_MUSIC_DESCRIPTION =
+            "Searches YouTube Music for a song and plays the best match, followed by songs like it. " +
+                "Returns the title and artists of the song that plays, or an error if none was found."
+
+        const val PLAY_MUSIC_QUERY_DESCRIPTION =
+            "What to search for, as the user asked for it: a song's title, its artist, or both, the " +
+                "title first. Keep the names as they are spelled, not translated."
 
         fun JsonObject.flag(name: String) = this[name]?.jsonPrimitive?.booleanOrNull == true
 

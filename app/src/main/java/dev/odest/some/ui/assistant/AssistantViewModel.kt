@@ -14,6 +14,8 @@ import dev.odest.some.assistant.LiveMicrophone
 import dev.odest.some.assistant.LiveMicrophoneException
 import dev.odest.some.assistant.LiveSpeaker
 import dev.odest.some.settings.AppSettings
+import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -27,6 +29,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.coroutines.cancellation.CancellationException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -48,6 +53,9 @@ sealed interface AssistantStatus {
 
 /** What the assistant said in one go. */
 data class AssistantTurn(val text: String)
+
+/** The assistant ended the conversation, having found [song] to play, if it was asked for one. */
+data class AssistantEnd(val song: MusicTrack?)
 
 /**
  * The conversation with the assistant over the Gemini Live API, while its sheet is open: the
@@ -79,10 +87,13 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     /** Whether the assistant is answering aloud. */
     val assistantSpeaking: StateFlow<Boolean> = _assistantSpeaking.asStateFlow()
 
-    private val _finished = MutableStateFlow(false)
+    private val _finished = MutableStateFlow<AssistantEnd?>(null)
 
-    /** Whether the assistant has said goodbye and ended the conversation, so its sheet can close. */
-    val finished: StateFlow<Boolean> = _finished.asStateFlow()
+    /**
+     * Set once the assistant has said goodbye, or what it is playing, and ended the conversation,
+     * so its sheet can close and the song play.
+     */
+    val finished: StateFlow<AssistantEnd?> = _finished.asStateFlow()
 
     private var session: Job? = null
 
@@ -94,7 +105,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun start() {
         if (session?.isActive == true) return
         _status.value = AssistantStatus.Connecting
-        _finished.value = false
+        _finished.value = null
         session = viewModelScope.launch {
             val key = settings.assistantKey.first()
             if (key == null) {
@@ -137,7 +148,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         session = null
         _turns.value = emptyList()
         _status.value = AssistantStatus.Connecting
-        _finished.value = false
+        _finished.value = null
     }
 
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -157,7 +168,13 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         var listening: Job? = null
         var idleWatch: Job? = null
         var endCallId: String? = null
-        var goodbye: Job? = null
+        var playCallId: String? = null
+        var search: Job? = null
+        // The song found, which plays once the assistant has said what it is.
+        var song: MusicTrack? = null
+        // Whether the assistant has finished its turn since the song's details went to it.
+        val answered = MutableStateFlow(false)
+        var ending: Job? = null
         connection.events.collect { event ->
             when (event) {
                 LiveEvent.Ready -> {
@@ -192,19 +209,57 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     _assistantSpeaking.value = true
                     voice.trySend(event.pcm)
                 }
-                LiveEvent.TurnComplete -> turnEnded = true
-                is LiveEvent.EndRequested -> {
-                    goodbye?.cancel()
-                    endCallId = event.id
-                    goodbye = launch { endAfterGoodbye() }
+                LiveEvent.TurnComplete -> {
+                    turnEnded = true
+                    answered.value = true
                 }
-                is LiveEvent.Cancelled -> if (endCallId != null && endCallId in event.ids) {
-                    // The user spoke before the goodbye was over, so the conversation goes on.
-                    goodbye?.cancel()
-                    endCallId = null
+                is LiveEvent.EndRequested -> {
+                    ending?.cancel()
+                    endCallId = event.id
+                    ending = launch { endAfterSpeaking(song) }
+                }
+                is LiveEvent.PlayRequested -> {
+                    search?.cancel()
+                    ending?.cancel()
+                    song = null
+                    playCallId = event.id
+                    search = launch {
+                        val found = findSong(event.query)
+                        if (found == null) {
+                            connection.answerPlay(event.id, error = "No song was found, or the search failed.")
+                            return@launch
+                        }
+                        song = found
+                        answered.value = false
+                        val output = buildJsonObject {
+                            put("title", found.title)
+                            found.artists?.let { put("artists", it) }
+                        }
+                        connection.answerPlay(event.id, output = output)
+                        // The song plays once the assistant has said what it is.
+                        withTimeoutOrNull(ANSWER_TIMEOUT) { answered.first { it } }
+                        ending = launch { endAfterSpeaking(found) }
+                    }
+                }
+                is LiveEvent.Cancelled -> {
+                    // The user spoke over the assistant, so the conversation goes on.
+                    if (endCallId != null && endCallId in event.ids) {
+                        ending?.cancel()
+                        endCallId = null
+                    }
+                    if (playCallId != null && playCallId in event.ids) {
+                        search?.cancel()
+                        ending?.cancel()
+                        song = null
+                        playCallId = null
+                    }
                 }
                 LiveEvent.Interrupted -> {
-                    goodbye?.cancel()
+                    // The user spoke over the goodbye or over what is about to play, perhaps to change it.
+                    ending?.cancel()
+                    // A song found is waiting for the assistant to say what it is; it no longer plays.
+                    if (song != null) search?.cancel()
+                    song = null
                     queued.set(0)
                     _assistantSpeaking.value = false
                     // Drops what was still to be said, then what is playing.
@@ -218,17 +273,31 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         }
         listening?.cancel()
         idleWatch?.cancel()
-        goodbye?.cancel()
+        search?.cancel()
+        ending?.cancel()
         voice.close()
     }
 
-    /** Ends the conversation once the goodbye has been said: heard in full, then a beat of silence. */
-    private suspend fun endAfterGoodbye() {
-        // Gemini finishes the goodbye's voice before it calls the tool, but it may not have played yet.
+    /**
+     * Ends the conversation once the assistant's last words have been heard in full, then a beat of
+     * silence; [song] then plays.
+     */
+    private suspend fun endAfterSpeaking(song: MusicTrack?) {
+        // Gemini makes the voice before it calls a tool or finishes, but it may not have played yet.
         delay(GOODBYE_GRACE)
         withTimeoutOrNull(GOODBYE_TIMEOUT) { _assistantSpeaking.first { !it } }
         delay(GOODBYE_TAIL)
-        _finished.value = true
+        _finished.value = AssistantEnd(song)
+    }
+
+    /** The best song for [query], or null if none matched or the search failed. */
+    private suspend fun findSong(query: String): MusicTrack? = try {
+        YouTubeMusic.search(query).tracks.firstOrNull()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Couldn't search for a song", e)
+        null
     }
 
     /** How loud 16-bit little-endian [pcm] is, from 0 to 1; speech sits well below full scale. */
@@ -273,18 +342,26 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         val GOODBYE_TIMEOUT = 15.seconds
         val GOODBYE_TAIL = 1.seconds
 
+        /** How long the assistant may take to say what plays, before the song plays anyway. */
+        val ANSWER_TIMEOUT = 15.seconds
+
         /** Scales a speaking voice's level up to fill the range. */
         const val LOUDNESS_GAIN = 10.0
 
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant only talks, and can end the conversation: it can't act in the app yet. */
+        /** For now the assistant talks, plays songs, and can end the conversation. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
-                "conversation. Always reply in the language the user speaks. You can't do anything in " +
-                "the app yet, such as playing, searching or downloading; if you are asked to, say so briefly. " +
+                "conversation. Always reply in the language the user speaks. " +
+                "When the user asks for a song or an artist, call play_music, and say nothing before its " +
+                "result. Then say in a few words what is playing, with the title and artists it returns, " +
+                "and nothing more: the app starts the song and closes once you are done, so don't call " +
+                "end_conversation after it. If it returns an error, say you couldn't find it. " +
+                "You can't do anything else in the app yet, such as playing videos, playlists or albums, " +
+                "or downloading; if you are asked to, say so briefly. " +
                 "Call end_conversation only when the user's last turn clearly says they want to stop, leave " +
                 "or say goodbye: then say a short, warm goodbye and call it in the same turn. Never end the " +
                 "conversation on your own. Plans or suggestions inside the conversation are not goodbyes. " +

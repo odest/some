@@ -211,8 +211,11 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
     val assistantOn by remember { AppSettings(context).assistantKey.map { it != null } }
         .collectAsStateWithLifecycle(initialValue = false)
     var assistantOpen by rememberSaveable { mutableStateOf(false) }
+    // The music the assistant paused, which plays on if it closes without playing a song instead.
+    var resumeMusic by rememberSaveable { mutableStateOf(false) }
     // Talking over music or a video would drown both out, so they pause as the assistant opens.
     fun openAssistant() {
+        resumeMusic = controller?.isPlaying == true
         controller?.pause()
         videoViewModel.pause()
         shortsViewModel.pause()
@@ -380,7 +383,20 @@ private fun Tabs(mediaToPlay: SharedMedia?, onMediaPlayed: () -> Unit) {
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
         if (assistantOpen) {
-            AssistantSheet(onDismiss = { assistantOpen = false })
+            AssistantSheet(
+                onDismiss = {
+                    assistantOpen = false
+                    if (resumeMusic) controller?.play()
+                    resumeMusic = false
+                },
+                onPlay = { track ->
+                    resumeMusic = false
+                    scope.launch {
+                        // The music takes the sheet back from a video.
+                        if (musicViewModel.playWhenConnected(track)) videoViewModel.close()
+                    }
+                },
+            )
         }
     }
 }
