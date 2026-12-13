@@ -3,6 +3,7 @@ package dev.odest.some.ui
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -571,6 +572,7 @@ private fun TabsScaffold(
     val navigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())
     NavigationSuiteScaffold(
         navigationSuiteType = navigationSuiteType,
+        navigationItemVerticalArrangement = Arrangement.Center,
         navigationItems = {
             Destination.entries.forEach { destination ->
                 val selected = destination == current
