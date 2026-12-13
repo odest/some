@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Delete
@@ -97,7 +98,7 @@ private val SubscriptionFileTypes = arrayOf(
 private const val EXPORT_FILE_NAME = "subscriptions.csv"
 
 /** The sheet or dialog open over the settings. */
-private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY }
+private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY, ASSISTANT_KEY, TURN_OFF_ASSISTANT }
 
 /**
  * The settings, in groups of segmented list items under section headings. The ones changed most
@@ -121,6 +122,8 @@ fun SettingsScreen(
 
     val context = LocalContext.current
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
+    val assistantOn = viewModel.assistantOn.collectAsStateWithLifecycle().value ?: false
+    val keyCheck by viewModel.keyCheck.collectAsStateWithLifecycle()
 
     val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::importSubscriptions)
@@ -274,6 +277,33 @@ fun SettingsScreen(
                 onClick = { dialog = SettingsDialog.CLEAR_SEARCH_HISTORY },
             )
         }
+
+        SettingsSection(R.string.settings_section_assistant) {
+            SettingsItem(
+                icon = Icons.Outlined.AutoAwesome,
+                title = stringResource(R.string.settings_assistant),
+                summary = stringResource(R.string.settings_assistant_summary),
+                index = 0,
+                count = 1,
+                // Turning it on asks for the key first, and the switch turns on once the key works;
+                // turning it off asks first, as the key is removed.
+                onClick = {
+                    dialog = if (assistantOn) SettingsDialog.TURN_OFF_ASSISTANT else SettingsDialog.ASSISTANT_KEY
+                },
+                trailing = {
+                    Switch(
+                        checked = assistantOn,
+                        onCheckedChange = null,
+                        thumbContent = if (assistantOn) {
+                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                        } else {
+                            null
+                        },
+                        modifier = Modifier.padding(start = IconGap),
+                    )
+                },
+            )
+        }
     }
 
     val dismiss = { dialog = null }
@@ -303,6 +333,27 @@ fun SettingsScreen(
             message = stringResource(R.string.settings_clear_search_history_message),
             confirmLabel = stringResource(R.string.settings_clear),
             onConfirm = viewModel::clearSearchHistory,
+            onDismiss = dismiss,
+        )
+        SettingsDialog.ASSISTANT_KEY -> AssistantKeySheet(
+            keyCheck = keyCheck,
+            onTurnOn = viewModel::turnOnAssistant,
+            onKeyEdited = {
+                // Only an error goes away; a check under way can't be, as the field is read-only.
+                if (keyCheck != KeyCheckState.CHECKING && keyCheck != KeyCheckState.SAVED) viewModel.resetKeyCheck()
+            },
+            onDismiss = {
+                // Closing the sheet gives up on a check under way.
+                viewModel.resetKeyCheck()
+                dismiss()
+            },
+        )
+        SettingsDialog.TURN_OFF_ASSISTANT -> ConfirmDialog(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(R.string.settings_assistant_off_title),
+            message = stringResource(R.string.settings_assistant_off_message),
+            confirmLabel = stringResource(R.string.settings_assistant_turn_off),
+            onConfirm = viewModel::turnOffAssistant,
             onDismiss = dismiss,
         )
         null -> Unit

@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.odest.some.assistant.GeminiKey
+import dev.odest.some.assistant.KeyCheckResult
 import dev.odest.some.search.SearchHistory
 import dev.odest.some.settings.AppSettings
 import dev.odest.some.settings.DefaultVideoQuality
@@ -17,6 +19,7 @@ import dev.odest.some.youtube.parseSubscriptions
 import dev.odest.some.youtube.subscriptionsCsv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +36,9 @@ import kotlinx.coroutines.withContext
 
 /** Where importing subscriptions stands. */
 enum class ImportState { IDLE, IMPORTING, FAILED }
+
+/** Where checking the assistant's key stands; [SAVED] once it worked and was kept. */
+enum class KeyCheckState { IDLE, CHECKING, SAVED, INVALID, OFFLINE, FAILED }
 
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -74,6 +80,45 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setSkipSponsors(skip: Boolean) {
         viewModelScope.launch { settings.setSkipSponsors(skip) }
+    }
+
+    /** Whether the assistant is on, or null until it is read. */
+    val assistantOn: StateFlow<Boolean?> = settings.assistantKey.map { it != null }.stateInScope()
+
+    private val _keyCheck = MutableStateFlow(KeyCheckState.IDLE)
+
+    /** Where checking the key given to turn the assistant on stands. */
+    val keyCheck: StateFlow<KeyCheckState> = _keyCheck.asStateFlow()
+
+    private var keyCheckJob: Job? = null
+
+    /** Checks [key] with Gemini and, if it works, keeps it, which turns the assistant on. */
+    fun turnOnAssistant(key: String) {
+        if (_keyCheck.value == KeyCheckState.CHECKING) return
+        _keyCheck.value = KeyCheckState.CHECKING
+        keyCheckJob = viewModelScope.launch {
+            _keyCheck.value = when (GeminiKey.check(key)) {
+                KeyCheckResult.VALID -> {
+                    settings.setAssistantKey(key)
+                    KeyCheckState.SAVED
+                }
+                KeyCheckResult.INVALID -> KeyCheckState.INVALID
+                KeyCheckResult.OFFLINE -> KeyCheckState.OFFLINE
+                KeyCheckResult.FAILED -> KeyCheckState.FAILED
+            }
+        }
+    }
+
+    /** Stops a check under way and forgets how the last one went, as when the sheet closes or the key is edited. */
+    fun resetKeyCheck() {
+        keyCheckJob?.cancel()
+        keyCheckJob = null
+        _keyCheck.value = KeyCheckState.IDLE
+    }
+
+    /** Removes the key, which turns the assistant off. */
+    fun turnOffAssistant() {
+        viewModelScope.launch { settings.setAssistantKey(null) }
     }
 
     /**
