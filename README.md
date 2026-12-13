@@ -64,7 +64,7 @@ Some is licensed under [GPL-3.0](LICENSE).
   </tr>
   <tr>
     <td><img src="assets/home-video.webp" alt="Video home with subscriptions and Shorts" width="240"></td>
-    <td align="center"><img src="assets/video-playlist.webp" alt="Video playlist with channel details and the mini player" height="460"></td>
+    <td><img src="assets/video-playlist.webp" alt="Video playlist with channel details and the mini player" width="240"></td>
     <td><img src="assets/search.webp" alt="YouTube video search results" width="240"></td>
   </tr>
   <tr>
@@ -81,20 +81,20 @@ Some is licensed under [GPL-3.0](LICENSE).
 
 <table align="center">
   <tr>
-    <th>Video player</th>
-  </tr>
-  <tr>
-    <td><img src="assets/video-player.webp" alt="Landscape video player with playback and quality controls" width="760"></td>
-  </tr>
-</table>
-
-<table align="center">
-  <tr>
     <th>Music home on a foldable</th>
     <th>Channel</th>
   </tr>
   <tr>
     <td align="center"><img src="assets/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" height="460"></td>
-    <td><img src="assets/channel.webp" alt="Channel with videos and content tabs" width="240"></td>
+    <td align="center"><img src="assets/channel.webp" alt="Channel with videos and content tabs" height="460"></td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <th>Video player</th>
+  </tr>
+  <tr>
+    <td><img src="assets/video-player.webp" alt="Landscape video player with playback and quality controls" width="760"></td>
   </tr>
 </table>
