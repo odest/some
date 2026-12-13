@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.14.0](https://github.com/odest/some/compare/v0.13.0...v0.14.0) (2026-12-13)
+
+
+### Features
+
+* **assistant:** add a voice assistant that plays, queues, downloads and controls media ([554333c](https://github.com/odest/some/commit/554333ca08e76b308815aaed319835895d7966f1))
+* **assistant:** check and keep the Gemini API key ([a17364d](https://github.com/odest/some/commit/a17364dc283b562f971e9f6e23a8265cefdd8b57))
+* **assistant:** let the assistant control music and video playback ([58349a0](https://github.com/odest/some/commit/58349a02537de7e10af814c24c8db1f1a81dfd2b))
+* **assistant:** let the assistant download songs and videos ([c58f8a6](https://github.com/odest/some/commit/c58f8a6a9558cdd046991f8a52ac2083928ae3bd))
+* **assistant:** let the assistant end the conversation ([5ba36b8](https://github.com/odest/some/commit/5ba36b88c8b78b3d34664564a80d06108f6aabcd))
+* **assistant:** let the assistant play songs from the phone ([7541622](https://github.com/odest/some/commit/75416220d41f252c26958e2380704ce49354af84))
+* **assistant:** let the assistant play songs from YouTube Music ([6f81db7](https://github.com/odest/some/commit/6f81db7ee2ef467e8f427e9d89907ffccb1dce3b))
+* **assistant:** let the assistant play videos from the phone ([6e0957d](https://github.com/odest/some/commit/6e0957d93aade434846fdff710b3751101441c9f))
+* **assistant:** let the assistant play YouTube videos ([739697f](https://github.com/odest/some/commit/739697f90eb079616c2f2dbf3b567bd7b77a0b57))
+* **assistant:** let the assistant queue songs next or at the end ([0b46304](https://github.com/odest/some/commit/0b4630442180dcb2154eb491d35376803eff259e))
+* **assistant:** open a voice conversation sheet from the button ([ae92bbf](https://github.com/odest/some/commit/ae92bbf6a55c9245532ef26c724f6ecaefaf3bee))
+* **assistant:** show a searching label while a song is looked up ([b228834](https://github.com/odest/some/commit/b2288348d15e14fb080d525c329792b4c162c752))
+* **assistant:** show the assistant button only while it is on ([0b65da6](https://github.com/odest/some/commit/0b65da65e0a13de0e837a29a46737d321947832d))
+* **assistant:** talk to Gemini over the Live API ([d83830a](https://github.com/odest/some/commit/d83830a6d565bcf654c636686efeeaf2f3a97cf6))
+* **library:** search songs on the phone by title and artist ([3453301](https://github.com/odest/some/commit/3453301aee8d628e8aab5f34b8ced4235a7574ab))
+* **settings:** turn the assistant on with a checked API key ([e6da5c2](https://github.com/odest/some/commit/e6da5c2aacb62431e8f8e3042c2744b209ef071f))
+
+
+### Bug Fixes
+
+* **assistant:** scale the shape to the microphone's own level ([a7482a4](https://github.com/odest/some/commit/a7482a43d7120bbf7d1b90be6b15f5c83f5991b8))
+
+
+### Documentation
+
+* describe the voice assistant and how to add its tools ([6e6ccca](https://github.com/odest/some/commit/6e6cccaec031e606201528196e67ecdadfc8f306))
+
 ## [0.13.0](https://github.com/odest/some/compare/v0.12.0...v0.13.0) (2026-12-12)
 
 
