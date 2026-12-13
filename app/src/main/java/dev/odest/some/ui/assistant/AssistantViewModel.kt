@@ -26,7 +26,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** Where the conversation with the assistant stands. */
@@ -77,6 +79,11 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     /** Whether the assistant is answering aloud. */
     val assistantSpeaking: StateFlow<Boolean> = _assistantSpeaking.asStateFlow()
 
+    private val _finished = MutableStateFlow(false)
+
+    /** Whether the assistant has said goodbye and ended the conversation, so its sheet can close. */
+    val finished: StateFlow<Boolean> = _finished.asStateFlow()
+
     private var session: Job? = null
 
     /** Whether the next words start a turn of their own, as after the assistant finished one. */
@@ -87,6 +94,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
     fun start() {
         if (session?.isActive == true) return
         _status.value = AssistantStatus.Connecting
+        _finished.value = false
         session = viewModelScope.launch {
             val key = settings.assistantKey.first()
             if (key == null) {
@@ -129,6 +137,7 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         session = null
         _turns.value = emptyList()
         _status.value = AssistantStatus.Connecting
+        _finished.value = false
     }
 
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
@@ -147,6 +156,8 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         var lastHeard = SystemClock.elapsedRealtime()
         var listening: Job? = null
         var idleWatch: Job? = null
+        var endCallId: String? = null
+        var goodbye: Job? = null
         connection.events.collect { event ->
             when (event) {
                 LiveEvent.Ready -> {
@@ -182,7 +193,18 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                     voice.trySend(event.pcm)
                 }
                 LiveEvent.TurnComplete -> turnEnded = true
+                is LiveEvent.EndRequested -> {
+                    goodbye?.cancel()
+                    endCallId = event.id
+                    goodbye = launch { endAfterGoodbye() }
+                }
+                is LiveEvent.Cancelled -> if (endCallId != null && endCallId in event.ids) {
+                    // The user spoke before the goodbye was over, so the conversation goes on.
+                    goodbye?.cancel()
+                    endCallId = null
+                }
                 LiveEvent.Interrupted -> {
+                    goodbye?.cancel()
                     queued.set(0)
                     _assistantSpeaking.value = false
                     // Drops what was still to be said, then what is playing.
@@ -196,7 +218,17 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         }
         listening?.cancel()
         idleWatch?.cancel()
+        goodbye?.cancel()
         voice.close()
+    }
+
+    /** Ends the conversation once the goodbye has been said: heard in full, then a beat of silence. */
+    private suspend fun endAfterGoodbye() {
+        // Gemini finishes the goodbye's voice before it calls the tool, but it may not have played yet.
+        delay(GOODBYE_GRACE)
+        withTimeoutOrNull(GOODBYE_TIMEOUT) { _assistantSpeaking.first { !it } }
+        delay(GOODBYE_TAIL)
+        _finished.value = true
     }
 
     /** How loud 16-bit little-endian [pcm] is, from 0 to 1; speech sits well below full scale. */
@@ -236,17 +268,28 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         val IDLE_TIMEOUT = 20.seconds
         val IDLE_CHECK = 1.seconds
 
+        /** Waits for the goodbye's voice to reach the speaker, then for it to play; and then a beat. */
+        val GOODBYE_GRACE = 300.milliseconds
+        val GOODBYE_TIMEOUT = 15.seconds
+        val GOODBYE_TAIL = 1.seconds
+
         /** Scales a speaking voice's level up to fill the range. */
         const val LOUDNESS_GAIN = 10.0
 
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant only talks: it can't act in the app yet. */
+        /** For now the assistant only talks, and can end the conversation: it can't act in the app yet. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
                 "conversation. Always reply in the language the user speaks. You can't do anything in " +
-                "the app yet, such as playing, searching or downloading; if you are asked to, say so briefly."
+                "the app yet, such as playing, searching or downloading; if you are asked to, say so briefly. " +
+                "Call end_conversation only when the user's last turn clearly says they want to stop, leave " +
+                "or say goodbye: then say a short, warm goodbye and call it in the same turn. Never end the " +
+                "conversation on your own. Plans or suggestions inside the conversation are not goodbyes. " +
+                "If the conversation seems to be winding down, ask whether they want to keep talking and " +
+                "wait for the answer. If the user keeps talking after your goodbye, carry on and don't say " +
+                "goodbye again unless they ask to stop."
     }
 }

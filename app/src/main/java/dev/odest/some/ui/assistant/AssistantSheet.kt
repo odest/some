@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -92,6 +93,7 @@ import dev.odest.some.R
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -158,6 +160,13 @@ fun AssistantSheet(onDismiss: () -> Unit, viewModel: AssistantViewModel = viewMo
     val turns by viewModel.turns.collectAsStateWithLifecycle()
     val level = viewModel.level.collectAsStateWithLifecycle()
     val assistantSpeaking by viewModel.assistantSpeaking.collectAsStateWithLifecycle()
+    val finished by viewModel.finished.collectAsStateWithLifecycle()
+    val sheetState = rememberPanelSheetState()
+    val scope = rememberCoroutineScope()
+    // The assistant ended the conversation: the sheet slides away, instead of being cut off.
+    LaunchedEffect(finished) {
+        if (finished) scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
 
     var granted by remember { mutableStateOf(context.canRecordAudio()) }
     val permission = rememberLauncherForActivityResult(RequestPermission()) { granted = it }
@@ -178,7 +187,7 @@ fun AssistantSheet(onDismiss: () -> Unit, viewModel: AssistantViewModel = viewMo
         onDispose { viewModel.reset() }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberPanelSheetState()) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

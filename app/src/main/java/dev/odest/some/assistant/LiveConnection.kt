@@ -41,6 +41,15 @@ internal sealed interface LiveEvent {
 
     /** The user spoke over the assistant, so what it was saying is dropped. */
     data object Interrupted : LiveEvent
+
+    /**
+     * The assistant says the conversation is over, after its goodbye. It waits for an answer that
+     * is never sent; the conversation just ends, unless [Cancelled] says the user spoke again.
+     */
+    class EndRequested(val id: String?) : LiveEvent
+
+    /** Gemini withdraws the calls with these [ids], as the user spoke over the assistant. */
+    class Cancelled(val ids: List<String>) : LiveEvent
 }
 
 /**
@@ -122,6 +131,15 @@ internal class LiveConnection(key: String, instruction: String) {
     private fun read(message: String) {
         val json = runCatching { Json.parseToJsonElement(message).jsonObject }.getOrNull() ?: return
         if ("setupComplete" in json) channel.trySend(LiveEvent.Ready)
+        (json["toolCall"] as? JsonObject)?.get("functionCalls")?.jsonArray?.forEach { call ->
+            val function = call.jsonObject
+            if (function["name"]?.jsonPrimitive?.content == END_CONVERSATION) {
+                channel.trySend(LiveEvent.EndRequested(function["id"]?.jsonPrimitive?.content))
+            }
+        }
+        (json["toolCallCancellation"] as? JsonObject)?.get("ids")?.jsonArray?.let { ids ->
+            channel.trySend(LiveEvent.Cancelled(ids.map { it.jsonPrimitive.content }))
+        }
         val content = json["serverContent"] as? JsonObject ?: return
         if (content.flag("interrupted")) channel.trySend(LiveEvent.Interrupted)
         content.text("outputTranscription")?.let { channel.trySend(LiveEvent.AssistantText(it)) }
@@ -138,6 +156,9 @@ internal class LiveConnection(key: String, instruction: String) {
         const val MODEL = "models/gemini-4-live"
         const val NORMAL_CLOSURE = 1000
 
+        /** The tool the assistant calls to end the conversation, once it has said goodbye. */
+        const val END_CONVERSATION = "end_conversation"
+
         /** The handshake's answers when the key is wrong or can't use the Live API. */
         val KEY_REJECTED_CODES = setOf(400, 401, 403)
 
@@ -147,7 +168,7 @@ internal class LiveConnection(key: String, instruction: String) {
             .readTimeout(0, TimeUnit.MILLISECONDS)
             .build()
 
-        /** The first message: the model, a spoken answer, and its words written out. */
+        /** The first message: the model, a spoken answer, its words written out, and the tools it may call. */
         fun setup(instruction: String) = buildJsonObject {
             putJsonObject("setup") {
                 put("model", MODEL)
@@ -160,8 +181,29 @@ internal class LiveConnection(key: String, instruction: String) {
                     }
                 }
                 putJsonObject("outputAudioTranscription") {}
+                putJsonArray("tools") {
+                    add(
+                        buildJsonObject {
+                            putJsonArray("functionDeclarations") {
+                                add(
+                                    buildJsonObject {
+                                        put("name", END_CONVERSATION)
+                                        put("description", END_CONVERSATION_DESCRIPTION)
+                                        // Blocking, so the assistant says nothing after the call.
+                                        put("behavior", "BLOCKING")
+                                    },
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }.toString()
+
+        const val END_CONVERSATION_DESCRIPTION =
+            "Ends the voice conversation and closes the assistant. Call it only after you have said a " +
+                "short goodbye, right after the user's last turn clearly said they want to stop, leave or " +
+                "say goodbye."
 
         fun JsonObject.flag(name: String) = this[name]?.jsonPrimitive?.booleanOrNull == true
 
