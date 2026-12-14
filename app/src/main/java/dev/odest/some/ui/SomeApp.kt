@@ -78,6 +78,12 @@ import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.home.HomeScreen
 import dev.odest.some.ui.home.CollectionScreen
+import dev.odest.some.ui.home.ArtistScreen
+import dev.odest.some.ui.home.LocalOpenArtist
+import dev.odest.some.ui.home.MusicRoute
+import dev.odest.some.youtube.MusicArtistLink
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.serialization.json.Json
 import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.search.SearchScreen
@@ -193,12 +199,20 @@ private fun Tabs(
     appEntry: AppEntry?,
     onAppEntryOpened: () -> Unit,
 ) {
-    var collectionJson by rememberSaveable { mutableStateOf<String?>(null) }
-    val collection = remember(collectionJson) {
-        collectionJson?.let { Json.decodeFromString<MusicCollection>(it) }
+    // The album, playlist, and artist pages open over the tabs, the last one on top.
+    var musicRoutesJson by rememberSaveable { mutableStateOf("[]") }
+    val musicRoutes = remember(musicRoutesJson) { Json.decodeFromString<List<MusicRoute>>(musicRoutesJson) }
+    fun setMusicRoutes(routes: List<MusicRoute>) {
+        musicRoutesJson = Json.encodeToString(routes)
     }
+    // Opens [selected] alone, or closes every page for null.
     val openCollection: (MusicCollection?) -> Unit = { selected ->
-        collectionJson = selected?.let { Json.encodeToString(it) }
+        setMusicRoutes(listOfNotNull(selected?.let { MusicRoute.Collection(it) }))
+    }
+    // A page already open is gone back to, rather than opened twice.
+    val openMusicPage: (MusicRoute) -> Unit = { route ->
+        val open = musicRoutes.indexOfFirst { it.key == route.key }
+        setMusicRoutes(if (open >= 0) musicRoutes.take(open + 1) else musicRoutes + route)
     }
     var current by rememberSaveable { mutableStateOf(Destination.HOME) }
 
@@ -234,6 +248,10 @@ private fun Tabs(
     }
 
     val playerSheet = rememberPlayerSheetState()
+    val openArtist: (MusicArtistLink) -> Unit = { link ->
+        openMusicPage(MusicRoute.Artist(link))
+        playerSheet.collapse()
+    }
 
     // The assistant's button shows only once the assistant is turned on in Settings.
     val context = LocalContext.current
@@ -339,6 +357,7 @@ private fun Tabs(
         else -> null
     }
 
+    CompositionLocalProvider(LocalOpenArtist provides openArtist) {
     Box {
         PlayerSheetLayout(
             state = playerSheet,
@@ -375,8 +394,10 @@ private fun Tabs(
             TabsScaffold(
                 current = current,
                 currentMusicUri = nowPlaying?.mediaItem?.requestMetadata?.mediaUri,
-                collection = collection,
-                onOpenCollection = openCollection,
+                musicRoutes = musicRoutes,
+                onOpenMusicPage = openMusicPage,
+                onCloseMusicPage = { setMusicRoutes(musicRoutes.dropLast(1)) },
+                onCloseMusicPages = { openCollection(null) },
                 onSelect = { current = it },
                 tabEntry = tabEntry,
                 onTabEntryOpened = { tabEntry = null },
@@ -419,6 +440,9 @@ private fun Tabs(
                 },
                 onPlayCollection = { tracks, index, source ->
                     if (musicViewModel.playAll(tracks, index, source)) videoViewModel.close()
+                },
+                onPlayTracks = { tracks, index ->
+                    if (musicViewModel.playAll(tracks, index)) videoViewModel.close()
                 },
                 onAddCollectionToQueue = { tracks, source ->
                     musicViewModel.addToQueue(tracks, source).also { added ->
@@ -497,6 +521,7 @@ private fun Tabs(
                 },
             )
         }
+    }
     }
 }
 
@@ -592,8 +617,10 @@ private fun controlPlayback(
 private fun TabsScaffold(
     current: Destination,
     currentMusicUri: Uri?,
-    collection: MusicCollection?,
-    onOpenCollection: (MusicCollection?) -> Unit,
+    musicRoutes: List<MusicRoute>,
+    onOpenMusicPage: (MusicRoute) -> Unit,
+    onCloseMusicPage: () -> Unit,
+    onCloseMusicPages: () -> Unit,
     onSelect: (Destination) -> Unit,
     tabEntry: AppEntry?,
     onTabEntryOpened: () -> Unit,
@@ -604,6 +631,7 @@ private fun TabsScaffold(
     onPlayAll: (List<MusicTrack>) -> Unit,
     onPlayCollection: (List<MusicTrack>, Int, MusicCollection) -> Unit,
     onAddCollectionToQueue: (List<MusicTrack>, MusicCollection) -> Boolean,
+    onPlayTracks: (List<MusicTrack>, Int) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     onPlayVideos: (List<YouTubeVideo>) -> Unit,
@@ -612,6 +640,18 @@ private fun TabsScaffold(
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
+    // The picture of the artist whose page is on top, once it has loaded.
+    var artistArtwork by remember { mutableStateOf<String?>(null) }
+    // A music page opened from the player shows over a channel page that was open.
+    var shownMusicPages by rememberSaveable { mutableIntStateOf(musicRoutes.size) }
+    LaunchedEffect(musicRoutes.size) {
+        if (musicRoutes.size > shownMusicPages) {
+            channelUrl = null
+            playlistUrl = null
+            subscriptionsOpen = false
+        }
+        shownMusicPages = musicRoutes.size
+    }
     // A widget's or shortcut's search opens on the tab itself, not on a page opened from it.
     LaunchedEffect(tabEntry) {
         if (tabEntry == null) return@LaunchedEffect
@@ -638,7 +678,7 @@ private fun TabsScaffold(
                     navigationSuiteType = navigationSuiteType,
                     selected = selected,
                     onClick = {
-                        onOpenCollection(null)
+                        onCloseMusicPages()
                         channelUrl = null
                         playlistUrl = null
                         subscriptionsOpen = false
@@ -658,14 +698,20 @@ private fun TabsScaffold(
         val density = LocalDensity.current
         var miniPlayerHeight by remember { mutableStateOf(0.dp) }
         Box(Modifier.fillMaxSize()) {
-            if (playlistUrl != null || collection != null) {
-                MusicArtworkBackdrop(if (playlistUrl != null) playlistArtwork else collection?.thumbnailUrl,
-                    MaterialTheme.colorScheme.background)
+            if (playlistUrl != null || musicRoutes.isNotEmpty()) {
+                val top = musicRoutes.lastOrNull()
+                val artwork = when {
+                    playlistUrl != null -> playlistArtwork
+                    top is MusicRoute.Collection -> top.collection.thumbnailUrl
+                    top is MusicRoute.Artist -> artistArtwork
+                    else -> null
+                }
+                MusicArtworkBackdrop(artwork, MaterialTheme.colorScheme.background)
             }
             // The navigation component has already taken its side's insets.
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (collection == null && channelUrl == null && playlistUrl == null && !subscriptionsOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     TabContent(
                         current = current,
@@ -675,23 +721,42 @@ private fun TabsScaffold(
                         onPlayMusic = onPlayMusic,
                         onPlayTrack = onPlayTrack,
                         onPlayAll = onPlayAll,
-                        onPlayCollection = { onOpenCollection(it) },
+                        onPlayCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
                         searchEntry = tabEntry,
                         onSearchEntryOpened = onTabEntryOpened,
                     )
                 }
-                collection?.let { selected ->
-                    key(selected.playlistId) {
-                        CollectionScreen(
-                            collection = selected,
-                            bottomPadding = miniPlayerHeight,
-                            currentVideoId = currentMusicUri?.youTubeMusicVideoId,
-                            onBack = { onOpenCollection(null) },
-                            onPlay = { tracks, index -> onPlayCollection(tracks, index, selected) },
-                            onAddToQueue = { tracks -> onAddCollectionToQueue(tracks, selected) },
-                        )
+                // Pages under the top one stay composed, hidden, so they keep their scroll position.
+                musicRoutes.forEachIndexed { index, route ->
+                    val isOnTop = index == musicRoutes.lastIndex
+                    key(route.key) {
+                        Box(if (isOnTop) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
+                            when (route) {
+                                is MusicRoute.Collection -> CollectionScreen(
+                                    collection = route.collection,
+                                    bottomPadding = miniPlayerHeight,
+                                    currentVideoId = currentMusicUri?.youTubeMusicVideoId,
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onPlay = { tracks, index -> onPlayCollection(tracks, index, route.collection) },
+                                    onAddToQueue = { tracks -> onAddCollectionToQueue(tracks, route.collection) },
+                                )
+                                is MusicRoute.Artist -> ArtistScreen(
+                                    artistLink = route.artist,
+                                    bottomPadding = miniPlayerHeight,
+                                    currentVideoId = currentMusicUri?.youTubeMusicVideoId,
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onPlay = onPlayTracks,
+                                    onPlayTrack = onPlayTrack,
+                                    onOpenCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
+                                    onOpenArtist = { onOpenMusicPage(MusicRoute.Artist(it)) },
+                                    onArtwork = { artistArtwork = it },
+                                )
+                            }
+                        }
                     }
                 }
                 if (subscriptionsOpen) {

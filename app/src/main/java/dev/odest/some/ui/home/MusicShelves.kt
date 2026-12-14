@@ -86,8 +86,14 @@ import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.music.TrackMenu
+import dev.odest.some.youtube.MusicArtistItem
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicMood
+import dev.odest.some.youtube.MusicVideo
+import dev.odest.some.ui.components.avatarShape
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
 import dev.odest.some.youtube.MusicShelf
 import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.delay
@@ -312,7 +318,7 @@ private fun MoodChips(moods: List<MusicMood>, selected: MusicMood?, onSelect: (M
  * touch target, so shelves with and without one sit the same distance apart.
  */
 @Composable
-private fun ShelfHeader(title: String, action: (@Composable () -> Unit)? = null) {
+internal fun ShelfHeader(title: String, action: (@Composable () -> Unit)? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -407,8 +413,19 @@ private val PressedCoverCorner = 32.dp
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollection?, onPlay: (MusicCollection) -> Unit) {
-    val collections = shelf.collections
+internal fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollection?, onPlay: (MusicCollection) -> Unit) {
+    CollectionShelf(shelf.title, shelf.collections, opening, onPlay)
+}
+
+/** Albums or playlists under [title], as on Home. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun CollectionShelf(
+    title: String,
+    collections: List<MusicCollection>,
+    opening: MusicCollection?,
+    onPlay: (MusicCollection) -> Unit,
+) {
     // A title line and a subtitle line at the user's font size, below the cover. Nothing is drawn
     // behind the text, so any rounding up shows as no more than spacing.
     val typography = MaterialTheme.typography
@@ -417,7 +434,7 @@ private fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollect
     }
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
-        ShelfHeader(shelf.title)
+        ShelfHeader(title)
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { collections.size },
             itemWidth = CollectionWidth,
@@ -517,6 +534,124 @@ private fun CollectionItem(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+private val VideoWidth = 256.dp
+
+/** A video cover's height in its 16:9 frame. */
+private val VideoCoverHeight = VideoWidth * 9 / 16
+
+/**
+ * Music videos in a carousel like the albums', with wide covers. A tap plays the video as a song,
+ * as YouTube Music does.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicTrack) -> Unit, onLongClick: (MusicTrack) -> Unit) {
+    val typography = MaterialTheme.typography
+    val textHeight = with(LocalDensity.current) {
+        typography.titleSmall.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
+    }
+    val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    Column {
+        ShelfHeader(title)
+        HorizontalUncontainedCarousel(
+            state = rememberCarouselState { videos.size },
+            itemWidth = VideoWidth,
+            itemSpacing = ItemGap,
+            contentPadding = PaddingValues(horizontal = EdgePadding),
+            modifier = Modifier.height(VideoCoverHeight + CollectionTextGap + textHeight),
+        ) { index ->
+            val video = videos[index]
+            val interactions = remember { MutableInteractionSource() }
+            val pressed by interactions.collectIsPressedAsState()
+            val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
+            Column(
+                Modifier
+                    .maskClip(CoverMaskShape(VideoCoverHeight, corner))
+                    .fillMaxSize()
+                    .combinedClickable(
+                        interactionSource = interactions,
+                        indication = ripple(),
+                        onClick = { onPlay(video.track) },
+                        onLongClick = { onLongClick(video.track) },
+                    ),
+            ) {
+                AsyncImage(
+                    model = video.track.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(VideoCoverHeight)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                )
+                ItemText(video.track.title, video.subtitle)
+            }
+        }
+    }
+}
+
+private val ArtistWidth = 128.dp
+
+/** Other artists in a row, each picture cut to the artist's own shape, as channels are. */
+@Composable
+internal fun ArtistShelf(title: String, artists: List<MusicArtistItem>, onOpen: (MusicArtistItem) -> Unit) {
+    Column {
+        ShelfHeader(title)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = EdgePadding),
+            horizontalArrangement = Arrangement.spacedBy(ItemGap),
+        ) {
+            items(artists, key = { it.browseId }) { artist ->
+                Column(
+                    Modifier
+                        .width(ArtistWidth)
+                        .clip(RoundedCornerShape(CoverCorner))
+                        .clickable { onOpen(artist) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AsyncImage(
+                        model = artist.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(ArtistWidth)
+                            .clip(avatarShape(artist.name, artist.browseId))
+                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                    )
+                    ItemText(artist.name, artist.subtitle, centered = true)
+                }
+            }
+        }
+    }
+}
+
+/** The title and the line below it, under a cover. */
+@Composable
+private fun ItemText(title: String, subtitle: String?, centered: Boolean = false) {
+    val align = if (centered) TextAlign.Center else TextAlign.Start
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = CollectionTextGap)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            textAlign = align,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        subtitle?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = align,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }

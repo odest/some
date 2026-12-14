@@ -238,6 +238,9 @@
     <string name="collection_queue_failed">Couldn\'t add to queue.</string>
     <string name="music_playing_from">Playing from</string>
     <string name="music_open_source">Open source collection</string>
+    <string name="artist_mix">Mix</string>
+    <string name="artist_show_all">Show all</string>
+    <string name="artist_open">Go to artist</string>
 
     <string name="widget_now_playing_description">See what\'s playing, and play, pause or skip it from the home screen</string>
     <string name="widget_nothing_playing">Nothing playing</string>

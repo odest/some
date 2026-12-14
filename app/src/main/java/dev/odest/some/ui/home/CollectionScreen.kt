@@ -104,13 +104,14 @@ internal fun CollectionScreen(
     onBack: () -> Unit,
     onPlay: (List<MusicTrack>, Int) -> Unit,
     onAddToQueue: (List<MusicTrack>) -> Boolean,
+    isOnTop: Boolean = true,
 ) {
     val context = LocalContext.current
     val model: CollectionViewModel = viewModel(key = collection.playlistId)
     LaunchedEffect(collection.playlistId) {
         if (model.tracks.isEmpty()) model.load(collection.playlistId)
     }
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = isOnTop, onBack = onBack)
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     val tracks = model.tracks
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
