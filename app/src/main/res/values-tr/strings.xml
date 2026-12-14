@@ -1,5 +1,5 @@
 <resources>
-    <string name="channel_subscribers">%1$d abone</string>
+    <string name="channel_subscribers">%1$s abone</string>
     <string name="channel_subscribe">Abone ol</string>
     <string name="channel_shorts" translatable="false">Shorts</string>
     <string name="channel_live">Canlı</string>

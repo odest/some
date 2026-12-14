@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +49,7 @@ import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.youtube.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.text.NumberFormat
 import org.schabi.newpipe.extractor.InfoItem
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.channel.ChannelInfo
@@ -186,7 +188,7 @@ internal fun ChannelScreen(
                             Text(channel?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
 
                                 channel?.originalUrl?.substringAfterLast('/')?.takeIf { it.startsWith("@") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                                channel?.subscriberCount?.takeIf { it >= 0 }?.let { Text(stringResource(R.string.channel_subscribers, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                channel?.subscriberCount?.takeIf { it >= 0 }?.let { Text(stringResource(R.string.channel_subscribers, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
                         }
                     }
