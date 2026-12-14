@@ -231,6 +231,7 @@ The Identify music tile (`recognition/RecognitionTileService.kt`) opens the app 
 
 - It is an action, not a toggle: it always shows as inactive, and a tap closes the panel and opens `AppEntry.RECOGNIZE`, as the shortcut does. The listening, its permission, and the result stay in the app; there is no background listening or foreground service.
 - On a locked phone it asks to unlock first, since the app doesn't show over the lock screen.
+- It is an active tile (`ACTIVE_TILE` in the manifest): the system keeps its last state and binds the service only for a tap. Without it, a slow phone shows the tile as unavailable for the seconds the app's process takes to start each time the panel opens.
 - It is turned off at launch on a device without a microphone (`updateAvailability`).
 - Don't add a tile for the assistant: while the assistant is off, nothing of it may show, and a tile the user placed can't disappear on its own.
 - Check it on the emulator: add it with `adb shell cmd statusbar add-tile dev.odest.some/.recognition.RecognitionTileService`, open the panel with `adb shell cmd statusbar expand-settings`, and tap it both after `am force-stop` and over another app.
