@@ -5,7 +5,7 @@ plugins {
 }
 
 // Updated by release-please on each release PR.
-val appVersionName = "0.15.0" // x-release-please-version
+val appVersionName = "0.16.0" // x-release-please-version
 
 // MAJOR.MINOR.PATCH -> MAJOR * 1_000_000 + MINOR * 1_000 + PATCH, so every release installs over the previous one.
 val appVersionCode = appVersionName
