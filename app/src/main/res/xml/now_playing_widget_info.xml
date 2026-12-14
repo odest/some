@@ -8,6 +8,7 @@
     android:minResizeHeight="@dimen/now_playing_widget_min_resize_height"
     android:minResizeWidth="@dimen/now_playing_widget_min_resize_width"
     android:minWidth="@dimen/now_playing_widget_min_width"
+    android:previewImage="@drawable/widget_now_playing_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="@integer/now_playing_widget_target_cell_height"
     android:targetCellWidth="@integer/now_playing_widget_target_cell_width"

@@ -21,7 +21,10 @@ import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.mediaToPlay
 import dev.odest.some.ui.SomeApp
 import dev.odest.some.ui.theme.SomeTheme
+import androidx.lifecycle.lifecycleScope
 import dev.odest.some.widget.WidgetEntry
+import dev.odest.some.widget.publishWidgetPreviews
+import kotlinx.coroutines.launch
 import dev.odest.some.widget.widgetEntry
 
 class MainActivity : ComponentActivity() {
@@ -40,6 +43,7 @@ class MainActivity : ComponentActivity() {
             mediaToPlay = intent.mediaToPlay()
             widgetEntry = intent.widgetEntry()
         }
+        lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
         val settings = AppSettings(this)
         setContent {
             // Nothing is drawn until the theme is read, so the app doesn't flash the other one.

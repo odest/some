@@ -16,7 +16,9 @@ import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
+import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
 import androidx.glance.appwidget.cornerRadius
@@ -53,7 +55,15 @@ class SearchWidget : GlanceAppWidget() {
     // The bar shows its text only where there is room for it.
     override val sizeMode: SizeMode = SizeMode.Exact
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
+    override suspend fun provideGlance(context: Context, id: GlanceId) = provideSearch(context)
+
+    // Drawn at the drop size, rather than at the smallest it resizes to, which leaves out the text.
+    override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(setOf(DpSize(256.dp, BarHeight)))
+
+    // The picker's preview is the widget itself, which shows nothing that changes.
+    override suspend fun providePreview(context: Context, widgetCategory: Int) = provideSearch(context)
+
+    private suspend fun provideSearch(context: Context): Nothing {
         val canRecognize = context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
         provideContent {
             SomeWidgetTheme { SearchContent(canRecognize) }

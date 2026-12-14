@@ -22,7 +22,9 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
+import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -63,6 +65,9 @@ private val MinArtworkSize = 40.dp
 /** The tallest a cover gets in the bar, so it stays in proportion with the buttons. */
 private val BarMaxArtworkSize = 72.dp
 
+/** The picker's preview sizes, from the drop size of a 4x2 widget up to a large phone's. */
+private val PreviewSizes = setOf(DpSize(256.dp, 115.dp), DpSize(300.dp, 160.dp), DpSize(340.dp, 200.dp))
+
 /**
  * The song the music service is playing, with its cover and play/pause, previous and next
  * buttons. Tapping the song opens the full player. A short widget shows one bar; a taller one, a
@@ -78,6 +83,23 @@ class NowPlayingWidget : GlanceAppWidget() {
         provideContent {
             val nowPlaying by NowPlayingStore.state.collectAsState()
             SomeWidgetTheme { NowPlayingContent(nowPlaying) }
+        }
+    }
+
+    // Drawn for the sizes a 4x2 widget has on most phones, rather than for the smallest it resizes to.
+    override val previewSizeMode: PreviewSizeMode = SizeMode.Responsive(PreviewSizes)
+
+    // The picker's preview: a song playing, without naming a real one.
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        val sample = NowPlaying(
+            title = context.getString(R.string.widget_preview_title),
+            artist = context.getString(R.string.widget_preview_artist),
+            artwork = null,
+            showPause = true,
+            hasNext = true,
+        )
+        provideContent {
+            SomeWidgetTheme { NowPlayingContent(sample) }
         }
     }
 }
