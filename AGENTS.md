@@ -224,3 +224,13 @@ Long-pressing the app's icon offers Search, Identify music, and Library (`AppSho
 - Each icon is an adaptive icon in `mipmap-anydpi` on the launcher icon's background, with a 24 dp Material symbol scaled into the safe zone, as the share entries' icons are.
 - Keep the list short, at most four, and only for places the app already has. Labels reuse the app's own strings.
 - Check each shortcut on the emulator both while the app is running and after `am force-stop`.
+
+## Quick Settings tile
+
+The Identify music tile (`recognition/RecognitionTileService.kt`) opens the app listening for a song.
+
+- It is an action, not a toggle: it always shows as inactive, and a tap closes the panel and opens `AppEntry.RECOGNIZE`, as the shortcut does. The listening, its permission, and the result stay in the app; there is no background listening or foreground service.
+- On a locked phone it asks to unlock first, since the app doesn't show over the lock screen.
+- It is turned off at launch on a device without a microphone (`updateAvailability`).
+- Don't add a tile for the assistant: while the assistant is off, nothing of it may show, and a tile the user placed can't disappear on its own.
+- Check it on the emulator: add it with `adb shell cmd statusbar add-tile dev.odest.some/.recognition.RecognitionTileService`, open the panel with `adb shell cmd statusbar expand-settings`, and tap it both after `am force-stop` and over another app.
