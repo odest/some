@@ -10,6 +10,10 @@ import org.junit.Test
 /** Talks to YouTube Music over the network, to check that InnerTubeX works from this app. */
 class YouTubeMusicTest {
 
+    /** A song that is surely on YouTube Music today, so no real name is written here. */
+    private suspend fun trendingSong(): MusicTrack =
+        YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks.first()
+
     @Test
     fun trendingSongsHavePlayableAudio() = runBlocking {
         val songs = YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks
@@ -60,7 +64,8 @@ class YouTubeMusicTest {
 
     @Test
     fun searchFindsSongsAcrossPages() = runBlocking {
-        val first = YouTubeMusic.search("adele")
+        val artist = checkNotNull(trendingSong().artists) { "The trending song has no artist" }
+        val first = YouTubeMusic.search(artist)
         first.tracks.forEach(::println)
         assertTrue("No songs found", first.tracks.isNotEmpty())
         assertTrue("Songs have no duration", first.tracks.all { it.durationSeconds != null })
@@ -73,7 +78,8 @@ class YouTubeMusicTest {
 
     @Test
     fun findsSongByVideoId() = runBlocking {
-        val found = YouTubeMusic.search("adele hello").tracks.first()
+        val song = trendingSong()
+        val found = YouTubeMusic.search(listOfNotNull(song.title, song.artists).joinToString(" ")).tracks.first()
         val track = YouTubeMusic.track(found.videoId)
         println(track)
         assertEquals(found.videoId, track.videoId)
@@ -113,7 +119,7 @@ class YouTubeMusicTest {
 
     @Test
     fun radioContinues() = runBlocking {
-        val seed = YouTubeMusic.search("adele hello").tracks.first()
+        val seed = trendingSong()
         val first = YouTubeMusic.radio(seed.videoId)
         println("radio for ${seed.title}:")
         first.tracks.forEach(::println)
