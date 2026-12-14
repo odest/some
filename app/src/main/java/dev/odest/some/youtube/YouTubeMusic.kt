@@ -28,6 +28,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.io.IOException
+import java.net.URLDecoder
 import java.util.Locale
 
 /** A song on YouTube Music. */
@@ -45,7 +46,13 @@ data class MusicTrack(
     val artworkUrl: String?,
     /** Length in seconds, or null when YouTube Music doesn't show it. */
     val durationSeconds: Long?,
+    /** The artists that have a page on YouTube Music, in the order they are named. */
+    val artistLinks: List<MusicArtistLink> = emptyList(),
 )
+
+/** An artist named on a song or an album, with the page it links to. */
+@Serializable
+data class MusicArtistLink(val browseId: String, val name: String)
 
 /** A mood YouTube Music's home can be narrowed to, such as "Relax", named in the device's language. */
 @Serializable
@@ -59,6 +66,8 @@ data class MusicCollection(
     /** Its artists, or for a single or album, the kind and artist, as YouTube Music words it. */
     val subtitle: String?,
     val thumbnailUrl: String?,
+    /** The artists its subtitle names that have a page on YouTube Music. */
+    val artistLinks: List<MusicArtistLink> = emptyList(),
 )
 
 /** A titled row of YouTube Music's home or explore page. */
@@ -93,6 +102,59 @@ class MusicAudioStream(
     val expiresAtMs: Long?,
     /** The InnerTube client the stream was extracted with, for diagnostics. */
     val clientName: String,
+)
+
+/** Where a button on YouTube Music starts playing: a playlist, from a song of it if given. */
+data class MusicWatch(val videoId: String?, val playlistId: String, internal val params: String?)
+
+/** An artist on a shelf of another artist's page, such as "Fans might also like". */
+data class MusicArtistItem(
+    val browseId: String,
+    val name: String,
+    /** Such as the artist's monthly audience, as YouTube Music words it. */
+    val subtitle: String?,
+    val thumbnailUrl: String?,
+)
+
+/** A music video on a shelf, played as a song, with its line below, such as "Artist • 1.2M views". */
+data class MusicVideo(val track: MusicTrack, val subtitle: String?)
+
+/** A part of an artist's page, in the order YouTube Music shows them. */
+sealed interface ArtistSection {
+    val title: String
+
+    /** The artist's most played songs, and the playlist of all of them when there is one. */
+    data class TopSongs(
+        override val title: String,
+        val tracks: List<MusicTrack>,
+        val playlistId: String?,
+    ) : ArtistSection
+
+    /** Albums, singles, or playlists. */
+    data class Collections(override val title: String, val collections: List<MusicCollection>) : ArtistSection
+
+    data class Videos(override val title: String, val videos: List<MusicVideo>) : ArtistSection
+
+    /** Other artists, such as "Fans might also like". */
+    data class Artists(override val title: String, val artists: List<MusicArtistItem>) : ArtistSection
+
+    /** The artist's description, and a line such as their total views. */
+    data class About(override val title: String, val description: String, val subtitle: String?) : ArtistSection
+}
+
+/** An artist's page on YouTube Music. */
+class MusicArtist(
+    val browseId: String,
+    val name: String,
+    /** The artist's picture, cropped square. */
+    val pictureUrl: String?,
+    /** Such as "505M monthly audience", as YouTube Music words it. */
+    val audience: String?,
+    /** Plays the artist's songs shuffled. */
+    val shuffle: MusicWatch?,
+    /** Plays a mix of the artist's songs and others like them. */
+    val mix: MusicWatch?,
+    val sections: List<ArtistSection>,
 )
 
 /** One page of song search results, and where the next one starts. */
@@ -193,6 +255,38 @@ object YouTubeMusic {
     suspend fun playlist(playlistId: String): RadioPage = withContext(Dispatchers.IO) {
         val root = innerTube.next(YouTubeClient.WEB_REMIX, null, playlistId, null, null, null, null).json()
         root.queuePanel()?.toRadioPage(playlistId) ?: throw IOException("No queue for $playlistId")
+    }
+
+    /**
+     * The page of the artist with [browseId], such as "UC…": the header and the sections that
+     * can be shown and played. Shelves of anything else are left out.
+     */
+    suspend fun artist(browseId: String): MusicArtist = withContext(Dispatchers.IO) {
+        val root = innerTube.browse(YouTubeClient.WEB_REMIX, browseId = browseId).json()
+        val header = root.path("header", "musicImmersiveHeaderRenderer")
+            ?: root.path("header", "musicVisualHeaderRenderer")
+            ?: throw IOException("No header on the artist page $browseId")
+        val name = header.path("title").text() ?: throw IOException("No name on the artist page $browseId")
+        val picture = (header.path("thumbnail") ?: header.path("foregroundThumbnail"))
+            .path("musicThumbnailRenderer", "thumbnail", "thumbnails").array()
+            .maxByOrNull { it.path("width").string()?.toIntOrNull() ?: 0 }
+            ?.path("url").string()
+        MusicArtist(
+            browseId = browseId,
+            name = name,
+            // The "-p" in the URL crops the wide banner to the size asked for, centred on the artist.
+            pictureUrl = picture?.replace(COVER_SIZE, "=w544-h544"),
+            audience = header.path("monthlyListenerCount").text(),
+            shuffle = header.path("playButton", "buttonRenderer").toWatch(),
+            mix = header.path("startRadioButton", "buttonRenderer").toWatch(),
+            sections = root.sectionList()?.path("contents").array().mapNotNull { it.toArtistSection() },
+        )
+    }
+
+    /** The first page of what [watch] plays, as YouTube Music queues it. */
+    suspend fun watch(watch: MusicWatch): RadioPage = withContext(Dispatchers.IO) {
+        val root = innerTube.next(YouTubeClient.WEB_REMIX, watch.videoId, watch.playlistId, null, null, watch.params, null).json()
+        root.queuePanel()?.toRadioPage(watch.playlistId) ?: throw IOException("No queue for ${watch.playlistId}")
     }
 
     /** The first page of songs matching [query]. */
@@ -343,8 +437,90 @@ object YouTubeMusic {
             title = path("title").text() ?: return null,
             subtitle = path("subtitle").text(),
             thumbnailUrl = thumbnail?.replace(COVER_SIZE, "=w544-h544"),
+            artistLinks = path("subtitle", "runs").array().artistLinks(),
         )
     }
+
+    /** A button's watch endpoint, or null if it has none or is turned off. */
+    private fun JsonElement?.toWatch(): MusicWatch? {
+        if (path("isDisabled").string() == "true") return null
+        val endpoint = path("navigationEndpoint", "watchEndpoint")
+            ?: path("navigationEndpoint", "watchPlaylistEndpoint")
+            ?: return null
+        return MusicWatch(
+            videoId = endpoint.path("videoId").string(),
+            playlistId = endpoint.path("playlistId").string() ?: return null,
+            // Sent as found in a URL, escaped.
+            params = endpoint.path("params").string()?.let { URLDecoder.decode(it, "UTF-8") },
+        )
+    }
+
+    /** A section of an artist's page, or null for one this app doesn't show. */
+    private fun JsonElement.toArtistSection(): ArtistSection? {
+        path("musicShelfRenderer")?.let { shelf ->
+            val title = shelf.path("title").text() ?: return null
+            val tracks = shelf.path("contents").array()
+                .mapNotNull { it.path("musicResponsiveListItemRenderer")?.toTrack() }
+                .distinctBy { it.videoId }
+            if (tracks.isEmpty()) return null
+            // A playlist page's browse ID is its playlist ID after "VL".
+            val playlist = (shelf.path("bottomEndpoint") ?: shelf.path("title", "runs").array().firstOrNull()?.path("navigationEndpoint"))
+                .path("browseEndpoint", "browseId").string()?.removePrefix("VL")
+            return ArtistSection.TopSongs(title, tracks, playlist)
+        }
+        path("musicDescriptionShelfRenderer")?.let { shelf ->
+            val description = shelf.path("description").text() ?: return null
+            return ArtistSection.About(shelf.path("header").text() ?: return null, description, shelf.path("subheader").text())
+        }
+        val shelf = path("musicCarouselShelfRenderer") ?: return null
+        val title = shelf.path("header", "musicCarouselShelfBasicHeaderRenderer", "title").text() ?: return null
+        val items = shelf.path("contents").array().mapNotNull { it.path("musicTwoRowItemRenderer") }
+        val artists = items.mapNotNull { it.toArtistItem() }
+        val videos = items.mapNotNull { it.toVideo() }.distinctBy { it.track.videoId }
+        val collections = items.mapNotNull { it.toCollection() }
+        return when {
+            artists.isNotEmpty() -> ArtistSection.Artists(title, artists)
+            videos.isNotEmpty() -> ArtistSection.Videos(title, videos)
+            collections.isNotEmpty() -> ArtistSection.Collections(title, collections)
+            else -> null
+        }
+    }
+
+    /** A card that links to an artist's page, or null for other cards. */
+    private fun JsonElement.toArtistItem(): MusicArtistItem? {
+        val endpoint = path("navigationEndpoint")
+        if (endpoint?.pageType() !in ARTIST_PAGE_TYPES) return null
+        return MusicArtistItem(
+            browseId = endpoint.path("browseEndpoint", "browseId").string() ?: return null,
+            name = path("title").text() ?: return null,
+            subtitle = path("subtitle").text(),
+            thumbnailUrl = twoRowThumbnail()?.replace(COVER_SIZE, "=w544-h544"),
+        )
+    }
+
+    /** A card that plays a music video, or null for other cards. */
+    private fun JsonElement.toVideo(): MusicVideo? {
+        val videoId = path("navigationEndpoint", "watchEndpoint", "videoId").string() ?: return null
+        val subtitle = path("subtitle", "runs").array()
+        val thumbnail = twoRowThumbnail()
+        val track = MusicTrack(
+            videoId = videoId,
+            title = path("title").text() ?: return null,
+            artists = subtitle.artists(),
+            album = null,
+            thumbnailUrl = thumbnail,
+            artworkUrl = thumbnail,
+            durationSeconds = null,
+            artistLinks = subtitle.artistLinks(),
+        )
+        return MusicVideo(track, path("subtitle").text())
+    }
+
+    /** The largest picture of a card. */
+    private fun JsonElement.twoRowThumbnail(): String? =
+        path("thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails").array()
+            .maxByOrNull { it.path("width").string()?.toIntOrNull() ?: 0 }
+            ?.path("url").string()
 
     /** The text of a field made of runs, or null if it is empty. */
     private fun JsonElement?.text(): String? =
@@ -398,6 +574,7 @@ object YouTubeMusic {
             thumbnailUrl = thumbnail,
             artworkUrl = thumbnail?.replace(COVER_SIZE, "=w544-h544"),
             durationSeconds = path("lengthText", "runs").array().firstOrNull()?.path("text").string()?.toSeconds(),
+            artistLinks = path("longBylineText", "runs").array().artistLinks(),
         )
     }
 
@@ -424,11 +601,13 @@ object YouTubeMusic {
             videoId = videoId,
             title = title,
             artists = artists,
-            album = columns.getOrNull(1).orEmpty().album(),
+            // In its own column on an artist's top songs, after the plays.
+            album = columns.flatten().album(),
             thumbnailUrl = thumbnail,
             // Google's image server scales covers to the size the URL asks for.
             artworkUrl = thumbnail?.replace(COVER_SIZE, "=w544-h544"),
             durationSeconds = duration,
+            artistLinks = columns.getOrNull(1).orEmpty().artistLinks(),
         )
     }
 
@@ -452,6 +631,15 @@ object YouTubeMusic {
         .joinToString(", ")
         .ifEmpty { joinToString("") { it.path("text").string().orEmpty() }.substringBefore(" • ") }
         .takeIf { it.isNotBlank() }
+
+    /** The runs of a byline that link to an artist's page, once each. */
+    private fun List<JsonElement>.artistLinks(): List<MusicArtistLink> = mapNotNull { run ->
+        if (run.pageType() !in ARTIST_PAGE_TYPES) return@mapNotNull null
+        MusicArtistLink(
+            browseId = run.path("navigationEndpoint", "browseEndpoint", "browseId").string() ?: return@mapNotNull null,
+            name = run.path("text").string() ?: return@mapNotNull null,
+        )
+    }.distinctBy { it.browseId }
 
     /** The album in a byline's runs: the run that links to an album page. */
     private fun List<JsonElement>.album(): String? = firstOrNull { it.pageType() == ALBUM_PAGE_TYPE }

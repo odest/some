@@ -82,6 +82,26 @@ class YouTubeMusicTest {
     }
 
     @Test
+    fun artistOfTrendingSongHasPage() = runBlocking<Unit> {
+        val link = YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks
+            .firstNotNullOf { it.artistLinks.firstOrNull() }
+        val artist = YouTubeMusic.artist(link.browseId)
+        println("${artist.name}: picture=${artist.pictureUrl} audience=${artist.audience}")
+        artist.sections.forEach { println("section ${it.title}: ${it::class.simpleName}") }
+        assertEquals(link.name, artist.name)
+        assertTrue("No top songs", artist.sections.any { it is ArtistSection.TopSongs })
+
+        val shuffle = checkNotNull(artist.shuffle) { "No shuffle" }
+        val shuffled = YouTubeMusic.watch(shuffle)
+        println("shuffle: ${shuffled.tracks.size} songs")
+        assertTrue("Shuffle is empty", shuffled.tracks.isNotEmpty())
+        artist.mix?.let { assertTrue("Mix is empty", YouTubeMusic.watch(it).tracks.isNotEmpty()) }
+
+        val topSongs = artist.sections.filterIsInstance<ArtistSection.TopSongs>().first()
+        topSongs.playlistId?.let { assertTrue("All songs is empty", YouTubeMusic.playlist(it).tracks.isNotEmpty()) }
+    }
+
+    @Test
     fun radioContinues() = runBlocking {
         val seed = YouTubeMusic.search("adele hello").tracks.first()
         val first = YouTubeMusic.radio(seed.videoId)
