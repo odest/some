@@ -38,9 +38,6 @@ import androidx.glance.layout.width
 import androidx.glance.text.Text
 import dev.odest.some.R
 
-/** The tallest the pill gets; a taller row leaves the rest of it to the wallpaper, as search widgets do. */
-private val PillMaxHeight = 80.dp
-
 /** From the pill's edge to the field and the button inside it, so they are concentric with it. */
 private val PillPadding = 8.dp
 
@@ -52,7 +49,7 @@ private val FieldIconToText = 12.dp
 private val FieldTextMinWidth = 64.dp
 
 /** The picker's preview size, a 4x1 widget on most phones. */
-private val PreviewSize = DpSize(360.dp, PillMaxHeight)
+private val PreviewSize = DpSize(360.dp, WidgetPillMaxHeight)
 
 /**
  * The app's search on the home screen: one pill holding a search field, which opens the Search tab
@@ -90,7 +87,7 @@ private fun SearchContent(canRecognize: Boolean) {
     val context = LocalContext.current
     val size = LocalSize.current
     val hint = context.getString(R.string.search_hint)
-    val height = min(size.height, PillMaxHeight)
+    val height = min(size.height, WidgetPillMaxHeight)
     val inner = height - PillPadding * 2
     val buttonRoom = if (canRecognize) inner + WidgetButtonGap else 0.dp
     val fieldWidth = size.width - PillPadding * 2 - buttonRoom

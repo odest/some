@@ -40,6 +40,12 @@ internal val WidgetButtonGap = 8.dp
 
 internal val WidgetIconSize = 24.dp
 
+/**
+ * The tallest a one-row pill widget gets, the same for every widget so they line up; a taller row
+ * leaves the rest of it to the wallpaper, as search widgets do.
+ */
+internal val WidgetPillMaxHeight = 80.dp
+
 /** The rounded square the play button becomes while playing, as Material 3 Expressive's toggle buttons do. */
 internal val WidgetSquareCorner = 16.dp
 

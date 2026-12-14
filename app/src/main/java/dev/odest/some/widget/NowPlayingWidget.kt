@@ -149,8 +149,14 @@ internal fun NowPlayingContent(nowPlaying: NowPlaying?) {
     if (size.height >= CardMinHeight) {
         Box(GlanceModifier.fillMaxSize().widgetContainer().clickable(openPlayer)) { Card(nowPlaying, size) }
     } else {
-        Box(GlanceModifier.fillMaxSize().widgetContainer(corner = size.height / 2).clickable(openPlayer)) {
-            Bar(nowPlaying, size)
+        // As tall as the search widget's pill, centred in a taller row.
+        val pill = min(size.height, WidgetPillMaxHeight)
+        Box(contentAlignment = Alignment.Center, modifier = GlanceModifier.fillMaxSize()) {
+            Box(
+                GlanceModifier.fillMaxWidth().height(pill).widgetContainer(corner = pill / 2).clickable(openPlayer),
+            ) {
+                Bar(nowPlaying, DpSize(size.width, pill))
+            }
         }
     }
 }
