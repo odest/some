@@ -50,12 +50,14 @@ import dev.odest.some.R
 /** Below this height the widget is a pill-shaped bar; from it up, a card with the cover behind it. */
 private val CardMinHeight = 150.dp
 
-/** Inside the bar, from its edge to the cover and the buttons, so they are concentric with it. */
-private val BarPadding = 12.dp
+/**
+ * The bar's cover and buttons are circles of one size, at most this large, with the same room
+ * around them on every side, so the circles at either end are concentric with the pill's ends.
+ */
+private val BarItemMaxSize = 64.dp
 
-/** The bar's padding when it is shorter than [BarCompactHeight], as on launchers with short rows. */
-private val BarPaddingCompact = 8.dp
-private val BarCompactHeight = 80.dp
+/** The least room around the bar's circles, on launchers with short rows. */
+private val BarMinPadding = 8.dp
 
 /** In the bar, from the cover to the text, and from the text to the buttons. */
 private val BarGap = 12.dp
@@ -83,9 +85,9 @@ private val CardMinPlayWidth = 72.dp
 private val CardNoteSize = 48.dp
 
 /** The narrowest a title gets before it is left out. */
-private val MinTextWidth = 96.dp
+private val MinTextWidth = 88.dp
 
-/** The narrowest the play button gets in the bar. */
+/** The narrowest the play button gets in the bar, where it spreads into the room the song leaves. */
 private val MinPlayWidth = 56.dp
 
 /** Text and buttons drawn over a cover, behind its dark scrim, are white whatever the theme. */
@@ -180,14 +182,14 @@ private val ArtworkPalette = Palette(
 )
 
 /**
- * One row in a pill: a round cover, the song, and tall buttons as high as the cover. Whatever
- * doesn't fit is left out, the previous button first, then the song, then the next button and the
- * cover; the play button grows into the room they leave, so no part of the pill stays empty.
+ * One row in a pill: a round cover, the song, and round buttons as large as the cover. Whatever
+ * doesn't fit is left out, the previous button first, then the song, then the next button; the
+ * play button spreads into the room they leave, so no part of the pill stays empty.
  */
 @Composable
 private fun Bar(nowPlaying: NowPlaying?, size: DpSize) {
-    val padding = if (size.height < BarCompactHeight) BarPaddingCompact else BarPadding
-    val height = size.height - padding * 2
+    val item = min(size.height - BarMinPadding * 2, BarItemMaxSize)
+    val padding = (size.height - item) / 2
     val width = size.width - padding * 2
     val palette = themePalette()
     Row(
@@ -195,23 +197,24 @@ private fun Bar(nowPlaying: NowPlaying?, size: DpSize) {
         modifier = GlanceModifier.fillMaxSize().padding(padding),
     ) {
         if (nowPlaying == null) {
-            EmptyBar(width, height, palette)
+            EmptyBar(width, item, palette)
             return@Row
         }
-        val showCover = width >= height + BarGap + MinPlayWidth
-        val room = width - if (showCover) height + BarGap else 0.dp
-        val play = height
-        val skip = WidgetButtonSize + WidgetButtonGap
-        val showText = room >= MinTextWidth + BarGap + play + skip
-        val showNext = showText || room >= MinPlayWidth + skip
+        val showCover = width >= item + WidgetButtonGap + MinPlayWidth
+        val room = width - if (showCover) item else 0.dp
+        // Each button after the first takes its own size and the gap before it.
+        val skip = WidgetButtonGap + item
+        val withText = BarGap + MinTextWidth + BarGap + item + skip
+        val showText = room >= withText
+        val showNext = showText || room >= WidgetButtonGap + MinPlayWidth + skip
         val showPrevious = if (showText) {
-            room >= MinTextWidth + BarGap + play + skip * 2
+            room >= withText + skip
         } else {
-            room >= MinPlayWidth + skip * 2
+            room >= WidgetButtonGap + MinPlayWidth + skip * 2
         }
         if (showCover) {
-            Cover(nowPlaying.artwork, height)
-            Spacer(GlanceModifier.width(BarGap))
+            Cover(nowPlaying.artwork, item)
+            Spacer(GlanceModifier.width(if (showText) BarGap else WidgetButtonGap))
         }
         if (showText) {
             Column(GlanceModifier.defaultWeight()) {
@@ -220,16 +223,16 @@ private fun Bar(nowPlaying: NowPlaying?, size: DpSize) {
             }
             Spacer(GlanceModifier.width(BarGap))
         }
-        val skipModifier = GlanceModifier.width(WidgetButtonSize).fillMaxHeight()
-        val skipCorner = WidgetButtonSize / 2
+        val skipModifier = GlanceModifier.size(item)
+        val skipCorner = item / 2
         if (showPrevious) {
             PreviousButton(palette, skipCorner, skipModifier)
             Spacer(GlanceModifier.width(WidgetButtonGap))
         }
         PlayPauseButton(
             showPause = nowPlaying.showPause,
-            pill = height / 2,
-            modifier = if (showText) GlanceModifier.size(play) else GlanceModifier.defaultWeight().fillMaxHeight(),
+            pill = item / 2,
+            modifier = if (showText) GlanceModifier.size(item) else GlanceModifier.defaultWeight().height(item),
         )
         if (showNext) {
             Spacer(GlanceModifier.width(WidgetButtonGap))
