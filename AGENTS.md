@@ -187,7 +187,7 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 ### Content
 
 - Now playing follows music only: `NowPlayingPublisher` reads the `PlaybackService` player into `NowPlayingStore`. Video pauses when the app stops, so a video widget would need background video playback, which the app doesn't have. Don't add it without asking.
-- Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `WidgetEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
+- Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `AppEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
 - Every state has content: with nothing playing, a note tile stands in for the artwork and the text says what a tap does. No empty areas at any size.
 
 ### Design
@@ -214,3 +214,13 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 
 - Check each widget on the Pixel emulator at every size from 1 row up, both empty and while playing, and on a small phone if one is connected. Open the resize handles with a long press and release, not a held swipe.
 - A launcher reads widget sizes when it places a widget: a widget placed before a size change keeps its old span until it is removed and added again.
+
+## App shortcuts
+
+Long-pressing the app's icon offers Search, Identify music, and Library (`AppShortcuts.kt`).
+
+- They are dynamic shortcuts, set with `ShortcutManagerCompat` each time the app starts, not declared in the manifest. That way Identify music is left out on a device without a microphone, and the labels follow the app's language.
+- A shortcut opens the app through an `AppEntry`, as the widgets do, so it lands where a tap in the app would and only the app can start it. A new shortcut gets its own `AppEntry`, handled in `ui/SomeApp.kt`.
+- Each icon is an adaptive icon in `mipmap-anydpi` on the launcher icon's background, with a 24 dp Material symbol scaled into the safe zone, as the share entries' icons are.
+- Keep the list short, at most four, and only for places the app already has. Labels reuse the app's own strings.
+- Check each shortcut on the emulator both while the app is running and after `am force-stop`.
