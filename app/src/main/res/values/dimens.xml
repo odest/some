@@ -2,14 +2,16 @@
 <resources>
     <!--
         Widget sizes for phones and foldables, from the Android widget sizing guide: a 4x2 drop
-        size, resizable down to 2x1 and up to 4x4.
+        size, resizable down to 2x1 and up to 4x4. One row is 40dp high: the launcher counts every
+        grid it may use, its short landscape rows and its widget padding too, so a taller minimum
+        takes two rows on a small phone.
     -->
     <integer name="now_playing_widget_target_cell_width">4</integer>
     <integer name="now_playing_widget_target_cell_height">2</integer>
     <dimen name="now_playing_widget_min_width">256dp</dimen>
     <dimen name="now_playing_widget_min_height">115dp</dimen>
     <dimen name="now_playing_widget_min_resize_width">120dp</dimen>
-    <dimen name="now_playing_widget_min_resize_height">48dp</dimen>
+    <dimen name="now_playing_widget_min_resize_height">40dp</dimen>
     <dimen name="now_playing_widget_max_resize_width">624dp</dimen>
     <dimen name="now_playing_widget_max_resize_height">422dp</dimen>
 
@@ -20,6 +22,6 @@
     <integer name="search_widget_target_cell_width">4</integer>
     <integer name="search_widget_target_cell_height">1</integer>
     <dimen name="search_widget_min_width">256dp</dimen>
-    <dimen name="search_widget_min_height">56dp</dimen>
+    <dimen name="search_widget_min_height">40dp</dimen>
     <dimen name="search_widget_min_resize_width">120dp</dimen>
 </resources>
