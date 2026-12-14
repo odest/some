@@ -72,8 +72,9 @@
         </activity>
 
         <!--
-            The app's screen as the home screen widgets open it. Only the app itself can start it,
-            so another app can't open the player or start listening for a song.
+            The app's screen as the home screen widgets and app shortcuts open it. Only the app
+            itself can start it, so another app can't open the player or start listening for a
+            song. Its name stays: widgets already on a home screen point to it.
         -->
         <activity-alias
             android:name=".widget.OpenFromWidget"

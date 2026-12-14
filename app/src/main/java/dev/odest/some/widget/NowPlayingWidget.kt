@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import dev.odest.some.AppEntry
+import dev.odest.some.intent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
@@ -149,7 +151,7 @@ class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
 @Composable
 internal fun NowPlayingContent(nowPlaying: NowPlaying?) {
     val size = LocalSize.current
-    val openPlayer = actionStartActivity(WidgetEntry.PLAYER.intent(LocalContext.current))
+    val openPlayer = actionStartActivity(AppEntry.PLAYER.intent(LocalContext.current))
     if (size.height >= CardMinHeight) {
         Box(GlanceModifier.fillMaxSize().widgetContainer().clickable(openPlayer)) { Card(nowPlaying, size) }
     } else {

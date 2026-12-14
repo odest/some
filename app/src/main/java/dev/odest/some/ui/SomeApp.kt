@@ -115,12 +115,12 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import dev.odest.some.widget.WidgetEntry
+import dev.odest.some.AppEntry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
-/** How long a widget's tap waits for the music service to connect before it gives up. */
+/** How long a widget's or shortcut's tap waits for the music service to connect before it gives up. */
 private val MusicConnectTimeout = 5.seconds
 
 /** The tabbed main screen with the navigation bar. */
@@ -145,15 +145,15 @@ private enum class Destination(
 /**
  * @param mediaToPlay What a share asked to play, opened in its player as soon as it arrives.
  * @param onMediaPlayed Called once [mediaToPlay] is open, so it doesn't open again.
- * @param widgetEntry Where a home screen widget asked to open the app.
- * @param onWidgetEntryOpened Called once [widgetEntry] is open, so it doesn't open again.
+ * @param appEntry Where a home screen widget or an app shortcut asked to open the app.
+ * @param onAppEntryOpened Called once [appEntry] is open, so it doesn't open again.
  */
 @Composable
 fun SomeApp(
     mediaToPlay: SharedMedia?,
     onMediaPlayed: () -> Unit,
-    widgetEntry: WidgetEntry?,
-    onWidgetEntryOpened: () -> Unit,
+    appEntry: AppEntry?,
+    onAppEntryOpened: () -> Unit,
 ) {
     // Adds MediaStore thumbnails to Coil's default loader, which already loads network images.
     setSingletonImageLoaderFactory { context ->
@@ -176,7 +176,7 @@ fun SomeApp(
             rememberViewModelStoreNavEntryDecorator(),
         ),
         entryProvider = entryProvider {
-            entry<TabsRoute> { Tabs(mediaToPlay, onMediaPlayed, widgetEntry, onWidgetEntryOpened) }
+            entry<TabsRoute> { Tabs(mediaToPlay, onMediaPlayed, appEntry, onAppEntryOpened) }
         },
     )
 }
@@ -190,8 +190,8 @@ fun SomeApp(
 private fun Tabs(
     mediaToPlay: SharedMedia?,
     onMediaPlayed: () -> Unit,
-    widgetEntry: WidgetEntry?,
-    onWidgetEntryOpened: () -> Unit,
+    appEntry: AppEntry?,
+    onAppEntryOpened: () -> Unit,
 ) {
     var collectionJson by rememberSaveable { mutableStateOf<String?>(null) }
     val collection = remember(collectionJson) {
@@ -292,27 +292,27 @@ private fun Tabs(
         onMediaPlayed()
     }
 
-    // A widget opens the player over the tabs, or the Search tab ready to type or listen.
-    var searchEntry by remember { mutableStateOf<WidgetEntry?>(null) }
+    // A widget or a shortcut opens the player over the tabs, or the Search tab ready to type or listen.
+    var searchEntry by remember { mutableStateOf<AppEntry?>(null) }
     val musicReady by rememberUpdatedState(hasMusic)
-    LaunchedEffect(widgetEntry) {
-        val entry = widgetEntry ?: return@LaunchedEffect
+    LaunchedEffect(appEntry) {
+        val entry = appEntry ?: return@LaunchedEffect
         shortsViewModel.close()
         when (entry) {
-            WidgetEntry.PLAYER -> {
+            AppEntry.PLAYER -> {
                 // Right after a cold start, the music service connects a moment after the screen.
                 val ready = withTimeoutOrNull(MusicConnectTimeout) { snapshotFlow { musicReady }.first { it } }
                 // An open video keeps the sheet; the music is in its queue under it.
                 if (ready != null && videoViewModel.video.value == null) playerSheet.expand()
             }
-            WidgetEntry.SEARCH, WidgetEntry.RECOGNIZE -> {
+            AppEntry.SEARCH, AppEntry.RECOGNIZE -> {
                 openCollection(null)
                 playerSheet.collapse()
                 current = Destination.SEARCH
                 searchEntry = entry
             }
         }
-        onWidgetEntryOpened()
+        onAppEntryOpened()
     }
     // A player draws on one surface at a time: the mini player's while the sheet is down.
     val sheetDown by remember(playerSheet) { derivedStateOf { playerSheet.fraction == 0f } }
@@ -594,7 +594,7 @@ private fun TabsScaffold(
     collection: MusicCollection?,
     onOpenCollection: (MusicCollection?) -> Unit,
     onSelect: (Destination) -> Unit,
-    searchEntry: WidgetEntry?,
+    searchEntry: AppEntry?,
     onSearchEntryOpened: () -> Unit,
     miniPlayer: @Composable () -> Unit,
     onOpenVideo: (VideoSource) -> Unit,
@@ -611,7 +611,7 @@ private fun TabsScaffold(
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
-    // A widget's search opens on the tab itself, not on a page opened from it.
+    // A widget's or shortcut's search opens on the tab itself, not on a page opened from it.
     LaunchedEffect(searchEntry) {
         if (searchEntry == null) return@LaunchedEffect
         channelUrl = null
@@ -741,7 +741,7 @@ private fun TabContent(
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
-    searchEntry: WidgetEntry?,
+    searchEntry: AppEntry?,
     onSearchEntryOpened: () -> Unit,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
@@ -772,8 +772,8 @@ private fun TabContent(
             onPlayTrack = onPlayTrack,
             onOpenLink = onOpenLink,
             currentVideoId = currentMusicUri?.youTubeMusicVideoId,
-            widgetEntry = searchEntry,
-            onWidgetEntryOpened = onSearchEntryOpened,
+            entry = searchEntry,
+            onEntryOpened = onSearchEntryOpened,
         )
         Destination.LIBRARY -> LibraryScreen(
             contentPadding = contentPadding,

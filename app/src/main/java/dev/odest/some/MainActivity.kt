@@ -22,18 +22,16 @@ import dev.odest.some.share.mediaToPlay
 import dev.odest.some.ui.SomeApp
 import dev.odest.some.ui.theme.SomeTheme
 import androidx.lifecycle.lifecycleScope
-import dev.odest.some.widget.WidgetEntry
 import dev.odest.some.widget.publishWidgetPreviews
 import kotlinx.coroutines.launch
-import dev.odest.some.widget.widgetEntry
 
 class MainActivity : ComponentActivity() {
 
     /** What a share asked to play and the app hasn't opened yet. */
     private var mediaToPlay by mutableStateOf<SharedMedia?>(null)
 
-    /** Where a widget asked to open the app, until the app is there. */
-    private var widgetEntry by mutableStateOf<WidgetEntry?>(null)
+    /** Where a widget or a shortcut asked to open the app, until the app is there. */
+    private var appEntry by mutableStateOf<AppEntry?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,7 +39,7 @@ class MainActivity : ComponentActivity() {
         // A recreated activity gets its old intent again, which was already played.
         if (savedInstanceState == null) {
             mediaToPlay = intent.mediaToPlay()
-            widgetEntry = intent.widgetEntry()
+            appEntry = intent.appEntry()
         }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
         val settings = AppSettings(this)
@@ -66,8 +64,8 @@ class MainActivity : ComponentActivity() {
                 SomeApp(
                     mediaToPlay = mediaToPlay,
                     onMediaPlayed = { mediaToPlay = null },
-                    widgetEntry = widgetEntry,
-                    onWidgetEntryOpened = { widgetEntry = null },
+                    appEntry = appEntry,
+                    onAppEntryOpened = { appEntry = null },
                 )
             }
         }
@@ -90,11 +88,11 @@ class MainActivity : ComponentActivity() {
         }, RedrawAfterRotationDelayMs)
     }
 
-    /** A share or a widget tapped while the app is open reaches the running screen here. */
+    /** A share, a widget or a shortcut tapped while the app is open reaches the running screen here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.mediaToPlay()?.let { mediaToPlay = it }
-        intent.widgetEntry()?.let { widgetEntry = it }
+        intent.appEntry()?.let { appEntry = it }
     }
 
     private companion object {

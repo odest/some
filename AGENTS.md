@@ -187,7 +187,7 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 ### Content
 
 - Now playing follows music only: `NowPlayingPublisher` reads the `PlaybackService` player into `NowPlayingStore`. Video pauses when the app stops, so a video widget would need background video playback, which the app doesn't have. Don't add it without asking.
-- Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `WidgetEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
+- Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `AppEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
 - Every state has content: with nothing playing, a note tile stands in for the artwork and the text says what a tap does. No empty areas at any size.
 
 ### Design

@@ -8,6 +8,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
+import dev.odest.some.AppEntry
+import dev.odest.some.intent
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -109,7 +111,7 @@ private fun SearchContent(canRecognize: Boolean) {
                     .fillMaxHeight()
                     .background(GlanceTheme.colors.secondaryContainer)
                     .cornerRadius(inner / 2)
-                    .clickable(actionStartActivity(WidgetEntry.SEARCH.intent(context)))
+                    .clickable(actionStartActivity(AppEntry.SEARCH.intent(context)))
                     .padding(horizontal = FieldIconInset),
             ) {
                 Image(
@@ -134,7 +136,7 @@ private fun SearchContent(canRecognize: Boolean) {
                 WidgetIconButton(
                     icon = R.drawable.ic_widget_graphic_eq,
                     contentDescription = context.getString(R.string.recognition_button),
-                    onClick = actionStartActivity(WidgetEntry.RECOGNIZE.intent(context)),
+                    onClick = actionStartActivity(AppEntry.RECOGNIZE.intent(context)),
                     container = GlanceTheme.colors.primary,
                     content = GlanceTheme.colors.onPrimary,
                     corner = inner / 2,

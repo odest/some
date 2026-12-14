@@ -56,7 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import dev.odest.some.widget.WidgetEntry
+import dev.odest.some.AppEntry
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -125,8 +125,8 @@ import kotlin.math.roundToInt
  * @param onPlayTrack Called when a song is tapped.
  * @param onOpenLink Called when a link to a video or song is entered instead of a search.
  * @param currentVideoId The YouTube Music song playing now, marked in the music results.
- * @param widgetEntry A widget's search: the bar expanded for a new search, or the recognition.
- * @param onWidgetEntryOpened Called once [widgetEntry] is open, so it doesn't open again.
+ * @param entry A widget's or shortcut's search: the bar expanded for a new search, or the recognition.
+ * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -136,8 +136,8 @@ fun SearchScreen(
     onPlayTrack: (MusicTrack) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     currentVideoId: String? = null,
-    widgetEntry: WidgetEntry? = null,
-    onWidgetEntryOpened: () -> Unit = {},
+    entry: AppEntry? = null,
+    onEntryOpened: () -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
@@ -178,21 +178,21 @@ fun SearchScreen(
         recognizing = true
     }
 
-    LaunchedEffect(widgetEntry) {
-        when (widgetEntry) {
+    LaunchedEffect(entry) {
+        when (entry) {
             // A new search, as the bar's clear button starts one.
-            WidgetEntry.SEARCH -> {
+            AppEntry.SEARCH -> {
                 recognizing = false
                 viewModel.clear()
                 searchBarState.animateToExpanded()
             }
-            WidgetEntry.RECOGNIZE -> if (canRecognize) {
+            AppEntry.RECOGNIZE -> if (canRecognize) {
                 searchBarState.animateToCollapsed()
                 openRecognition()
             }
-            WidgetEntry.PLAYER, null -> return@LaunchedEffect
+            AppEntry.PLAYER, null -> return@LaunchedEffect
         }
-        onWidgetEntryOpened()
+        onEntryOpened()
     }
 
     // Shared by the collapsed and the expanded bar, as the search bar API expects.
