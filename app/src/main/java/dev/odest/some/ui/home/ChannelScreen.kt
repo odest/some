@@ -90,8 +90,13 @@ private val SquareCover = 80.dp
  */
 internal fun isSquare(images: List<Image>): Boolean {
     val image = images.maxByOrNull { it.height } ?: return false
-    if (image.width <= 0 || image.height <= 0) return false
-    return abs(image.width - image.height) <= maxOf(image.width, image.height) / SQUARE_TOLERANCE
+    return isSquare(image.width, image.height)
+}
+
+/** Whether an image of [width] by [height] pixels is square, as for [isSquare]; false if either is unknown. */
+internal fun isSquare(width: Int, height: Int): Boolean {
+    if (width <= 0 || height <= 0) return false
+    return abs(width - height) <= maxOf(width, height) / SQUARE_TOLERANCE
 }
 
 /** How far from square, as a fraction of its longer side (1/20), a cover may be and still count. */

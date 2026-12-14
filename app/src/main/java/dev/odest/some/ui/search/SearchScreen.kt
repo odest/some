@@ -103,6 +103,7 @@ import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.share.YouTubeLink
 import dev.odest.some.share.parseTypedYouTubeLink
 import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -114,7 +115,7 @@ import kotlin.math.roundToInt
  * is typed, and YouTube's suggestions for it. It opens expanded, with the keyboard up, while
  * nothing has been searched yet.
  *
- * Once something is searched, YouTube's videos and YouTube Music's songs show side by side in a
+ * Once something is searched, YouTube's videos, channels, and playlists and YouTube Music's songs show side by side in a
  * [SectionPager], under the bar and the section switcher. The bar scrolls away with the results
  * and only comes back once they are scrolled back to the top, like part of the page; the switcher
  * stays.
@@ -500,7 +501,6 @@ private fun SuggestionRow(
 
 /** How close to the end, in items, the next page starts loading. */
 private const val LOAD_MORE_THRESHOLD = 5
-private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_SONG = "song"
 private const val KEY_FOOTER = "footer"
 
@@ -649,13 +649,13 @@ private fun MusicResultList(
 }
 
 /**
- * The videos in a lazy grid, which composes only the cards on screen, with the same columns as the
- * videos on Home. Scrolling near the end loads the next page; a footer shows its progress or a
- * retry button.
+ * The videos, channels, and playlists, mixed in YouTube's order, in a lazy grid, which composes
+ * only the cards on screen, with the same columns as the videos on Home. Scrolling near the end
+ * loads the next page; a footer shows its progress or a retry button.
  */
 @Composable
 private fun VideoResultList(
-    state: SearchResults.Loaded<YouTubeVideo>,
+    state: SearchResults.Loaded<SearchItem>,
     listState: LazyGridState,
     bottomPadding: Dp,
     onOpenVideo: (YouTubeVideo) -> Unit,
@@ -675,15 +675,19 @@ private fun VideoResultList(
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(state.items, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
-            VideoCard(
-                video = video,
-                details = details(video),
-                liveBadge = liveBadge,
-                onClick = { onOpenVideo(video) },
-                onLongClick = { menuVideo = video },
-                titleMinLines = VideoCardGridTitleLines,
-            )
+        items(state.items, key = SearchItem::url, contentType = { it::class }) { item ->
+            when (item) {
+                is SearchItem.Video -> VideoCard(
+                    video = item.video,
+                    details = details(item.video),
+                    liveBadge = liveBadge,
+                    onClick = { onOpenVideo(item.video) },
+                    onLongClick = { menuVideo = item.video },
+                    titleMinLines = VideoCardGridTitleLines,
+                )
+                is SearchItem.Channel -> ChannelCard(item)
+                is SearchItem.Playlist -> PlaylistCard(item, liveBadge, titleMinLines = VideoCardGridTitleLines)
+            }
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
             item(key = KEY_FOOTER, contentType = KEY_FOOTER, span = { GridItemSpan(maxLineSpan) }) {
