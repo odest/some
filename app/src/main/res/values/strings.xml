@@ -238,4 +238,8 @@
     <string name="collection_queue_failed">Couldn\'t add to queue.</string>
     <string name="music_playing_from">Playing from</string>
     <string name="music_open_source">Open source collection</string>
+
+    <string name="widget_now_playing_description">See what\'s playing, and play, pause or skip it from the home screen</string>
+    <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_pick_music">Tap to pick some music</string>
 </resources>
