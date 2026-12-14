@@ -18,7 +18,7 @@ class SongSearchTest {
         Song("T.R.X.", "AB/CD"),
         Song("Stay", "Moon Shift"),
         Song("Stay Awake", "Moon Shift"),
-        Song("Island Hopping", "Semi Cenko"),
+        Song("Island Hopping", "Velo Tarski"),
         Song("Water Lily", "Björn Åkerlund"),
     )
 
@@ -76,10 +76,10 @@ class SongSearchTest {
 
     @Test
     fun wordsCanBeSplitOrJoinedDifferently() {
-        val byArtist = search("semicenko").single()
+        val byArtist = search("velotarski").single()
         assertEquals("Island Hopping", byArtist.song.title)
         assertTrue(byArtist.byArtist)
-        assertEquals("Island Hopping", top("semi cenko"))
+        assertEquals("Island Hopping", top("velo tarski"))
         assertEquals("T.R.X.", top("trx"))
         assertEquals("T.R.X.", top("abcd trx"))
     }

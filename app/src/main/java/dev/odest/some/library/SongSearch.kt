@@ -21,7 +21,7 @@ internal data class SongHit<T>(val song: T, val score: Float, val byArtist: Bool
  * query then scores against the words of the title and the artist, best first: the same word, a
  * start of one, a piece inside one, or one a letter or two off. Title words count a little more than
  * artist words. A query whose words all match scores the average; a long query may miss one word.
- * Words run together or apart ("semi cenk" and "semicenk") match through the letters alone.
+ * Words run together or apart ("velo tarski" and "velotarski") match through the letters alone.
  */
 internal object SongSearch {
 
@@ -234,7 +234,7 @@ internal object SongSearch {
     private const val ONE_EDIT_SCORE = 0.6f
     private const val TWO_EDITS_SCORE = 0.5f
 
-    /** The query's letters, run together, inside a title or an artist: "semi cenk" in "Semicenk". */
+    /** The query's letters, run together, inside a title or an artist: "velo tarski" in "Velotarski". */
     private const val LETTERS_MIN = 3
     private const val LETTERS_SCORE = 0.8f
 
