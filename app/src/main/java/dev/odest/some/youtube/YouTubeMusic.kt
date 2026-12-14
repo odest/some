@@ -488,10 +488,9 @@ object YouTubeMusic {
 
     /** A card that links to an artist's page, or null for other cards. */
     private fun JsonElement.toArtistItem(): MusicArtistItem? {
-        val endpoint = path("navigationEndpoint")
-        if (endpoint?.pageType() !in ARTIST_PAGE_TYPES) return null
+        if (pageType() !in ARTIST_PAGE_TYPES) return null
         return MusicArtistItem(
-            browseId = endpoint.path("browseEndpoint", "browseId").string() ?: return null,
+            browseId = path("navigationEndpoint", "browseEndpoint", "browseId").string() ?: return null,
             name = path("title").text() ?: return null,
             subtitle = path("subtitle").text(),
             thumbnailUrl = twoRowThumbnail()?.replace(COVER_SIZE, "=w544-h544"),
