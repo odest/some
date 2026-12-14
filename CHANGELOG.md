@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.19.0](https://github.com/odest/some/compare/v0.18.0...v0.19.0) (2026-12-14)
+
+
+### Features
+
+* **channel:** add podcasts, courses, and releases tabs ([29b3704](https://github.com/odest/some/commit/29b37043d18c5fa03c02570da6fd8915e382b9db))
+* **music:** add mixed YouTube Music search ([094aee9](https://github.com/odest/some/commit/094aee9099d99c81164d7c5b24da9d680a4bfbdd))
+* **playlist:** open video playlists from anywhere ([b12742b](https://github.com/odest/some/commit/b12742b69b85b7fc9e7366908770594c561de17a))
+* **playlist:** show square covers whole ([98d4dac](https://github.com/odest/some/commit/98d4dac2341c1c1f826ba1c9daffd08cbb2099e4))
+* **search:** show channels and playlists in YouTube results ([4f53bb4](https://github.com/odest/some/commit/4f53bb4a57823d08afc32386cb2b808d0c6e33b7))
+* **search:** show mixed results in the music tab ([13d87f1](https://github.com/odest/some/commit/13d87f11be3feca1542acc2b92aa9dc85dbb4092))
+* **search:** show more result type in the video and music tabs ([de8651c](https://github.com/odest/some/commit/de8651c84de06b9285ebb497e37ec18d2d6568cd))
+* **video-card:** add badge, stack, and square thumbnail options ([fbf13f6](https://github.com/odest/some/commit/fbf13f6af2caf54bdc7ca4aa6eff14792370c670))
+
+
+### Bug Fixes
+
+* **playlist:** stop play all on endless mixes ([fae706b](https://github.com/odest/some/commit/fae706b9e1903a11a851d30a45a3b22efd2a4332))
+* **search:** mark the open video in the music results ([5486d86](https://github.com/odest/some/commit/5486d866edfc91f312e8c51d87c41ed9ba13367c))
+
 ## [0.18.0](https://github.com/odest/some/compare/v0.17.0...v0.18.0) (2026-12-14)
 
 
