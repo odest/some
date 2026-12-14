@@ -59,6 +59,9 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 
 val LocalOpenChannel = staticCompositionLocalOf<(String) -> Unit> { {} }
+
+/** Opens a YouTube playlist's page from its URL, from anywhere. */
+val LocalOpenVideoPlaylist = staticCompositionLocalOf<(String) -> Unit> { {} }
 private val Edge = 16.dp
 private val Gap = 8.dp
 private val Group = 24.dp

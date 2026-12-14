@@ -665,6 +665,8 @@ private fun TabsScaffold(
     }
     androidx.compose.runtime.CompositionLocalProvider(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
+        // Over the tab, or over the channel open now, which going back returns to.
+        dev.odest.some.ui.home.LocalOpenVideoPlaylist provides { playlistUrl = it },
         dev.odest.some.ui.home.LocalOpenSubscriptions provides { subscriptionsOpen = true },
     ) {
     // A navigation bar on a narrow window and a navigation rail at the start on a wide one, as
