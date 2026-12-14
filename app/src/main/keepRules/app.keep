@@ -20,3 +20,8 @@
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
     <fields>;
 }
+
+# Glance creates the widgets' button callbacks by reflection, through their no-argument constructor.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}
