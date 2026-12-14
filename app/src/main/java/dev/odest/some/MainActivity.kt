@@ -23,6 +23,8 @@ import dev.odest.some.ui.SomeApp
 import dev.odest.some.ui.theme.SomeTheme
 import androidx.lifecycle.lifecycleScope
 import dev.odest.some.widget.publishWidgetPreviews
+import dev.odest.some.recognition.RecognitionTileService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -43,6 +45,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
         lifecycleScope.launch { publishAppShortcuts(applicationContext) }
+        lifecycleScope.launch(Dispatchers.Default) { RecognitionTileService.updateAvailability(applicationContext) }
         val settings = AppSettings(this)
         setContent {
             // Nothing is drawn until the theme is read, so the app doesn't flash the other one.
