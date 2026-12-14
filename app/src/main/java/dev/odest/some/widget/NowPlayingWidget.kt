@@ -93,7 +93,11 @@ private val MinPlayWidth = 56.dp
 /** Text and buttons drawn over a cover, behind its dark scrim, are white whatever the theme. */
 private val OnArtwork = fixedColor(Color.White)
 private val OnArtworkVariant = fixedColor(Color.White.copy(alpha = 0.8f))
-private val OnArtworkDisabled = fixedColor(Color.White.copy(alpha = 0.38f))
+/**
+ * Stronger than the usual 38% for disabled content: on its translucent button over a light cover,
+ * that much white blends into the button and the icon disappears.
+ */
+private val OnArtworkDisabled = fixedColor(Color.White.copy(alpha = 0.6f))
 private val ArtworkButton = fixedColor(Color.White.copy(alpha = 0.2f))
 
 private fun fixedColor(color: Color): ColorProvider = ColorProvider(day = color, night = color)
