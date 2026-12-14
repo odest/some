@@ -1,8 +1,9 @@
 package dev.odest.some.widget
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import dev.odest.some.MainActivity
+import android.net.Uri
 
 /** A place in the app a widget opens. */
 enum class WidgetEntry {
@@ -19,20 +20,26 @@ enum class WidgetEntry {
 private const val ACTION_OPEN = "dev.odest.some.action.OPEN"
 private const val EXTRA_ENTRY = "dev.odest.some.extra.ENTRY"
 
+/** The unexported alias of the main screen in the manifest, which only the app can start. */
+private const val ENTRY_ALIAS = "dev.odest.some.widget.OpenFromWidget"
+
 /**
  * Opens the app at this entry, bringing its task to the front and reusing the running screen, as a
  * share does.
  */
 fun WidgetEntry.intent(context: Context): Intent =
-    Intent(context, MainActivity::class.java)
-        .setAction(ACTION_OPEN)
+    Intent(ACTION_OPEN)
+        .setComponent(ComponentName(context.packageName, ENTRY_ALIAS))
         // Each entry gets its own pending intent instead of replacing another's extras.
-        .setData(android.net.Uri.fromParts("some", name.lowercase(), null))
+        .setData(Uri.fromParts("some", name.lowercase(), null))
         .putExtra(EXTRA_ENTRY, name)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
-/** Where a widget asked to open the app, or null for other intents. */
+/**
+ * Where a widget asked to open the app, or null for other intents. Only an intent sent to the
+ * unexported alias counts, so another app starting the exported main screen can't pass one.
+ */
 fun Intent.widgetEntry(): WidgetEntry? {
-    if (action != ACTION_OPEN) return null
+    if (action != ACTION_OPEN || component?.className != ENTRY_ALIAS) return null
     return getStringExtra(EXTRA_ENTRY)?.let { name -> WidgetEntry.entries.firstOrNull { it.name == name } }
 }

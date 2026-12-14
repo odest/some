@@ -72,6 +72,15 @@
         </activity>
 
         <!--
+            The app's screen as the home screen widgets open it. Only the app itself can start it,
+            so another app can't open the player or start listening for a song.
+        -->
+        <activity-alias
+            android:name=".widget.OpenFromWidget"
+            android:exported="false"
+            android:targetActivity=".MainActivity" />
+
+        <!--
             Receives shares and "open with" requests without showing anything. Each alias below is
             one entry in the share sheet, with its own label and icon; ShareActivity does what the
             picked alias says. It is see-through rather than displayless, so a download can wait
