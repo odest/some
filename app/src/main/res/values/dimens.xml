@@ -12,4 +12,14 @@
     <dimen name="now_playing_widget_min_resize_height">48dp</dimen>
     <dimen name="now_playing_widget_max_resize_width">624dp</dimen>
     <dimen name="now_playing_widget_max_resize_height">422dp</dimen>
+
+    <!--
+        One row, as wide as the home screen: a 4x1 drop size, resizable sideways down to 2x1,
+        where the bar and its button are two circles.
+    -->
+    <integer name="search_widget_target_cell_width">4</integer>
+    <integer name="search_widget_target_cell_height">1</integer>
+    <dimen name="search_widget_min_width">256dp</dimen>
+    <dimen name="search_widget_min_height">56dp</dimen>
+    <dimen name="search_widget_min_resize_width">120dp</dimen>
 </resources>

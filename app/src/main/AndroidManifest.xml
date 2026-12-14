@@ -210,6 +210,19 @@
                 android:resource="@xml/now_playing_widget_info" />
         </receiver>
 
+        <!-- The Search widget: the search bar, and the button that identifies a song. -->
+        <receiver
+            android:name=".widget.SearchWidgetReceiver"
+            android:exported="true"
+            android:label="@string/tab_search">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/search_widget_info" />
+        </receiver>
+
         <!-- Runs downloads, which WorkManager moves into the foreground while they last. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"

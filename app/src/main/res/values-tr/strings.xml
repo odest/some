@@ -236,4 +236,5 @@
     <string name="widget_now_playing_description">Çalanı gör; ana ekrandan oynat, duraklat ya da geç</string>
     <string name="widget_nothing_playing">Şu an bir şey çalmıyor</string>
     <string name="widget_pick_music">Müzik seçmek için dokun</string>
+    <string name="widget_search_description">Ana ekrandan video ve müzik ara ya da çalan şarkıyı tanı</string>
 </resources>
