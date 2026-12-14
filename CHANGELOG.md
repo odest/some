@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.16.0](https://github.com/odest/some/compare/v0.15.0...v0.16.0) (2026-12-14)
+
+
+### Features
+
+* add app shortcuts for search, song identification and library ([41e09b2](https://github.com/odest/some/commit/41e09b228b226272c91f3f4ed52ca449bdb3365d))
+* add app shortcuts for search, song identification and library ([860aa72](https://github.com/odest/some/commit/860aa72e53c56a4db29f4d61872a50ad9fbdf093))
+
+
+### Refactoring
+
+* rename WidgetEntry to AppEntry ([dffd46d](https://github.com/odest/some/commit/dffd46df093d665f6794f71be7928b107701607e))
+
+
+### Documentation
+
+* add app shortcut guidelines to AGENTS.md ([295a897](https://github.com/odest/some/commit/295a8979a2fd48a4f270bc72a3b56898585176cf))
+
 ## [0.15.0](https://github.com/odest/some/compare/v0.14.1...v0.15.0) (2026-12-14)
 
 
