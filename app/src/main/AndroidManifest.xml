@@ -224,6 +224,24 @@
                 android:resource="@xml/search_widget_info" />
         </receiver>
 
+        <!--
+            The Identify music tile in Quick Settings, which opens the app listening for a song.
+            Exported only to the system, which alone holds the binding permission.
+        -->
+        <service
+            android:name=".recognition.RecognitionTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_widget_graphic_eq"
+            android:label="@string/recognition_button"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
+
         <!-- Runs downloads, which WorkManager moves into the foreground while they last. -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
