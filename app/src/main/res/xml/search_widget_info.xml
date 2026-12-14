@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_search_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minHeight="@dimen/search_widget_min_height"
+    android:minResizeWidth="@dimen/search_widget_min_resize_width"
+    android:minWidth="@dimen/search_widget_min_width"
+    android:previewImage="@drawable/widget_search_preview"
+    android:resizeMode="horizontal"
+    android:targetCellHeight="@integer/search_widget_target_cell_height"
+    android:targetCellWidth="@integer/search_widget_target_cell_width"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

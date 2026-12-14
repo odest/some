@@ -179,3 +179,38 @@ These are implementation requirements, not optional styling suggestions.
 - Playlist detail metadata is one row: channel avatar and localized “by channel name” on the left, video count right-aligned on the same row. The title is above it. Keep the author group at least 48 dp tall.
 - The playlist detail page has no ordering chips or reversal behavior. Do not leave spacing reserved for removed controls.
 - Music album/playlist and video playlist detail pages share the artwork-backdrop layout: blur extends behind the status bar, content scrolls under floating controls, and the toolbar has no panel background. Neither page pins the collection title: the large heading scrolls away with the content, leaving only the floating back/action buttons over the artwork. Use `CollectionToolbar` and `CollectionContentTop` for both. Keep the collapsing app bar only on channel pages. Video playlist covers remain horizontal; Music covers remain square.
+
+## Widgets
+
+Home screen widgets live in `widget/` and are written with Glance (`libs.androidx.glance.*`), not XML layouts. There are two: Now playing and Search.
+
+### Content
+
+- Now playing follows music only: `NowPlayingPublisher` reads the `PlaybackService` player into `NowPlayingStore`. Video pauses when the app stops, so a video widget would need background video playback, which the app doesn't have. Don't add it without asking.
+- Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `WidgetEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
+- Every state has content: with nothing playing, a note tile stands in for the artwork and the text says what a tap does. No empty areas at any size.
+
+### Design
+
+- Material 3 Expressive, drawn from `GlanceTheme` (`SomeWidgetTheme`), so it follows the device's dynamic colours. Colours fixed regardless of theme (`fixedColor`) are only for content drawn over artwork, with `widget_scrim` behind it.
+- Shared parts and sizes are in `WidgetParts.kt`: `widgetContainer`, `WidgetIconButton`, `NoteTile`, the text styles, and `WidgetPillMaxHeight` (80 dp). Reuse them.
+- One row is a pill: the container's corner is half its height, and the circles inside it have equal padding on every side, so they share the pill's rounded ends. The pill is at most `WidgetPillMaxHeight` tall and centred in the space the launcher gives it, so Search and the Now playing bar are the same height. Inside the bar the play button stays a pill; the pill-to-rounded-square morph while playing is only on the card.
+- From `CardMinHeight` up, Now playing is a card: artwork fills it full-bleed under a scrim, with title, artist, and controls on top.
+- Drop parts by the room `LocalSize` gives (`SizeMode.Exact`) instead of squeezing them: text, then the previous and next buttons, then the cover. Buttons never shrink below their circle.
+- Glance has no `MaterialShapes` and corners work only from API 31. Don't work around missing shapes with bitmap masks or similar; use what Glance supports.
+
+### Size
+
+- Sizes are in `res/values/dimens.xml`, read by `res/xml/*_widget_info.xml`. Use `targetCellWidth`/`targetCellHeight` for the drop size, and keep `minHeight`/`minResizeHeight` at 40 dp for one row. Launcher3 counts every grid it may use, including its short landscape rows and widget padding, so a taller minimum takes two rows on a small phone.
+- Search resizes only sideways. Some launchers still offer vertical handles; the pill stays capped and centred.
+
+### Previews
+
+- From Android 15, the picker shows previews drawn from the widgets themselves (`providePreview`, published by `WidgetPreviews.kt`). Raise `PreviewsVersion` whenever a preview changes, or devices keep the old one.
+- Below Android 15 the picker shows the static `previewImage`: `res/drawable-xxhdpi/widget_*_preview.webp`. These are screenshots of the generated previews in the Pixel emulator's widget picker, in its green theme to match the app. They must stay in `drawable-xxhdpi`; in `drawable-nodpi` a low-density phone draws them too large and the picker cuts them off. Crop to the widget, make the corners outside its rounded shape transparent, convert with `cwebp -q 80`, and recapture them whenever the design changes.
+- Don't add `previewLayout`: it needs XML layouts.
+
+### Verification
+
+- Check each widget on the Pixel emulator at every size from 1 row up, both empty and while playing, and on a small phone if one is connected. Open the resize handles with a long press and release, not a held swipe.
+- A launcher reads widget sizes when it places a widget: a widget placed before a size change keeps its old span until it is removed and added again.

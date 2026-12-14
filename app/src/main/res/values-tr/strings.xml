@@ -232,4 +232,11 @@
     <string name="collection_queue_failed">Sıraya eklenemedi.</string>
     <string name="music_playing_from">Çalınan kaynak</string>
     <string name="music_open_source">Kaynak albümü veya çalma listesini aç</string>
+
+    <string name="widget_now_playing_description">Çalanı gör; ana ekrandan oynat, duraklat ya da geç</string>
+    <string name="widget_nothing_playing">Şu an bir şey çalmıyor</string>
+    <string name="widget_pick_music">Müzik seçmek için dokun</string>
+    <string name="widget_preview_title">Şarkı adı</string>
+    <string name="widget_preview_artist">Sanatçı</string>
+    <string name="widget_search_description">Ana ekrandan video ve müzik ara ya da çalan şarkıyı tanı</string>
 </resources>

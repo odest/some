@@ -24,6 +24,7 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.odest.some.MainActivity
+import dev.odest.some.widget.NowPlayingPublisher
 import dev.odest.some.youtube.MusicAudioStream
 import dev.odest.some.youtube.RadioPage
 import dev.odest.some.youtube.YouTubeMusic
@@ -42,6 +43,9 @@ import kotlin.random.Random
 class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
+
+    /** Shows the current song on the Now playing widget. */
+    private var widget: NowPlayingPublisher? = null
 
     /** Runs on the main thread, where the player lives. */
     private val scope = MainScope()
@@ -91,11 +95,15 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(openApp)
             .setCallback(SessionCallback())
             .build()
+        widget = NowPlayingPublisher(this, player, scope).also { it.start() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
+        // The widget goes back to its empty state; nothing plays once the service is gone.
+        widget?.stop()
+        widget = null
         scope.cancel()
         session?.run {
             player.release()
