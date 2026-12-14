@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
             appEntry = intent.appEntry()
         }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
+        lifecycleScope.launch { publishAppShortcuts(applicationContext) }
         val settings = AppSettings(this)
         setContent {
             // Nothing is drawn until the theme is read, so the app doesn't flash the other one.

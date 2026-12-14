@@ -15,6 +15,9 @@ enum class AppEntry {
 
     /** The Search tab, listening for a song to identify. */
     RECOGNIZE,
+
+    /** The Library tab. */
+    LIBRARY,
 }
 
 private const val ACTION_OPEN = "dev.odest.some.action.OPEN"

@@ -292,8 +292,9 @@ private fun Tabs(
         onMediaPlayed()
     }
 
-    // A widget or a shortcut opens the player over the tabs, or the Search tab ready to type or listen.
-    var searchEntry by remember { mutableStateOf<AppEntry?>(null) }
+    // A widget or a shortcut opens the player over the tabs, the Search tab ready to type or listen,
+    // or the Library tab.
+    var tabEntry by remember { mutableStateOf<AppEntry?>(null) }
     val musicReady by rememberUpdatedState(hasMusic)
     LaunchedEffect(appEntry) {
         val entry = appEntry ?: return@LaunchedEffect
@@ -305,11 +306,11 @@ private fun Tabs(
                 // An open video keeps the sheet; the music is in its queue under it.
                 if (ready != null && videoViewModel.video.value == null) playerSheet.expand()
             }
-            AppEntry.SEARCH, AppEntry.RECOGNIZE -> {
+            AppEntry.SEARCH, AppEntry.RECOGNIZE, AppEntry.LIBRARY -> {
                 openCollection(null)
                 playerSheet.collapse()
-                current = Destination.SEARCH
-                searchEntry = entry
+                current = if (entry == AppEntry.LIBRARY) Destination.LIBRARY else Destination.SEARCH
+                tabEntry = entry
             }
         }
         onAppEntryOpened()
@@ -377,8 +378,8 @@ private fun Tabs(
                 collection = collection,
                 onOpenCollection = openCollection,
                 onSelect = { current = it },
-                searchEntry = searchEntry,
-                onSearchEntryOpened = { searchEntry = null },
+                tabEntry = tabEntry,
+                onTabEntryOpened = { tabEntry = null },
                 miniPlayer = {
                     MiniPlayerToolbar(
                         expanded = miniPlayerContent != null,
@@ -594,8 +595,8 @@ private fun TabsScaffold(
     collection: MusicCollection?,
     onOpenCollection: (MusicCollection?) -> Unit,
     onSelect: (Destination) -> Unit,
-    searchEntry: AppEntry?,
-    onSearchEntryOpened: () -> Unit,
+    tabEntry: AppEntry?,
+    onTabEntryOpened: () -> Unit,
     miniPlayer: @Composable () -> Unit,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
@@ -612,11 +613,13 @@ private fun TabsScaffold(
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
     // A widget's or shortcut's search opens on the tab itself, not on a page opened from it.
-    LaunchedEffect(searchEntry) {
-        if (searchEntry == null) return@LaunchedEffect
+    LaunchedEffect(tabEntry) {
+        if (tabEntry == null) return@LaunchedEffect
         channelUrl = null
         playlistUrl = null
         subscriptionsOpen = false
+        // The Search tab opens its bar or the recognition itself; the Library tab is all there is.
+        if (tabEntry == AppEntry.LIBRARY) onTabEntryOpened()
     }
     androidx.compose.runtime.CompositionLocalProvider(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
@@ -675,8 +678,8 @@ private fun TabsScaffold(
                         onPlayCollection = { onOpenCollection(it) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
-                        searchEntry = searchEntry,
-                        onSearchEntryOpened = onSearchEntryOpened,
+                        searchEntry = tabEntry,
+                        onSearchEntryOpened = onTabEntryOpened,
                     )
                 }
                 collection?.let { selected ->

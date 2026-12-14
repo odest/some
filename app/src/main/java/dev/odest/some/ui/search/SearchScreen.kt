@@ -190,7 +190,7 @@ fun SearchScreen(
                 searchBarState.animateToCollapsed()
                 openRecognition()
             }
-            AppEntry.PLAYER, null -> return@LaunchedEffect
+            AppEntry.PLAYER, AppEntry.LIBRARY, null -> return@LaunchedEffect
         }
         onEntryOpened()
     }
