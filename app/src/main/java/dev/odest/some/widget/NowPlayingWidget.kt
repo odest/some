@@ -239,6 +239,7 @@ private fun Bar(nowPlaying: NowPlaying?, size: DpSize) {
             showPause = nowPlaying.showPause,
             pill = item / 2,
             modifier = if (showText) GlanceModifier.size(item) else GlanceModifier.defaultWeight().height(item),
+            morph = false,
         )
         if (showNext) {
             Spacer(GlanceModifier.width(WidgetButtonGap))
@@ -371,10 +372,11 @@ private fun Cover(bitmap: Bitmap?, size: Dp) {
 
 /**
  * A pill while paused and a rounded square while playing, as the app's play button morphs. [pill]
- * is half the button's height, which rounds its ends fully.
+ * is half the button's height, which rounds its ends fully. Inside the one-row bar it stays a pill
+ * ([morph] off), so it follows the bar's round ends like the cover and skip buttons beside it.
  */
 @Composable
-private fun PlayPauseButton(showPause: Boolean, pill: Dp, modifier: GlanceModifier) {
+private fun PlayPauseButton(showPause: Boolean, pill: Dp, modifier: GlanceModifier, morph: Boolean = true) {
     val context = LocalContext.current
     WidgetIconButton(
         icon = if (showPause) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
@@ -382,7 +384,7 @@ private fun PlayPauseButton(showPause: Boolean, pill: Dp, modifier: GlanceModifi
         onClick = playbackAction(PlaybackCommand.PLAY_PAUSE),
         container = GlanceTheme.colors.primary,
         content = GlanceTheme.colors.onPrimary,
-        corner = if (showPause) min(WidgetSquareCorner, pill) else pill,
+        corner = if (showPause && morph) min(WidgetSquareCorner, pill) else pill,
         modifier = modifier,
     )
 }
