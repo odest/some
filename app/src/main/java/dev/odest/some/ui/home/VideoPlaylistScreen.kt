@@ -40,6 +40,8 @@ private val AuthorSize = 32.dp
 private val AuthorHeight = 48.dp
 private val ActionHeight = 64.dp
 private val CoverCorner = 32.dp
+/** A square cover's size, the same as a music album's. */
+private val SquareCoverSize = 248.dp
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -55,6 +57,8 @@ internal fun VideoPlaylistScreen(
     LaunchedEffect(url) { if (model.playlist == null) model.load(url, 0, true) }
     val playlist = model.playlist
     val cover = playlist?.thumbnails?.maxByOrNull { it.height }?.url
+    // A podcast's or an album's own cover is square; other playlists show a video's frame.
+    val squareCover = playlist != null && isSquare(playlist.thumbnails)
     LaunchedEffect(cover) { onArtwork(cover) }
     BackHandler(onBack = onBack)
     val openChannel = LocalOpenChannel.current
@@ -76,7 +80,8 @@ internal fun VideoPlaylistScreen(
                     Column(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - RowGap),
                         verticalArrangement = Arrangement.spacedBy(GroupGap)) {
                         AsyncImage(cover, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                            modifier = (if (squareCover) Modifier.size(SquareCoverSize).align(Alignment.CenterHorizontally)
+                                else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                                 .clip(RoundedCornerShape(CoverCorner))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHigh))
                         Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {

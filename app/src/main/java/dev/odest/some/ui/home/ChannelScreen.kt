@@ -50,7 +50,9 @@ import dev.odest.some.youtube.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import org.schabi.newpipe.extractor.Image
 import org.schabi.newpipe.extractor.InfoItem
+import kotlin.math.abs
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.channel.ChannelInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfo
@@ -75,6 +77,22 @@ private val BadgeVerticalPadding = 4.dp
 private val BackButtonInset = 12.dp
 /** The narrowest a Short gets in its grid: two side by side on a phone, more on wider windows. */
 private val ShortMinWidth = 160.dp
+/** A square cover, such as a podcast's, as tall as a horizontal one, rounded to the grid. */
+private val SquareCover = 80.dp
+
+/**
+ * Whether the largest of [images] is square, as a podcast's or an album's own cover is, so it is
+ * shown whole instead of cropped to 16:9. False when its size is unknown. Playlists without a cover
+ * of their own show a video's frame, which is horizontal.
+ */
+internal fun isSquare(images: List<Image>): Boolean {
+    val image = images.maxByOrNull { it.height } ?: return false
+    if (image.width <= 0 || image.height <= 0) return false
+    return abs(image.width - image.height) <= maxOf(image.width, image.height) / SQUARE_TOLERANCE
+}
+
+/** How far from square, as a fraction of its longer side (1/20), a cover may be and still count. */
+private const val SQUARE_TOLERANCE = 20
 
 /**
  * The channel tabs shown, by NewPipe's name for them, in YouTube's order. Posts and featured
@@ -400,17 +418,19 @@ private fun ShortTile(video: YouTubeVideo, modifier: Modifier, onClick: () -> Un
     }
 }
 
+/** A playlist beside its cover stack, square or horizontal as its cover is. */
 @Composable
 private fun PlaylistTile(item: PlaylistInfoItem, modifier: Modifier, onClick: () -> Unit) {
+    val square = isSquare(item.thumbnails)
     Row(modifier.clip(RoundedCornerShape(Corner)).background(MaterialTheme.colorScheme.surfaceContainer)
         .clickable(onClick = onClick).padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Edge)) {
-        Box(Modifier.width(Cover).padding(top = StackStep * 2)) {
+        Box(Modifier.width(if (square) SquareCover else Cover).padding(top = StackStep * 2)) {
             Box(Modifier.matchParentSize().offset(y = -StackStep * 2).padding(horizontal = StackInset * 2)
                 .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest))
             Box(Modifier.matchParentSize().offset(y = -StackStep).padding(horizontal = StackInset)
                 .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.outlineVariant))
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large)
+            Box(Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f).clip(MaterialTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 AsyncImage(item.thumbnails.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
