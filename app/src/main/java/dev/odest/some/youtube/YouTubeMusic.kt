@@ -165,6 +165,47 @@ class MusicSearchPage internal constructor(
     val hasNext: Boolean get() = continuation != null
 }
 
+/** Something YouTube Music's "All" search finds. */
+sealed interface MusicSearchItem {
+    /** Tells results apart, since a best match comes up again among the rows. */
+    val key: String
+
+    data class Song(val track: MusicTrack) : MusicSearchItem {
+        override val key get() = "song:${track.videoId}"
+    }
+
+    /** A music video or a podcast episode, played in the video player from its YouTube [videoId]. */
+    data class Video(
+        val videoId: String,
+        val title: String,
+        /** The line below the title, as YouTube Music words it, such as "Video • Artist • 1.2M views". */
+        val subtitle: String?,
+        val thumbnailUrl: String?,
+        val durationSeconds: Long?,
+    ) : MusicSearchItem {
+        override val key get() = "video:$videoId"
+    }
+
+    /** An album or playlist, whose [MusicCollection.subtitle] names its kind. */
+    data class Collection(val collection: MusicCollection) : MusicSearchItem {
+        override val key get() = "collection:${collection.playlistId}"
+    }
+
+    data class Artist(val artist: MusicArtistItem) : MusicSearchItem {
+        override val key get() = "artist:${artist.browseId}"
+    }
+
+    /** A podcast show, which is a YouTube playlist of its episodes. */
+    data class Podcast(
+        val playlistId: String,
+        val title: String,
+        val subtitle: String?,
+        val thumbnailUrl: String?,
+    ) : MusicSearchItem {
+        override val key get() = "podcast:$playlistId"
+    }
+}
+
 /** One page of a song's radio or a playlist's queue, and where the next one starts. */
 class RadioPage internal constructor(
     val tracks: List<MusicTrack>,
@@ -297,6 +338,29 @@ object YouTubeMusic {
             .mapNotNull { it.path("musicShelfRenderer") }
         // No shelf means nothing matched.
         shelves.firstOrNull()?.toSearchPage() ?: MusicSearchPage(emptyList(), continuation = null)
+    }
+
+    /**
+     * What YouTube Music's "All" search finds for [query]: songs, videos, podcast episodes and
+     * shows, albums, playlists, and artists, as it orders them. It comes whole, in one page.
+     * Profiles of people are left out.
+     */
+    suspend fun searchAll(query: String): List<MusicSearchItem> = withContext(Dispatchers.IO) {
+        val root = innerTube.search(YouTubeClient.WEB_REMIX, query, null).json()
+        val sections = root.path("contents", "tabbedSearchResultsRenderer", "tabs").array()
+            .flatMap { it.path("tabRenderer", "content", "sectionListRenderer", "contents").array() }
+        val rows = sections.flatMap { section ->
+            val card = section.path("musicCardShelfRenderer")
+            when {
+                // The best match, then the rows it brings along.
+                card != null -> listOfNotNull(card.toSearchCard()) + card.path("contents").array()
+                    .mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
+                else -> (section.path("itemSectionRenderer") ?: section.path("musicShelfRenderer"))
+                    .path("contents").array()
+                    .mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
+            }
+        }
+        rows.distinctBy { it.key }
     }
 
     /** The page of songs that follows [page]. */
@@ -536,6 +600,99 @@ object YouTubeMusic {
                 it.path("continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token").string()
             },
         )
+    }
+
+    /** The best match of an "All" search, which has its own card above the rows. */
+    private fun JsonElement.toSearchCard(): MusicSearchItem? {
+        val titleRun = path("title", "runs").array().firstOrNull() ?: return null
+        val title = titleRun.path("text").string() ?: return null
+        val thumbnail = path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails").array()
+            .maxByOrNull { it.path("width").string()?.toIntOrNull() ?: 0 }
+            ?.path("url").string()?.replace(COVER_SIZE, "=w544-h544")
+        val subtitle = path("subtitle").text()
+        val browseId = titleRun.path("navigationEndpoint", "browseEndpoint", "browseId").string()
+        return when (titleRun.pageType()) {
+            "MUSIC_PAGE_TYPE_ARTIST" -> MusicSearchItem.Artist(MusicArtistItem(browseId ?: return null, title, subtitle, thumbnail))
+            else -> {
+                val videoId = titleRun.path("navigationEndpoint", "watchEndpoint", "videoId").string() ?: return null
+                val runs = path("subtitle", "runs").array()
+                val isSong = titleRun.musicVideoType() == AUDIO_TRACK_VIDEO_TYPE
+                if (isSong) {
+                    MusicSearchItem.Song(
+                        MusicTrack(
+                            videoId = videoId,
+                            title = title,
+                            artists = runs.artists(),
+                            album = runs.album(),
+                            thumbnailUrl = thumbnail,
+                            artworkUrl = thumbnail,
+                            durationSeconds = runs.mapNotNull { it.path("text").string() }.lastOrNull { DURATION.matches(it) }?.toSeconds(),
+                            artistLinks = runs.artistLinks(),
+                        ),
+                    )
+                } else {
+                    MusicSearchItem.Video(videoId, title, subtitle, thumbnail, durationSeconds = null)
+                }
+            }
+        }
+    }
+
+    /**
+     * A row of an "All" search, or null for one this app doesn't show, such as a person's profile.
+     * What it is, is told by the page it links to, or for a song or a video, by its play button.
+     */
+    private fun JsonElement.toSearchItem(): MusicSearchItem? {
+        val columns = path("flexColumns").array()
+            .map { it.path("musicResponsiveListItemFlexColumnRenderer", "text") }
+        val title = columns.firstOrNull().text() ?: return null
+        val subtitle = columns.getOrNull(1).text()
+        val thumbnail = path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails").array()
+            .maxByOrNull { it.path("width").string()?.toIntOrNull() ?: 0 }
+            ?.path("url").string()?.replace(COVER_SIZE, "=w544-h544")
+        val browseId = path("navigationEndpoint", "browseEndpoint", "browseId").string()
+        val play = path(
+            "overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint",
+        )
+        return when (pageType()) {
+            "MUSIC_PAGE_TYPE_ARTIST" -> MusicSearchItem.Artist(MusicArtistItem(browseId ?: return null, title, subtitle, thumbnail))
+            "MUSIC_PAGE_TYPE_ALBUM", "MUSIC_PAGE_TYPE_PLAYLIST" -> {
+                val playlistId = play.path("watchPlaylistEndpoint", "playlistId").string()
+                    ?: browseId?.removePrefix("VL")
+                    ?: return null
+                MusicSearchItem.Collection(
+                    MusicCollection(
+                        playlistId = playlistId,
+                        title = title,
+                        subtitle = subtitle,
+                        thumbnailUrl = thumbnail,
+                        artistLinks = columns.getOrNull(1).path("runs").array().artistLinks(),
+                    ),
+                )
+            }
+            // A podcast show's page is its playlist's, with a prefix.
+            "MUSIC_PAGE_TYPE_PODCAST_SHOW_DETAIL_PAGE" ->
+                MusicSearchItem.Podcast(browseId?.removePrefix("MPSP") ?: return null, title, subtitle, thumbnail)
+            // A profile, which this app has no page for.
+            null -> {
+                val watch = play.path("watchEndpoint") ?: return null
+                val videoId = watch.path("videoId").string() ?: return null
+                val type = watch.path("watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType").string()
+                if (type == AUDIO_TRACK_VIDEO_TYPE) {
+                    toTrack()?.let { MusicSearchItem.Song(it) }
+                } else {
+                    MusicSearchItem.Video(
+                        videoId = videoId,
+                        title = title,
+                        subtitle = subtitle,
+                        thumbnailUrl = thumbnail,
+                        durationSeconds = columns.flatMap { it.path("runs").array() }
+                            .mapNotNull { it.path("text").string() }
+                            .lastOrNull { DURATION.matches(it) }?.toSeconds(),
+                    )
+                }
+            }
+            else -> null
+        }
     }
 
     /** A radio's queue panel, or its continuation; both list songs the same way. */
