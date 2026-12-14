@@ -8,8 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.some.search.SearchHistory
-import dev.odest.some.youtube.MusicSearchPage
-import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.youtube.MusicSearchItem
 import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.SearchPage
 import dev.odest.some.youtube.YouTube
@@ -51,7 +50,7 @@ sealed interface SearchResults<out T> {
 }
 
 /**
- * Searches YouTube for videos, channels, and playlists and YouTube Music for songs, each a page at a time, suggests searches
+ * Searches YouTube for videos, channels, and playlists and YouTube Music for songs and more, a page at a time, suggests searches
  * as they are typed, and keeps the history.
  */
 class SearchViewModel(application: Application) : AndroidViewModel(application) {
@@ -96,21 +95,22 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         key = SearchItem::url,
     )
 
-    private val musicSearch = PagedSearch<MusicTrack, MusicSearchPage>(
+    // The "All" search comes whole, so there is never a next page.
+    private val musicSearch = PagedSearch<MusicSearchItem, List<MusicSearchItem>>(
         scope = viewModelScope,
-        name = "songs",
-        first = YouTubeMusic::search,
-        next = YouTubeMusic::searchAfter,
-        items = MusicSearchPage::tracks,
-        hasNext = MusicSearchPage::hasNext,
-        key = MusicTrack::videoId,
+        name = "YouTube Music",
+        first = YouTubeMusic::searchAll,
+        next = { it },
+        items = { it },
+        hasNext = { false },
+        key = MusicSearchItem::key,
     )
 
     /** Videos, live streams, channels, and playlists on YouTube, mixed as YouTube orders them. */
     val videos: StateFlow<SearchResults<SearchItem>> = videoSearch.state
 
-    /** Songs on YouTube Music. */
-    val music: StateFlow<SearchResults<MusicTrack>> = musicSearch.state
+    /** Songs, videos, albums, playlists, artists, and podcasts on YouTube Music, as it orders them. */
+    val music: StateFlow<SearchResults<MusicSearchItem>> = musicSearch.state
 
     /** Searches both services for [text], replacing the results shown, and records it in the history. */
     fun search(text: String) {
@@ -124,12 +124,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /** Runs the last search for videos again after an error. */
     fun retryVideos() = videoSearch.retry()
 
-    /** Runs the last search for songs again after an error. */
+    /** Runs the last search for YouTube Music again after an error. */
     fun retryMusic() = musicSearch.retry()
 
     fun loadMoreVideos() = videoSearch.loadMore()
-
-    fun loadMoreMusic() = musicSearch.loadMore()
 
     /** Empties the field and drops the results, back to the history. */
     fun clear() {

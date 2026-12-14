@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
+import dev.odest.some.player.formatTime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -48,6 +53,90 @@ import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.Subscription
 import dev.odest.some.youtube.Subscriptions
 import kotlinx.coroutines.launch
+
+private val RowCoverSize = 52.dp
+private val RowPaddingHorizontal = 12.dp
+private val RowPaddingVertical = 10.dp
+private val RowCoverGap = 16.dp
+private val RowDurationGap = 12.dp
+
+/**
+ * A YouTube Music result that isn't a song, as a row of a segmented group: a video, an album, a
+ * playlist, an artist, or a podcast, with its picture cut to [coverShape] over [icon] while it
+ * loads, its title, the line below it, and its length at the end if it has one.
+ *
+ * @param shape The row's place in the group, from [segmentedShape].
+ */
+@Composable
+internal fun MusicResultRow(
+    title: String,
+    subtitle: String?,
+    thumbnailUrl: String?,
+    coverShape: Shape,
+    icon: ImageVector,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    durationSeconds: Long? = null,
+) {
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(RowCoverSize)
+                    .clip(coverShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                // Covers the icon once the picture loads.
+                if (thumbnailUrl != null) {
+                    AsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Spacer(Modifier.width(RowCoverGap))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (durationSeconds != null) {
+                Spacer(Modifier.width(RowDurationGap))
+                Text(
+                    text = formatTime(durationSeconds * 1_000),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
 
 /** The same corners as a video card, so the cards in one grid look alike. */
 private val CardCorner = 28.dp
