@@ -1,5 +1,5 @@
 <resources>
-    <string name="channel_subscribers">%1$d subscribers</string>
+    <string name="channel_subscribers">%1$s subscribers</string>
     <string name="channel_subscribe">Subscribe</string>
     <string name="channel_shorts" translatable="false">Shorts</string>
     <string name="channel_live">Live</string>
@@ -238,6 +238,10 @@
     <string name="collection_queue_failed">Couldn\'t add to queue.</string>
     <string name="music_playing_from">Playing from</string>
     <string name="music_open_source">Open source collection</string>
+    <string name="artist_mix">Mix</string>
+    <string name="artist_show_all">Show all</string>
+    <string name="artist_open">Go to artist</string>
+    <string name="artist_open_named">Go to artist (%1$s)</string>
 
     <string name="widget_now_playing_description">See what\'s playing, and play, pause or skip it from the home screen</string>
     <string name="widget_nothing_playing">Nothing playing</string>

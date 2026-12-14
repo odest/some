@@ -23,6 +23,7 @@ import dev.odest.some.ui.SomeApp
 import dev.odest.some.ui.theme.SomeTheme
 import androidx.lifecycle.lifecycleScope
 import androidx.glance.appwidget.updateAll
+import dev.odest.some.widget.NowPlayingWidget
 import dev.odest.some.widget.SearchWidget
 import dev.odest.some.widget.publishWidgetPreviews
 import dev.odest.some.recognition.RecognitionTileService
@@ -47,8 +48,10 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
         // Nothing else redraws Search: if the app was stopped while drawing it, as after an update,
-        // it would be left loading. Now playing is redrawn by the player's state.
+        // it would be left loading. Now playing is redrawn by the player's state, which doesn't
+        // change with the language, so both are redrawn here in the app's current language.
         lifecycleScope.launch { SearchWidget().updateAll(applicationContext) }
+        lifecycleScope.launch { NowPlayingWidget().updateAll(applicationContext) }
         lifecycleScope.launch { publishAppShortcuts(applicationContext) }
         lifecycleScope.launch(Dispatchers.Default) { RecognitionTileService.updateAvailability(applicationContext) }
         val settings = AppSettings(this)

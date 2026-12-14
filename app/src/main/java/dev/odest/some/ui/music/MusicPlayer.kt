@@ -77,6 +77,8 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.music.cover
+import dev.odest.some.music.artistLinks
+import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.player.formatTime
 
 /** The widest the cover grows, so it stays reasonable on tablets. */
@@ -317,13 +319,16 @@ private fun Details(player: Player, nowPlaying: NowPlayingState) {
             maxLines = 1,
             modifier = Modifier.basicMarquee(),
         )
-        Text(
-            text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            modifier = Modifier.basicMarquee(),
-        )
+        // From the queued item, which changes at once on a skip, unlike the service's metadata.
+        ArtistLinks(nowPlaying.mediaItem?.artistLinks.orEmpty()) { linkModifier ->
+            Text(
+                text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = linkModifier.basicMarquee(),
+            )
+        }
     }
     Spacer(Modifier.height(16.dp))
 

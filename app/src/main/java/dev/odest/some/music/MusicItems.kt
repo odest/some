@@ -16,6 +16,7 @@ import dev.odest.some.library.MediaThumbnail
 import dev.odest.some.ui.components.coverSeed
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.MusicCollection
+import dev.odest.some.youtube.MusicArtistLink
 
 private const val EXTRA_ALBUM_ID = "dev.odest.some.ALBUM_ID"
 private const val EXTRA_COVER_SEED = "dev.odest.some.COVER_SEED"
@@ -24,6 +25,8 @@ private const val EXTRA_COLLECTION_ID = "dev.odest.some.COLLECTION_ID"
 private const val EXTRA_COLLECTION_SUBTITLE = "dev.odest.some.COLLECTION_SUBTITLE"
 private const val EXTRA_COLLECTION_COVER = "dev.odest.some.COLLECTION_COVER"
 private const val EXTRA_START_RADIO = "dev.odest.some.START_RADIO"
+private const val EXTRA_ARTIST_IDS = "dev.odest.some.ARTIST_IDS"
+private const val EXTRA_ARTIST_NAMES = "dev.odest.some.ARTIST_NAMES"
 
 /**
  * The scheme of a YouTube Music song's URI, such as "ytmusic:dQw4w9WgXcQ". [PlaybackService] turns
@@ -79,6 +82,10 @@ fun MusicTrack.toMediaItem(startsRadio: Boolean = false, collection: MusicCollec
                 .setIsBrowsable(false)
                 .setExtras(Bundle().apply {
                     putLong(EXTRA_COVER_SEED, coverSeed)
+                    if (artistLinks.isNotEmpty()) {
+                        putStringArray(EXTRA_ARTIST_IDS, artistLinks.map { it.browseId }.toTypedArray())
+                        putStringArray(EXTRA_ARTIST_NAMES, artistLinks.map { it.name }.toTypedArray())
+                    }
                     if (collection != null) {
                         putString(EXTRA_COLLECTION_ID, collection.playlistId)
                         putString(EXTRA_COLLECTION_TITLE, collection.title)
@@ -101,6 +108,15 @@ internal val MediaItem.sourceCollection: MusicCollection?
             subtitle = extras.getString(EXTRA_COLLECTION_SUBTITLE),
             thumbnailUrl = extras.getString(EXTRA_COLLECTION_COVER),
         )
+    }
+
+/** The artists of a YouTube Music song that have a page, or none for other items. */
+internal val MediaItem.artistLinks: List<MusicArtistLink>
+    get() {
+        val extras = mediaMetadata.extras ?: return emptyList()
+        val ids = extras.getStringArray(EXTRA_ARTIST_IDS) ?: return emptyList()
+        val names = extras.getStringArray(EXTRA_ARTIST_NAMES) ?: return emptyList()
+        return ids.zip(names) { id, name -> MusicArtistLink(id, name) }
     }
 
 /** The video ID of a YouTube Music song queued to start its radio, or null for other items. */

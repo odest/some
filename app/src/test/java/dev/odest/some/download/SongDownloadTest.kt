@@ -1,5 +1,6 @@
 package dev.odest.some.download
 
+import dev.odest.some.youtube.MusicShelf
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -13,7 +14,8 @@ class SongDownloadTest {
 
     @Test
     fun downloadsTaggedM4a() = runBlocking {
-        val track = YouTubeMusic.search("adele hello").tracks.first()
+        // A song that is surely on YouTube Music today, so no real name is written here.
+        val track = YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks.first()
         println(track)
         val stream = YouTubeMusic.m4aStream(track.videoId)
         assertEquals("audio/mp4", stream.mimeType?.substringBefore(';'))

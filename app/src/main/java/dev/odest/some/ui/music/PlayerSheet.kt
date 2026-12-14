@@ -123,9 +123,12 @@ fun PlayerSheetLayout(
         LaunchedEffect(enabled) {
             if (!enabled) state.collapse()
         }
-        BackHandler(enabled = enabled && state.isExpanded) { state.collapse() }
-
         content()
+
+        // Registered as the sheet opens, after the pages under it, so back closes the sheet first.
+        if (enabled && state.isExpanded) {
+            BackHandler { state.collapse() }
+        }
 
         val visible by remember(state) { derivedStateOf { state.fraction > 0f } }
         if (enabled && visible) {

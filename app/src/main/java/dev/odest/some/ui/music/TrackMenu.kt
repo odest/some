@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Person
+import dev.odest.some.ui.home.LocalOpenArtist
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -49,7 +51,11 @@ import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.launch
 
 /** One choice in [TrackMenu]. */
-private class MenuAction(val icon: ImageVector, val label: Int, val onClick: () -> Unit)
+private class MenuAction(
+    val icon: ImageVector,
+    val label: String,
+    val onClick: () -> Unit,
+)
 
 /**
  * What can be done with a YouTube Music song besides playing it, in a bottom sheet opened by a
@@ -75,26 +81,30 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
         close()
     }
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
+    val openArtist = LocalOpenArtist.current
 
     val actions = listOf(
-        MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) {
+        MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.track_play_next)) {
             choose { music.playNext(track) }
         },
-        MenuAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) {
+        MenuAction(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.track_add_to_queue)) {
             choose { music.addToQueue(track) }
         },
-        MenuAction(Icons.Outlined.MusicNote, R.string.track_download_music) {
+        MenuAction(Icons.Outlined.MusicNote, stringResource(R.string.track_download_music)) {
             requestDownload { Downloads.downloadSong(context, track) }
         },
         // The song itself if it is a video, or its music video; a song that is only audio has
         // none, which the download says once it has looked.
-        MenuAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
+        MenuAction(Icons.Outlined.SmartDisplay, stringResource(R.string.track_download_video)) {
             requestDownload { Downloads.downloadSongVideo(context, track.videoId) }
         },
-        MenuAction(Icons.Outlined.Share, R.string.track_share) {
-            choose { context.share(track) }
-        },
-    )
+    ) + track.artistLinks.map { link ->
+        MenuAction(Icons.Outlined.Person, stringResource(R.string.artist_open_named, link.name)) {
+            choose { openArtist(link) }
+        }
+    } + MenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
+        choose { context.share(track) }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Header(track)
@@ -109,7 +119,7 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
                     colors = ListItemDefaults.segmentedColors(),
                     leadingContent = { Icon(action.icon, contentDescription = null) },
                 ) {
-                    Text(stringResource(action.label))
+                    Text(action.label)
                 }
             }
         }
