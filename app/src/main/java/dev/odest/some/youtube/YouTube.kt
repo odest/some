@@ -19,6 +19,9 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.channel.ChannelInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 import org.schabi.newpipe.extractor.stream.StreamSegment
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
@@ -72,12 +75,66 @@ data class YouTubeVideo(
     val publishedAt: Long? = null,
 )
 
+/** Something a YouTube search finds: a video or live stream, a channel, or a playlist. */
+sealed interface SearchItem {
+    /** Tells results apart, since result pages can overlap. */
+    val url: String
+
+    data class Video(val video: YouTubeVideo) : SearchItem {
+        override val url: String get() = video.url
+    }
+
+
+    /**
+     * @property avatarUrl The channel's picture, or null if YouTube gives none.
+     * @property subscriberCount Null if YouTube doesn't report it.
+     * @property description The start of the channel's description, or null if it has none.
+     * @property isVerified Whether YouTube marks the channel as verified.
+     */
+    data class Channel(
+        override val url: String,
+        val name: String,
+        val avatarUrl: String?,
+        val subscriberCount: Long?,
+        val description: String?,
+        val isVerified: Boolean,
+    ) : SearchItem {
+        /** The channel's ID, from its URL, or null if the URL doesn't hold one. */
+        val channelId: String?
+            get() = url.substringAfter("/channel/", "").substringBefore('/').substringBefore('?').ifEmpty { null }
+    }
+
+    /**
+     * A playlist, which may be a podcast, or a mix YouTube puts together from a video.
+     *
+     * @property thumbnailWidth The cover's width in pixels, or 0 if unknown; with
+     *   [thumbnailHeight], it tells a square cover, such as a podcast's, from a video's frame.
+     * @property channelName Who made it, or null if YouTube names no one, as for mixes.
+     * @property videoCount Null if YouTube doesn't report it, as for mixes, which have no end.
+     * @property isMix Whether YouTube made it from a video, rather than someone putting it together.
+     */
+    data class Playlist(
+        override val url: String,
+        val title: String,
+        val thumbnailUrl: String?,
+        val thumbnailWidth: Int,
+        val thumbnailHeight: Int,
+        val channelName: String?,
+        val channelUrl: String?,
+        val videoCount: Long?,
+        val isMix: Boolean,
+    ) : SearchItem
+}
+
 /** One page of search results, and where the next one starts. */
 class SearchPage internal constructor(
-    val videos: List<YouTubeVideo>,
+    val items: List<SearchItem>,
     internal val query: SearchQueryHandler,
     internal val next: Page?,
 ) {
+    /** The videos and live streams among the results. */
+    val videos: List<YouTubeVideo> get() = items.mapNotNull { (it as? SearchItem.Video)?.video }
+
     val hasNext: Boolean get() = next != null
 }
 
@@ -242,29 +299,33 @@ object YouTube {
         next = nextPage?.takeIf { hasNextPage() },
     )
 
+    /** The first page of videos and live streams matching [query], without channels or playlists. */
+    suspend fun search(query: String): SearchPage = search(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS))
+
     /**
-     * The first page of videos and live streams matching [query]. Channels and playlists are left
-     * out, since only videos can be played.
+     * The first page of everything matching [query], in YouTube's order: videos and live streams,
+     * channels, and playlists.
      */
-    suspend fun search(query: String): SearchPage = withContext(Dispatchers.IO) {
+    suspend fun searchAll(query: String): SearchPage = search(query, emptyList())
+
+    private suspend fun search(query: String, filters: List<String>): SearchPage = withContext(Dispatchers.IO) {
         initialized
-        val handler = ServiceList.YouTube.searchQHFactory
-            .fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
+        val handler = ServiceList.YouTube.searchQHFactory.fromQuery(query, filters, "")
         val info = SearchInfo.getInfo(ServiceList.YouTube, handler)
         SearchPage(
-            videos = info.relatedItems.toVideos(),
+            items = info.relatedItems.toSearchItems(),
             query = handler,
             next = info.nextPage?.takeIf { info.hasNextPage() },
         )
     }
 
-    /** The page of search results that follows [page]. */
+    /** The page of search results that follows [page], of the same kinds. */
     suspend fun searchAfter(page: SearchPage): SearchPage = withContext(Dispatchers.IO) {
         initialized
         val next = checkNotNull(page.next) { "No page after the last one" }
         val items = SearchInfo.getMoreItems(ServiceList.YouTube, page.query, next)
         SearchPage(
-            videos = items.items.toVideos(),
+            items = items.items.toSearchItems(),
             query = page.query,
             next = items.nextPage?.takeIf { items.hasNextPage() },
         )
@@ -332,24 +393,59 @@ object YouTube {
         ServiceList.YouTube.suggestionExtractor.suggestionList(query)
     }
 
-    private fun List<InfoItem>.toVideos(): List<YouTubeVideo> = filterIsInstance<StreamInfoItem>()
-        .filter { it.streamType == StreamType.VIDEO_STREAM || it.streamType == StreamType.LIVE_STREAM }
-        .map { item ->
-            val isLive = item.streamType == StreamType.LIVE_STREAM
-            YouTubeVideo(
+    private fun List<InfoItem>.toVideos(): List<YouTubeVideo> =
+        filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideo() }
+
+    /** The videos, live streams, channels, and playlists among [this], in order. */
+    private fun List<InfoItem>.toSearchItems(): List<SearchItem> = mapNotNull { item ->
+        when (item) {
+            is StreamInfoItem -> item.toVideo()?.let(SearchItem::Video)
+            is ChannelInfoItem -> SearchItem.Channel(
                 url = item.url,
-                title = item.name,
-                channelName = item.uploaderName?.takeIf { it.isNotBlank() },
-                channelAvatarUrl = item.uploaderAvatars.maxByOrNull { it.height }?.url,
-                thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
-                isLive = isLive,
-                durationSeconds = item.duration.takeIf { !isLive && it > 0 },
-                viewCount = item.viewCount.takeIf { it >= 0 },
-                uploaded = item.textualUploadDate?.takeIf { it.isNotBlank() },
-                channelUrl = item.uploaderUrl,
-                publishedAt = item.uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
+                name = item.name,
+                avatarUrl = item.thumbnails.maxByOrNull { it.height }?.url,
+                subscriberCount = item.subscriberCount.takeIf { it >= 0 },
+                description = item.description?.trim()?.ifEmpty { null },
+                isVerified = item.isVerified,
             )
+            is PlaylistInfoItem -> {
+                val thumbnail = item.thumbnails.maxByOrNull { it.height }
+                val isMix = item.playlistType != PlaylistInfo.PlaylistType.NORMAL
+                SearchItem.Playlist(
+                    url = item.url,
+                    title = item.name,
+                    thumbnailUrl = thumbnail?.url,
+                    thumbnailWidth = thumbnail?.width?.coerceAtLeast(0) ?: 0,
+                    thumbnailHeight = thumbnail?.height?.coerceAtLeast(0) ?: 0,
+                    // A mix's maker is YouTube's own wording, such as "Personalized mix for you".
+                    channelName = item.uploaderName?.takeIf { it.isNotBlank() && !isMix },
+                    channelUrl = item.uploaderUrl?.takeIf { it.isNotBlank() && !isMix },
+                    videoCount = item.streamCount.takeIf { it >= 0 },
+                    isMix = isMix,
+                )
+            }
+            else -> null
         }
+    }
+
+    /** The video or live stream, or null for anything else, such as a premiere yet to start. */
+    private fun StreamInfoItem.toVideo(): YouTubeVideo? {
+        if (streamType != StreamType.VIDEO_STREAM && streamType != StreamType.LIVE_STREAM) return null
+        val isLive = streamType == StreamType.LIVE_STREAM
+        return YouTubeVideo(
+            url = url,
+            title = name,
+            channelName = uploaderName?.takeIf { it.isNotBlank() },
+            channelAvatarUrl = uploaderAvatars.maxByOrNull { it.height }?.url,
+            thumbnailUrl = thumbnails.maxByOrNull { it.height }?.url,
+            isLive = isLive,
+            durationSeconds = duration.takeIf { !isLive && it > 0 },
+            viewCount = viewCount.takeIf { it >= 0 },
+            uploaded = textualUploadDate?.takeIf { it.isNotBlank() },
+            channelUrl = uploaderUrl,
+            publishedAt = uploadDate?.offsetDateTime()?.toInstant()?.toEpochMilli(),
+        )
+    }
 
     /**
      * The video or live stream at [streamUrl], ready to play. YouTube serves an adaptive HLS

@@ -394,6 +394,7 @@ private fun Tabs(
             TabsScaffold(
                 current = current,
                 currentMusicUri = nowPlaying?.mediaItem?.requestMetadata?.mediaUri,
+                currentVideoUrl = (openVideo?.source as? VideoSource.YouTube)?.url,
                 musicRoutes = musicRoutes,
                 onOpenMusicPage = openMusicPage,
                 onCloseMusicPage = { setMusicRoutes(musicRoutes.dropLast(1)) },
@@ -619,6 +620,7 @@ private fun controlPlayback(
 private fun TabsScaffold(
     current: Destination,
     currentMusicUri: Uri?,
+    currentVideoUrl: String?,
     musicRoutes: List<MusicRoute>,
     onOpenMusicPage: (MusicRoute) -> Unit,
     onCloseMusicPage: () -> Unit,
@@ -665,6 +667,8 @@ private fun TabsScaffold(
     }
     androidx.compose.runtime.CompositionLocalProvider(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
+        // Over the tab, or over the channel open now, which going back returns to.
+        dev.odest.some.ui.home.LocalOpenVideoPlaylist provides { playlistUrl = it },
         dev.odest.some.ui.home.LocalOpenSubscriptions provides { subscriptionsOpen = true },
     ) {
     // A navigation bar on a narrow window and a navigation rail at the start on a wide one, as
@@ -718,6 +722,7 @@ private fun TabsScaffold(
                     TabContent(
                         current = current,
                         currentMusicUri = currentMusicUri,
+                        currentVideoUrl = currentVideoUrl,
                         extraBottomPadding = miniPlayerHeight,
                         onOpenVideo = onOpenVideo,
                         onPlayMusic = onPlayMusic,
@@ -803,6 +808,7 @@ private fun TabsScaffold(
 private fun TabContent(
     current: Destination,
     currentMusicUri: Uri?,
+    currentVideoUrl: String?,
     extraBottomPadding: Dp,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
@@ -838,6 +844,8 @@ private fun TabContent(
         )
         Destination.SEARCH -> SearchScreen(
             contentPadding = contentPadding,
+            onOpenCollection = onPlayCollection,
+            currentVideoUrl = currentVideoUrl,
             onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
             onPlayTrack = onPlayTrack,
             onOpenLink = onOpenLink,

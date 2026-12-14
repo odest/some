@@ -51,7 +51,7 @@
     <string name="search_clear">Temizle</string>
     <string name="search_remove_from_history">Geçmişten kaldır</string>
     <string name="search_fill">Aramayı düzenle</string>
-    <string name="search_start">YouTube\'da video ve canlı yayın, YouTube Music\'te şarkı ara.</string>
+    <string name="search_start">YouTube\'da video, kanal ve oynatma listesi, YouTube Music\'te şarkı ara.</string>
     <string name="search_videos">Video</string>
     <string name="search_music">Müzik</string>
     <string name="search_error">Arama yapılamadı</string>
@@ -75,6 +75,16 @@
         <item quantity="one">%1$s izlenme</item>
         <item quantity="other">%1$s izlenme</item>
     </plurals>
+    <plurals name="search_subscribers">
+        <item quantity="one">%1$s abone</item>
+        <item quantity="other">%1$s abone</item>
+    </plurals>
+    <plurals name="search_video_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d video</item>
+    </plurals>
+    <string name="search_playlist">Oynatma listesi</string>
+    <string name="search_verified">Doğrulanmış</string>
 
     <string name="assistant_open">Asistan</string>
     <string name="assistant_connecting">Bağlanıyor…</string>

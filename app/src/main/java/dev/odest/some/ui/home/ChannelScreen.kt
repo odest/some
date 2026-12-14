@@ -59,6 +59,9 @@ import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 
 val LocalOpenChannel = staticCompositionLocalOf<(String) -> Unit> { {} }
+
+/** Opens a YouTube playlist's page from its URL, from anywhere. */
+val LocalOpenVideoPlaylist = staticCompositionLocalOf<(String) -> Unit> { {} }
 private val Edge = 16.dp
 private val Gap = 8.dp
 private val Group = 24.dp
@@ -87,12 +90,20 @@ private val SquareCover = 80.dp
  */
 internal fun isSquare(images: List<Image>): Boolean {
     val image = images.maxByOrNull { it.height } ?: return false
-    if (image.width <= 0 || image.height <= 0) return false
-    return abs(image.width - image.height) <= maxOf(image.width, image.height) / SQUARE_TOLERANCE
+    return isSquare(image.width, image.height)
+}
+
+/** Whether an image of [width] by [height] pixels is square, as for [isSquare]; false if either is unknown. */
+internal fun isSquare(width: Int, height: Int): Boolean {
+    if (width <= 0 || height <= 0) return false
+    return abs(width - height) <= maxOf(width, height) / SQUARE_TOLERANCE
 }
 
 /** How far from square, as a fraction of its longer side (1/20), a cover may be and still count. */
 private const val SQUARE_TOLERANCE = 20
+
+/** The most pages Play all loads: a playlist holds at most 5,000 videos, 100 to a page. */
+private const val MAX_PLAY_ALL_PAGES = 50
 
 /**
  * The channel tabs shown, by NewPipe's name for them, in YouTube's order. Posts and featured
@@ -117,10 +128,13 @@ internal class ChannelViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val seen = mutableSetOf<Page>()
-                while (next != null && seen.add(checkNotNull(next))) {
+                // A mix from a search never ends: each page follows on from the last. It stops once a
+                // page brings nothing new, or after as many pages as the longest playlist has.
+                while (next != null && seen.size < MAX_PLAY_ALL_PAGES && seen.add(checkNotNull(next))) {
                     val page = YouTube.playlistAfter(url, checkNotNull(next))
+                    val before = items.size
                     items = (items + page.items).distinctBy { it.url }
-                    next = page.next
+                    next = page.next.takeIf { items.size > before }
                 }
                 val videos = YouTube.videos(items)
                 onReady(videos)

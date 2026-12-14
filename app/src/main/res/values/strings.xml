@@ -53,7 +53,7 @@
     <string name="search_clear">Clear</string>
     <string name="search_remove_from_history">Remove from history</string>
     <string name="search_fill">Edit search</string>
-    <string name="search_start">Search for videos and live streams on YouTube, and for songs on YouTube Music.</string>
+    <string name="search_start">Search for videos, channels, and playlists on YouTube, and for songs on YouTube Music.</string>
     <string name="search_videos">Video</string>
     <string name="search_music">Music</string>
     <string name="search_error">Couldn\'t search</string>
@@ -77,6 +77,17 @@
         <item quantity="one">%1$s view</item>
         <item quantity="other">%1$s views</item>
     </plurals>
+    <plurals name="search_subscribers">
+        <item quantity="one">%1$s subscriber</item>
+        <item quantity="other">%1$s subscribers</item>
+    </plurals>
+    <plurals name="search_video_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <string name="search_playlist">Playlist</string>
+    <string name="search_mix" translatable="false">Mix</string>
+    <string name="search_verified">Verified</string>
 
     <string name="assistant_open">Assistant</string>
     <string name="assistant_connecting">Connecting…</string>

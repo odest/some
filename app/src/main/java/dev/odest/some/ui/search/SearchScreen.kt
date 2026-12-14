@@ -102,7 +102,18 @@ import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.share.YouTubeLink
 import dev.odest.some.share.parseTypedYouTubeLink
+import dev.odest.some.youtube.MusicArtistLink
+import dev.odest.some.youtube.MusicCollection
+import dev.odest.some.youtube.MusicSearchItem
 import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.ui.components.coverShape
+import dev.odest.some.ui.home.LocalOpenArtist
+import dev.odest.some.ui.home.LocalOpenVideoPlaylist
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Podcasts
+import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -114,7 +125,7 @@ import kotlin.math.roundToInt
  * is typed, and YouTube's suggestions for it. It opens expanded, with the keyboard up, while
  * nothing has been searched yet.
  *
- * Once something is searched, YouTube's videos and YouTube Music's songs show side by side in a
+ * Once something is searched, YouTube's videos, channels, and playlists and YouTube Music's songs show side by side in a
  * [SectionPager], under the bar and the section switcher. The bar scrolls away with the results
  * and only comes back once they are scrolled back to the top, like part of the page; the switcher
  * stays.
@@ -123,8 +134,10 @@ import kotlin.math.roundToInt
  *
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayTrack Called when a song is tapped.
+ * @param onOpenCollection Called when an album or playlist is tapped.
  * @param onOpenLink Called when a link to a video or song is entered instead of a search.
  * @param currentVideoId The YouTube Music song playing now, marked in the music results.
+ * @param currentVideoUrl The YouTube video open in the player, marked in the music results too.
  * @param entry A widget's or shortcut's search: the bar expanded for a new search, or the recognition.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
  */
@@ -134,8 +147,10 @@ fun SearchScreen(
     contentPadding: PaddingValues,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
+    onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     currentVideoId: String? = null,
+    currentVideoUrl: String? = null,
     entry: AppEntry? = null,
     onEntryOpened: () -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
@@ -159,7 +174,7 @@ fun SearchScreen(
     val pagerState = rememberPagerState { SearchSection.entries.size }
     // Hoisted so the bar can follow them. A new search starts each list again from the top.
     val videoList = remember((videos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) { LazyGridState() }
-    val musicList = remember((music as? SearchResults.Loaded)?.items?.firstOrNull()?.videoId) { LazyListState() }
+    val musicList = remember((music as? SearchResults.Loaded)?.items?.firstOrNull()?.key) { LazyListState() }
     val barPx = with(LocalDensity.current) { BarHeight.toPx() }
     SnapBarEffect(videoList, barPx) { videoList.barOffset(barPx) }
     SnapBarEffect(musicList, barPx) { musicList.barOffset(barPx) }
@@ -325,9 +340,12 @@ fun SearchScreen(
                             state = state,
                             listState = musicList,
                             bottomPadding = bottomPadding,
-                            currentVideoId = currentVideoId,
+                            // The mini player shows the video while one is open, so only it is marked.
+                            currentVideoId = currentVideoId.takeIf { currentVideoUrl == null },
+                            currentVideoUrl = currentVideoUrl,
                             onPlayTrack = onPlayTrack,
-                            onLoadMore = viewModel::loadMoreMusic,
+                            onOpenVideo = onOpenVideo,
+                            onOpenCollection = { collection -> scope.launch { onOpenCollection(collection) } },
                         )
                     }
                 }
@@ -500,8 +518,6 @@ private fun SuggestionRow(
 
 /** How close to the end, in items, the next page starts loading. */
 private const val LOAD_MORE_THRESHOLD = 5
-private const val CONTENT_TYPE_VIDEO = "video"
-private const val CONTENT_TYPE_SONG = "song"
 private const val KEY_FOOTER = "footer"
 
 /** One service's results: loading, an error, nothing found, or [list] once they are in. */
@@ -566,14 +582,6 @@ private fun SnapBarEffect(state: ScrollableState, barPx: Float, offset: () -> Fl
     }
 }
 
-/** Loads the next page once [listState] scrolls near the end of its [count] results. */
-@Composable
-private fun LoadMoreEffect(listState: LazyListState, count: Int, onLoadMore: () -> Unit) {
-    LoadMoreEffect(listState, count, onLoadMore) {
-        listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index to listState.layoutInfo.totalItemsCount
-    }
-}
-
 /** The same as for a list, for the grid of videos. */
 @Composable
 private fun LoadMoreEffect(gridState: LazyGridState, count: Int, onLoadMore: () -> Unit) {
@@ -605,22 +613,39 @@ private fun LoadMoreEffect(
     }
 }
 
+/** The video the player opens for a YouTube Music video or podcast episode, which is a YouTube video. */
+private fun MusicSearchItem.Video.toVideo() = YouTubeVideo(
+    url = "https://www.youtube.com/watch?v=$videoId",
+    title = title,
+    channelName = null,
+    channelAvatarUrl = null,
+    thumbnailUrl = thumbnailUrl,
+    isLive = false,
+    durationSeconds = durationSeconds,
+    viewCount = null,
+    uploaded = null,
+)
+
 /**
- * The songs as one segmented group, like the trending songs on Home. Scrolling near the end loads
- * the next page; a footer shows its progress or a retry button.
+ * What YouTube Music finds, as one segmented group in its order: songs play, videos and podcast
+ * episodes open in the video player, and albums, playlists, artists, and podcast shows open their
+ * pages. It comes whole, so there is no next page.
  */
 @Composable
 private fun MusicResultList(
-    state: SearchResults.Loaded<MusicTrack>,
+    state: SearchResults.Loaded<MusicSearchItem>,
     listState: LazyListState,
     bottomPadding: Dp,
     currentVideoId: String?,
+    currentVideoUrl: String?,
     onPlayTrack: (MusicTrack) -> Unit,
-    onLoadMore: () -> Unit,
+    onOpenVideo: (YouTubeVideo) -> Unit,
+    onOpenCollection: (MusicCollection) -> Unit,
 ) {
-    val tracks = state.items
+    val items = state.items
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
-    LoadMoreEffect(listState, tracks.size, onLoadMore)
+    val openArtist = LocalOpenArtist.current
+    val openPlaylist = LocalOpenVideoPlaylist.current
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ResultsTop, bottom = 16.dp + bottomPadding),
@@ -629,19 +654,60 @@ private fun MusicResultList(
         // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
-        itemsIndexed(tracks, key = { _, track -> track.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, track ->
-            TrackRow(
-                track = track,
-                shape = segmentedShape(index, tracks.size),
-                onClick = { onPlayTrack(track) },
-                onLongClick = { menuTrack = track },
-                modifier = Modifier.widthIn(max = ListMaxWidth),
-                isCurrent = track.videoId == currentVideoId,
-            )
-        }
-        if (state.isLoadingMore || state.loadMoreFailed) {
-            item(key = KEY_FOOTER, contentType = KEY_FOOTER) {
-                LoadMoreFooter(failed = state.loadMoreFailed, onRetry = onLoadMore)
+        itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
+            val shape = segmentedShape(index, items.size)
+            val modifier = Modifier.widthIn(max = ListMaxWidth)
+            when (item) {
+                is MusicSearchItem.Song -> TrackRow(
+                    track = item.track,
+                    shape = shape,
+                    onClick = { onPlayTrack(item.track) },
+                    onLongClick = { menuTrack = item.track },
+                    modifier = modifier,
+                    isCurrent = item.track.videoId == currentVideoId,
+                )
+                is MusicSearchItem.Video -> MusicResultRow(
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    thumbnailUrl = item.thumbnailUrl,
+                    coverShape = coverShape(item.videoId.hashCode().toLong()),
+                    icon = Icons.Outlined.SmartDisplay,
+                    shape = shape,
+                    onClick = { onOpenVideo(item.toVideo()) },
+                    modifier = modifier,
+                    durationSeconds = item.durationSeconds,
+                    isCurrent = item.toVideo().url == currentVideoUrl,
+                )
+                is MusicSearchItem.Collection -> MusicResultRow(
+                    title = item.collection.title,
+                    subtitle = item.collection.subtitle,
+                    thumbnailUrl = item.collection.thumbnailUrl,
+                    coverShape = coverShape(item.collection.playlistId.hashCode().toLong()),
+                    icon = Icons.Outlined.Album,
+                    shape = shape,
+                    onClick = { onOpenCollection(item.collection) },
+                    modifier = modifier,
+                )
+                is MusicSearchItem.Artist -> MusicResultRow(
+                    title = item.artist.name,
+                    subtitle = item.artist.subtitle,
+                    thumbnailUrl = item.artist.thumbnailUrl,
+                    coverShape = avatarShape(item.artist.name, item.artist.browseId),
+                    icon = Icons.Outlined.Person,
+                    shape = shape,
+                    onClick = { openArtist(MusicArtistLink(item.artist.browseId, item.artist.name)) },
+                    modifier = modifier,
+                )
+                is MusicSearchItem.Podcast -> MusicResultRow(
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    thumbnailUrl = item.thumbnailUrl,
+                    coverShape = coverShape(item.playlistId.hashCode().toLong()),
+                    icon = Icons.Outlined.Podcasts,
+                    shape = shape,
+                    onClick = { openPlaylist("https://www.youtube.com/playlist?list=${item.playlistId}") },
+                    modifier = modifier,
+                )
             }
         }
     }
@@ -649,13 +715,13 @@ private fun MusicResultList(
 }
 
 /**
- * The videos in a lazy grid, which composes only the cards on screen, with the same columns as the
- * videos on Home. Scrolling near the end loads the next page; a footer shows its progress or a
- * retry button.
+ * The videos, channels, and playlists, mixed in YouTube's order, in a lazy grid, which composes
+ * only the cards on screen, with the same columns as the videos on Home. Scrolling near the end
+ * loads the next page; a footer shows its progress or a retry button.
  */
 @Composable
 private fun VideoResultList(
-    state: SearchResults.Loaded<YouTubeVideo>,
+    state: SearchResults.Loaded<SearchItem>,
     listState: LazyGridState,
     bottomPadding: Dp,
     onOpenVideo: (YouTubeVideo) -> Unit,
@@ -675,15 +741,19 @@ private fun VideoResultList(
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(state.items, key = YouTubeVideo::url, contentType = { CONTENT_TYPE_VIDEO }) { video ->
-            VideoCard(
-                video = video,
-                details = details(video),
-                liveBadge = liveBadge,
-                onClick = { onOpenVideo(video) },
-                onLongClick = { menuVideo = video },
-                titleMinLines = VideoCardGridTitleLines,
-            )
+        items(state.items, key = SearchItem::url, contentType = { it::class }) { item ->
+            when (item) {
+                is SearchItem.Video -> VideoCard(
+                    video = item.video,
+                    details = details(item.video),
+                    liveBadge = liveBadge,
+                    onClick = { onOpenVideo(item.video) },
+                    onLongClick = { menuVideo = item.video },
+                    titleMinLines = VideoCardGridTitleLines,
+                )
+                is SearchItem.Channel -> ChannelCard(item)
+                is SearchItem.Playlist -> PlaylistCard(item, liveBadge, titleMinLines = VideoCardGridTitleLines)
+            }
         }
         if (state.isLoadingMore || state.loadMoreFailed) {
             item(key = KEY_FOOTER, contentType = KEY_FOOTER, span = { GridItemSpan(maxLineSpan) }) {
