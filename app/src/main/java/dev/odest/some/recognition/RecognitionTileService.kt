@@ -15,6 +15,10 @@ import dev.odest.some.intent
  * The Identify music tile in Quick Settings. A tap closes the panel and opens the app listening for
  * a song, as the shortcut and the Search widget's button do; the listening itself stays in the app,
  * where its permission and result are.
+ *
+ * An active tile in the manifest: the system keeps the state it last showed and binds the service
+ * only for a tap, instead of each time the panel opens. Otherwise a slow phone shows the tile as
+ * unavailable for the seconds the app's process takes to start.
  */
 class RecognitionTileService : TileService() {
 
