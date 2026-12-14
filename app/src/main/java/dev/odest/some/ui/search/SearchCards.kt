@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.odest.some.player.formatTime
+import dev.odest.some.ui.components.TrackRowEnding
+import dev.odest.some.ui.components.currentTrackSemantics
+import dev.odest.some.ui.components.musicRowColor
+import dev.odest.some.ui.components.musicRowSupportingColor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -58,7 +62,6 @@ private val RowCoverSize = 52.dp
 private val RowPaddingHorizontal = 12.dp
 private val RowPaddingVertical = 10.dp
 private val RowCoverGap = 16.dp
-private val RowDurationGap = 12.dp
 
 /**
  * A YouTube Music result that isn't a song, as a row of a segmented group: a video, an album, a
@@ -78,15 +81,16 @@ internal fun MusicResultRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     durationSeconds: Long? = null,
+    isCurrent: Boolean = false,
 ) {
     Surface(
         onClick = onClick,
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = musicRowColor(isCurrent),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
+            modifier = Modifier.currentTrackSemantics(isCurrent).padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -119,21 +123,13 @@ internal fun MusicResultRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = musicRowSupportingColor(isCurrent),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            if (durationSeconds != null) {
-                Spacer(Modifier.width(RowDurationGap))
-                Text(
-                    text = formatTime(durationSeconds * 1_000),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
+            TrackRowEnding(isCurrent, durationSeconds?.let { formatTime(it * 1_000) })
         }
     }
 }

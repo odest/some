@@ -137,6 +137,7 @@ import kotlin.math.roundToInt
  * @param onOpenCollection Called when an album or playlist is tapped.
  * @param onOpenLink Called when a link to a video or song is entered instead of a search.
  * @param currentVideoId The YouTube Music song playing now, marked in the music results.
+ * @param currentVideoUrl The YouTube video open in the player, marked in the music results too.
  * @param entry A widget's or shortcut's search: the bar expanded for a new search, or the recognition.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
  */
@@ -149,6 +150,7 @@ fun SearchScreen(
     onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     currentVideoId: String? = null,
+    currentVideoUrl: String? = null,
     entry: AppEntry? = null,
     onEntryOpened: () -> Unit = {},
     viewModel: SearchViewModel = viewModel(),
@@ -338,7 +340,9 @@ fun SearchScreen(
                             state = state,
                             listState = musicList,
                             bottomPadding = bottomPadding,
-                            currentVideoId = currentVideoId,
+                            // The mini player shows the video while one is open, so only it is marked.
+                            currentVideoId = currentVideoId.takeIf { currentVideoUrl == null },
+                            currentVideoUrl = currentVideoUrl,
                             onPlayTrack = onPlayTrack,
                             onOpenVideo = onOpenVideo,
                             onOpenCollection = { collection -> scope.launch { onOpenCollection(collection) } },
@@ -633,6 +637,7 @@ private fun MusicResultList(
     listState: LazyListState,
     bottomPadding: Dp,
     currentVideoId: String?,
+    currentVideoUrl: String?,
     onPlayTrack: (MusicTrack) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
@@ -671,6 +676,7 @@ private fun MusicResultList(
                     onClick = { onOpenVideo(item.toVideo()) },
                     modifier = modifier,
                     durationSeconds = item.durationSeconds,
+                    isCurrent = item.toVideo().url == currentVideoUrl,
                 )
                 is MusicSearchItem.Collection -> MusicResultRow(
                     title = item.collection.title,
