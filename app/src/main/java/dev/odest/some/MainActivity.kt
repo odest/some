@@ -22,6 +22,8 @@ import dev.odest.some.share.mediaToPlay
 import dev.odest.some.ui.SomeApp
 import dev.odest.some.ui.theme.SomeTheme
 import androidx.lifecycle.lifecycleScope
+import androidx.glance.appwidget.updateAll
+import dev.odest.some.widget.SearchWidget
 import dev.odest.some.widget.publishWidgetPreviews
 import dev.odest.some.recognition.RecognitionTileService
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,9 @@ class MainActivity : ComponentActivity() {
             appEntry = intent.appEntry()
         }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
+        // Nothing else redraws Search: if the app was stopped while drawing it, as after an update,
+        // it would be left loading. Now playing is redrawn by the player's state.
+        lifecycleScope.launch { SearchWidget().updateAll(applicationContext) }
         lifecycleScope.launch { publishAppShortcuts(applicationContext) }
         lifecycleScope.launch(Dispatchers.Default) { RecognitionTileService.updateAvailability(applicationContext) }
         val settings = AppSettings(this)
