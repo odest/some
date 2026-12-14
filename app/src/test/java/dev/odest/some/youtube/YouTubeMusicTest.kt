@@ -101,6 +101,16 @@ class YouTubeMusicTest {
         topSongs.playlistId?.let { assertTrue("All songs is empty", YouTubeMusic.playlist(it).tracks.isNotEmpty()) }
     }
 
+    /** The assistant finds an artist by name through the song search, as play_artist does. */
+    @Test
+    fun songSearchLinksToArtistByName() = runBlocking<Unit> {
+        val link = YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks
+            .firstNotNullOf { it.artistLinks.firstOrNull() }
+        val found = YouTubeMusic.search(link.name).tracks.flatMap { it.artistLinks }
+        println("${link.name}: ${found.distinct()}")
+        assertTrue("The search doesn't link to ${link.name}", found.any { it.browseId == link.browseId })
+    }
+
     @Test
     fun radioContinues() = runBlocking {
         val seed = YouTubeMusic.search("adele hello").tracks.first()

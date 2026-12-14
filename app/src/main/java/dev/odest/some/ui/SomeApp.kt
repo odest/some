@@ -487,9 +487,11 @@ private fun Tabs(
                     scope.launch {
                         val local = end.local
                         val track = end.song
+                        val tracks = end.tracks
                         val started = when {
                             local != null -> musicViewModel.playWhenConnected(local.songs, local.index)
                             track != null -> musicViewModel.playWhenConnected(track)
+                            tracks != null -> musicViewModel.playAllWhenConnected(tracks)
                             else -> false
                         }
                         // The music takes the sheet back from a video.

@@ -90,6 +90,13 @@ internal sealed interface LiveEvent {
     class PlayRequested(val id: String?, val query: String, val source: PlaySource) : LiveEvent
 
     /**
+     * The assistant asks to play the artist named [query] on YouTube Music: their radio if [radio],
+     * or else their songs shuffled, as the artist page's buttons do. It waits for
+     * [LiveConnection.answerArtist] before it speaks again.
+     */
+    class ArtistRequested(val id: String?, val query: String, val radio: Boolean) : LiveEvent
+
+    /**
      * The assistant asks for a video matching [query] to play: one on the phone if [onPhone], as
      * the user said, or else one on YouTube. It waits for [LiveConnection.answerVideo] before it
      * speaks again.
@@ -175,6 +182,13 @@ internal class LiveConnection(key: String, instruction: String) {
      */
     fun answerVideo(id: String?, output: JsonObject? = null, error: String? = null) =
         answer(PLAY_VIDEO, id, output, error)
+
+    /**
+     * Answers the artist call [id] with what happened: [output] when the artist was found, or
+     * [error] when not, for the assistant to tell the user.
+     */
+    fun answerArtist(id: String?, output: JsonObject? = null, error: String? = null) =
+        answer(PLAY_ARTIST, id, output, error)
 
     /**
      * Answers the download call [id] with what happened: [output] when the download started, or
@@ -270,6 +284,16 @@ internal class LiveConnection(key: String, instruction: String) {
                         channel.trySend(LiveEvent.PlayRequested(id, query, args.source()))
                     }
                 }
+                PLAY_ARTIST -> {
+                    val args = function["args"] as? JsonObject
+                    val query = args?.get("artist")?.jsonPrimitive?.content
+                    val radio = args?.get("mode")?.jsonPrimitive?.content == MODE_RADIO
+                    if (query.isNullOrBlank()) {
+                        answerArtist(id, error = "No artist was given.")
+                    } else {
+                        channel.trySend(LiveEvent.ArtistRequested(id, query, radio))
+                    }
+                }
                 QUEUE_MUSIC -> {
                     val args = function["args"] as? JsonObject
                     val query = args?.get("query")?.jsonPrimitive?.content
@@ -345,6 +369,13 @@ internal class LiveConnection(key: String, instruction: String) {
         /** The tool the assistant calls to play a song. */
         const val PLAY_MUSIC = "play_music"
 
+        /** The tool the assistant calls to play an artist, shuffled or as a radio. */
+        const val PLAY_ARTIST = "play_artist"
+
+        /** The values of its `mode`. */
+        const val MODE_SHUFFLE = "shuffle"
+        const val MODE_RADIO = "radio"
+
         /** The tool the assistant calls to play a video, from YouTube or the phone. */
         const val PLAY_VIDEO = "play_video"
 
@@ -402,6 +433,7 @@ internal class LiveConnection(key: String, instruction: String) {
                                     },
                                 )
                                 add(playTool())
+                                add(artistTool())
                                 add(videoTool())
                                 add(downloadTool())
                                 add(queueTool())
@@ -443,6 +475,44 @@ internal class LiveConnection(key: String, instruction: String) {
                 putJsonArray("required") { add("query") }
             }
         }
+
+        /** The tool that plays an artist: who, and whether shuffled or as a radio. */
+        fun artistTool() = buildJsonObject {
+            put("name", PLAY_ARTIST)
+            put("description", PLAY_ARTIST_DESCRIPTION)
+            // Blocking, so the assistant says what plays only once it is found.
+            put("behavior", "BLOCKING")
+            putJsonObject("parameters") {
+                put("type", "OBJECT")
+                putJsonObject("properties") {
+                    putJsonObject("artist") {
+                        put("type", "STRING")
+                        put("description", PLAY_ARTIST_NAME_DESCRIPTION)
+                    }
+                    putJsonObject("mode") {
+                        put("type", "STRING")
+                        putJsonArray("enum") {
+                            add(MODE_SHUFFLE)
+                            add(MODE_RADIO)
+                        }
+                        put("description", PLAY_ARTIST_MODE_DESCRIPTION)
+                    }
+                }
+                putJsonArray("required") { add("artist") }
+            }
+        }
+
+        const val PLAY_ARTIST_DESCRIPTION =
+            "Plays an artist from YouTube Music, as their page's buttons do: their songs shuffled, or " +
+                "their radio, songs by them and artists like them. Returns the artist's name as YouTube " +
+                "Music spells it and what plays, or an error if no such artist was found."
+
+        const val PLAY_ARTIST_NAME_DESCRIPTION =
+            "The artist's or band's name, as the user said it. Keep it as it is spelled, not translated."
+
+        const val PLAY_ARTIST_MODE_DESCRIPTION =
+            "'radio' when the user asks for the artist's radio or mix, or for music like theirs; " +
+                "otherwise leave it out, and their songs play shuffled."
 
         /** The tool that plays a video: what to search for, and whether on the phone. */
         fun videoTool() = buildJsonObject {

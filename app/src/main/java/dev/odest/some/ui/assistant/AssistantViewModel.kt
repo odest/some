@@ -75,16 +75,18 @@ data class LocalPlayback(val songs: List<LocalSong>, val index: Int)
 
 /**
  * The assistant ended the conversation, having found something to play if it was asked for it:
- * [song] from YouTube Music, [local] music from the phone, [video] from YouTube, or [localVideo]
- * from the phone.
+ * [song] from YouTube Music, [tracks] queued from YouTube Music as an artist's are, [local] music
+ * from the phone, [video] from YouTube, or [localVideo] from the phone.
  */
 data class AssistantEnd(
     val song: MusicTrack? = null,
+    val tracks: List<MusicTrack>? = null,
     val local: LocalPlayback? = null,
     val video: YouTubeVideo? = null,
     val localVideo: LocalVideo? = null,
 ) {
-    val playsSomething: Boolean get() = song != null || local != null || video != null || localVideo != null
+    val playsSomething: Boolean
+        get() = song != null || tracks != null || local != null || video != null || localVideo != null
 }
 
 /** A download the assistant started, which its sheet hands on once the permissions are settled. */
@@ -368,6 +370,9 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
                 is LiveEvent.PlayRequested -> lookUp(event.id, connection::answerPlay) {
                     findSong(event.query, event.source)
                 }
+                is LiveEvent.ArtistRequested -> lookUp(event.id, connection::answerArtist) {
+                    findArtist(event.query, event.radio)
+                }
                 is LiveEvent.QueueRequested -> startSearch(event.id) {
                     // Nothing plays in its place, so the conversation goes on once it is queued.
                     val found = findSong(event.query, event.source)
@@ -510,6 +515,39 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
             ?: return Lookup.Failed("No song on this phone matches.")
         val song = hit.song
         return Lookup.Found(AssistantEnd(local = LocalPlayback(songs, songs.indexOf(song))), songOutput(song.title, song.artist))
+    }
+
+    /**
+     * The artist on YouTube Music named [name], and what their page's Shuffle button plays, or Mix
+     * if [radio]. The artist is the one the song search links to under that name, or else the first
+     * one it links to at all.
+     */
+    private suspend fun findArtist(name: String, radio: Boolean): Lookup = try {
+        val links = YouTubeMusic.search(name).tracks.flatMap { it.artistLinks }
+        val link = links.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) } ?: links.firstOrNull()
+        if (link == null) {
+            Lookup.Failed("No artist was found.")
+        } else {
+            val artist = YouTubeMusic.artist(link.browseId)
+            // Either button stands in for the other when an artist has only one.
+            val watch = if (radio) artist.mix ?: artist.shuffle else artist.shuffle ?: artist.mix
+            val tracks = watch?.let { YouTubeMusic.watch(it).tracks }.orEmpty()
+            if (tracks.isEmpty()) {
+                Lookup.Failed("${artist.name} has nothing to play.")
+            } else {
+                val output = buildJsonObject {
+                    put("artist", artist.name)
+                    put("playing", if (watch == artist.mix) "radio" else "shuffled songs")
+                    put("firstSong", tracks.first().title)
+                }
+                Lookup.Found(AssistantEnd(tracks = tracks), output)
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w(TAG, "Couldn't look up an artist", e)
+        Lookup.Failed("The search failed.")
     }
 
     /** What the assistant is told of the song that plays. */
@@ -656,18 +694,24 @@ class AssistantViewModel(application: Application) : AndroidViewModel(applicatio
         /** The level above which the microphone is hearing speech rather than a room. */
         const val SPEECH_LEVEL = 0.3f
 
-        /** For now the assistant talks, plays, queues, controls and downloads, and can end the conversation. */
+        /** For now the assistant talks, plays songs, artists and videos, queues, controls and downloads, and can end the conversation. */
         const val INSTRUCTION =
             "You are the voice assistant of Some, an Android app for YouTube, YouTube Music, and the " +
                 "music and videos on the phone. Keep your replies short and natural, as in a spoken " +
                 "conversation. Always reply in the language the user speaks. " +
-                "When the user asks for a song or an artist, call play_music, and say nothing before its " +
+                "When the user asks for a song, call play_music, and say nothing before its " +
                 "result. Set its source only when the user has said where the song is: phone, or youtube. " +
                 "Then say in a few words what is playing, with the title and artists it returns, " +
                 "and nothing more: the app starts the song and closes once you are done, so don't call " +
                 "end_conversation after it. If it returns an error, say you couldn't find it; and if the " +
                 "source was phone, ask whether to look on YouTube Music, and call it again with the " +
                 "source youtube only if the user agrees. " +
+                "When the user asks for an artist or a band rather than a song, such as to play something " +
+                "by them, call play_artist, and say nothing before its result; set its mode to radio only " +
+                "when they ask for the artist's radio or mix, or for music like theirs. Then say in a few " +
+                "words that the artist is playing, shuffled or as a radio, with the name it returns, and " +
+                "nothing more: the app starts the music and closes once you are done. If it returns an " +
+                "error, say you couldn't find them. " +
                 "When the user asks to watch something, or for a video, a music video or a live stream, " +
                 "call play_video instead, and say nothing before its result. Set its source to phone " +
                 "only when the user has said the video is on the phone; otherwise leave it out, and " +
