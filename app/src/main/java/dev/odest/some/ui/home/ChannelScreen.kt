@@ -97,6 +97,9 @@ internal fun isSquare(images: List<Image>): Boolean {
 /** How far from square, as a fraction of its longer side (1/20), a cover may be and still count. */
 private const val SQUARE_TOLERANCE = 20
 
+/** The most pages Play all loads: a playlist holds at most 5,000 videos, 100 to a page. */
+private const val MAX_PLAY_ALL_PAGES = 50
+
 /**
  * The channel tabs shown, by NewPipe's name for them, in YouTube's order. Posts and featured
  * channels are left out.
@@ -120,10 +123,13 @@ internal class ChannelViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val seen = mutableSetOf<Page>()
-                while (next != null && seen.add(checkNotNull(next))) {
+                // A mix from a search never ends: each page follows on from the last. It stops once a
+                // page brings nothing new, or after as many pages as the longest playlist has.
+                while (next != null && seen.size < MAX_PLAY_ALL_PAGES && seen.add(checkNotNull(next))) {
                     val page = YouTube.playlistAfter(url, checkNotNull(next))
+                    val before = items.size
                     items = (items + page.items).distinctBy { it.url }
-                    next = page.next
+                    next = page.next.takeIf { items.size > before }
                 }
                 val videos = YouTube.videos(items)
                 onReady(videos)
