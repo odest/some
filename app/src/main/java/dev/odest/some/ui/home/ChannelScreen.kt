@@ -76,6 +76,15 @@ private val BackButtonInset = 12.dp
 /** The narrowest a Short gets in its grid: two side by side on a phone, more on wider windows. */
 private val ShortMinWidth = 160.dp
 
+/**
+ * The channel tabs shown, by NewPipe's name for them, in YouTube's order. Posts and featured
+ * channels are left out.
+ */
+private val ShownTabs = setOf("videos", "shorts", "livestreams", "podcasts", "courses", "albums", "playlists")
+
+/** Tabs that list playlists rather than videos: podcasts, courses, and releases are playlists too. */
+private val PlaylistTabs = setOf("podcasts", "courses", "albums", "playlists")
+
 internal class ChannelViewModel : ViewModel() {
     var channel by mutableStateOf<ChannelInfo?>(null)
     var playlist by mutableStateOf<PlaylistInfo?>(null)
@@ -115,7 +124,7 @@ internal class ChannelViewModel : ViewModel() {
                     else YouTube.playlist(url).let { playlist = it; BrowsePage(it.relatedItems, it.nextPage) }
                 } else {
                     val info = channel ?: YouTube.channel(url).also { channel = it }
-                    val tabs = info.tabs.filter { it.contentFilters.firstOrNull() in listOf("videos", "shorts", "livestreams", "playlists") }
+                    val tabs = info.tabs.filter { it.contentFilters.firstOrNull() in ShownTabs }
                     tabs.getOrNull(tab)?.let { YouTube.channelItems(it, if (more) next else null) }
                         ?: BrowsePage(emptyList(), null)
                 }
@@ -148,7 +157,7 @@ internal fun ChannelScreen(
     LaunchedEffect(url) { if (model.items.isEmpty()) model.load(url, 0, false) }
     BackHandler(onBack = onBack)
     val channel = model.channel
-    val tabs = channel?.tabs.orEmpty().filter { it.contentFilters.firstOrNull() in listOf("videos", "shorts", "livestreams", "playlists") }
+    val tabs = channel?.tabs.orEmpty().filter { it.contentFilters.firstOrNull() in ShownTabs }
     val details = rememberVideoDetails()
     val pager = rememberPagerState { tabs.size.coerceAtLeast(1) }
     val scope = rememberCoroutineScope()
@@ -244,6 +253,9 @@ internal fun ChannelScreen(
                                 val label = when (handler.contentFilters.firstOrNull()) {
                                     "shorts" -> R.string.channel_shorts
                                     "livestreams" -> R.string.channel_live
+                                    "podcasts" -> R.string.channel_podcasts
+                                    "courses" -> R.string.channel_courses
+                                    "albums" -> R.string.channel_releases
                                     "playlists" -> R.string.channel_playlists
                                     else -> R.string.channel_videos
                                 }
@@ -300,7 +312,7 @@ internal fun ChannelScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = Edge, end = Edge,
                 top = Edge, bottom = bottomPadding + Edge),
-            verticalArrangement = Arrangement.spacedBy(if (filter == "playlists") Gap else RowGap),
+            verticalArrangement = Arrangement.spacedBy(if (filter in PlaylistTabs) Gap else RowGap),
             // The whole width scrolls, even beside the rows.
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

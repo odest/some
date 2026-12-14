@@ -3,6 +3,9 @@
     <string name="channel_subscribe">Abone ol</string>
     <string name="channel_shorts" translatable="false">Shorts</string>
     <string name="channel_live">Canlı</string>
+    <string name="channel_podcasts">Podcast\'ler</string>
+    <string name="channel_courses">Kurslar</string>
+    <string name="channel_releases">Yayınlananlar</string>
     <string name="channel_playlists">Oynatma listeleri</string>
     <string name="channel_videos">Videolar</string>
     <string name="channel_by">%1$s tarafından</string>
