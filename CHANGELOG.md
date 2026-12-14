@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.15.0](https://github.com/odest/some/compare/v0.14.1...v0.15.0) (2026-12-14)
+
+
+### Features
+
+* add home screen widgets for now playing and search ([00b4074](https://github.com/odest/some/commit/00b40744d9e357489efe61a0513888943f0579dc))
+* add now playing home screen widget ([9ccfa69](https://github.com/odest/some/commit/9ccfa69afbb31301b229076029e51e838d204c36))
+* add search home screen widget ([12c40ac](https://github.com/odest/some/commit/12c40acfcc29193504a976467b103017fe7fac38))
+* open the app where a widget asks ([206c62f](https://github.com/odest/some/commit/206c62fc73191fcf28fb64bfa6ad55adf0069349))
+* recapture static widget previews in the green theme ([85d95c9](https://github.com/odest/some/commit/85d95c99d733338d1dc906e51e0f9c090cbb818e))
+* redesign widgets with compact expressive layouts ([560d2c0](https://github.com/odest/some/commit/560d2c05d57cf433de187109be2362fde9e6d55b))
+* show widget previews in the picker ([696c5c4](https://github.com/odest/some/commit/696c5c4a92616edede841693c2007be4e1e85252))
+* update widget previews to the new design ([3fbc6be](https://github.com/odest/some/commit/3fbc6be4018fe12cac1085697c864931e470edf0))
+
+
+### Bug Fixes
+
+* balance the now playing bar's cover and buttons ([ecdf414](https://github.com/odest/some/commit/ecdf41439177861c0790a86bf90e934e03176f61))
+* keep static widget previews within the picker ([c758809](https://github.com/odest/some/commit/c758809acd62a7805046a8878075b27ece9a37ce))
+* keep the bar's play button a pill while playing ([a94b87f](https://github.com/odest/some/commit/a94b87fef3ef1b7460bd01f73f6b4ac171fa404e))
+* keep the disabled next button visible over artwork ([b9bf1e9](https://github.com/odest/some/commit/b9bf1e9a7587d61a06b16716eff976acb0d191c1))
+* let widgets shrink to one row on small phones ([700dcfe](https://github.com/odest/some/commit/700dcfeae8236518797df25bdb1fc6cac7a04d69))
+* match the now playing bar's height to the search widget ([aeb70de](https://github.com/odest/some/commit/aeb70defd7f19a2f6f4babca5dff84850d844827))
+
+
+### Documentation
+
+* add widget guidelines to AGENTS.md ([8603b97](https://github.com/odest/some/commit/8603b9709eed2b7fc85b2ead481c5f914e6d5274))
+
 ## [0.14.1](https://github.com/odest/some/compare/v0.14.0...v0.14.1) (2026-12-13)
 
 
