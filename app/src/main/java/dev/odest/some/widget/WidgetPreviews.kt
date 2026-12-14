@@ -20,7 +20,7 @@ private val Context.widgetDataStore: DataStore<Preferences> by preferencesDataSt
 private val PublishedPreviewsKey = intPreferencesKey("published_previews")
 
 /** Raised whenever a widget's preview changes, so the picker gets the new one after an update. */
-private const val PreviewsVersion = 1
+private const val PreviewsVersion = 2
 
 private val Receivers: List<KClass<out GlanceAppWidgetReceiver>> =
     listOf(NowPlayingWidgetReceiver::class, SearchWidgetReceiver::class)
