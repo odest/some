@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.18.0](https://github.com/odest/some/compare/v0.17.0...v0.18.0) (2026-12-14)
+
+
+### Features
+
+* **assistant:** play an artist shuffled or as a radio ([03facaf](https://github.com/odest/some/commit/03facaf234444d4206da8ac4bae41fe8daeaa047))
+* **music:** add the artist page ([f6fa3d6](https://github.com/odest/some/commit/f6fa3d62c472584081d99d7cd9a57b713376aa0b))
+* **music:** add the artist page and play artists by voice ([1ae929b](https://github.com/odest/some/commit/1ae929b2581ce7cf7c8305aebaab795b3a00723c))
+* **music:** open artists from songs, the player, and album pages ([b9c0719](https://github.com/odest/some/commit/b9c07198817e287d74bef68ab880897630e05fe4))
+* **music:** parse YouTube Music artist pages ([c0f88be](https://github.com/odest/some/commit/c0f88be6409a0e4a46cfa577ac5b244cde35ca71))
+
+
+### Bug Fixes
+
+* **music:** close the open player before the page under it on back ([a45de34](https://github.com/odest/some/commit/a45de342bbf557b92b7fea85ccf226ba8f06d644))
+* **music:** name the artist inside the go-to-artist menu label ([1349630](https://github.com/odest/some/commit/1349630e4075f7034245c580afc678c4b029dbdb))
+* **music:** show related artists on the artist page ([7c9c5ea](https://github.com/odest/some/commit/7c9c5ea4dd0688f163ea950bc20298de545f935a))
+* **video:** group the digits of a channel's subscriber count ([c1b5b2f](https://github.com/odest/some/commit/c1b5b2fd28bff6b4eb9a1a5657f7a98daec27d39))
+* **widget:** redraw now playing in the app's current language ([f986980](https://github.com/odest/some/commit/f9869804beecab799d7e84119cf71522a6d1849c))
+
+
+### Documentation
+
+* describe the artist page and the music page stack ([2609dee](https://github.com/odest/some/commit/2609deec05bb40ae25fc8215855470343db13d7a))
+
 ## [0.17.0](https://github.com/odest/some/compare/v0.16.0...v0.17.0) (2026-12-14)
 
 
