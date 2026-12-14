@@ -12,11 +12,15 @@ import dev.odest.some.ui.home.LocalOpenChannel
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -90,6 +94,12 @@ private val ChannelNameBottom = 6.dp
 private val TextInset = 8.dp
 private val TitleTop = 8.dp
 private val DetailsTop = 4.dp
+private val BadgeIconSize = 16.dp
+private val BadgeIconGap = 4.dp
+/** How far each cover behind a playlist's thumbnail peeks out above the one in front. */
+private val StackStep = 4.dp
+/** How much narrower each cover behind is, on each side. */
+private val StackInset = 8.dp
 private val LiveDotSize = 8.dp
 private val LiveDotGap = 8.dp
 
@@ -134,6 +144,13 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
  * can't be downloaded.
  * @param onLongClick Opens what else can be done with the video, or null if there is nothing.
  * @param titleMinLines Keeps cards side by side the same height when their titles differ.
+ * @param badge Shown on the thumbnail where the length would be, for what has none, such as a
+ * playlist's number of videos.
+ * @param badgeIcon Shown before [badge].
+ * @param stacked Draws two more covers peeking out above the thumbnail, as a playlist's, so it
+ * doesn't pass for a video. They take room of their own above it.
+ * @param squareThumbnail Shows a square thumbnail, such as a podcast's cover, whole in the middle
+ * of the 16:9 frame instead of cropping it.
  */
 @Composable
 fun VideoCard(
@@ -152,6 +169,10 @@ fun VideoCard(
     placeholder: ImageVector? = null,
     titleMinLines: Int = 1,
     channelUrl: String? = null,
+    badge: String? = null,
+    badgeIcon: ImageVector? = null,
+    stacked: Boolean = false,
+    squareThumbnail: Boolean = false,
 ) {
     val openChannel = LocalOpenChannel.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -189,7 +210,16 @@ fun VideoCard(
                 )
                 .padding(start = CardPadding, top = CardPadding, end = CardPadding, bottom = CardBottomPadding),
         ) {
-            Thumbnail(thumbnail, placeholder, isLive, durationSeconds, liveBadge, downloadKeys)
+            val thumbnailBadge = durationSeconds?.let { formatTime(it * 1_000) } ?: badge
+            if (stacked) {
+                Box(Modifier.padding(top = StackStep * 2)) {
+                    StackLayer(step = 2, color = MaterialTheme.colorScheme.surfaceContainerHighest)
+                    StackLayer(step = 1, color = MaterialTheme.colorScheme.outlineVariant)
+                    Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail)
+                }
+            } else {
+                Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail)
+            }
             if (channelName != null) {
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -273,15 +303,17 @@ fun VideoCard(
     )
 }
 
-/** The thumbnail with the live badge or the length at the top end. */
+/** The thumbnail with the live badge, or [badge], such as the length, at the top end. */
 @Composable
 private fun Thumbnail(
     model: Any?,
     placeholder: ImageVector?,
     isLive: Boolean,
-    durationSeconds: Long?,
+    badge: String?,
+    badgeIcon: ImageVector?,
     liveBadge: String,
     downloadKeys: List<String>,
+    square: Boolean,
 ) {
     Box(
         modifier = Modifier
@@ -302,7 +334,11 @@ private fun Thumbnail(
             model = model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (square) {
+                Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
+            } else {
+                Modifier.fillMaxSize()
+            },
         )
         // At the top, so the bottom edge stays clear for the avatar. The live badge takes the
         // length's place, since a stream has none.
@@ -312,18 +348,23 @@ private fun Thumbnail(
                 modifier = Modifier.align(Alignment.TopEnd).padding(BadgeInset),
                 style = MaterialTheme.typography.labelMedium,
             )
-        } else if (durationSeconds != null) {
+        } else if (badge != null) {
             Surface(
                 color = Color.Black.copy(alpha = 0.7f),
                 contentColor = Color.White,
                 shape = MaterialTheme.shapes.small,
                 modifier = Modifier.align(Alignment.TopEnd).padding(BadgeInset),
             ) {
-                Text(
-                    text = formatTime(durationSeconds * 1_000),
-                    style = MaterialTheme.typography.labelMedium,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(BadgeIconGap),
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = BadgeHorizontalPadding, vertical = BadgeVerticalPadding),
-                )
+                ) {
+                    if (badgeIcon != null) {
+                        Icon(badgeIcon, contentDescription = null, modifier = Modifier.size(BadgeIconSize))
+                    }
+                    Text(text = badge, style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
         // The same keys every time, so each is read on every pass.
@@ -378,6 +419,22 @@ private fun ChannelAvatar(channelName: String, channelUrl: String?, url: String?
             )
         }
     }
+}
+
+/**
+ * A cover behind the thumbnail, [step] steps up and that much narrower on each side, so its top
+ * edge peeks out above the one in front.
+ */
+@Composable
+private fun BoxScope.StackLayer(step: Int, color: Color) {
+    Box(
+        Modifier
+            .matchParentSize()
+            .offset(y = -StackStep * step)
+            .padding(horizontal = StackInset * step)
+            .clip(RoundedCornerShape(ThumbnailCorner))
+            .background(color),
+    )
 }
 
 /** Moves the content up by [by] and takes that much less room, so it overlaps what is above. */
