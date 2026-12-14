@@ -18,6 +18,8 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Person
+import dev.odest.some.ui.home.LocalOpenArtist
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -49,7 +51,12 @@ import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.launch
 
 /** One choice in [TrackMenu]. */
-private class MenuAction(val icon: ImageVector, val label: Int, val onClick: () -> Unit)
+private class MenuAction(
+    val icon: ImageVector,
+    val label: Int,
+    val supporting: String? = null,
+    val onClick: () -> Unit,
+)
 
 /**
  * What can be done with a YouTube Music song besides playing it, in a bottom sheet opened by a
@@ -75,6 +82,7 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
         close()
     }
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
+    val openArtist = LocalOpenArtist.current
 
     val actions = listOf(
         MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) {
@@ -91,10 +99,13 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
         MenuAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
             requestDownload { Downloads.downloadSongVideo(context, track.videoId) }
         },
-        MenuAction(Icons.Outlined.Share, R.string.track_share) {
-            choose { context.share(track) }
-        },
-    )
+    ) + track.artistLinks.map { link ->
+        MenuAction(Icons.Outlined.Person, R.string.artist_open, supporting = link.name) {
+            choose { openArtist(link) }
+        }
+    } + MenuAction(Icons.Outlined.Share, R.string.track_share) {
+        choose { context.share(track) }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Header(track)
@@ -108,6 +119,7 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
                     shapes = ListItemDefaults.segmentedShapes(index, actions.size),
                     colors = ListItemDefaults.segmentedColors(),
                     leadingContent = { Icon(action.icon, contentDescription = null) },
+                    supportingContent = action.supporting?.let { { Text(it) } },
                 ) {
                     Text(stringResource(action.label))
                 }

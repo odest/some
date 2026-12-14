@@ -29,6 +29,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
@@ -144,12 +145,15 @@ internal fun CollectionScreen(
                             modifier = Modifier.fillMaxWidth().padding(top = GroupGap),
                         )
                         collection.subtitle?.let {
-                            Text(
-                                it, style = MaterialTheme.typography.bodyLarge,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth().padding(top = ItemGap),
-                            )
+                            // Tapping the line opens the artists it names.
+                            ArtistLinks(collection.artistLinks, Modifier.padding(top = ItemGap)) { linkModifier ->
+                                Text(
+                                    it, style = MaterialTheme.typography.bodyLarge,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = linkModifier,
+                                )
+                            }
                         }
                         Row(
                             Modifier.fillMaxWidth().padding(top = GroupGap),
