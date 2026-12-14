@@ -162,8 +162,11 @@ internal class NowPlayingPublisher(
     private companion object {
         const val TAG = "NowPlayingPublisher"
 
-        /** The cover's longest side; the widget draws it at most this large on a dense screen. */
-        const val ARTWORK_SIZE_PX = 480
+        /**
+         * The cover's longest side: sharp enough behind a 4x2 card on a dense screen, and still
+         * far within the memory the home screen allows a widget's images.
+         */
+        const val ARTWORK_SIZE_PX = 720
 
         @Volatile
         private var loader: ImageLoader? = null

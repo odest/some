@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Darkens a cover drawn behind a widget's text and buttons, lightly at the top and strongly where
+    the text sits, so white text stays legible even on a light cover.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#66000000"
+        android:centerY="0.3"
+        android:endColor="#E6000000"
+        android:startColor="#0D000000" />
+</shape>

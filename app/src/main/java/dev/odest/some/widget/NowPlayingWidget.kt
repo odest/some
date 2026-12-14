@@ -5,10 +5,12 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
-import androidx.glance.ColorFilter
+import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -18,65 +20,94 @@ import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
-import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.PreviewSizeMode
 import androidx.glance.appwidget.SizeMode
-import androidx.compose.ui.unit.DpSize
 import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.layout.ContentScale
 import androidx.glance.text.Text
-import androidx.glance.text.TextAlign
+import androidx.glance.color.ColorProvider
+import androidx.glance.unit.ColorProvider
 import dev.odest.some.R
 
-/** Bar layouts end here; a widget at least this tall gets the card with its buttons below. */
-private val CardMinHeight = 110.dp
+/** Below this height the widget is a pill-shaped bar; from it up, a card with the cover behind it. */
+private val CardMinHeight = 150.dp
 
-/** The play/pause button of the card, taller than the skip buttons beside it. */
-private val CardPlayHeight = 56.dp
+/** Inside the bar, from its edge to the cover and the buttons, so they are concentric with it. */
+private val BarPadding = 12.dp
 
-/** From the cover and title to the buttons below them in the card. */
-private val CardControlsGap = 12.dp
+/** The bar's padding when it is shorter than [BarCompactHeight], as on launchers with short rows. */
+private val BarPaddingCompact = 8.dp
+private val BarCompactHeight = 80.dp
+
+/** In the bar, from the cover to the text, and from the text to the buttons. */
+private val BarGap = 12.dp
+
+/** From the card's edge to its text and buttons. */
+private val CardPadding = 16.dp
+
+/** The card's row of buttons, taller on a tall card. */
+private val CardControlsHeight = 56.dp
+private val CardControlsHeightLarge = 64.dp
+
+/** Cards at least this tall get the larger text and buttons, and a second line of title. */
+private val CardLargeHeight = 300.dp
+
+/** Cards at least this wide get the larger text. */
+private val CardWideWidth = 240.dp
+
+/** From the song to the buttons below it, and from a note tile to the song. */
+private val CardGap = 12.dp
+
+/** The play button in the card, as wide at least as this between the skip buttons. */
+private val CardMinPlayWidth = 72.dp
+
+/** The note in the card's tile where the cover would be, large enough to fill it out. */
+private val CardNoteSize = 48.dp
 
 /** The narrowest a title gets before it is left out. */
-private val MinTextWidth = 72.dp
+private val MinTextWidth = 96.dp
 
-/** The width the empty state's text needs before it is shown. */
-private val EmptyTextWidth = 120.dp
+/** The narrowest the play button gets in the bar. */
+private val MinPlayWidth = 56.dp
 
-/** The smallest cover worth showing; below it the room goes to the title and buttons. */
-private val MinArtworkSize = 40.dp
+/** Text and buttons drawn over a cover, behind its dark scrim, are white whatever the theme. */
+private val OnArtwork = fixedColor(Color.White)
+private val OnArtworkVariant = fixedColor(Color.White.copy(alpha = 0.8f))
+private val OnArtworkDisabled = fixedColor(Color.White.copy(alpha = 0.38f))
+private val ArtworkButton = fixedColor(Color.White.copy(alpha = 0.2f))
 
-/** The tallest a cover gets in the bar, so it stays in proportion with the buttons. */
-private val BarMaxArtworkSize = 72.dp
+private fun fixedColor(color: Color): ColorProvider = ColorProvider(day = color, night = color)
 
-/** The picker's preview sizes, from the drop size of a 4x2 widget up to a large phone's. */
-private val PreviewSizes = setOf(DpSize(256.dp, 115.dp), DpSize(300.dp, 160.dp), DpSize(340.dp, 200.dp))
+/** The picker's preview sizes, from a 4x2 widget on a small phone to one on a large phone. */
+private val PreviewSizes = setOf(DpSize(300.dp, 184.dp), DpSize(360.dp, 224.dp))
 
 /**
- * The song the music service is playing, with its cover and play/pause, previous and next
- * buttons. Tapping the song opens the full player. A short widget shows one bar; a taller one, a
- * card with the buttons under the song, and a tall one the cover on top. With nothing playing, it
- * invites the user to open the app and pick some music.
+ * The song the music service is playing, with play/pause, previous and next. Tapping the song
+ * opens the full player. A short widget is a pill with the cover, the song and the buttons in a
+ * row; a taller one a card with the cover behind the song and the buttons. With nothing playing,
+ * it invites the user to open the app and pick some music.
  */
 class NowPlayingWidget : GlanceAppWidget() {
 
-    // Draws for the widget's actual size, so each layout can use all of it.
+    // Draws for the widget's actual size, so each layout fills all of it.
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -111,193 +142,230 @@ class NowPlayingWidgetReceiver : GlanceAppWidgetReceiver() {
 
 @Composable
 internal fun NowPlayingContent(nowPlaying: NowPlaying?) {
-    val context = LocalContext.current
     val size = LocalSize.current
-    val card = size.height >= CardMinHeight
-    Box(
-        contentAlignment = Alignment.CenterStart,
-        modifier = GlanceModifier
-            .widgetContainer()
-            .clickable(actionStartActivity(WidgetEntry.PLAYER.intent(context)))
-            .padding(WidgetPadding),
-    ) {
-        val width = size.width - WidgetPadding * 2
-        val height = size.height - WidgetPadding * 2
-        when {
-            nowPlaying == null -> EmptyContent(width, card)
-            !card -> Bar(nowPlaying, width, height)
-            else -> Card(nowPlaying, width, height)
+    val openPlayer = actionStartActivity(WidgetEntry.PLAYER.intent(LocalContext.current))
+    if (size.height >= CardMinHeight) {
+        Box(GlanceModifier.fillMaxSize().widgetContainer().clickable(openPlayer)) { Card(nowPlaying, size) }
+    } else {
+        Box(GlanceModifier.fillMaxSize().widgetContainer(corner = size.height / 2).clickable(openPlayer)) {
+            Bar(nowPlaying, size)
         }
     }
 }
 
-/** Nothing is playing: what the widget is for, and a tap to open the app. */
+/** What the widget draws in: over a cover, white on its scrim; otherwise the theme's colors. */
+private class Palette(
+    val title: ColorProvider,
+    val supporting: ColorProvider,
+    val skipContainer: ColorProvider,
+    val skipContent: ColorProvider,
+    val skipDisabled: ColorProvider,
+)
+
 @Composable
-private fun EmptyContent(width: Dp, card: Boolean) {
-    val context = LocalContext.current
-    val iconTile = if (card) CardPlayHeight else WidgetButtonSize
-    // The empty state's lines are longer than a song's shortest useful title.
-    val showText = width >= EmptyTextWidth
-    val showIcon = !showText || width >= iconTile + WidgetCoverToText + EmptyTextWidth
-    val icon = @Composable {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = GlanceModifier
-                .size(iconTile)
-                .background(GlanceTheme.colors.primaryContainer)
-                .systemCorner(),
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_music_note),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer),
-                modifier = GlanceModifier.size(WidgetIconSize),
-            )
-        }
-    }
-    val title = context.getString(R.string.widget_nothing_playing)
-    val hint = context.getString(R.string.widget_pick_music)
-    if (card) {
-        // Centred, so a large widget isn't left mostly empty on one side.
-        Column(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = GlanceModifier.fillMaxSize(),
-        ) {
-            icon()
-            if (showText) {
-                Spacer(GlanceModifier.height(CardControlsGap))
-                Text(title, maxLines = 1, style = widgetTitleStyle().copy(textAlign = TextAlign.Center))
-                Text(hint, maxLines = 2, style = widgetSupportingStyle().copy(textAlign = TextAlign.Center))
-            }
-        }
-        return
-    }
+private fun themePalette() = Palette(
+    title = GlanceTheme.colors.onSurface,
+    supporting = GlanceTheme.colors.onSurfaceVariant,
+    skipContainer = GlanceTheme.colors.secondaryContainer,
+    skipContent = GlanceTheme.colors.onSecondaryContainer,
+    skipDisabled = GlanceTheme.colors.outline,
+)
+
+private val ArtworkPalette = Palette(
+    title = OnArtwork,
+    supporting = OnArtworkVariant,
+    skipContainer = ArtworkButton,
+    skipContent = OnArtwork,
+    skipDisabled = OnArtworkDisabled,
+)
+
+/**
+ * One row in a pill: a round cover, the song, and tall buttons as high as the cover. Whatever
+ * doesn't fit is left out, the previous button first, then the song, then the next button and the
+ * cover; the play button grows into the room they leave, so no part of the pill stays empty.
+ */
+@Composable
+private fun Bar(nowPlaying: NowPlaying?, size: DpSize) {
+    val padding = if (size.height < BarCompactHeight) BarPaddingCompact else BarPadding
+    val height = size.height - padding * 2
+    val width = size.width - padding * 2
+    val palette = themePalette()
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = if (showText) Alignment.Start else Alignment.CenterHorizontally,
-        modifier = GlanceModifier.fillMaxSize(),
+        modifier = GlanceModifier.fillMaxSize().padding(padding),
     ) {
-        if (showIcon) icon()
+        if (nowPlaying == null) {
+            EmptyBar(width, height, palette)
+            return@Row
+        }
+        val showCover = width >= height + BarGap + MinPlayWidth
+        val room = width - if (showCover) height + BarGap else 0.dp
+        val play = height
+        val skip = WidgetButtonSize + WidgetButtonGap
+        val showText = room >= MinTextWidth + BarGap + play + skip
+        val showNext = showText || room >= MinPlayWidth + skip
+        val showPrevious = if (showText) {
+            room >= MinTextWidth + BarGap + play + skip * 2
+        } else {
+            room >= MinPlayWidth + skip * 2
+        }
+        if (showCover) {
+            Cover(nowPlaying.artwork, height)
+            Spacer(GlanceModifier.width(BarGap))
+        }
         if (showText) {
-            if (showIcon) Spacer(GlanceModifier.width(WidgetCoverToText))
             Column(GlanceModifier.defaultWeight()) {
-                Text(title, maxLines = 1, style = widgetTitleStyle())
-                Text(hint, maxLines = 1, style = widgetSupportingStyle())
+                Text(nowPlaying.title, maxLines = 1, style = widgetTitleStyle(palette.title))
+                Text(nowPlaying.artist, maxLines = 1, style = widgetSupportingStyle(palette.supporting))
             }
+            Spacer(GlanceModifier.width(BarGap))
+        }
+        val skipModifier = GlanceModifier.width(WidgetButtonSize).fillMaxHeight()
+        val skipCorner = WidgetButtonSize / 2
+        if (showPrevious) {
+            PreviousButton(palette, skipCorner, skipModifier)
+            Spacer(GlanceModifier.width(WidgetButtonGap))
+        }
+        PlayPauseButton(
+            showPause = nowPlaying.showPause,
+            pill = height / 2,
+            modifier = if (showText) GlanceModifier.size(play) else GlanceModifier.defaultWeight().fillMaxHeight(),
+        )
+        if (showNext) {
+            Spacer(GlanceModifier.width(WidgetButtonGap))
+            NextButton(nowPlaying.hasNext, palette, skipCorner, skipModifier)
+        }
+    }
+}
+
+/** Nothing is playing: a note where the cover would be, and what to do about it. */
+@Composable
+private fun EmptyBar(width: Dp, height: Dp, palette: Palette) {
+    val context = LocalContext.current
+    val showText = width >= height + BarGap + MinTextWidth
+    NoteTile(
+        container = GlanceTheme.colors.primaryContainer,
+        content = GlanceTheme.colors.onPrimaryContainer,
+        corner = height / 2,
+        // Without the text, the tile fills the pill rather than leave it empty.
+        modifier = if (showText) GlanceModifier.size(height) else GlanceModifier.fillMaxSize(),
+    )
+    if (showText) {
+        Spacer(GlanceModifier.width(BarGap))
+        Column {
+            Text(context.getString(R.string.widget_nothing_playing), maxLines = 1, style = widgetTitleStyle(palette.title))
+            Text(context.getString(R.string.widget_pick_music), maxLines = 1, style = widgetSupportingStyle(palette.supporting))
         }
     }
 }
 
 /**
- * One row: the cover, the title and artist, and the buttons. Whatever doesn't fit is left out, the
- * skip buttons first, then the title, then the cover; play/pause always stays.
+ * The cover behind the whole card, darkened at the bottom, with the song and a row of buttons over
+ * it: the play button spreads between the round skip buttons. Without a cover, a note tile takes
+ * its place above the song, so the card has no empty part.
  */
 @Composable
-private fun Bar(nowPlaying: NowPlaying, width: Dp, height: Dp) {
-    val artwork = min(height, BarMaxArtworkSize)
-    val skipButtons = WidgetButtonSize * 2 + WidgetButtonGap * 2
-    val showArtwork = artwork >= MinArtworkSize && width >= artwork + WidgetButtonGap + WidgetButtonSize
-    val textRoom = width - (if (showArtwork) artwork + WidgetCoverToText else 0.dp) - WidgetButtonGap - WidgetButtonSize
-    val showSkip = textRoom - skipButtons >= MinTextWidth
-    val showText = textRoom - (if (showSkip) skipButtons else 0.dp) >= MinTextWidth
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxSize()) {
-        if (showArtwork) {
-            Artwork(nowPlaying.artwork, artwork)
-            Spacer(GlanceModifier.width(WidgetCoverToText))
-        }
-        if (showText) {
-            Column(GlanceModifier.defaultWeight()) { SongText(nowPlaying, titleLines = 1) }
-            Spacer(GlanceModifier.width(WidgetButtonGap))
-        } else {
-            Spacer(GlanceModifier.defaultWeight())
-        }
-        if (showSkip) {
-            PreviousButton()
-            Spacer(GlanceModifier.width(WidgetButtonGap))
-        }
-        PlayPauseButton(nowPlaying.showPause, GlanceModifier.size(WidgetButtonSize))
-        if (showSkip) {
-            Spacer(GlanceModifier.width(WidgetButtonGap))
-            NextButton(nowPlaying.hasNext)
-        }
-    }
-}
-
-/**
- * The song above a row of buttons, the wide play/pause between the skip buttons. A widget taller
- * than it is wide puts the cover on top of the title, a wider one beside it.
- */
-@Composable
-private fun Card(nowPlaying: NowPlaying, width: Dp, height: Dp) {
-    val songHeight = height - CardPlayHeight - CardControlsGap
-    // Room for two lines of title and one of artist under a cover on top.
-    val textBlock = 64.dp
-    val stackedArtwork = min(width, songHeight - CardControlsGap - textBlock)
-    val sideArtwork = min(songHeight, width - WidgetCoverToText - MinTextWidth * 1.5f)
-    val stacked = stackedArtwork > sideArtwork * 1.25f
-    Column(modifier = GlanceModifier.fillMaxSize()) {
-        if (stacked) {
-            Artwork(nowPlaying.artwork, stackedArtwork)
-            Spacer(GlanceModifier.height(CardControlsGap))
-            Column(GlanceModifier.defaultWeight().fillMaxWidth()) { SongText(nowPlaying, titleLines = 2) }
-        } else {
-            Row(GlanceModifier.defaultWeight().fillMaxWidth()) {
-                if (sideArtwork >= MinArtworkSize) {
-                    Artwork(nowPlaying.artwork, sideArtwork)
-                    Spacer(GlanceModifier.width(WidgetCoverToText))
-                }
-                Column(GlanceModifier.defaultWeight()) { SongText(nowPlaying, titleLines = 2) }
-            }
-        }
-        Spacer(GlanceModifier.height(CardControlsGap))
-        val showSkip = width >= WidgetButtonSize * 3 + WidgetButtonGap * 2 + WidgetButtonSize
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = GlanceModifier.fillMaxWidth()) {
-            if (showSkip) {
-                PreviousButton()
-                Spacer(GlanceModifier.width(WidgetButtonGap))
-            }
-            PlayPauseButton(nowPlaying.showPause, GlanceModifier.defaultWeight().height(CardPlayHeight))
-            if (showSkip) {
-                Spacer(GlanceModifier.width(WidgetButtonGap))
-                NextButton(nowPlaying.hasNext)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SongText(nowPlaying: NowPlaying, titleLines: Int) {
-    Text(nowPlaying.title, maxLines = titleLines, style = widgetTitleStyle())
-    Text(nowPlaying.artist, maxLines = 1, style = widgetSupportingStyle())
-}
-
-/** The song's cover, or a music note while it loads or if the song has none. */
-@Composable
-private fun Artwork(bitmap: Bitmap?, size: Dp) {
-    val modifier = GlanceModifier.size(size).systemCorner()
-    if (bitmap != null) {
+private fun Card(nowPlaying: NowPlaying?, size: DpSize) {
+    val context = LocalContext.current
+    val width = size.width - CardPadding * 2
+    val large = size.height >= CardLargeHeight
+    val wide = size.width >= CardWideWidth
+    val controls = if (large) CardControlsHeightLarge else CardControlsHeight
+    val artwork = nowPlaying?.artwork
+    val palette = if (artwork != null) ArtworkPalette else themePalette()
+    if (artwork != null) {
         Image(
-            provider = ImageProvider(bitmap),
+            provider = ImageProvider(artwork),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = modifier,
+            modifier = GlanceModifier.fillMaxSize(),
         )
-    } else {
-        Box(contentAlignment = Alignment.Center, modifier = modifier.background(GlanceTheme.colors.secondaryContainer)) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_music_note),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.onSecondaryContainer),
-                modifier = GlanceModifier.size(WidgetIconSize),
+        Image(
+            provider = ImageProvider(R.drawable.widget_scrim),
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = GlanceModifier.fillMaxSize(),
+        )
+    }
+    Column(GlanceModifier.fillMaxSize().padding(CardPadding)) {
+        if (artwork != null) {
+            Spacer(GlanceModifier.defaultWeight())
+        } else {
+            NoteTile(
+                container = GlanceTheme.colors.primaryContainer,
+                content = GlanceTheme.colors.onPrimaryContainer,
+                corner = null,
+                modifier = GlanceModifier.defaultWeight().fillMaxWidth(),
+                iconSize = CardNoteSize,
             )
+            Spacer(GlanceModifier.height(CardGap))
+        }
+        val titleSize = if (wide || large) 22.sp else 16.sp
+        val supportingSize = if (wide || large) 16.sp else 14.sp
+        Text(
+            text = nowPlaying?.title ?: context.getString(R.string.widget_nothing_playing),
+            maxLines = if (large) 2 else 1,
+            style = widgetTitleStyle(palette.title, titleSize),
+        )
+        Text(
+            text = nowPlaying?.artist ?: context.getString(R.string.widget_pick_music),
+            // The hint is longer than an artist's name, and has the buttons' room below it.
+            maxLines = if (nowPlaying == null) 2 else 1,
+            style = widgetSupportingStyle(palette.supporting, supportingSize),
+        )
+        if (nowPlaying == null) return@Column
+        Spacer(GlanceModifier.height(CardGap))
+        // As in the bar, the previous button goes first where both don't fit.
+        val skip = controls + WidgetButtonGap
+        val showPrevious = width >= CardMinPlayWidth + skip * 2
+        val showNext = width >= CardMinPlayWidth + skip
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = GlanceModifier.fillMaxWidth().height(controls),
+        ) {
+            if (showPrevious) {
+                PreviousButton(palette, controls / 2, GlanceModifier.size(controls))
+                Spacer(GlanceModifier.width(WidgetButtonGap))
+            }
+            PlayPauseButton(
+                showPause = nowPlaying.showPause,
+                pill = controls / 2,
+                modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
+            )
+            if (showNext) {
+                Spacer(GlanceModifier.width(WidgetButtonGap))
+                NextButton(nowPlaying.hasNext, palette, controls / 2, GlanceModifier.size(controls))
+            }
         }
     }
 }
 
-/** Round while paused and a rounded square while playing, as the app's play button morphs. */
+/** The song's cover in a circle, concentric with the pill, or a music note if it has none yet. */
 @Composable
-private fun PlayPauseButton(showPause: Boolean, modifier: GlanceModifier) {
+private fun Cover(bitmap: Bitmap?, size: Dp) {
+    if (bitmap == null) {
+        NoteTile(
+            container = GlanceTheme.colors.secondaryContainer,
+            content = GlanceTheme.colors.onSecondaryContainer,
+            corner = size / 2,
+            modifier = GlanceModifier.size(size),
+        )
+        return
+    }
+    Image(
+        provider = ImageProvider(bitmap),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = GlanceModifier.size(size).cornerRadius(size / 2),
+    )
+}
+
+/**
+ * A pill while paused and a rounded square while playing, as the app's play button morphs. [pill]
+ * is half the button's height, which rounds its ends fully.
+ */
+@Composable
+private fun PlayPauseButton(showPause: Boolean, pill: Dp, modifier: GlanceModifier) {
     val context = LocalContext.current
     WidgetIconButton(
         icon = if (showPause) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
@@ -305,33 +373,36 @@ private fun PlayPauseButton(showPause: Boolean, modifier: GlanceModifier) {
         onClick = playbackAction(PlaybackCommand.PLAY_PAUSE),
         container = GlanceTheme.colors.primary,
         content = GlanceTheme.colors.onPrimary,
-        corner = if (showPause) WidgetSquareCorner else WidgetRoundCorner,
+        corner = if (showPause) min(WidgetSquareCorner, pill) else pill,
         modifier = modifier,
     )
 }
 
 @Composable
-private fun PreviousButton() {
+private fun PreviousButton(palette: Palette, corner: Dp, modifier: GlanceModifier) {
     WidgetIconButton(
         icon = R.drawable.ic_widget_previous,
         contentDescription = LocalContext.current.getString(R.string.music_previous),
         onClick = playbackAction(PlaybackCommand.PREVIOUS),
-        container = GlanceTheme.colors.secondaryContainer,
-        content = GlanceTheme.colors.onSecondaryContainer,
-        corner = WidgetRoundCorner,
+        container = palette.skipContainer,
+        content = palette.skipContent,
+        corner = corner,
+        modifier = modifier,
     )
 }
 
 @Composable
-private fun NextButton(enabled: Boolean) {
+private fun NextButton(enabled: Boolean, palette: Palette, corner: Dp, modifier: GlanceModifier) {
     WidgetIconButton(
         icon = R.drawable.ic_widget_next,
         contentDescription = LocalContext.current.getString(R.string.music_next),
         onClick = playbackAction(PlaybackCommand.NEXT),
-        container = GlanceTheme.colors.secondaryContainer,
-        content = GlanceTheme.colors.onSecondaryContainer,
-        corner = WidgetRoundCorner,
+        container = palette.skipContainer,
+        content = palette.skipContent,
+        corner = corner,
+        modifier = modifier,
         enabled = enabled,
+        disabledContent = palette.skipDisabled,
     )
 }
 

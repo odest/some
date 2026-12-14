@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.expressiveLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -22,7 +23,6 @@ import androidx.glance.background
 import androidx.glance.color.DynamicThemeColorProviders
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.size
 import androidx.glance.material3.ColorProviders
 import androidx.glance.semantics.contentDescription
@@ -30,23 +30,15 @@ import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import dev.odest.some.R
 
-/** Padding inside a widget, from its edge to its content. */
-internal val WidgetPadding = 12.dp
-
-/** The smallest a button gets, so it stays a comfortable touch target. */
+/** The smallest a button gets in either direction, so it stays a comfortable touch target. */
 internal val WidgetButtonSize = 48.dp
 
 /** The space between buttons side by side. */
 internal val WidgetButtonGap = 8.dp
 
-/** From a cover or a leading icon to the text beside it, as in the app's rows. */
-internal val WidgetCoverToText = 16.dp
-
 internal val WidgetIconSize = 24.dp
-
-/** A fully round shape, for circles and pills. */
-internal val WidgetRoundCorner = 100.dp
 
 /** The rounded square the play button becomes while playing, as Material 3 Expressive's toggle buttons do. */
 internal val WidgetSquareCorner = 16.dp
@@ -64,12 +56,15 @@ internal fun SomeWidgetTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** The widget's container: the system's widget background color and its corner radius. */
+/**
+ * The widget's container in the system's widget background color: rounded as the home screen
+ * rounds its widgets, or by [corner] for a pill-shaped one.
+ */
 @Composable
-internal fun GlanceModifier.widgetContainer(): GlanceModifier = fillMaxSize()
+internal fun GlanceModifier.widgetContainer(corner: Dp? = null): GlanceModifier = this
     .appWidgetBackground()
     .background(GlanceTheme.colors.widgetBackground)
-    .systemCorner(outer = true)
+    .let { if (corner != null) it.cornerRadius(corner) else it.systemCorner(outer = true) }
 
 /**
  * Rounds the corners as the home screen does its widgets, [outer] for the widget itself and
@@ -85,24 +80,22 @@ internal fun GlanceModifier.systemCorner(outer: Boolean = false): GlanceModifier
         this
     }
 
-/** A row title, as the app's `titleMedium`. */
-@Composable
-internal fun widgetTitleStyle() = TextStyle(
-    color = GlanceTheme.colors.onSurface,
-    fontSize = 16.sp,
+/** A title, as the app's `titleMedium`, or `titleLarge` at [fontSize] 22 sp. */
+internal fun widgetTitleStyle(color: ColorProvider, fontSize: TextUnit = 16.sp) = TextStyle(
+    color = color,
+    fontSize = fontSize,
     fontWeight = FontWeight.Medium,
 )
 
-/** The line under a row title, as the app's `bodyMedium` in `onSurfaceVariant`. */
-@Composable
-internal fun widgetSupportingStyle() = TextStyle(
-    color = GlanceTheme.colors.onSurfaceVariant,
-    fontSize = 14.sp,
+/** The line under a title, as the app's `bodyMedium`, or `bodyLarge` at [fontSize] 16 sp. */
+internal fun widgetSupportingStyle(color: ColorProvider, fontSize: TextUnit = 14.sp) = TextStyle(
+    color = color,
+    fontSize = fontSize,
 )
 
 /**
- * An icon button in a filled container of [corner] radius, at least [WidgetButtonSize] tall and
- * wide. A disabled one dims its icon and does nothing.
+ * An icon in a filled container of [corner] radius, sized by [modifier]. A disabled one shows its
+ * icon in [disabledContent] and does nothing.
  */
 @Composable
 internal fun WidgetIconButton(
@@ -114,6 +107,7 @@ internal fun WidgetIconButton(
     corner: Dp,
     modifier: GlanceModifier = GlanceModifier.size(WidgetButtonSize),
     enabled: Boolean = true,
+    disabledContent: ColorProvider = GlanceTheme.colors.outline,
 ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -126,8 +120,32 @@ internal fun WidgetIconButton(
         Image(
             provider = ImageProvider(icon),
             contentDescription = null,
-            colorFilter = ColorFilter.tint(if (enabled) content else GlanceTheme.colors.outline),
+            colorFilter = ColorFilter.tint(if (enabled) content else disabledContent),
             modifier = GlanceModifier.size(WidgetIconSize),
+        )
+    }
+}
+
+/** A music note in a filled container, where there is no cover to show. */
+@Composable
+internal fun NoteTile(
+    container: ColorProvider,
+    content: ColorProvider,
+    corner: Dp?,
+    modifier: GlanceModifier,
+    iconSize: Dp = WidgetIconSize,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .background(container)
+            .let { if (corner != null) it.cornerRadius(corner) else it.systemCorner() },
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_widget_music_note),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(content),
+            modifier = GlanceModifier.size(iconSize),
         )
     }
 }
