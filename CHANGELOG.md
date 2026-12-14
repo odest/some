@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.17.0](https://github.com/odest/some/compare/v0.16.0...v0.17.0) (2026-12-14)
+
+
+### Features
+
+* add a quick settings tile for song identification ([1de5d51](https://github.com/odest/some/commit/1de5d51f3f01223e0464d925c6c6c3bfec2a4219))
+* add a quick settings tile for song identification ([328fee4](https://github.com/odest/some/commit/328fee43e7cfb643d087a23ba443c3e173c9b63e))
+
+
+### Bug Fixes
+
+* keep the recognition tile available while the app starts ([00385b7](https://github.com/odest/some/commit/00385b711f2a1aa46b575eb9d884f2ad6637e82e))
+* redraw the search widget when the app starts ([3fb6b10](https://github.com/odest/some/commit/3fb6b10c9ab79df6ffb03610ea56ee2daaca0af6))
+
+
+### Documentation
+
+* add quick settings tile guidelines to AGENTS.md ([e248ef9](https://github.com/odest/some/commit/e248ef9087c69f26d05b97fb95ec98a474e9b970))
+* note why the recognition tile is an active tile ([0eaf880](https://github.com/odest/some/commit/0eaf8809a080f217819b0715af143de670b20ee1))
+
 ## [0.16.0](https://github.com/odest/some/compare/v0.15.0...v0.16.0) (2026-12-14)
 
 
