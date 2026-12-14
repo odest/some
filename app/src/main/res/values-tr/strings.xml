@@ -235,6 +235,7 @@
     <string name="artist_mix">Mix</string>
     <string name="artist_show_all">Tümünü göster</string>
     <string name="artist_open">Sanatçıya git</string>
+    <string name="artist_open_named">Sanatçıya git (%1$s)</string>
 
     <string name="widget_now_playing_description">Çalanı gör; ana ekrandan oynat, duraklat ya da geç</string>
     <string name="widget_nothing_playing">Şu an bir şey çalmıyor</string>

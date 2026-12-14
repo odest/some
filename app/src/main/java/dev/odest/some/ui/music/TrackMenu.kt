@@ -53,8 +53,7 @@ import kotlinx.coroutines.launch
 /** One choice in [TrackMenu]. */
 private class MenuAction(
     val icon: ImageVector,
-    val label: Int,
-    val supporting: String? = null,
+    val label: String,
     val onClick: () -> Unit,
 )
 
@@ -85,25 +84,25 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
     val openArtist = LocalOpenArtist.current
 
     val actions = listOf(
-        MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) {
+        MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.track_play_next)) {
             choose { music.playNext(track) }
         },
-        MenuAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) {
+        MenuAction(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.track_add_to_queue)) {
             choose { music.addToQueue(track) }
         },
-        MenuAction(Icons.Outlined.MusicNote, R.string.track_download_music) {
+        MenuAction(Icons.Outlined.MusicNote, stringResource(R.string.track_download_music)) {
             requestDownload { Downloads.downloadSong(context, track) }
         },
         // The song itself if it is a video, or its music video; a song that is only audio has
         // none, which the download says once it has looked.
-        MenuAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
+        MenuAction(Icons.Outlined.SmartDisplay, stringResource(R.string.track_download_video)) {
             requestDownload { Downloads.downloadSongVideo(context, track.videoId) }
         },
     ) + track.artistLinks.map { link ->
-        MenuAction(Icons.Outlined.Person, R.string.artist_open, supporting = link.name) {
+        MenuAction(Icons.Outlined.Person, stringResource(R.string.artist_open_named, link.name)) {
             choose { openArtist(link) }
         }
-    } + MenuAction(Icons.Outlined.Share, R.string.track_share) {
+    } + MenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
         choose { context.share(track) }
     }
 
@@ -119,9 +118,8 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
                     shapes = ListItemDefaults.segmentedShapes(index, actions.size),
                     colors = ListItemDefaults.segmentedColors(),
                     leadingContent = { Icon(action.icon, contentDescription = null) },
-                    supportingContent = action.supporting?.let { { Text(it) } },
                 ) {
-                    Text(stringResource(action.label))
+                    Text(action.label)
                 }
             }
         }
