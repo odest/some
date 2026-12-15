@@ -547,9 +547,31 @@ private val VideoCoverHeight = VideoWidth * 9 / 16
  * Music videos in a carousel like the albums', with wide covers. A tap plays the video as a song,
  * as YouTube Music does.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicTrack) -> Unit, onLongClick: (MusicTrack) -> Unit) {
+    VideoShelf(
+        title = title,
+        videos = videos,
+        thumbnailUrl = { it.track.thumbnailUrl },
+        videoTitle = { it.track.title },
+        subtitle = { it.subtitle },
+        onClick = { onPlay(it.track) },
+        onLongClick = { onLongClick(it.track) },
+    )
+}
+
+/** Videos of any kind under [title], in the carousel music videos have on Home. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun <T> VideoShelf(
+    title: String,
+    videos: List<T>,
+    thumbnailUrl: (T) -> String?,
+    videoTitle: (T) -> String,
+    subtitle: (T) -> String?,
+    onClick: (T) -> Unit,
+    onLongClick: ((T) -> Unit)? = null,
+) {
     val typography = MaterialTheme.typography
     val textHeight = with(LocalDensity.current) {
         typography.titleSmall.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
@@ -575,12 +597,12 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
                     .combinedClickable(
                         interactionSource = interactions,
                         indication = ripple(),
-                        onClick = { onPlay(video.track) },
-                        onLongClick = { onLongClick(video.track) },
+                        onClick = { onClick(video) },
+                        onLongClick = onLongClick?.let { { it(video) } },
                     ),
             ) {
                 AsyncImage(
-                    model = video.track.thumbnailUrl,
+                    model = thumbnailUrl(video),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -588,7 +610,7 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
                         .height(VideoCoverHeight)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 )
-                ItemText(video.track.title, video.subtitle)
+                ItemText(videoTitle(video), subtitle(video))
             }
         }
     }
