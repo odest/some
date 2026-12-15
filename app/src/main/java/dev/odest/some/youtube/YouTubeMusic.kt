@@ -186,8 +186,12 @@ sealed interface MusicSearchItem {
         override val key get() = "video:$videoId"
     }
 
-    /** An album or playlist, whose [MusicCollection.subtitle] names its kind. */
-    data class Collection(val collection: MusicCollection) : MusicSearchItem {
+    /**
+     * An album or playlist, whose [MusicCollection.subtitle] names its kind.
+     *
+     * @property isAlbum Whether it is an album, single, or EP rather than a playlist.
+     */
+    data class Collection(val collection: MusicCollection, val isAlbum: Boolean = false) : MusicSearchItem {
         override val key get() = "collection:${collection.playlistId}"
     }
 
@@ -204,6 +208,27 @@ sealed interface MusicSearchItem {
     ) : MusicSearchItem {
         override val key get() = "podcast:$playlistId"
     }
+}
+
+/** A group of YouTube Music's "All" search: its results of one [kind], in its order. */
+data class MusicSearchSection(val kind: Kind, val items: List<MusicSearchItem>) {
+    enum class Kind {
+        /** The best match first, then what its card brings along, such as the artist's songs. */
+        TOP_RESULT,
+        SONGS,
+
+        /** Music videos and podcast episodes, which play as YouTube videos. */
+        VIDEOS,
+        ALBUMS,
+        PLAYLISTS,
+        ARTISTS,
+
+        /** Podcast shows. */
+        PODCASTS,
+    }
+
+    /** Tells sections apart; the first item helps, so a new search's lists start from the top. */
+    val key: String get() = "$kind:${items.firstOrNull()?.key}"
 }
 
 /** One page of a song's radio or a playlist's queue, and where the next one starts. */
@@ -341,27 +366,47 @@ object YouTubeMusic {
     }
 
     /**
-     * What YouTube Music's "All" search finds for [query]: songs, videos, podcast episodes and
-     * shows, albums, playlists, and artists, as it orders them. It comes whole, in one page.
-     * Profiles of people are left out.
+     * What YouTube Music's "All" search finds for [query], grouped by kind: the best match with
+     * what its card brings along, then songs, videos and podcast episodes, albums, playlists,
+     * artists, and podcast shows. YouTube Music sends the results after the best match as one
+     * untitled list of mixed kinds, so the groups are made here; each keeps YouTube Music's order
+     * within it, and the groups come in the order their first result does. It comes whole, in one
+     * page. Profiles of people are left out.
      */
-    suspend fun searchAll(query: String): List<MusicSearchItem> = withContext(Dispatchers.IO) {
+    suspend fun searchAll(query: String): List<MusicSearchSection> = withContext(Dispatchers.IO) {
         val root = innerTube.search(YouTubeClient.WEB_REMIX, query, null).json()
         val sections = root.path("contents", "tabbedSearchResultsRenderer", "tabs").array()
             .flatMap { it.path("tabRenderer", "content", "sectionListRenderer", "contents").array() }
-        val rows = sections.flatMap { section ->
-            val card = section.path("musicCardShelfRenderer")
-            when {
-                // The best match, then the rows it brings along.
-                card != null -> listOfNotNull(card.toSearchCard()) + card.path("contents").array()
-                    .mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
-                else -> (section.path("itemSectionRenderer") ?: section.path("musicShelfRenderer"))
-                    .path("contents").array()
-                    .mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
-            }
+        // The card itself is left out when it is something this app can't read, such as an album,
+        // but the rows it brings along still show.
+        val top = sections.firstNotNullOfOrNull { it.path("musicCardShelfRenderer") }?.let { card ->
+            listOfNotNull(card.toSearchCard()) + card.path("contents").array().searchItems()
+        }.orEmpty()
+        val rest = sections
+            .filter { it.path("musicCardShelfRenderer") == null }
+            .flatMap { (it.path("itemSectionRenderer") ?: it.path("musicShelfRenderer")).path("contents").array().searchItems() }
+        // A result shows once, where it comes first, which keeps the best match on its card.
+        val seen = HashSet<String>()
+        val topItems = top.filter { seen.add(it.key) }
+        val groups = rest.filter { seen.add(it.key) }.groupBy { it.kind }
+        buildList {
+            if (topItems.isNotEmpty()) add(MusicSearchSection(MusicSearchSection.Kind.TOP_RESULT, topItems))
+            groups.forEach { (kind, items) -> add(MusicSearchSection(kind, items)) }
         }
-        rows.distinctBy { it.key }
     }
+
+    private fun List<JsonElement>.searchItems(): List<MusicSearchItem> =
+        mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
+
+    /** The group of the results a result goes in. */
+    private val MusicSearchItem.kind: MusicSearchSection.Kind
+        get() = when (this) {
+            is MusicSearchItem.Song -> MusicSearchSection.Kind.SONGS
+            is MusicSearchItem.Video -> MusicSearchSection.Kind.VIDEOS
+            is MusicSearchItem.Collection -> if (isAlbum) MusicSearchSection.Kind.ALBUMS else MusicSearchSection.Kind.PLAYLISTS
+            is MusicSearchItem.Artist -> MusicSearchSection.Kind.ARTISTS
+            is MusicSearchItem.Podcast -> MusicSearchSection.Kind.PODCASTS
+        }
 
     /** The page of songs that follows [page]. */
     suspend fun searchAfter(page: MusicSearchPage): MusicSearchPage = withContext(Dispatchers.IO) {
@@ -653,7 +698,8 @@ object YouTubeMusic {
         val play = path(
             "overlay", "musicItemThumbnailOverlayRenderer", "content", "musicPlayButtonRenderer", "playNavigationEndpoint",
         )
-        return when (pageType()) {
+        val pageType = pageType()
+        return when (pageType) {
             "MUSIC_PAGE_TYPE_ARTIST" -> MusicSearchItem.Artist(MusicArtistItem(browseId ?: return null, title, subtitle, thumbnail))
             "MUSIC_PAGE_TYPE_ALBUM", "MUSIC_PAGE_TYPE_PLAYLIST" -> {
                 val playlistId = play.path("watchPlaylistEndpoint", "playlistId").string()
@@ -667,6 +713,7 @@ object YouTubeMusic {
                         thumbnailUrl = thumbnail,
                         artistLinks = columns.getOrNull(1).path("runs").array().artistLinks(),
                     ),
+                    isAlbum = pageType == "MUSIC_PAGE_TYPE_ALBUM",
                 )
             }
             // A podcast show's page is its playlist's, with a prefix.

@@ -77,6 +77,19 @@ class YouTubeMusicTest {
     }
 
     @Test
+    fun allSearchComesInSectionsByKind() = runBlocking {
+        val artist = checkNotNull(trendingSong().artists) { "The trending song has no artist" }
+        val sections = YouTubeMusic.searchAll(artist)
+        sections.forEach { section -> println("${section.kind}: ${section.items.map { it::class.simpleName }}") }
+        assertTrue("No sections", sections.isNotEmpty())
+        val kinds = sections.map { it.kind }
+        assertEquals("A kind comes in two sections", kinds.size, kinds.toSet().size)
+        assertTrue("No songs", MusicSearchSection.Kind.SONGS in kinds)
+        val keys = sections.flatMap { section -> section.items.map { it.key } }
+        assertEquals("A result shows twice", keys.size, keys.toSet().size)
+    }
+
+    @Test
     fun findsSongByVideoId() = runBlocking {
         val song = trendingSong()
         val found = YouTubeMusic.search(listOfNotNull(song.title, song.artists).joinToString(" ")).tracks.first()
