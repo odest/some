@@ -2,6 +2,7 @@ package dev.odest.some.ui.search
 
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +70,7 @@ private val RowCoverGap = 16.dp
  * loads, its title, the line below it, and its length at the end if it has one.
  *
  * @param shape The row's place in the group, from [segmentedShape].
+ * @param onLongClick Opens what else can be done with the result, or null if there is nothing.
  */
 @Composable
 internal fun MusicResultRow(
@@ -80,17 +82,20 @@ internal fun MusicResultRow(
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     durationSeconds: Long? = null,
     isCurrent: Boolean = false,
 ) {
     Surface(
-        onClick = onClick,
         shape = shape,
         color = musicRowColor(isCurrent),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.currentTrackSemantics(isCurrent).padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
+            modifier = Modifier
+                .currentTrackSemantics(isCurrent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -143,6 +148,7 @@ private val TopPadding = 16.dp
  * [coverShape] over [icon] while it loads, its title in a larger style, and the line below it.
  *
  * @param shape The row's place in the group, from [segmentedShape].
+ * @param onLongClick Opens what else can be done with the result, or null if there is nothing.
  */
 @Composable
 internal fun TopResultRow(
@@ -154,16 +160,19 @@ internal fun TopResultRow(
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     isCurrent: Boolean = false,
 ) {
     Surface(
-        onClick = onClick,
         shape = shape,
         color = musicRowColor(isCurrent),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.currentTrackSemantics(isCurrent).padding(TopPadding),
+            modifier = Modifier
+                .currentTrackSemantics(isCurrent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(TopPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(

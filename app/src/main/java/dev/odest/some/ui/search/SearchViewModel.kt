@@ -8,6 +8,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.some.search.SearchHistory
+import dev.odest.some.youtube.MusicSearchItem
+import dev.odest.some.youtube.MusicSearchKindPage
 import dev.odest.some.youtube.MusicSearchSection
 import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.SearchPage
@@ -106,6 +108,24 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         key = MusicSearchSection::key,
     )
 
+    private val _musicFilter = MutableStateFlow<MusicSearchSection.Kind?>(null)
+
+    /** The kind the music results are narrowed to, or null for all of them in sections. */
+    val musicFilter: StateFlow<MusicSearchSection.Kind?> = _musicFilter.asStateFlow()
+
+    /** The last search, which a filter picked later narrows. */
+    private var lastQuery: String? = null
+
+    private val filteredMusicSearch = PagedSearch<MusicSearchItem, MusicSearchKindPage>(
+        scope = viewModelScope,
+        name = "YouTube Music",
+        first = { query -> YouTubeMusic.search(query, checkNotNull(_musicFilter.value)) },
+        next = { page -> YouTubeMusic.searchAfter(page) },
+        items = MusicSearchKindPage::items,
+        hasNext = MusicSearchKindPage::hasNext,
+        key = MusicSearchItem::key,
+    )
+
     /** Videos, live streams, channels, and playlists on YouTube, mixed as YouTube orders them. */
     val videos: StateFlow<SearchResults<SearchItem>> = videoSearch.state
 
@@ -115,13 +135,35 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
      */
     val music: StateFlow<SearchResults<MusicSearchSection>> = musicSearch.state
 
+    /** The music results of the kind in [musicFilter], a page at a time; idle while there is none. */
+    val filteredMusic: StateFlow<SearchResults<MusicSearchItem>> = filteredMusicSearch.state
+
+    /**
+     * Narrows the music results to [kind], searching YouTube Music for that kind alone, or shows
+     * them all again in sections when it is null.
+     */
+    fun filterMusic(kind: MusicSearchSection.Kind?) {
+        if (kind == _musicFilter.value) return
+        _musicFilter.value = kind
+        val query = lastQuery
+        if (kind == null || query == null) filteredMusicSearch.clear() else filteredMusicSearch.load(query)
+    }
+
+    fun retryFilteredMusic() = filteredMusicSearch.retry()
+
+    fun loadMoreFilteredMusic() = filteredMusicSearch.loadMore()
+
     /** Searches both services for [text], replacing the results shown, and records it in the history. */
     fun search(text: String) {
         val query = text.trim().replace(Regex("\\s+"), " ")
         if (query.isEmpty()) return
         viewModelScope.launch { history.add(query) }
+        lastQuery = query
         videoSearch.load(query)
         musicSearch.load(query)
+        // A new search starts from all of them.
+        _musicFilter.value = null
+        filteredMusicSearch.clear()
     }
 
     /** Runs the last search for videos again after an error. */
@@ -135,8 +177,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     /** Empties the field and drops the results, back to the history. */
     fun clear() {
         query.clearText()
+        lastQuery = null
         videoSearch.clear()
         musicSearch.clear()
+        _musicFilter.value = null
+        filteredMusicSearch.clear()
     }
 
     fun removeFromHistory(entry: String) {

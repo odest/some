@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -111,6 +112,13 @@ import dev.odest.some.youtube.MusicTrack
 import androidx.compose.foundation.layout.Column
 import dev.odest.some.ui.home.ArtistShelf
 import dev.odest.some.ui.home.CollectionShelf
+import dev.odest.some.ui.home.FilterChipRow
+import dev.odest.some.ui.home.ArtistGridItem
+import dev.odest.some.ui.home.ArtistGridMinWidth
+import dev.odest.some.ui.home.CollectionGridItem
+import dev.odest.some.ui.home.CollectionGridMinWidth
+import dev.odest.some.ui.home.fullBleed
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import dev.odest.some.ui.home.ShelfHeader
 import dev.odest.some.ui.home.VideoShelf
 import dev.odest.some.ui.components.avatarShape
@@ -170,6 +178,8 @@ fun SearchScreen(
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     val music by viewModel.music.collectAsStateWithLifecycle()
+    val musicFilter by viewModel.musicFilter.collectAsStateWithLifecycle()
+    val filteredMusic by viewModel.filteredMusic.collectAsStateWithLifecycle()
     val history by viewModel.historyEntries.collectAsStateWithLifecycle()
     val searchBarState = rememberSearchBarState()
     val scope = rememberCoroutineScope()
@@ -188,6 +198,10 @@ fun SearchScreen(
     // A new search starts each list again from the top.
     val videoList = remember((videos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) { LazyGridState() }
     val musicList = remember((music as? SearchResults.Loaded)?.items?.firstOrNull()?.key) { LazyListState() }
+    // So does a new filter.
+    val filteredMusicGrid = remember(musicFilter, (filteredMusic as? SearchResults.Loaded)?.items?.firstOrNull()?.key) {
+        LazyGridState()
+    }
 
     // Material's own: the bar slides away as the results scroll down and comes back as soon as
     // they scroll up, wherever they are. One for both pages, so it stays put when swiping across.
@@ -202,15 +216,20 @@ fun SearchScreen(
     }
 
     // A second tap on the tab: back to the top first, then a new search.
-    LaunchedEffect(reselected, videoList, musicList) {
+    LaunchedEffect(reselected, videoList, musicList, filteredMusicGrid) {
         reselected.collect {
             if (searchBarState.currentValue == SearchBarValue.Expanded) return@collect
             val isMusic = SearchSection.entries[pagerState.currentPage] == SearchSection.MUSIC
-            val shown = if (isMusic) music else videos
-            val atTop = if (isMusic) {
-                musicList.firstVisibleItemIndex == 0 && musicList.firstVisibleItemScrollOffset == 0
-            } else {
-                videoList.firstVisibleItemIndex == 0 && videoList.firstVisibleItemScrollOffset == 0
+            val isFiltered = isMusic && viewModel.musicFilter.value != null
+            val shown = when {
+                isFiltered -> viewModel.filteredMusic.value
+                isMusic -> viewModel.music.value
+                else -> viewModel.videos.value
+            }
+            val atTop = when {
+                isFiltered -> filteredMusicGrid.firstVisibleItemIndex == 0 && filteredMusicGrid.firstVisibleItemScrollOffset == 0
+                isMusic -> musicList.firstVisibleItemIndex == 0 && musicList.firstVisibleItemScrollOffset == 0
+                else -> videoList.firstVisibleItemIndex == 0 && videoList.firstVisibleItemScrollOffset == 0
             }
             val scrollState = barScroll.scrollState
             if (shown !is SearchResults.Loaded || (atTop && scrollState.scrollOffset == 0f)) {
@@ -218,10 +237,20 @@ fun SearchScreen(
             } else {
                 coroutineScope {
                     launch { animate(scrollState.scrollOffset, 0f) { value, _ -> scrollState.scrollOffset = value } }
-                    if (isMusic) musicList.animateScrollToItem(0) else videoList.animateScrollToItem(0)
+                    when {
+                        isFiltered -> filteredMusicGrid.animateScrollToItem(0)
+                        isMusic -> musicList.animateScrollToItem(0)
+                        else -> videoList.animateScrollToItem(0)
+                    }
                 }
             }
         }
+    }
+
+    // A chip or a section's arrow: the results of that kind start from the top, with the bar in view.
+    val filterMusic: (MusicSearchSection.Kind?) -> Unit = { kind ->
+        viewModel.filterMusic(kind)
+        barScroll.scrollState.scrollOffset = 0f
     }
 
     val submit: (String) -> Unit = { text ->
@@ -382,18 +411,52 @@ fun SearchScreen(
                             onLoadMore = viewModel::loadMoreVideos,
                         )
                     }
-                    SearchSection.MUSIC -> Results(music, fill, onRetry = viewModel::retryMusic) { state ->
-                        MusicResultList(
-                            state = state,
-                            listState = musicList,
-                            contentPadding = musicPadding,
-                            // The mini player shows the video while one is open, so only it is marked.
-                            currentVideoId = currentVideoId.takeIf { currentVideoUrl == null },
-                            currentVideoUrl = currentVideoUrl,
+                    SearchSection.MUSIC -> {
+                        val open = rememberOpenMusicItem(
                             onPlayTrack = onPlayTrack,
                             onOpenVideo = onOpenVideo,
                             onOpenCollection = { collection -> scope.launch { onOpenCollection(collection) } },
                         )
+                        // The mini player shows the video while one is open, so only it is marked.
+                        val isCurrent = isCurrentMusicItem(currentVideoId.takeIf { currentVideoUrl == null }, currentVideoUrl)
+                        val chips = @Composable { modifier: Modifier ->
+                            MusicFilterChips(selected = musicFilter, onSelect = filterMusic, modifier = modifier)
+                        }
+                        val kind = musicFilter
+                        if (kind == null) {
+                            Results(music, fill, onRetry = viewModel::retryMusic) { state ->
+                                MusicResultList(
+                                    state = state,
+                                    listState = musicList,
+                                    contentPadding = musicPadding,
+                                    chips = chips,
+                                    isCurrent = isCurrent,
+                                    onOpen = open,
+                                    onShowAll = filterMusic,
+                                )
+                            }
+                        } else {
+                            val results = filteredMusic
+                            if (results is SearchResults.Loaded && results.items.isNotEmpty()) {
+                                FilteredMusicList(
+                                    kind = kind,
+                                    state = results,
+                                    gridState = filteredMusicGrid,
+                                    contentPadding = videoPadding,
+                                    chips = chips,
+                                    isCurrent = isCurrent,
+                                    onOpen = open,
+                                    onLoadMore = viewModel::loadMoreFilteredMusic,
+                                )
+                            } else {
+                                // The chips stay while the results load, fail, or find nothing,
+                                // so another kind is still a tap away.
+                                Column(Modifier.fillMaxSize().padding(top = ResultsTop, bottom = bottomPadding)) {
+                                    chips(Modifier.fillMaxWidth())
+                                    Results(results, Modifier.fillMaxWidth().weight(1f), onRetry = viewModel::retryFilteredMusic) {}
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -659,36 +722,61 @@ private fun MusicSearchItem.Video.toVideo() = YouTubeVideo(
     uploaded = null,
 )
 
+/** A run reading like "3:45" or "1:02:03". */
+private val DurationRun = Regex("^\\d+(:\\d{2})+$")
+
+/**
+ * A video's line as YouTube Music words it, such as "Artist • 1.2M views • 3:45", without the
+ * length, which a card shows on its thumbnail.
+ */
+private fun String.withoutDuration(): String =
+    split(" • ").filterNot { DurationRun.matches(it.trim()) }.joinToString(" • ")
+
 /** Between the music results' sections, as between shelves on Home. */
 private val SectionGap = 24.dp
+
+/**
+ * Below the filter chips, as below the mood chips on Home: with the space a section header keeps
+ * above its title, the title shows about 18 dp below them.
+ */
+private val FiltersGap = 8.dp
+
+/** The music results' filters, in YouTube Music's order; null is all of them. */
+private val MusicFilters = listOf(
+    null,
+    MusicSearchSection.Kind.SONGS,
+    MusicSearchSection.Kind.VIDEOS,
+    MusicSearchSection.Kind.ALBUMS,
+    MusicSearchSection.Kind.PLAYLISTS,
+    MusicSearchSection.Kind.ARTISTS,
+    MusicSearchSection.Kind.PODCASTS,
+)
+private const val KEY_FILTER_ALL = "all"
 
 private val ResultEdge = 16.dp
 private val ResultRowGap = 2.dp
 
+/** Between cards side by side in a grid of albums, playlists, podcasts, or artists. */
+private val CoverGridGap = 8.dp
+
+/** Below the chips' touch target, above the first result of one kind. */
+private val FilteredResultsGap = 8.dp
+
+private const val KEY_FILTERS = "filters"
+
 /**
- * What YouTube Music finds, grouped by kind, each group under its title, as the shelves on Home
- * are. The best match leads its own group, above what it brings along. Artists, albums and
- * playlists, podcast shows, and videos scroll sideways as on Home; songs are rows of a segmented
- * group.
- *
- * Songs play, videos and podcast episodes open in the video player, and albums, playlists,
- * artists, and podcast shows open their pages. It comes whole, so there is no next page.
+ * Opens a music result as a tap in the app would: songs play, videos and podcast episodes open
+ * in the video player, and albums, playlists, artists, and podcast shows open their pages.
  */
 @Composable
-private fun MusicResultList(
-    state: SearchResults.Loaded<MusicSearchSection>,
-    listState: LazyListState,
-    contentPadding: PaddingValues,
-    currentVideoId: String?,
-    currentVideoUrl: String?,
+private fun rememberOpenMusicItem(
     onPlayTrack: (MusicTrack) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
-) {
-    var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
+): (MusicSearchItem) -> Unit {
     val openArtist = LocalOpenArtist.current
     val openPlaylist = LocalOpenVideoPlaylist.current
-    val open: (MusicSearchItem) -> Unit = { item ->
+    return { item ->
         when (item) {
             is MusicSearchItem.Song -> onPlayTrack(item.track)
             is MusicSearchItem.Video -> onOpenVideo(item.toVideo())
@@ -697,13 +785,35 @@ private fun MusicResultList(
             is MusicSearchItem.Podcast -> openPlaylist("https://www.youtube.com/playlist?list=${item.playlistId}")
         }
     }
-    val isCurrent: (MusicSearchItem) -> Boolean = { item ->
-        when (item) {
-            is MusicSearchItem.Song -> item.track.videoId == currentVideoId
-            is MusicSearchItem.Video -> item.toVideo().url == currentVideoUrl
-            else -> false
-        }
+}
+
+/** Whether a music result is the song or video playing now. */
+private fun isCurrentMusicItem(currentVideoId: String?, currentVideoUrl: String?): (MusicSearchItem) -> Boolean = { item ->
+    when (item) {
+        is MusicSearchItem.Song -> item.track.videoId == currentVideoId
+        is MusicSearchItem.Video -> item.toVideo().url == currentVideoUrl
+        else -> false
     }
+}
+
+/**
+ * What YouTube Music finds, grouped by kind, each group under its title, as the shelves on Home
+ * are. Filter chips above them name the kinds. The best match leads its own group, above what it
+ * brings along. Artists, albums and playlists, podcast shows, and videos scroll sideways as on
+ * Home; songs are rows of a segmented group. Each group but the best match has an arrow to all
+ * the results of its kind, as its chip does. It comes whole, so there is no next page.
+ */
+@Composable
+private fun MusicResultList(
+    state: SearchResults.Loaded<MusicSearchSection>,
+    listState: LazyListState,
+    contentPadding: PaddingValues,
+    chips: @Composable (Modifier) -> Unit,
+    isCurrent: (MusicSearchItem) -> Boolean,
+    onOpen: (MusicSearchItem) -> Unit,
+    onShowAll: (MusicSearchSection.Kind) -> Unit,
+) {
+    var menuItem by remember { mutableStateOf<MusicSearchItem?>(null) }
     LazyColumn(
         state = listState,
         contentPadding = contentPadding,
@@ -720,16 +830,156 @@ private fun MusicResultList(
                     .widthIn(max = ListMaxWidth + ResultEdge * 2)
                     .fillMaxWidth(),
             ) {
+                // In the first section's item, so they scroll away with the results.
+                if (index == 0) {
+                    chips(Modifier.padding(bottom = FiltersGap))
+                }
                 MusicResultSection(
                     section = section,
                     isCurrent = isCurrent,
-                    onOpen = open,
-                    onLongClick = { menuTrack = it },
+                    onOpen = onOpen,
+                    onLongClick = { menuItem = it },
+                    onShowAll = onShowAll,
                 )
             }
         }
     }
-    menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
+    menuItem?.let { MusicItemMenu(it, onDismiss = { menuItem = null }) }
+}
+
+/** What can be done with a song or a video besides playing it, in the menu its row opens. */
+@Composable
+private fun MusicItemMenu(item: MusicSearchItem, onDismiss: () -> Unit) {
+    when (item) {
+        is MusicSearchItem.Song -> TrackMenu(item.track, onDismiss)
+        is MusicSearchItem.Video -> VideoMenu(item.toVideo(), onDismiss)
+        else -> Unit
+    }
+}
+
+/**
+ * "All" and a chip for each kind of music result, as YouTube Music's search has them. Picking a
+ * kind searches for it alone; "All" goes back to the sections.
+ */
+@Composable
+private fun MusicFilterChips(
+    selected: MusicSearchSection.Kind?,
+    onSelect: (MusicSearchSection.Kind?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilterChipRow(
+        items = MusicFilters,
+        selected = selected,
+        key = { it?.name ?: KEY_FILTER_ALL },
+        label = { stringResource(it?.title ?: R.string.search_music_all) },
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The results of one [kind], loading more near the end, under the chips. Songs are rows of a
+ * segmented group in the rows' column; videos are cards, and albums, playlists, podcasts, and
+ * artists are covers, in grids that fill the width with as many columns as fit.
+ */
+@Composable
+private fun FilteredMusicList(
+    kind: MusicSearchSection.Kind,
+    state: SearchResults.Loaded<MusicSearchItem>,
+    gridState: LazyGridState,
+    contentPadding: PaddingValues,
+    chips: @Composable (Modifier) -> Unit,
+    isCurrent: (MusicSearchItem) -> Boolean,
+    onOpen: (MusicSearchItem) -> Unit,
+    onLoadMore: () -> Unit,
+) {
+    var menuItem by remember { mutableStateOf<MusicSearchItem?>(null) }
+    LoadMoreEffect(gridState, state.items.size, onLoadMore)
+    val isRows = kind == MusicSearchSection.Kind.SONGS
+    val gap = when (kind) {
+        MusicSearchSection.Kind.SONGS -> ResultRowGap
+        MusicSearchSection.Kind.VIDEOS -> VideoCardGap
+        else -> CoverGridGap
+    }
+    val columns = when (kind) {
+        MusicSearchSection.Kind.SONGS -> GridCells.Fixed(1)
+        MusicSearchSection.Kind.VIDEOS -> GridCells.Adaptive(VideoCardMinWidth)
+        MusicSearchSection.Kind.ARTISTS -> GridCells.Adaptive(ArtistGridMinWidth)
+        else -> GridCells.Adaptive(CollectionGridMinWidth)
+    }
+    val liveBadge = stringResource(R.string.live_badge)
+    LazyVerticalGrid(
+        columns = columns,
+        state = gridState,
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(gap),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = KEY_FILTERS, contentType = KEY_FILTERS, span = { GridItemSpan(maxLineSpan) }) {
+            // To the screen's edges, as on the sections, keeping their 16 dp inside; above rows,
+            // in the rows' column on a wide window.
+            Box(
+                Modifier
+                    .fullBleed(ResultEdge)
+                    .padding(bottom = (FilteredResultsGap - gap).coerceAtLeast(0.dp)),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                chips(
+                    Modifier
+                        .then(if (isRows) Modifier.widthIn(max = ListMaxWidth + ResultEdge * 2) else Modifier)
+                        .fillMaxWidth(),
+                )
+            }
+        }
+        itemsIndexed(state.items, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
+            when (item) {
+                is MusicSearchItem.Song -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    TrackRow(
+                        track = item.track,
+                        shape = segmentedShape(index, state.items.size),
+                        onClick = { onOpen(item) },
+                        onLongClick = { menuItem = item },
+                        isCurrent = isCurrent(item),
+                        modifier = Modifier.widthIn(max = ListMaxWidth),
+                    )
+                }
+                is MusicSearchItem.Video -> VideoCard(
+                    title = item.title,
+                    channelName = null,
+                    channelAvatarUrl = null,
+                    thumbnail = item.thumbnailUrl,
+                    isLive = false,
+                    durationSeconds = item.durationSeconds,
+                    details = item.subtitle?.withoutDuration().orEmpty(),
+                    liveBadge = liveBadge,
+                    downloadKeys = emptyList(),
+                    onClick = { onOpen(item) },
+                    onLongClick = { menuItem = item },
+                    titleMinLines = VideoCardGridTitleLines,
+                )
+                is MusicSearchItem.Collection -> CollectionGridItem(
+                    thumbnailUrl = item.collection.thumbnailUrl,
+                    title = item.collection.title,
+                    subtitle = item.collection.subtitle,
+                    onClick = { onOpen(item) },
+                )
+                is MusicSearchItem.Podcast -> CollectionGridItem(
+                    thumbnailUrl = item.thumbnailUrl,
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    onClick = { onOpen(item) },
+                )
+                is MusicSearchItem.Artist -> ArtistGridItem(item.artist, onClick = { onOpen(item) })
+            }
+        }
+        if (state.isLoadingMore || state.loadMoreFailed) {
+            item(key = KEY_FOOTER, contentType = KEY_FOOTER, span = { GridItemSpan(maxLineSpan) }) {
+                LoadMoreFooter(failed = state.loadMoreFailed, onRetry = onLoadMore)
+            }
+        }
+    }
+    menuItem?.let { MusicItemMenu(it, onDismiss = { menuItem = null }) }
 }
 
 /**
@@ -741,13 +991,31 @@ private fun MusicResultSection(
     section: MusicSearchSection,
     isCurrent: (MusicSearchItem) -> Boolean,
     onOpen: (MusicSearchItem) -> Unit,
-    onLongClick: (MusicTrack) -> Unit,
+    onLongClick: (MusicSearchItem) -> Unit,
+    onShowAll: (MusicSearchSection.Kind) -> Unit,
 ) {
     val title = stringResource(section.kind.title)
     val items = section.items
+    // The best match is one result, not a kind of them.
+    val showAll: (@Composable () -> Unit)? = if (section.kind == MusicSearchSection.Kind.TOP_RESULT) {
+        null
+    } else {
+        {
+            FilledTonalIconButton(onClick = { onShowAll(section.kind) }, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.search_music_show_all))
+            }
+        }
+    }
     when (section.kind) {
-        MusicSearchSection.Kind.TOP_RESULT, MusicSearchSection.Kind.SONGS ->
-            MusicResultRows(title, items, isTopResult = section.kind == MusicSearchSection.Kind.TOP_RESULT, isCurrent, onOpen, onLongClick)
+        MusicSearchSection.Kind.TOP_RESULT, MusicSearchSection.Kind.SONGS -> MusicResultRows(
+            title = title,
+            items = items,
+            isTopResult = section.kind == MusicSearchSection.Kind.TOP_RESULT,
+            isCurrent = isCurrent,
+            onOpen = onOpen,
+            onLongClick = onLongClick,
+            action = showAll,
+        )
         MusicSearchSection.Kind.VIDEOS -> VideoShelf(
             title = title,
             videos = items.filterIsInstance<MusicSearchItem.Video>(),
@@ -755,6 +1023,8 @@ private fun MusicResultSection(
             videoTitle = { it.title },
             subtitle = { it.subtitle },
             onClick = onOpen,
+            onLongClick = onLongClick,
+            action = showAll,
         )
         MusicSearchSection.Kind.ALBUMS, MusicSearchSection.Kind.PLAYLISTS -> {
             val collections = items.filterIsInstance<MusicSearchItem.Collection>()
@@ -763,12 +1033,14 @@ private fun MusicResultSection(
                 collections = collections.map { it.collection },
                 opening = null,
                 onPlay = { collection -> collections.find { it.collection == collection }?.let(onOpen) },
+                action = showAll,
             )
         }
         MusicSearchSection.Kind.ARTISTS -> ArtistShelf(
             title = title,
             artists = items.filterIsInstance<MusicSearchItem.Artist>().map { it.artist },
             onOpen = { artist -> onOpen(MusicSearchItem.Artist(artist)) },
+            action = showAll,
         )
         MusicSearchSection.Kind.PODCASTS -> {
             val podcasts = items.filterIsInstance<MusicSearchItem.Podcast>()
@@ -777,6 +1049,7 @@ private fun MusicResultSection(
                 collections = podcasts.map { MusicCollection(it.playlistId, it.title, it.subtitle, it.thumbnailUrl) },
                 opening = null,
                 onPlay = { collection -> podcasts.find { it.playlistId == collection.playlistId }?.let(onOpen) },
+                action = showAll,
             )
         }
     }
@@ -801,10 +1074,11 @@ private fun MusicResultRows(
     isTopResult: Boolean,
     isCurrent: (MusicSearchItem) -> Boolean,
     onOpen: (MusicSearchItem) -> Unit,
-    onLongClick: (MusicTrack) -> Unit,
+    onLongClick: (MusicSearchItem) -> Unit,
+    action: (@Composable () -> Unit)?,
 ) {
     Column {
-        ShelfHeader(title)
+        ShelfHeader(title, action)
         Column(
             Modifier.padding(horizontal = ResultEdge),
             verticalArrangement = Arrangement.spacedBy(ResultRowGap),
@@ -812,18 +1086,18 @@ private fun MusicResultRows(
             items.forEachIndexed { index, item ->
                 val shape = segmentedShape(index, items.size)
                 if (isTopResult && index == 0) {
-                    TopResult(item, shape, isCurrent(item), onClick = { onOpen(item) })
+                    TopResult(item, shape, isCurrent(item), onClick = { onOpen(item) }, onLongClick = { onLongClick(item) })
                 } else {
-                    MusicResultItemRow(item, shape, isCurrent(item), onClick = { onOpen(item) }, onLongClick = onLongClick)
+                    MusicResultItemRow(item, shape, isCurrent(item), onClick = { onOpen(item) }, onLongClick = { onLongClick(item) })
                 }
             }
         }
     }
 }
 
-/** The best match, as the larger first row of its group. */
+/** The best match, as the larger first row of its group; a song's or a video's opens its menu on a long press. */
 @Composable
-private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, onClick: () -> Unit) {
+private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     when (item) {
         is MusicSearchItem.Song -> TopResultRow(
             title = item.track.title,
@@ -833,6 +1107,7 @@ private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, o
             icon = Icons.Outlined.MusicNote,
             shape = shape,
             onClick = onClick,
+            onLongClick = onLongClick,
             isCurrent = isCurrent,
         )
         is MusicSearchItem.Video -> TopResultRow(
@@ -843,6 +1118,7 @@ private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, o
             icon = Icons.Outlined.SmartDisplay,
             shape = shape,
             onClick = onClick,
+            onLongClick = onLongClick,
             isCurrent = isCurrent,
         )
         is MusicSearchItem.Collection -> TopResultRow(
@@ -875,21 +1151,21 @@ private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, o
     }
 }
 
-/** A result as a row of a segmented group; a song's row opens its menu on a long press. */
+/** A result as a row of a segmented group; a song's or a video's row opens its menu on a long press. */
 @Composable
 private fun MusicResultItemRow(
     item: MusicSearchItem,
     shape: Shape,
     isCurrent: Boolean,
     onClick: () -> Unit,
-    onLongClick: (MusicTrack) -> Unit,
+    onLongClick: () -> Unit,
 ) {
     when (item) {
         is MusicSearchItem.Song -> TrackRow(
             track = item.track,
             shape = shape,
             onClick = onClick,
-            onLongClick = { onLongClick(item.track) },
+            onLongClick = onLongClick,
             isCurrent = isCurrent,
         )
         is MusicSearchItem.Video -> MusicResultRow(
@@ -900,6 +1176,7 @@ private fun MusicResultItemRow(
             icon = Icons.Outlined.SmartDisplay,
             shape = shape,
             onClick = onClick,
+            onLongClick = onLongClick,
             durationSeconds = item.durationSeconds,
             isCurrent = isCurrent,
         )

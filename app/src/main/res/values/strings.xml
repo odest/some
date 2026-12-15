@@ -66,6 +66,8 @@
     <string name="search_music_playlists">Playlists</string>
     <string name="search_music_artists">Artists</string>
     <string name="search_music_podcasts">Podcasts</string>
+    <string name="search_music_all">All</string>
+    <string name="search_music_show_all">Show all</string>
     <string name="recognition_button">Identify music</string>
     <string name="recognition_listening">Listening…</string>
     <string name="recognition_listening_message">Hold your phone near the music.</string>
