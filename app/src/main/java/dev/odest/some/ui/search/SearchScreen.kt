@@ -123,6 +123,10 @@ import androidx.compose.material.icons.outlined.Podcasts
 import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.coroutineScope
+import androidx.compose.animation.core.animate
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -146,6 +150,8 @@ import kotlin.math.roundToInt
  * @param currentVideoUrl The YouTube video open in the player, marked in the music results too.
  * @param entry A widget's or shortcut's search: the bar expanded for a new search, or the recognition.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
+ * @param reselected Emits when the tab is tapped while showing. Results scrolled down go back to
+ *   the top with the bar in view; at the top, the bar expands for a new search.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -159,6 +165,7 @@ fun SearchScreen(
     currentVideoUrl: String? = null,
     entry: AppEntry? = null,
     onEntryOpened: () -> Unit = {},
+    reselected: Flow<Unit> = emptyFlow(),
     viewModel: SearchViewModel = viewModel(),
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
@@ -192,6 +199,29 @@ fun SearchScreen(
     }
     val musicPadding = remember(barScroll, density, bottomPadding) {
         ResultsPadding(barScroll.scrollState, density, horizontal = 0.dp, bottom = 16.dp + bottomPadding)
+    }
+
+    // A second tap on the tab: back to the top first, then a new search.
+    LaunchedEffect(reselected, videoList, musicList) {
+        reselected.collect {
+            if (searchBarState.currentValue == SearchBarValue.Expanded) return@collect
+            val isMusic = SearchSection.entries[pagerState.currentPage] == SearchSection.MUSIC
+            val shown = if (isMusic) music else videos
+            val atTop = if (isMusic) {
+                musicList.firstVisibleItemIndex == 0 && musicList.firstVisibleItemScrollOffset == 0
+            } else {
+                videoList.firstVisibleItemIndex == 0 && videoList.firstVisibleItemScrollOffset == 0
+            }
+            val scrollState = barScroll.scrollState
+            if (shown !is SearchResults.Loaded || (atTop && scrollState.scrollOffset == 0f)) {
+                searchBarState.animateToExpanded()
+            } else {
+                coroutineScope {
+                    launch { animate(scrollState.scrollOffset, 0f) { value, _ -> scrollState.scrollOffset = value } }
+                    if (isMusic) musicList.animateScrollToItem(0) else videoList.animateScrollToItem(0)
+                }
+            }
+        }
     }
 
     val submit: (String) -> Unit = { text ->
