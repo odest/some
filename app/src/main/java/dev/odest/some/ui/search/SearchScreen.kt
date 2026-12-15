@@ -105,7 +105,13 @@ import dev.odest.some.share.parseTypedYouTubeLink
 import dev.odest.some.youtube.MusicArtistLink
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicSearchItem
+import dev.odest.some.youtube.MusicSearchSection
 import dev.odest.some.youtube.MusicTrack
+import androidx.compose.foundation.layout.Column
+import dev.odest.some.ui.home.ArtistShelf
+import dev.odest.some.ui.home.CollectionShelf
+import dev.odest.some.ui.home.ShelfHeader
+import dev.odest.some.ui.home.VideoShelf
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.home.LocalOpenArtist
@@ -626,14 +632,23 @@ private fun MusicSearchItem.Video.toVideo() = YouTubeVideo(
     uploaded = null,
 )
 
+/** Between the music results' sections, as between shelves on Home. */
+private val SectionGap = 24.dp
+private val ResultEdge = 16.dp
+private val ResultRowGap = 2.dp
+
 /**
- * What YouTube Music finds, as one segmented group in its order: songs play, videos and podcast
- * episodes open in the video player, and albums, playlists, artists, and podcast shows open their
- * pages. It comes whole, so there is no next page.
+ * What YouTube Music finds, in the sections it groups them into and in its order, each under its
+ * title, as the shelves on Home are. The best match leads its own group, above what it brings
+ * along. Artists, albums and playlists, podcast shows, and videos scroll sideways as on Home;
+ * songs, and a section of mixed kinds, are rows of a segmented group.
+ *
+ * Songs play, videos and podcast episodes open in the video player, and albums, playlists,
+ * artists, and podcast shows open their pages. It comes whole, so there is no next page.
  */
 @Composable
 private fun MusicResultList(
-    state: SearchResults.Loaded<MusicSearchItem>,
+    state: SearchResults.Loaded<MusicSearchSection>,
     listState: LazyListState,
     bottomPadding: Dp,
     currentVideoId: String?,
@@ -642,76 +657,252 @@ private fun MusicResultList(
     onOpenVideo: (YouTubeVideo) -> Unit,
     onOpenCollection: (MusicCollection) -> Unit,
 ) {
-    val items = state.items
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     val openArtist = LocalOpenArtist.current
     val openPlaylist = LocalOpenVideoPlaylist.current
+    val open: (MusicSearchItem) -> Unit = { item ->
+        when (item) {
+            is MusicSearchItem.Song -> onPlayTrack(item.track)
+            is MusicSearchItem.Video -> onOpenVideo(item.toVideo())
+            is MusicSearchItem.Collection -> onOpenCollection(item.collection)
+            is MusicSearchItem.Artist -> openArtist(MusicArtistLink(item.artist.browseId, item.artist.name))
+            is MusicSearchItem.Podcast -> openPlaylist("https://www.youtube.com/playlist?list=${item.playlistId}")
+        }
+    }
+    val isCurrent: (MusicSearchItem) -> Boolean = { item ->
+        when (item) {
+            is MusicSearchItem.Song -> item.track.videoId == currentVideoId
+            is MusicSearchItem.Video -> item.toVideo().url == currentVideoUrl
+            else -> false
+        }
+    }
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = ResultsTop, bottom = 16.dp + bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(top = ResultsTop, bottom = ResultEdge + bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        // The whole width scrolls, even beside the rows.
+        // The whole width scrolls, even beside the sections.
         modifier = Modifier.fillMaxSize(),
     ) {
-        itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
-            val shape = segmentedShape(index, items.size)
-            val modifier = Modifier.widthIn(max = ListMaxWidth)
-            when (item) {
-                is MusicSearchItem.Song -> TrackRow(
-                    track = item.track,
-                    shape = shape,
-                    onClick = { onPlayTrack(item.track) },
-                    onLongClick = { menuTrack = item.track },
-                    modifier = modifier,
-                    isCurrent = item.track.videoId == currentVideoId,
-                )
-                is MusicSearchItem.Video -> MusicResultRow(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    thumbnailUrl = item.thumbnailUrl,
-                    coverShape = coverShape(item.videoId.hashCode().toLong()),
-                    icon = Icons.Outlined.SmartDisplay,
-                    shape = shape,
-                    onClick = { onOpenVideo(item.toVideo()) },
-                    modifier = modifier,
-                    durationSeconds = item.durationSeconds,
-                    isCurrent = item.toVideo().url == currentVideoUrl,
-                )
-                is MusicSearchItem.Collection -> MusicResultRow(
-                    title = item.collection.title,
-                    subtitle = item.collection.subtitle,
-                    thumbnailUrl = item.collection.thumbnailUrl,
-                    coverShape = coverShape(item.collection.playlistId.hashCode().toLong()),
-                    icon = Icons.Outlined.Album,
-                    shape = shape,
-                    onClick = { onOpenCollection(item.collection) },
-                    modifier = modifier,
-                )
-                is MusicSearchItem.Artist -> MusicResultRow(
-                    title = item.artist.name,
-                    subtitle = item.artist.subtitle,
-                    thumbnailUrl = item.artist.thumbnailUrl,
-                    coverShape = avatarShape(item.artist.name, item.artist.browseId),
-                    icon = Icons.Outlined.Person,
-                    shape = shape,
-                    onClick = { openArtist(MusicArtistLink(item.artist.browseId, item.artist.name)) },
-                    modifier = modifier,
-                )
-                is MusicSearchItem.Podcast -> MusicResultRow(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    thumbnailUrl = item.thumbnailUrl,
-                    coverShape = coverShape(item.playlistId.hashCode().toLong()),
-                    icon = Icons.Outlined.Podcasts,
-                    shape = shape,
-                    onClick = { openPlaylist("https://www.youtube.com/playlist?list=${item.playlistId}") },
-                    modifier = modifier,
+        itemsIndexed(state.items, key = { _, section -> section.key }) { index, section ->
+            // Shelves that scroll sideways reach the screen's edges on a phone and keep their
+            // 16 dp inside; on a wide window they keep to the rows' column, as on an artist's page.
+            Box(
+                Modifier
+                    .padding(top = if (index > 0) SectionGap else 0.dp)
+                    .widthIn(max = ListMaxWidth + ResultEdge * 2)
+                    .fillMaxWidth(),
+            ) {
+                MusicResultSection(
+                    section = section,
+                    isCurrent = isCurrent,
+                    onOpen = open,
+                    onLongClick = { menuTrack = it },
                 )
             }
         }
     }
     menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
+}
+
+/**
+ * One section of the music results under its title: the best match and the songs as rows, the
+ * rest as shelves scrolling sideways, as on Home.
+ */
+@Composable
+private fun MusicResultSection(
+    section: MusicSearchSection,
+    isCurrent: (MusicSearchItem) -> Boolean,
+    onOpen: (MusicSearchItem) -> Unit,
+    onLongClick: (MusicTrack) -> Unit,
+) {
+    val title = stringResource(section.kind.title)
+    val items = section.items
+    when (section.kind) {
+        MusicSearchSection.Kind.TOP_RESULT, MusicSearchSection.Kind.SONGS ->
+            MusicResultRows(title, items, isTopResult = section.kind == MusicSearchSection.Kind.TOP_RESULT, isCurrent, onOpen, onLongClick)
+        MusicSearchSection.Kind.VIDEOS -> VideoShelf(
+            title = title,
+            videos = items.filterIsInstance<MusicSearchItem.Video>(),
+            thumbnailUrl = { it.thumbnailUrl },
+            videoTitle = { it.title },
+            subtitle = { it.subtitle },
+            onClick = onOpen,
+        )
+        MusicSearchSection.Kind.ALBUMS, MusicSearchSection.Kind.PLAYLISTS -> {
+            val collections = items.filterIsInstance<MusicSearchItem.Collection>()
+            CollectionShelf(
+                title = title,
+                collections = collections.map { it.collection },
+                opening = null,
+                onPlay = { collection -> collections.find { it.collection == collection }?.let(onOpen) },
+            )
+        }
+        MusicSearchSection.Kind.ARTISTS -> ArtistShelf(
+            title = title,
+            artists = items.filterIsInstance<MusicSearchItem.Artist>().map { it.artist },
+            onOpen = { artist -> onOpen(MusicSearchItem.Artist(artist)) },
+        )
+        MusicSearchSection.Kind.PODCASTS -> {
+            val podcasts = items.filterIsInstance<MusicSearchItem.Podcast>()
+            CollectionShelf(
+                title = title,
+                collections = podcasts.map { MusicCollection(it.playlistId, it.title, it.subtitle, it.thumbnailUrl) },
+                opening = null,
+                onPlay = { collection -> podcasts.find { it.playlistId == collection.playlistId }?.let(onOpen) },
+            )
+        }
+    }
+}
+
+private val MusicSearchSection.Kind.title: Int
+    get() = when (this) {
+        MusicSearchSection.Kind.TOP_RESULT -> R.string.search_music_top_result
+        MusicSearchSection.Kind.SONGS -> R.string.search_music_songs
+        MusicSearchSection.Kind.VIDEOS -> R.string.search_music_videos
+        MusicSearchSection.Kind.ALBUMS -> R.string.search_music_albums
+        MusicSearchSection.Kind.PLAYLISTS -> R.string.search_music_playlists
+        MusicSearchSection.Kind.ARTISTS -> R.string.search_music_artists
+        MusicSearchSection.Kind.PODCASTS -> R.string.search_music_podcasts
+    }
+
+/** Results as rows of one segmented group under [title]; the best match, if it leads, larger. */
+@Composable
+private fun MusicResultRows(
+    title: String,
+    items: List<MusicSearchItem>,
+    isTopResult: Boolean,
+    isCurrent: (MusicSearchItem) -> Boolean,
+    onOpen: (MusicSearchItem) -> Unit,
+    onLongClick: (MusicTrack) -> Unit,
+) {
+    Column {
+        ShelfHeader(title)
+        Column(
+            Modifier.padding(horizontal = ResultEdge),
+            verticalArrangement = Arrangement.spacedBy(ResultRowGap),
+        ) {
+            items.forEachIndexed { index, item ->
+                val shape = segmentedShape(index, items.size)
+                if (isTopResult && index == 0) {
+                    TopResult(item, shape, isCurrent(item), onClick = { onOpen(item) })
+                } else {
+                    MusicResultItemRow(item, shape, isCurrent(item), onClick = { onOpen(item) }, onLongClick = onLongClick)
+                }
+            }
+        }
+    }
+}
+
+/** The best match, as the larger first row of its group. */
+@Composable
+private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, onClick: () -> Unit) {
+    when (item) {
+        is MusicSearchItem.Song -> TopResultRow(
+            title = item.track.title,
+            subtitle = listOfNotNull(item.track.artists, item.track.album).joinToString(" • ").ifEmpty { null },
+            thumbnailUrl = item.track.thumbnailUrl,
+            coverShape = coverShape(item.track.videoId.hashCode().toLong()),
+            icon = Icons.Outlined.MusicNote,
+            shape = shape,
+            onClick = onClick,
+            isCurrent = isCurrent,
+        )
+        is MusicSearchItem.Video -> TopResultRow(
+            title = item.title,
+            subtitle = item.subtitle,
+            thumbnailUrl = item.thumbnailUrl,
+            coverShape = coverShape(item.videoId.hashCode().toLong()),
+            icon = Icons.Outlined.SmartDisplay,
+            shape = shape,
+            onClick = onClick,
+            isCurrent = isCurrent,
+        )
+        is MusicSearchItem.Collection -> TopResultRow(
+            title = item.collection.title,
+            subtitle = item.collection.subtitle,
+            thumbnailUrl = item.collection.thumbnailUrl,
+            coverShape = coverShape(item.collection.playlistId.hashCode().toLong()),
+            icon = Icons.Outlined.Album,
+            shape = shape,
+            onClick = onClick,
+        )
+        is MusicSearchItem.Artist -> TopResultRow(
+            title = item.artist.name,
+            subtitle = item.artist.subtitle,
+            thumbnailUrl = item.artist.thumbnailUrl,
+            coverShape = avatarShape(item.artist.name, item.artist.browseId),
+            icon = Icons.Outlined.Person,
+            shape = shape,
+            onClick = onClick,
+        )
+        is MusicSearchItem.Podcast -> TopResultRow(
+            title = item.title,
+            subtitle = item.subtitle,
+            thumbnailUrl = item.thumbnailUrl,
+            coverShape = coverShape(item.playlistId.hashCode().toLong()),
+            icon = Icons.Outlined.Podcasts,
+            shape = shape,
+            onClick = onClick,
+        )
+    }
+}
+
+/** A result as a row of a segmented group; a song's row opens its menu on a long press. */
+@Composable
+private fun MusicResultItemRow(
+    item: MusicSearchItem,
+    shape: Shape,
+    isCurrent: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (MusicTrack) -> Unit,
+) {
+    when (item) {
+        is MusicSearchItem.Song -> TrackRow(
+            track = item.track,
+            shape = shape,
+            onClick = onClick,
+            onLongClick = { onLongClick(item.track) },
+            isCurrent = isCurrent,
+        )
+        is MusicSearchItem.Video -> MusicResultRow(
+            title = item.title,
+            subtitle = item.subtitle,
+            thumbnailUrl = item.thumbnailUrl,
+            coverShape = coverShape(item.videoId.hashCode().toLong()),
+            icon = Icons.Outlined.SmartDisplay,
+            shape = shape,
+            onClick = onClick,
+            durationSeconds = item.durationSeconds,
+            isCurrent = isCurrent,
+        )
+        is MusicSearchItem.Collection -> MusicResultRow(
+            title = item.collection.title,
+            subtitle = item.collection.subtitle,
+            thumbnailUrl = item.collection.thumbnailUrl,
+            coverShape = coverShape(item.collection.playlistId.hashCode().toLong()),
+            icon = Icons.Outlined.Album,
+            shape = shape,
+            onClick = onClick,
+        )
+        is MusicSearchItem.Artist -> MusicResultRow(
+            title = item.artist.name,
+            subtitle = item.artist.subtitle,
+            thumbnailUrl = item.artist.thumbnailUrl,
+            coverShape = avatarShape(item.artist.name, item.artist.browseId),
+            icon = Icons.Outlined.Person,
+            shape = shape,
+            onClick = onClick,
+        )
+        is MusicSearchItem.Podcast -> MusicResultRow(
+            title = item.title,
+            subtitle = item.subtitle,
+            thumbnailUrl = item.thumbnailUrl,
+            coverShape = coverShape(item.playlistId.hashCode().toLong()),
+            icon = Icons.Outlined.Podcasts,
+            shape = shape,
+            onClick = onClick,
+        )
+    }
 }
 
 /**

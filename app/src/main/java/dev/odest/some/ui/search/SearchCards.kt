@@ -134,6 +134,77 @@ internal fun MusicResultRow(
     }
 }
 
+/** The best match's picture, larger than a row's so the match stands out from what follows it. */
+private val TopCoverSize = 80.dp
+private val TopPadding = 16.dp
+
+/**
+ * YouTube Music's best match, as the first row of its segmented group: a larger picture cut to
+ * [coverShape] over [icon] while it loads, its title in a larger style, and the line below it.
+ *
+ * @param shape The row's place in the group, from [segmentedShape].
+ */
+@Composable
+internal fun TopResultRow(
+    title: String,
+    subtitle: String?,
+    thumbnailUrl: String?,
+    coverShape: Shape,
+    icon: ImageVector,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isCurrent: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        shape = shape,
+        color = musicRowColor(isCurrent),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.currentTrackSemantics(isCurrent).padding(TopPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(TopCoverSize)
+                    .clip(coverShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (thumbnailUrl != null) {
+                    AsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Spacer(Modifier.width(RowCoverGap))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = musicRowSupportingColor(isCurrent),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** The same corners as a video card, so the cards in one grid look alike. */
 private val CardCorner = 28.dp
 

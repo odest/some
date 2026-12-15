@@ -8,7 +8,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.some.search.SearchHistory
-import dev.odest.some.youtube.MusicSearchItem
+import dev.odest.some.youtube.MusicSearchSection
 import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.SearchPage
 import dev.odest.some.youtube.YouTube
@@ -96,21 +96,24 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     )
 
     // The "All" search comes whole, so there is never a next page.
-    private val musicSearch = PagedSearch<MusicSearchItem, List<MusicSearchItem>>(
+    private val musicSearch = PagedSearch<MusicSearchSection, List<MusicSearchSection>>(
         scope = viewModelScope,
         name = "YouTube Music",
         first = YouTubeMusic::searchAll,
         next = { it },
         items = { it },
         hasNext = { false },
-        key = MusicSearchItem::key,
+        key = MusicSearchSection::key,
     )
 
     /** Videos, live streams, channels, and playlists on YouTube, mixed as YouTube orders them. */
     val videos: StateFlow<SearchResults<SearchItem>> = videoSearch.state
 
-    /** Songs, videos, albums, playlists, artists, and podcasts on YouTube Music, as it orders them. */
-    val music: StateFlow<SearchResults<MusicSearchItem>> = musicSearch.state
+    /**
+     * Songs, videos, albums, playlists, artists, and podcasts on YouTube Music, in the sections it
+     * groups them into, as it orders them.
+     */
+    val music: StateFlow<SearchResults<MusicSearchSection>> = musicSearch.state
 
     /** Searches both services for [text], replacing the results shown, and records it in the history. */
     fun search(text: String) {
