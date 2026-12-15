@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -64,7 +63,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.odest.some.ui.music.TrackMenu
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -76,7 +74,10 @@ import androidx.compose.ui.layout.WindowInsetsRulers
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.util.lerp
+import androidx.compose.material3.SearchBarScrollState
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,9 +133,8 @@ import kotlin.math.roundToInt
  * nothing has been searched yet.
  *
  * Once something is searched, YouTube's videos, channels, and playlists and YouTube Music's songs show side by side in a
- * [SectionPager], under the bar and the section switcher. The bar scrolls away with the results
- * and only comes back once they are scrolled back to the top, like part of the page; the switcher
- * stays.
+ * [SectionPager], under the bar and the section switcher. The bar slides away as the results
+ * scroll down and comes back as soon as they scroll up, wherever they are; the switcher stays.
  *
  * A YouTube or YouTube Music link isn't searched; it opens right away.
  *
@@ -178,17 +178,32 @@ fun SearchScreen(
     }
 
     val pagerState = rememberPagerState { SearchSection.entries.size }
-    // Hoisted so the bar can follow them. A new search starts each list again from the top.
+    // A new search starts each list again from the top.
     val videoList = remember((videos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) { LazyGridState() }
     val musicList = remember((music as? SearchResults.Loaded)?.items?.firstOrNull()?.key) { LazyListState() }
-    val barPx = with(LocalDensity.current) { BarHeight.toPx() }
-    SnapBarEffect(videoList, barPx) { videoList.barOffset(barPx) }
-    SnapBarEffect(musicList, barPx) { musicList.barOffset(barPx) }
+
+    // Material's own: the bar slides away as the results scroll down and comes back as soon as
+    // they scroll up, wherever they are. One for both pages, so it stays put when swiping across.
+    val barScroll = SearchBarDefaults.enterAlwaysSearchBarScrollBehavior()
+    val density = LocalDensity.current
+    val bottomPadding = contentPadding.calculateBottomPadding()
+    val videoPadding = remember(barScroll, density, bottomPadding) {
+        ResultsPadding(barScroll.scrollState, density, horizontal = 16.dp, bottom = 16.dp + bottomPadding)
+    }
+    val musicPadding = remember(barScroll, density, bottomPadding) {
+        ResultsPadding(barScroll.scrollState, density, horizontal = 0.dp, bottom = 16.dp + bottomPadding)
+    }
 
     val submit: (String) -> Unit = { text ->
         if (text.isNotBlank()) {
             val link = parseTypedYouTubeLink(text)
-            if (link != null) onOpenLink(link) else viewModel.search(text)
+            if (link != null) {
+                onOpenLink(link)
+            } else {
+                viewModel.search(text)
+                // New results start from the top, with the bar in view.
+                barScroll.scrollState.scrollOffset = 0f
+            }
             scope.launch { searchBarState.animateToCollapsed() }
         }
     }
@@ -290,7 +305,6 @@ fun SearchScreen(
     // The padding goes inside the lists, so they scroll under what floats over them: the search
     // bar and the section switcher at the top, and the mini player at the bottom.
     val layoutDirection = LocalLayoutDirection.current
-    val bottomPadding = contentPadding.calculateBottomPadding()
     Box(
         Modifier
             .fillMaxSize()
@@ -316,17 +330,14 @@ fun SearchScreen(
             SectionPager(
                 sections = SearchSection.entries,
                 state = pagerState,
-                header = { searchBar(Modifier) },
-                // Follows the page in view, and blends the two pages' while swiping between them.
-                headerOffset = {
-                    val position = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-                    lerp(videoList.barOffset(barPx), musicList.barOffset(barPx), position).roundToInt()
-                },
+                // As the bar slides away, it gives up its height, and the switcher moves up with it.
+                header = { searchBar(Modifier.then(barScroll.searchBarScrollBehaviorModifier)) },
                 modifier = Modifier
                     .fillMaxSize()
                     // The screen starts below the status bar; the bar must vanish at that edge
                     // rather than slide on behind the status bar, where it would still show.
-                    .clipToBounds(),
+                    .clipToBounds()
+                    .nestedScroll(barScroll.nestedScrollConnection),
             ) { page ->
                 val fill = Modifier
                     .fillMaxSize()
@@ -336,7 +347,7 @@ fun SearchScreen(
                         VideoResultList(
                             state = state,
                             listState = videoList,
-                            bottomPadding = bottomPadding,
+                            contentPadding = videoPadding,
                             onOpenVideo = onOpenVideo,
                             onLoadMore = viewModel::loadMoreVideos,
                         )
@@ -345,7 +356,7 @@ fun SearchScreen(
                         MusicResultList(
                             state = state,
                             listState = musicList,
-                            bottomPadding = bottomPadding,
+                            contentPadding = musicPadding,
                             // The mini player shows the video while one is open, so only it is marked.
                             currentVideoId = currentVideoId.takeIf { currentVideoUrl == null },
                             currentVideoUrl = currentVideoUrl,
@@ -556,36 +567,22 @@ private fun <T> Results(
 }
 
 /**
- * How far, in pixels, the search bar is scrolled away over this list: as far as the list has
- * scrolled, up to [max]. Results rows are taller than the bar, so once the first one is gone, so
- * is the bar.
+ * A results list's padding: at the top, [ResultsTop] less however far the search bar has slid
+ * away, as a Scaffold's padding follows its top bar, so the results move with the bar instead of
+ * leaving a gap below the switcher. The top is read while the list measures, so the list follows
+ * the bar every frame without recomposing.
  */
-private fun LazyListState.barOffset(max: Float): Float =
-    barOffset(firstVisibleItemIndex, firstVisibleItemScrollOffset, max)
-
-/** The same as for a list, for the grid of videos. */
-private fun LazyGridState.barOffset(max: Float): Float =
-    barOffset(firstVisibleItemIndex, firstVisibleItemScrollOffset, max)
-
-private fun barOffset(firstVisibleIndex: Int, firstVisibleOffset: Int, max: Float): Float =
-    if (firstVisibleIndex == 0) firstVisibleOffset.toFloat().coerceAtMost(max) else max
-
-/**
- * When [state] stops with the bar partly scrolled away, by [offset], scrolls on to show or hide it
- * in full, whichever is closer, as a collapsing top app bar settles.
- */
-@Composable
-private fun SnapBarEffect(state: ScrollableState, barPx: Float, offset: () -> Float) {
-    LaunchedEffect(state, barPx) {
-        snapshotFlow { state.isScrollInProgress }
-            .filter { scrolling -> !scrolling }
-            .collect {
-                val current = offset()
-                if (current > 0f && current < barPx) {
-                    state.animateScrollBy(if (current < barPx / 2) -current else barPx - current)
-                }
-            }
-    }
+@Stable
+private class ResultsPadding(
+    private val barScroll: SearchBarScrollState,
+    private val density: Density,
+    private val horizontal: Dp,
+    private val bottom: Dp,
+) : PaddingValues {
+    override fun calculateTopPadding(): Dp = ResultsTop + with(density) { barScroll.scrollOffset.toDp() }
+    override fun calculateBottomPadding(): Dp = bottom
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = horizontal
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = horizontal
 }
 
 /** The same as for a list, for the grid of videos. */
@@ -634,14 +631,15 @@ private fun MusicSearchItem.Video.toVideo() = YouTubeVideo(
 
 /** Between the music results' sections, as between shelves on Home. */
 private val SectionGap = 24.dp
+
 private val ResultEdge = 16.dp
 private val ResultRowGap = 2.dp
 
 /**
- * What YouTube Music finds, in the sections it groups them into and in its order, each under its
- * title, as the shelves on Home are. The best match leads its own group, above what it brings
- * along. Artists, albums and playlists, podcast shows, and videos scroll sideways as on Home;
- * songs, and a section of mixed kinds, are rows of a segmented group.
+ * What YouTube Music finds, grouped by kind, each group under its title, as the shelves on Home
+ * are. The best match leads its own group, above what it brings along. Artists, albums and
+ * playlists, podcast shows, and videos scroll sideways as on Home; songs are rows of a segmented
+ * group.
  *
  * Songs play, videos and podcast episodes open in the video player, and albums, playlists,
  * artists, and podcast shows open their pages. It comes whole, so there is no next page.
@@ -650,7 +648,7 @@ private val ResultRowGap = 2.dp
 private fun MusicResultList(
     state: SearchResults.Loaded<MusicSearchSection>,
     listState: LazyListState,
-    bottomPadding: Dp,
+    contentPadding: PaddingValues,
     currentVideoId: String?,
     currentVideoUrl: String?,
     onPlayTrack: (MusicTrack) -> Unit,
@@ -678,7 +676,7 @@ private fun MusicResultList(
     }
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(top = ResultsTop, bottom = ResultEdge + bottomPadding),
+        contentPadding = contentPadding,
         horizontalAlignment = Alignment.CenterHorizontally,
         // The whole width scrolls, even beside the sections.
         modifier = Modifier.fillMaxSize(),
@@ -686,7 +684,7 @@ private fun MusicResultList(
         itemsIndexed(state.items, key = { _, section -> section.key }) { index, section ->
             // Shelves that scroll sideways reach the screen's edges on a phone and keep their
             // 16 dp inside; on a wide window they keep to the rows' column, as on an artist's page.
-            Box(
+            Column(
                 Modifier
                     .padding(top = if (index > 0) SectionGap else 0.dp)
                     .widthIn(max = ListMaxWidth + ResultEdge * 2)
@@ -914,7 +912,7 @@ private fun MusicResultItemRow(
 private fun VideoResultList(
     state: SearchResults.Loaded<SearchItem>,
     listState: LazyGridState,
-    bottomPadding: Dp,
+    contentPadding: PaddingValues,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onLoadMore: () -> Unit,
 ) {
@@ -927,7 +925,7 @@ private fun VideoResultList(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VideoCardMinWidth),
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, top = ResultsTop, end = 16.dp, bottom = 16.dp + bottomPadding),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
