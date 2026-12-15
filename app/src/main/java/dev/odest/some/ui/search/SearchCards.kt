@@ -2,6 +2,7 @@ package dev.odest.some.ui.search
 
 import android.icu.text.CompactDecimalFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +70,7 @@ private val RowCoverGap = 16.dp
  * loads, its title, the line below it, and its length at the end if it has one.
  *
  * @param shape The row's place in the group, from [segmentedShape].
+ * @param onLongClick Opens what else can be done with the result, or null if there is nothing.
  */
 @Composable
 internal fun MusicResultRow(
@@ -80,17 +82,20 @@ internal fun MusicResultRow(
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     durationSeconds: Long? = null,
     isCurrent: Boolean = false,
 ) {
     Surface(
-        onClick = onClick,
         shape = shape,
         color = musicRowColor(isCurrent),
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.currentTrackSemantics(isCurrent).padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
+            modifier = Modifier
+                .currentTrackSemantics(isCurrent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -130,6 +135,81 @@ internal fun MusicResultRow(
                 }
             }
             TrackRowEnding(isCurrent, durationSeconds?.let { formatTime(it * 1_000) })
+        }
+    }
+}
+
+/** The best match's picture, larger than a row's so the match stands out from what follows it. */
+private val TopCoverSize = 80.dp
+private val TopPadding = 16.dp
+
+/**
+ * YouTube Music's best match, as the first row of its segmented group: a larger picture cut to
+ * [coverShape] over [icon] while it loads, its title in a larger style, and the line below it.
+ *
+ * @param shape The row's place in the group, from [segmentedShape].
+ * @param onLongClick Opens what else can be done with the result, or null if there is nothing.
+ */
+@Composable
+internal fun TopResultRow(
+    title: String,
+    subtitle: String?,
+    thumbnailUrl: String?,
+    coverShape: Shape,
+    icon: ImageVector,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    isCurrent: Boolean = false,
+) {
+    Surface(
+        shape = shape,
+        color = musicRowColor(isCurrent),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .currentTrackSemantics(isCurrent)
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(TopPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(TopCoverSize)
+                    .clip(coverShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (thumbnailUrl != null) {
+                    AsyncImage(
+                        model = thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Spacer(Modifier.width(RowCoverGap))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = musicRowSupportingColor(isCurrent),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

@@ -123,6 +123,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import dev.odest.some.AppEntry
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -643,6 +645,8 @@ private fun TabsScaffold(
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
+    // A tap on the Search tab while it is already showing, which the tab answers itself.
+    val searchReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
     // The picture of the artist whose page is on top, once it has loaded.
     var artistArtwork by remember { mutableStateOf<String?>(null) }
@@ -684,6 +688,9 @@ private fun TabsScaffold(
                     navigationSuiteType = navigationSuiteType,
                     selected = selected,
                     onClick = {
+                        // A page open over the tab closes first; only the tab itself answers a second tap.
+                        val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen
+                        if (selected && onTab && destination == Destination.SEARCH) searchReselected.tryEmit(Unit)
                         onCloseMusicPages()
                         channelUrl = null
                         playlistUrl = null
@@ -733,6 +740,7 @@ private fun TabsScaffold(
                         onOpenLink = onOpenLink,
                         searchEntry = tabEntry,
                         onSearchEntryOpened = onTabEntryOpened,
+                        searchReselected = searchReselected,
                     )
                 }
                 // Pages under the top one stay composed, hidden, so they keep their scroll position.
@@ -819,6 +827,7 @@ private fun TabContent(
     onOpenLink: (YouTubeLink) -> Unit,
     searchEntry: AppEntry?,
     onSearchEntryOpened: () -> Unit,
+    searchReselected: Flow<Unit>,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
         EmptyState(
@@ -852,6 +861,7 @@ private fun TabContent(
             currentVideoId = currentMusicUri?.youTubeMusicVideoId,
             entry = searchEntry,
             onEntryOpened = onSearchEntryOpened,
+            reselected = searchReselected,
         )
         Destination.LIBRARY -> LibraryScreen(
             contentPadding = contentPadding,

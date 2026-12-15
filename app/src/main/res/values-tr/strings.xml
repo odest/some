@@ -57,6 +57,15 @@
     <string name="search_error">Arama yapılamadı</string>
     <string name="search_no_results">Sonuç yok</string>
     <string name="search_no_results_message">Farklı kelimelerle dene.</string>
+    <string name="search_music_top_result">En iyi sonuç</string>
+    <string name="search_music_songs">Şarkılar</string>
+    <string name="search_music_videos">Videolar</string>
+    <string name="search_music_albums">Albümler</string>
+    <string name="search_music_playlists">Oynatma listeleri</string>
+    <string name="search_music_artists">Sanatçılar</string>
+    <string name="search_music_podcasts">Podcast\'ler</string>
+    <string name="search_music_all">Tümü</string>
+    <string name="search_music_show_all">Tümünü göster</string>
     <string name="recognition_button">Müziği tanı</string>
     <string name="recognition_listening">Dinleniyor…</string>
     <string name="recognition_listening_message">Telefonu müziğe yaklaştır.</string>

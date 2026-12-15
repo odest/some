@@ -36,6 +36,7 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -287,21 +288,44 @@ private fun Shelves(
  * YouTube Music's moods as filter chips. Tapping one narrows the page to it, tapping it again
  * shows the whole page. A picked chip rounds its corners and shows a check.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MoodChips(moods: List<MusicMood>, selected: MusicMood?, onSelect: (MusicMood?) -> Unit) {
+    FilterChipRow(
+        items = moods,
+        selected = selected,
+        key = { it.params },
+        label = { it.title },
+        onSelect = { mood -> onSelect(if (mood == selected) null else mood) },
+    )
+}
+
+/**
+ * Filter chips in a row scrolling sideways, 16 dp in from the edges. A picked chip rounds its
+ * corners and shows a check.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun <T> FilterChipRow(
+    items: List<T>,
+    selected: T?,
+    key: (T) -> Any,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     LazyRow(
         contentPadding = PaddingValues(horizontal = EdgePadding),
         horizontalArrangement = Arrangement.spacedBy(ItemGap),
+        modifier = modifier,
     ) {
-        items(moods, key = { it.params }) { mood ->
-            val isSelected = mood == selected
+        items(items, key = key) { item ->
+            val isSelected = item == selected
             val corner by animateDpAsState(if (isSelected) 16.dp else 8.dp, cornerSpec, label = "corner")
             FilterChip(
                 selected = isSelected,
-                onClick = { onSelect(if (isSelected) null else mood) },
-                label = { Text(mood.title) },
+                onClick = { onSelect(item) },
+                label = { Text(label(item)) },
                 leadingIcon = if (isSelected) {
                     { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                 } else {
@@ -414,16 +438,17 @@ private val PressedCoverCorner = 32.dp
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollection?, onPlay: (MusicCollection) -> Unit) {
-    CollectionShelf(shelf.title, shelf.collections, opening, onPlay)
+    CollectionShelf(shelf.title, shelf.collections, opening, onPlay = onPlay)
 }
 
-/** Albums or playlists under [title], as on Home. */
+/** Albums or playlists under [title], as on Home, with [action] at the end of the title. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CollectionShelf(
     title: String,
     collections: List<MusicCollection>,
     opening: MusicCollection?,
+    action: (@Composable () -> Unit)? = null,
     onPlay: (MusicCollection) -> Unit,
 ) {
     // A title line and a subtitle line at the user's font size, below the cover. Nothing is drawn
@@ -434,7 +459,7 @@ internal fun CollectionShelf(
     }
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
-        ShelfHeader(title)
+        ShelfHeader(title, action)
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { collections.size },
             itemWidth = CollectionWidth,
@@ -547,16 +572,42 @@ private val VideoCoverHeight = VideoWidth * 9 / 16
  * Music videos in a carousel like the albums', with wide covers. A tap plays the video as a song,
  * as YouTube Music does.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicTrack) -> Unit, onLongClick: (MusicTrack) -> Unit) {
+    VideoShelf(
+        title = title,
+        videos = videos,
+        thumbnailUrl = { it.track.thumbnailUrl },
+        videoTitle = { it.track.title },
+        subtitle = { it.subtitle },
+        onClick = { onPlay(it.track) },
+        onLongClick = { onLongClick(it.track) },
+    )
+}
+
+/**
+ * Videos of any kind under [title], in the carousel music videos have on Home, with [action] at
+ * the end of the title.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun <T> VideoShelf(
+    title: String,
+    videos: List<T>,
+    thumbnailUrl: (T) -> String?,
+    videoTitle: (T) -> String,
+    subtitle: (T) -> String?,
+    onClick: (T) -> Unit,
+    onLongClick: ((T) -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
     val typography = MaterialTheme.typography
     val textHeight = with(LocalDensity.current) {
         typography.titleSmall.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
     }
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
-        ShelfHeader(title)
+        ShelfHeader(title, action)
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { videos.size },
             itemWidth = VideoWidth,
@@ -575,12 +626,12 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
                     .combinedClickable(
                         interactionSource = interactions,
                         indication = ripple(),
-                        onClick = { onPlay(video.track) },
-                        onLongClick = { onLongClick(video.track) },
+                        onClick = { onClick(video) },
+                        onLongClick = onLongClick?.let { { it(video) } },
                     ),
             ) {
                 AsyncImage(
-                    model = video.track.thumbnailUrl,
+                    model = thumbnailUrl(video),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -588,7 +639,7 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
                         .height(VideoCoverHeight)
                         .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 )
-                ItemText(video.track.title, video.subtitle)
+                ItemText(videoTitle(video), subtitle(video))
             }
         }
     }
@@ -596,11 +647,19 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
 
 private val ArtistWidth = 128.dp
 
-/** Other artists in a row, each picture cut to the artist's own shape, as channels are. */
+/**
+ * Other artists in a row, each picture cut to the artist's own shape, as channels are, with
+ * [action] at the end of the title.
+ */
 @Composable
-internal fun ArtistShelf(title: String, artists: List<MusicArtistItem>, onOpen: (MusicArtistItem) -> Unit) {
+internal fun ArtistShelf(
+    title: String,
+    artists: List<MusicArtistItem>,
+    action: (@Composable () -> Unit)? = null,
+    onOpen: (MusicArtistItem) -> Unit,
+) {
     Column {
-        ShelfHeader(title)
+        ShelfHeader(title, action)
         LazyRow(
             contentPadding = PaddingValues(horizontal = EdgePadding),
             horizontalArrangement = Arrangement.spacedBy(ItemGap),
@@ -626,6 +685,71 @@ internal fun ArtistShelf(title: String, artists: List<MusicArtistItem>, onOpen: 
                 }
             }
         }
+    }
+}
+
+/** The narrowest a cover gets in a grid of albums or playlists, as wide as on a shelf. */
+internal val CollectionGridMinWidth = CollectionWidth
+
+/** The narrowest an artist's picture gets in a grid of artists, as wide as on a shelf. */
+internal val ArtistGridMinWidth = ArtistWidth
+
+/**
+ * An album, playlist, or podcast in a grid: its square cover, filling the cell's width, with the
+ * title and subtitle below it, as on a shelf. The cover's corners round further while pressed.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun CollectionGridItem(
+    thumbnailUrl: String?,
+    title: String,
+    subtitle: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
+    Column(
+        modifier
+            .clip(RoundedCornerShape(CoverCorner))
+            .clickable(interactionSource = interactions, indication = ripple(), onClick = onClick),
+    ) {
+        AsyncImage(
+            model = thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(corner))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        )
+        ItemText(title, subtitle)
+    }
+}
+
+/** An artist in a grid: the picture in the artist's own shape, with the name centred below it. */
+@Composable
+internal fun ArtistGridItem(artist: MusicArtistItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(CoverCorner))
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        AsyncImage(
+            model = artist.thumbnailUrl,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(avatarShape(artist.name, artist.browseId))
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+        )
+        ItemText(artist.name, artist.subtitle, centered = true)
     }
 }
 
