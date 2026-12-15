@@ -506,7 +506,7 @@ private val EdgePadding = 16.dp
  * Lets a shelf that spans every column reach past the grid's side padding to the edges of the
  * screen, where it scrolls sideways; the shelf keeps the same padding inside itself instead.
  */
-private fun Modifier.fullBleed(edge: Dp): Modifier = layout { measurable, constraints ->
+internal fun Modifier.fullBleed(edge: Dp): Modifier = layout { measurable, constraints ->
     val extra = edge.roundToPx() * 2
     val width = constraints.maxWidth + extra
     val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
