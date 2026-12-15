@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.20.0](https://github.com/odest/some/compare/v0.19.0...v0.20.0) (2026-12-15)
+
+
+### Features
+
+* **music:** group search results into sections by kind ([e668a01](https://github.com/odest/some/commit/e668a011777de60837b66d51d2099e4a791dfb5f))
+* **music:** search one kind of result with paging ([a101f21](https://github.com/odest/some/commit/a101f21a4d22394d572bfb1aa8e1d458514dd624))
+* **search:** bring the search bar back as soon as results scroll up ([4633723](https://github.com/odest/some/commit/463372343890ab8409d5d1cb3763cbd4036714cb))
+* **search:** filter music results by kind ([22eecb2](https://github.com/odest/some/commit/22eecb25df2fcb7c5b3106546d91e3e2231e11f3))
+* **search:** group music results by kind and filter them with chips ([bd86168](https://github.com/odest/some/commit/bd861687a5d0bbdac753f94088433457df302fdd))
+* **search:** scroll to top or open search when the tab is tapped again ([1918da0](https://github.com/odest/some/commit/1918da0584ca6dad7cd9818ed58667958aefb6a5))
+* **search:** show music results in titled sections ([7b315f0](https://github.com/odest/some/commit/7b315f0350208e8febcf251d2ee67eea8b961605))
+
+
+### Refactoring
+
+* **home:** make the video shelf reusable for any video type ([75703c5](https://github.com/odest/some/commit/75703c584816442102abe33ae706416ad4bfbcd8))
+* **home:** share filter chips and add grid covers and header actions to the shelves ([c4f0b9e](https://github.com/odest/some/commit/c4f0b9e084de05abcc62e8551aa3510e29e638a2))
+
 ## [0.19.0](https://github.com/odest/some/compare/v0.18.0...v0.19.0) (2026-12-14)
 
 
