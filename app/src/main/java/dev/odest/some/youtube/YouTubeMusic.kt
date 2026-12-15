@@ -231,6 +231,15 @@ data class MusicSearchSection(val kind: Kind, val items: List<MusicSearchItem>) 
     val key: String get() = "$kind:${items.firstOrNull()?.key}"
 }
 
+/** One page of a search narrowed to one [kind] of result, and where the next one starts. */
+class MusicSearchKindPage internal constructor(
+    val items: List<MusicSearchItem>,
+    internal val kind: MusicSearchSection.Kind,
+    internal val continuation: String?,
+) {
+    val hasNext: Boolean get() = continuation != null
+}
+
 /** One page of a song's radio or a playlist's queue, and where the next one starts. */
 class RadioPage internal constructor(
     val tracks: List<MusicTrack>,
@@ -250,6 +259,13 @@ object YouTubeMusic {
 
     /** Search parameters that keep the results to songs, as YouTube Music's "Songs" chip does. */
     private const val SONGS_SEARCH_PARAMS = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+
+    // The other chips' parameters, which differ from the songs' only in the kind they name.
+    private const val VIDEOS_SEARCH_PARAMS = "EgWKAQIQAWoMEA4QChADEAQQCRAF"
+    private const val ALBUMS_SEARCH_PARAMS = "EgWKAQIYAWoMEA4QChADEAQQCRAF"
+    private const val ARTISTS_SEARCH_PARAMS = "EgWKAQIgAWoMEA4QChADEAQQCRAF"
+    private const val PLAYLISTS_SEARCH_PARAMS = "EgWKAQIoAWoMEA4QChADEAQQCRAF"
+    private const val PODCASTS_SEARCH_PARAMS = "EgWKAQJQAWoMEA4QChADEAQQCRAF"
 
     /** Cover sizes in Google's image URLs, such as "=w120-h120-l90-rj". */
     private val COVER_SIZE = Regex("=w\\d+-h\\d+")
@@ -394,6 +410,46 @@ object YouTubeMusic {
             groups.forEach { (kind, items) -> add(MusicSearchSection(kind, items)) }
         }
     }
+
+    /**
+     * The first page of what YouTube Music finds for [query] of one [kind], as its chip of that
+     * kind narrows the search. Unlike the "All" search, it goes on page after page.
+     */
+    suspend fun search(query: String, kind: MusicSearchSection.Kind): MusicSearchKindPage = withContext(Dispatchers.IO) {
+        val root = innerTube.search(YouTubeClient.WEB_REMIX, query, kind.searchParams).json()
+        val shelf = root.path("contents", "tabbedSearchResultsRenderer", "tabs").array()
+            .flatMap { it.path("tabRenderer", "content", "sectionListRenderer", "contents").array() }
+            .firstNotNullOfOrNull { it.path("musicShelfRenderer") }
+        // No shelf means nothing matched.
+        shelf?.toSearchKindPage(kind) ?: MusicSearchKindPage(emptyList(), kind, continuation = null)
+    }
+
+    /** The page of results of the same kind that follows [page]. */
+    suspend fun searchAfter(page: MusicSearchKindPage): MusicSearchKindPage = withContext(Dispatchers.IO) {
+        val continuation = checkNotNull(page.continuation) { "No page after the last one" }
+        val root = innerTube.search(YouTubeClient.WEB_REMIX, null, null, continuation).json()
+        root.path("continuationContents", "musicShelfContinuation")?.toSearchKindPage(page.kind)
+            ?: MusicSearchKindPage(emptyList(), page.kind, continuation = null)
+    }
+
+    /** The parameters of YouTube Music's chip for this kind of result. The best match has none. */
+    private val MusicSearchSection.Kind.searchParams: String
+        get() = when (this) {
+            MusicSearchSection.Kind.SONGS -> SONGS_SEARCH_PARAMS
+            MusicSearchSection.Kind.VIDEOS -> VIDEOS_SEARCH_PARAMS
+            MusicSearchSection.Kind.ALBUMS -> ALBUMS_SEARCH_PARAMS
+            MusicSearchSection.Kind.PLAYLISTS -> PLAYLISTS_SEARCH_PARAMS
+            MusicSearchSection.Kind.ARTISTS -> ARTISTS_SEARCH_PARAMS
+            MusicSearchSection.Kind.PODCASTS -> PODCASTS_SEARCH_PARAMS
+            MusicSearchSection.Kind.TOP_RESULT -> throw IllegalArgumentException("The best match can't be searched on its own")
+        }
+
+    /** A shelf of results of one kind, or its continuation; anything of another kind is left out. */
+    private fun JsonElement.toSearchKindPage(kind: MusicSearchSection.Kind) = MusicSearchKindPage(
+        items = path("contents").array().searchItems().filter { it.kind == kind },
+        kind = kind,
+        continuation = shelfContinuation(),
+    )
 
     private fun List<JsonElement>.searchItems(): List<MusicSearchItem> =
         mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
@@ -639,13 +695,17 @@ object YouTubeMusic {
         val items = path("contents").array()
         return MusicSearchPage(
             tracks = items.mapNotNull { it.path("musicResponsiveListItemRenderer")?.toTrack() },
-            continuation = path("continuations").array().firstNotNullOfOrNull {
-                it.path("nextContinuationData", "continuation").string()
-            } ?: items.firstNotNullOfOrNull {
-                it.path("continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token").string()
-            },
+            continuation = shelfContinuation(),
         )
     }
+
+    /** Where the page after a shelf of search results starts, or null on the last page. */
+    private fun JsonElement.shelfContinuation(): String? =
+        path("continuations").array().firstNotNullOfOrNull {
+            it.path("nextContinuationData", "continuation").string()
+        } ?: path("contents").array().firstNotNullOfOrNull {
+            it.path("continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token").string()
+        }
 
     /** The best match of an "All" search, which has its own card above the rows. */
     private fun JsonElement.toSearchCard(): MusicSearchItem? {

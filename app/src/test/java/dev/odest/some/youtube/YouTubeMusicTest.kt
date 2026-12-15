@@ -90,6 +90,34 @@ class YouTubeMusicTest {
     }
 
     @Test
+    fun searchOfOneKindFindsOnlyThatKindAcrossPages() = runBlocking {
+        val artist = checkNotNull(trendingSong().artists) { "The trending song has no artist" }
+        val expected = mapOf(
+            MusicSearchSection.Kind.SONGS to MusicSearchItem.Song::class,
+            MusicSearchSection.Kind.VIDEOS to MusicSearchItem.Video::class,
+            MusicSearchSection.Kind.ALBUMS to MusicSearchItem.Collection::class,
+            MusicSearchSection.Kind.PLAYLISTS to MusicSearchItem.Collection::class,
+            MusicSearchSection.Kind.ARTISTS to MusicSearchItem.Artist::class,
+            MusicSearchSection.Kind.PODCASTS to MusicSearchItem.Podcast::class,
+        )
+        expected.forEach { (kind, type) ->
+            // An artist seldom has podcasts.
+            val query = if (kind == MusicSearchSection.Kind.PODCASTS) "podcast" else artist
+            val first = YouTubeMusic.search(query, kind)
+            println("$kind: ${first.items.size} results, more=${first.hasNext}, first=${first.items.firstOrNull()}")
+            assertTrue("No $kind found", first.items.isNotEmpty())
+            assertTrue("$kind has other kinds", first.items.all { type.isInstance(it) })
+        }
+        val first = YouTubeMusic.search(artist, MusicSearchSection.Kind.ALBUMS)
+        assertTrue("Albums found playlists", first.items.all { (it as MusicSearchItem.Collection).isAlbum })
+        val songs = YouTubeMusic.search(artist, MusicSearchSection.Kind.SONGS)
+        assertTrue("No next page of songs", songs.hasNext)
+        val second = YouTubeMusic.searchAfter(songs)
+        println("songs page 2: ${second.items.size}, more=${second.hasNext}")
+        assertTrue("Second page of songs is empty", second.items.isNotEmpty())
+    }
+
+    @Test
     fun findsSongByVideoId() = runBlocking {
         val song = trendingSong()
         val found = YouTubeMusic.search(listOfNotNull(song.title, song.artists).joinToString(" ")).tracks.first()
