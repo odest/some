@@ -9,6 +9,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
@@ -59,6 +60,19 @@ class ShortsViewModel(application: Application) : AndroidViewModel(application) 
     private val _current = MutableStateFlow<CurrentShort?>(null)
     val current: StateFlow<CurrentShort?> = _current.asStateFlow()
 
+    private val _playbackSpeed = MutableStateFlow(1f)
+
+    /**
+     * The speed picked in the player. It stays for the Shorts after, as on YouTube, until the
+     * Shorts close; the quality, audio, and subtitles picked are the Short's own.
+     */
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    fun setPlaybackSpeed(speed: Float) {
+        _playbackSpeed.value = speed
+        playback?.player?.playbackParameters = PlaybackParameters(speed)
+    }
+
     private val preloadControl = PreloadControl()
     private var playback: Playback? = null
 
@@ -106,6 +120,12 @@ class ShortsViewModel(application: Application) : AndroidViewModel(application) 
         playJob?.cancel()
         val (player, preloadManager) = playback().let { it.player to it.preloadManager }
         player.pause()
+        // The tracks picked for the Short before were its own; this one starts with the player's
+        // choice. The speed is kept.
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .clearOverrides()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .build()
 
         preloadControl.currentIndex = index
         preloadManager.setCurrentPlayingIndex(index)
@@ -203,6 +223,7 @@ class ShortsViewModel(application: Application) : AndroidViewModel(application) 
         release()
         _current.value = null
         _session.value = null
+        _playbackSpeed.value = 1f
     }
 
     private fun release() {

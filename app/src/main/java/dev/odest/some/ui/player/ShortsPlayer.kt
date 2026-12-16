@@ -28,6 +28,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -42,7 +43,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +73,9 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.player.OpenVideo
+import dev.odest.some.player.PlayerSheets
+import dev.odest.some.player.TrackSheet
+import dev.odest.some.player.rememberTrackSelectionState
 import dev.odest.some.player.ShortsSession
 import dev.odest.some.player.ShortsViewModel
 import dev.odest.some.player.SpeedUpIndicator
@@ -86,8 +93,10 @@ private const val ShortAspectRatio = 9f / 16f
  * The Shorts of [session] full screen, one per page: swiping up goes to the next, down to the one
  * before. The Short a swipe settles on plays and loops; tapping it pauses or plays it, and
  * holding it down plays it at 2x. While it
- * plays only the video shows; the back button, details and progress come back when it pauses,
- * loads or fails.
+ * plays only the video shows; the back button, the options button, details and progress come
+ * back when it pauses, loads or fails. The options are the video player's: the speed, which stays
+ * for the Shorts after, the quality, audio, and subtitles of the Short on screen, and downloading
+ * or sharing it.
  *
  * @param onClose Called by the back button and the system back.
  */
@@ -105,6 +114,12 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
 
     val ready = current?.status == OpenVideo.Status.READY
     val showChrome = !rememberIsPlaying(if (ready) viewModel.player else null)
+    var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
+    val playbackSpeed by viewModel.playbackSpeed.collectAsStateWithLifecycle()
+    val trackSelection = rememberTrackSelectionState(viewModel.player)
+    // Shorts are never live.
+    val short = shorts[pagerState.currentPage]
+    val actions = rememberVideoActions(short.url, short.title, isLive = false)
 
     SomeTheme(darkTheme = true) {
         Box(
@@ -141,6 +156,29 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
                 }
             }
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(8.dp),
+            ) {
+                FilledTonalIconButton(onClick = { openSheet = TrackSheet.OPTIONS }, shapes = IconButtonDefaults.shapes()) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
+                }
+            }
+
+            PlayerSheets(
+                openSheet = openSheet,
+                onOpenSheetChange = { openSheet = it },
+                trackSelection = trackSelection,
+                showSpeed = true,
+                playbackSpeed = playbackSpeed,
+                onPlaybackSpeedChange = viewModel::setPlaybackSpeed,
+                actions = actions,
+            )
         }
     }
 }
