@@ -12,6 +12,7 @@ import dev.odest.some.youtube.MusicSearchItem
 import dev.odest.some.youtube.MusicSearchKindPage
 import dev.odest.some.youtube.MusicSearchSection
 import dev.odest.some.youtube.SearchItem
+import dev.odest.some.youtube.SearchKind
 import dev.odest.some.youtube.SearchPage
 import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeMusic
@@ -97,6 +98,21 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         key = SearchItem::url,
     )
 
+    private val _videoFilter = MutableStateFlow<SearchKind?>(null)
+
+    /** The kind the video results are narrowed to, or null for all of them mixed. */
+    val videoFilter: StateFlow<SearchKind?> = _videoFilter.asStateFlow()
+
+    private val filteredVideoSearch = PagedSearch<SearchItem, SearchPage>(
+        scope = viewModelScope,
+        name = "YouTube",
+        first = { query -> YouTube.search(query, checkNotNull(_videoFilter.value)) },
+        next = YouTube::searchAfter,
+        items = SearchPage::items,
+        hasNext = SearchPage::hasNext,
+        key = SearchItem::url,
+    )
+
     // The "All" search comes whole, so there is never a next page.
     private val musicSearch = PagedSearch<MusicSearchSection, List<MusicSearchSection>>(
         scope = viewModelScope,
@@ -135,6 +151,24 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
      */
     val music: StateFlow<SearchResults<MusicSearchSection>> = musicSearch.state
 
+    /** The video results of the kind in [videoFilter], a page at a time; idle while there is none. */
+    val filteredVideos: StateFlow<SearchResults<SearchItem>> = filteredVideoSearch.state
+
+    /**
+     * Narrows the video results to [kind], searching YouTube for that kind alone, or shows them
+     * all again when it is null.
+     */
+    fun filterVideos(kind: SearchKind?) {
+        if (kind == _videoFilter.value) return
+        _videoFilter.value = kind
+        val query = lastQuery
+        if (kind == null || query == null) filteredVideoSearch.clear() else filteredVideoSearch.load(query)
+    }
+
+    fun retryFilteredVideos() = filteredVideoSearch.retry()
+
+    fun loadMoreFilteredVideos() = filteredVideoSearch.loadMore()
+
     /** The music results of the kind in [musicFilter], a page at a time; idle while there is none. */
     val filteredMusic: StateFlow<SearchResults<MusicSearchItem>> = filteredMusicSearch.state
 
@@ -162,6 +196,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         videoSearch.load(query)
         musicSearch.load(query)
         // A new search starts from all of them.
+        _videoFilter.value = null
+        filteredVideoSearch.clear()
         _musicFilter.value = null
         filteredMusicSearch.clear()
     }
@@ -180,6 +216,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         lastQuery = null
         videoSearch.clear()
         musicSearch.clear()
+        _videoFilter.value = null
+        filteredVideoSearch.clear()
         _musicFilter.value = null
         filteredMusicSearch.clear()
     }
