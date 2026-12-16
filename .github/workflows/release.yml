@@ -108,7 +108,8 @@ jobs:
           ORG_GRADLE_PROJECT_someReleaseStorePassword: ${{ secrets.RELEASE_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_someReleaseKeyAlias: ${{ secrets.RELEASE_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_someReleaseKeyPassword: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleRelease
+        # Through bash: older tags have gradlew without its executable bit.
+        run: bash ./gradlew :app:assembleRelease
 
       - name: Remove keystore
         if: always()
