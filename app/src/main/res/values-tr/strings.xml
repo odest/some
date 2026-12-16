@@ -228,6 +228,8 @@
     <string name="player_seek_back">10 saniye geri</string>
     <string name="player_seek_forward">10 saniye ileri</string>
     <string name="player_seek_seconds">%1$d sn</string>
+    <string name="player_zoom_fill">Ekranı doldur</string>
+    <string name="player_zoom_original">Orijinal</string>
     <string name="player_live">CANLI</string>
     <string name="player_quality">Kalite</string>
     <string name="player_quality_auto">Otomatik</string>
@@ -236,6 +238,7 @@
     <string name="player_audio_tracks">Ses</string>
     <string name="player_subtitles">Altyazı</string>
     <string name="player_chapters">Bölümler</string>
+    <string name="player_options">Seçenekler</string>
     <string name="close">Kapat</string>
     <string name="player_skipped_sponsor">Sponsor atlandı</string>
     <string name="player_skipped_self_promotion">Tanıtım atlandı</string>

@@ -5,7 +5,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +30,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.TextButton
@@ -58,7 +60,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
@@ -102,8 +106,11 @@ import kotlin.time.Duration.Companion.seconds
 /** How long the controls stay on screen without interaction while the video plays. */
 private val ControlsAutoHideDelay = 3.seconds
 
-/** Size of the loading indicator shown while the player loads or buffers. */
-private val LoadingIndicatorSize = 72.dp
+/**
+ * Size of the loading indicator shown while the player loads or buffers, and while the video
+ * itself loads, so the two look the same.
+ */
+internal val LoadingIndicatorSize = 72.dp
 
 /** Gap between the status bar and the 2x indicator shown while the video is held down. */
 private val IndicatorTopPadding = 16.dp
@@ -120,8 +127,17 @@ private val SkipNoticeBesideChapterGap = 8.dp
 /** Gap between the screen's side and the indicator of a double tap seek. */
 private val SeekIndicatorSidePadding = 48.dp
 
-/** Which sheet is open: a track selection or the chapter list. */
-private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
+/** How far a swipe on a side of the video goes to take its brightness or volume from none to full. */
+private val SwipeAdjustRange = 300.dp
+
+/** How far two fingers spread apart, or pinch together, to fill the screen with the video or fit it back. */
+private const val PINCH_SWITCH_ZOOM = 1.1f
+
+/** How long the notice of a pinch's switch between filling and fitting stays on screen. */
+private val ZoomNoticeDuration = 2.seconds
+
+/** Which sheet is open: the options, a track selection, or the chapter list. */
+internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
 
 /**
  * Video surface with subtitles and Material 3 Expressive playback controls, usable anywhere
@@ -130,7 +146,10 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
  * A loading indicator replaces the play button while the player loads or buffers, and stays
  * on screen when the controls are hidden. Tapping the video toggles the controls. Double tapping
  * its left or right half seeks back or forward, and holding it down plays it at 2x, except for
- * live streams. While the video plays, the controls hide on their
+ * live streams. Swiping its left third up or down changes the screen's brightness, and its right
+ * third the volume; a swipe in the middle is left to whatever holds the player, such as the sheet
+ * it collapses into. Spreading two fingers apart fills the screen with the video, cropping its
+ * edges, and pinching them together fits it back. While the video plays, the controls hide on their
  * own after a few seconds without interaction, but never while the user is seeking or picking
  * a track. The screen stays on while the video plays. Everything uses the dark color scheme,
  * because it sits on top of video.
@@ -146,6 +165,9 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
  *   [onSkipNoticeTimeout] asks to hide it.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
+ * @param actions What the options offer to do with the video besides its settings, such as
+ *   downloading it. The top bar has one button for the options, which lists the settings the
+ *   video has, each opening its own sheet, and then these.
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -164,6 +186,7 @@ fun VideoPlayer(
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    actions: List<PlayerAction> = emptyList(),
 ) {
     val presentationState = rememberPresentationState(player)
     val playPauseState = rememberPlayPauseButtonState(player)
@@ -178,6 +201,18 @@ fun VideoPlayer(
 
     val holdToSpeedUp = rememberHoldToSpeedUpState(player)
     val doubleTapSeek = rememberDoubleTapSeekState(player)
+    val swipeAdjust = rememberSwipeAdjustState()
+    // Whether the video fills the screen, cropped, instead of fitting in it.
+    var fill by rememberSaveable { mutableStateOf(value = false) }
+    var showZoomNotice by remember { mutableStateOf(value = false) }
+    // Bumped on every switch, so a second one in a row shows its notice for the whole time too.
+    var zoomSwitches by remember { mutableIntStateOf(0) }
+    LaunchedEffect(zoomSwitches) {
+        if (showZoomNotice) {
+            delay(ZoomNoticeDuration)
+            showZoomNotice = false
+        }
+    }
 
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
@@ -204,6 +239,7 @@ fun VideoPlayer(
         Box(
             modifier = modifier
                 .background(Color.Black)
+                .clipToBounds()
                 .onGloballyPositioned { playerBottomPx = it.positionInWindow().y + it.size.height }
                 .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
                 .pointerInput(player, isLive) {
@@ -233,16 +269,76 @@ fun VideoPlayer(
                             if (!isLive && holdToSpeedUp.start()) controlsVisible = false
                         },
                     )
+                }
+                .pointerInput(swipeAdjust) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val setting = when {
+                            down.position.x < size.width / 3f -> SwipeSetting.BRIGHTNESS
+                            down.position.x > size.width * 2f / 3f -> SwipeSetting.VOLUME
+                            else -> return@awaitEachGesture
+                        }
+                        // Consumed once it starts, so the sheet holding the player doesn't move too.
+                        // Two fingers are a pinch, not a swipe.
+                        val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
+                            val oneFinger = currentEvent.changes.count { it.pressed } == 1
+                            if (oneFinger && !holdToSpeedUp.isActive && swipeAdjust.start(setting)) {
+                                change.consume()
+                                controlsVisible = false
+                            }
+                        }
+                        if (drag == null || swipeAdjust.setting == null) return@awaitEachGesture
+                        val rangePx = SwipeAdjustRange.toPx()
+                        try {
+                            // Kept within the player, so a finger that goes past its edge and
+                            // comes back doesn't count the way back as a swipe the other way.
+                            val height = size.height.toFloat()
+                            verticalDrag(drag.id) { change ->
+                                val y = change.position.y.coerceIn(0f, height)
+                                val previousY = change.previousPosition.y.coerceIn(0f, height)
+                                swipeAdjust.adjust((previousY - y) / rangePx)
+                                change.consume()
+                            }
+                        } finally {
+                            swipeAdjust.stop()
+                        }
+                    }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var zoom = 1f
+                        var switched = false
+                        do {
+                            val event = awaitPointerEvent()
+                            if (event.changes.count { it.pressed } >= 2) {
+                                zoom *= event.calculateZoom()
+                                // Once per pinch, however far the fingers go on.
+                                if (!switched && (zoom > PINCH_SWITCH_ZOOM || zoom < 1f / PINCH_SWITCH_ZOOM)) {
+                                    fill = zoom > 1f
+                                    switched = true
+                                    showZoomNotice = true
+                                    zoomSwitches++
+                                }
+                                // So neither a tap, a swipe, nor the sheet holding the player take it.
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
                 },
         ) {
-            val videoArea = Modifier.resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp)
+            val videoArea = Modifier.resizeWithContentScale(
+                if (fill) ContentScale.Crop else ContentScale.Fit,
+                presentationState.videoSizeDp,
+            )
 
             // PlayerSurface must stay in composition so the player can attach to it.
             PlayerSurface(player = player, modifier = videoArea)
             if (presentationState.coverSurface) {
                 Box(Modifier.fillMaxSize().background(Color.Black))
             }
-            Subtitles(player = player, modifier = videoArea.fillMaxSize())
+            // While the video is cropped, the subtitles stay on the screen instead of on the video.
+            Subtitles(player = player, modifier = if (fill) Modifier.fillMaxSize() else videoArea.fillMaxSize())
 
             AnimatedVisibility(
                 visible = controlsVisible,
@@ -258,10 +354,7 @@ fun VideoPlayer(
                     storyboard = storyboard,
                     chapters = chapters,
                     skipSegments = skipSegments,
-                    showSpeedButton = !isLive,
-                    showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
-                    showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
-                    showSubtitlesButton = trackSelectionState.isEnabled && trackSelectionState.textTracks.isNotEmpty(),
+                    showOptionsButton = hasPlayerOptions(trackSelectionState, showSpeed = !isLive, actions),
                     onOpenSheet = { openSheet = it },
                     onSeekingChange = { isSeeking = it },
                     onInteraction = { interactions++ },
@@ -309,6 +402,25 @@ fun VideoPlayer(
                         .padding(top = IndicatorTopPadding),
                 )
             }
+            if (showZoomNotice) {
+                ZoomIndicator(
+                    fill = fill,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(top = IndicatorTopPadding),
+                )
+            }
+            swipeAdjust.setting?.let { setting ->
+                SwipeAdjustIndicator(
+                    setting = setting,
+                    level = swipeAdjust.level,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(top = IndicatorTopPadding),
+                )
+            }
             doubleTapSeek.forward?.let { forward ->
                 SeekIndicator(
                     forward = forward,
@@ -337,55 +449,19 @@ fun VideoPlayer(
                     .padding(horizontal = 32.dp),
             )
 
-            // One panel per sheet, so each keeps its content while it slides away.
-            val closeSheet = { openSheet = null }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.SPEED,
-                title = stringResource(R.string.player_speed),
-                onDismiss = closeSheet,
-            ) { close ->
-                SpeedSelectionList(speed = playbackSpeed, onSelect = onPlaybackSpeedChange, onDone = close)
-            }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.QUALITY,
-                title = stringResource(R.string.player_quality),
-                onDismiss = closeSheet,
-            ) { close ->
-                QualitySelectionList(
-                    qualities = trackSelectionState.videoQualities,
-                    isAuto = trackSelectionState.isAutoQuality,
-                    onSelect = trackSelectionState::selectQuality,
-                    onSelectAuto = trackSelectionState::selectAutoQuality,
-                    onDone = close,
-                )
-            }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.AUDIO,
-                title = stringResource(R.string.player_audio_tracks),
-                onDismiss = closeSheet,
-            ) { close ->
-                TrackSelectionList(
-                    options = trackSelectionState.audioTracks,
-                    onSelect = trackSelectionState::select,
-                    onDone = close,
-                )
-            }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.TEXT,
-                title = stringResource(R.string.player_subtitles),
-                onDismiss = closeSheet,
-            ) { close ->
-                TrackSelectionList(
-                    options = trackSelectionState.textTracks,
-                    onSelect = trackSelectionState::select,
-                    onDone = close,
-                    onSelectOff = trackSelectionState::disableText,
-                )
-            }
+            PlayerSheets(
+                openSheet = openSheet,
+                onOpenSheetChange = { openSheet = it },
+                trackSelection = trackSelectionState,
+                showSpeed = !isLive,
+                playbackSpeed = playbackSpeed,
+                onPlaybackSpeedChange = onPlaybackSpeedChange,
+                actions = actions,
+            )
             AdaptiveSheet(
                 visible = openSheet == TrackSheet.CHAPTERS,
                 title = stringResource(R.string.player_chapters),
-                onDismiss = closeSheet,
+                onDismiss = { openSheet = null },
             ) { close ->
                 ChapterList(player = player, chapters = chapters, onDone = close)
             }
@@ -404,10 +480,7 @@ private fun Controls(
     storyboard: Storyboard?,
     chapters: List<Chapter>,
     skipSegments: List<SkipSegment>,
-    showSpeedButton: Boolean,
-    showQualityButton: Boolean,
-    showAudioButton: Boolean,
-    showSubtitlesButton: Boolean,
+    showOptionsButton: Boolean,
     onOpenSheet: (TrackSheet) -> Unit,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
@@ -446,48 +519,15 @@ private fun Controls(
                     .weight(1f)
                     .padding(horizontal = 8.dp),
             )
-            if (showSpeedButton) {
+            if (showOptionsButton) {
                 FilledTonalIconButton(
                     onClick = {
-                        onOpenSheet(TrackSheet.SPEED)
+                        onOpenSheet(TrackSheet.OPTIONS)
                         onInteraction()
                     },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(Icons.Filled.Speed, contentDescription = stringResource(R.string.player_speed))
-                }
-            }
-            if (showQualityButton) {
-                FilledTonalIconButton(
-                    onClick = {
-                        onOpenSheet(TrackSheet.QUALITY)
-                        onInteraction()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Filled.HighQuality, contentDescription = stringResource(R.string.player_quality))
-                }
-            }
-            if (showAudioButton) {
-                FilledTonalIconButton(
-                    onClick = {
-                        onOpenSheet(TrackSheet.AUDIO)
-                        onInteraction()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Filled.Audiotrack, contentDescription = stringResource(R.string.player_audio_tracks))
-                }
-            }
-            if (showSubtitlesButton) {
-                FilledTonalIconButton(
-                    onClick = {
-                        onOpenSheet(TrackSheet.TEXT)
-                        onInteraction()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.player_subtitles))
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
                 }
             }
         }

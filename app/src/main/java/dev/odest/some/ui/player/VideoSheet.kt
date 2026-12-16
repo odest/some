@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Button
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -61,9 +62,11 @@ import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
 import androidx.media3.ui.compose.state.rememberPresentationState
 import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import dev.odest.some.R
+import dev.odest.some.player.LoadingIndicatorSize
 import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.SkipNotice
 import dev.odest.some.player.VideoPlayer
+import dev.odest.some.player.VideoSource
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.music.MiniPlayPauseButton
 import dev.odest.some.ui.music.MiniPlayerContentHeight
@@ -113,9 +116,14 @@ fun VideoSheet(
             playbackSpeed = playbackSpeed,
             onPlaybackSpeedChange = onPlaybackSpeedChange,
             modifier = modifier.fillMaxSize(),
+            // A file on the device has none.
+            actions = (video.source as? VideoSource.YouTube)?.let { source ->
+                rememberVideoActions(source.url, video.title ?: source.title, video.isLive)
+            }.orEmpty(),
         )
+        // The same indicator as while the player buffers, which takes its place once it is ready.
         OpenVideo.Status.LOADING -> PlayerPlaceholder(onCollapse, modifier) {
-            LoadingIndicator()
+            ContainedLoadingIndicator(Modifier.size(LoadingIndicatorSize))
         }
         OpenVideo.Status.ERROR -> PlayerPlaceholder(onCollapse, modifier) {
             VideoLoadError(onRetry)
