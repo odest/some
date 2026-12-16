@@ -2,8 +2,9 @@ name: Release
 
 # On every push to main, release-please keeps a release PR up to date (version bump in
 # app/build.gradle.kts + CHANGELOG.md from conventional commits). Merging that PR tags the
-# release and creates the GitHub release; the apk job then builds the signed APKs from that tag
-# and uploads them to the release.
+# release and creates the GitHub release. For now the apk job runs only by hand, so frequent
+# releases don't spend build minutes; the line to build every release automatically is kept
+# commented out in it.
 #
 # The apk job runs in this workflow because a release created with GITHUB_TOKEN doesn't start
 # other workflows, so `on: release` would never fire without a PAT.
@@ -49,11 +50,9 @@ jobs:
   apk:
     needs: release-please
     # always(): on a manual run release-please is skipped, which would otherwise skip this job too.
-    if: >-
-      always() && (
-        (github.event_name == 'push' && needs.release-please.outputs.release_created == 'true') ||
-        github.event_name == 'workflow_dispatch'
-      )
+    # To build every release automatically again, use this condition instead:
+    # if: always() && ((github.event_name == 'push' && needs.release-please.outputs.release_created == 'true') || github.event_name == 'workflow_dispatch')
+    if: always() && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
