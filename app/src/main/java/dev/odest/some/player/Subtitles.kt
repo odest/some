@@ -56,7 +56,9 @@ fun Subtitles(player: Player, modifier: Modifier = Modifier) {
             cue.bitmap?.let { BitmapCue(cue, it, maxWidth, maxHeight) }
         }
 
-        val lines = cues.mapNotNull { cue -> cue.text?.toString()?.takeIf { it.isNotBlank() } }
+        // YouTube's WebVTT subtitles hold every cue twice, with the same timing and text, and
+        // the player stacks the two. The same line twice says nothing more.
+        val lines = cues.mapNotNull { cue -> cue.text?.toString()?.takeIf { it.isNotBlank() } }.distinct()
         if (lines.isNotEmpty()) {
             val fontSize = with(LocalDensity.current) { (maxHeight * TEXT_SIZE_FRACTION).toSp() }
             Column(
