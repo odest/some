@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/odest/some/compare/v0.21.0...v0.22.0) (2026-12-16)
+
+
+### Features
+
+* **tabs:** scroll to the top when the tab showing is tapped again ([bd10da3](https://github.com/odest/some/commit/bd10da3bec294db4b5685aebec8f703c41caab15))
+
 ## [0.21.0](https://github.com/odest/some/compare/v0.20.0...v0.21.0) (2026-12-16)
 
 
