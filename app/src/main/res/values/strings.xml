@@ -242,6 +242,7 @@
     <string name="player_audio_tracks">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_chapters">Chapters</string>
+    <string name="player_options">Options</string>
     <string name="close">Close</string>
     <string name="player_skipped_sponsor">Sponsor skipped</string>
     <string name="player_skipped_self_promotion">Self-promotion skipped</string>

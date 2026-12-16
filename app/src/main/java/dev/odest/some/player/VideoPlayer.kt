@@ -25,14 +25,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.TextButton
@@ -102,8 +99,11 @@ import kotlin.time.Duration.Companion.seconds
 /** How long the controls stay on screen without interaction while the video plays. */
 private val ControlsAutoHideDelay = 3.seconds
 
-/** Size of the loading indicator shown while the player loads or buffers. */
-private val LoadingIndicatorSize = 72.dp
+/**
+ * Size of the loading indicator shown while the player loads or buffers, and while the video
+ * itself loads, so the two look the same.
+ */
+internal val LoadingIndicatorSize = 72.dp
 
 /** Gap between the status bar and the 2x indicator shown while the video is held down. */
 private val IndicatorTopPadding = 16.dp
@@ -120,8 +120,8 @@ private val SkipNoticeBesideChapterGap = 8.dp
 /** Gap between the screen's side and the indicator of a double tap seek. */
 private val SeekIndicatorSidePadding = 48.dp
 
-/** Which sheet is open: a track selection or the chapter list. */
-private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
+/** Which sheet is open: the options, a track selection, or the chapter list. */
+internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
 
 /**
  * Video surface with subtitles and Material 3 Expressive playback controls, usable anywhere
@@ -146,6 +146,9 @@ private enum class TrackSheet { SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
  *   [onSkipNoticeTimeout] asks to hide it.
  * @param playbackSpeed The speed picked in the speed sheet, marked as selected there.
  * @param onPlaybackSpeedChange Called with the speed picked in the speed sheet.
+ * @param actions What the options offer to do with the video besides its settings, such as
+ *   downloading it. The top bar has one button for the options, which lists the settings the
+ *   video has, each opening its own sheet, and then these.
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -164,6 +167,7 @@ fun VideoPlayer(
     playbackSpeed: Float,
     onPlaybackSpeedChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    actions: List<PlayerAction> = emptyList(),
 ) {
     val presentationState = rememberPresentationState(player)
     val playPauseState = rememberPlayPauseButtonState(player)
@@ -258,10 +262,7 @@ fun VideoPlayer(
                     storyboard = storyboard,
                     chapters = chapters,
                     skipSegments = skipSegments,
-                    showSpeedButton = !isLive,
-                    showQualityButton = trackSelectionState.isEnabled && trackSelectionState.videoQualities.size > 1,
-                    showAudioButton = trackSelectionState.isEnabled && trackSelectionState.audioTracks.size > 1,
-                    showSubtitlesButton = trackSelectionState.isEnabled && trackSelectionState.textTracks.isNotEmpty(),
+                    showOptionsButton = hasPlayerOptions(trackSelectionState, showSpeed = !isLive, actions),
                     onOpenSheet = { openSheet = it },
                     onSeekingChange = { isSeeking = it },
                     onInteraction = { interactions++ },
@@ -337,55 +338,19 @@ fun VideoPlayer(
                     .padding(horizontal = 32.dp),
             )
 
-            // One panel per sheet, so each keeps its content while it slides away.
-            val closeSheet = { openSheet = null }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.SPEED,
-                title = stringResource(R.string.player_speed),
-                onDismiss = closeSheet,
-            ) { close ->
-                SpeedSelectionList(speed = playbackSpeed, onSelect = onPlaybackSpeedChange, onDone = close)
-            }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.QUALITY,
-                title = stringResource(R.string.player_quality),
-                onDismiss = closeSheet,
-            ) { close ->
-                QualitySelectionList(
-                    qualities = trackSelectionState.videoQualities,
-                    isAuto = trackSelectionState.isAutoQuality,
-                    onSelect = trackSelectionState::selectQuality,
-                    onSelectAuto = trackSelectionState::selectAutoQuality,
-                    onDone = close,
-                )
-            }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.AUDIO,
-                title = stringResource(R.string.player_audio_tracks),
-                onDismiss = closeSheet,
-            ) { close ->
-                TrackSelectionList(
-                    options = trackSelectionState.audioTracks,
-                    onSelect = trackSelectionState::select,
-                    onDone = close,
-                )
-            }
-            AdaptiveSheet(
-                visible = openSheet == TrackSheet.TEXT,
-                title = stringResource(R.string.player_subtitles),
-                onDismiss = closeSheet,
-            ) { close ->
-                TrackSelectionList(
-                    options = trackSelectionState.textTracks,
-                    onSelect = trackSelectionState::select,
-                    onDone = close,
-                    onSelectOff = trackSelectionState::disableText,
-                )
-            }
+            PlayerSheets(
+                openSheet = openSheet,
+                onOpenSheetChange = { openSheet = it },
+                trackSelection = trackSelectionState,
+                showSpeed = !isLive,
+                playbackSpeed = playbackSpeed,
+                onPlaybackSpeedChange = onPlaybackSpeedChange,
+                actions = actions,
+            )
             AdaptiveSheet(
                 visible = openSheet == TrackSheet.CHAPTERS,
                 title = stringResource(R.string.player_chapters),
-                onDismiss = closeSheet,
+                onDismiss = { openSheet = null },
             ) { close ->
                 ChapterList(player = player, chapters = chapters, onDone = close)
             }
@@ -404,10 +369,7 @@ private fun Controls(
     storyboard: Storyboard?,
     chapters: List<Chapter>,
     skipSegments: List<SkipSegment>,
-    showSpeedButton: Boolean,
-    showQualityButton: Boolean,
-    showAudioButton: Boolean,
-    showSubtitlesButton: Boolean,
+    showOptionsButton: Boolean,
     onOpenSheet: (TrackSheet) -> Unit,
     onSeekingChange: (Boolean) -> Unit,
     onInteraction: () -> Unit,
@@ -446,48 +408,15 @@ private fun Controls(
                     .weight(1f)
                     .padding(horizontal = 8.dp),
             )
-            if (showSpeedButton) {
+            if (showOptionsButton) {
                 FilledTonalIconButton(
                     onClick = {
-                        onOpenSheet(TrackSheet.SPEED)
+                        onOpenSheet(TrackSheet.OPTIONS)
                         onInteraction()
                     },
                     shapes = IconButtonDefaults.shapes(),
                 ) {
-                    Icon(Icons.Filled.Speed, contentDescription = stringResource(R.string.player_speed))
-                }
-            }
-            if (showQualityButton) {
-                FilledTonalIconButton(
-                    onClick = {
-                        onOpenSheet(TrackSheet.QUALITY)
-                        onInteraction()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Filled.HighQuality, contentDescription = stringResource(R.string.player_quality))
-                }
-            }
-            if (showAudioButton) {
-                FilledTonalIconButton(
-                    onClick = {
-                        onOpenSheet(TrackSheet.AUDIO)
-                        onInteraction()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Filled.Audiotrack, contentDescription = stringResource(R.string.player_audio_tracks))
-                }
-            }
-            if (showSubtitlesButton) {
-                FilledTonalIconButton(
-                    onClick = {
-                        onOpenSheet(TrackSheet.TEXT)
-                        onInteraction()
-                    },
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.player_subtitles))
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
                 }
             }
         }

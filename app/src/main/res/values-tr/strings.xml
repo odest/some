@@ -236,6 +236,7 @@
     <string name="player_audio_tracks">Ses</string>
     <string name="player_subtitles">Altyazı</string>
     <string name="player_chapters">Bölümler</string>
+    <string name="player_options">Seçenekler</string>
     <string name="close">Kapat</string>
     <string name="player_skipped_sponsor">Sponsor atlandı</string>
     <string name="player_skipped_self_promotion">Tanıtım atlandı</string>

@@ -119,7 +119,7 @@ fun SpeedSelectionList(
 
 /** "Normal" for 1x, otherwise the speed in the current locale's number format, such as "1.5x". */
 @Composable
-private fun speedLabel(speed: Float): String =
+internal fun speedLabel(speed: Float): String =
     if (speed == 1f) {
         stringResource(R.string.player_speed_normal)
     } else {
@@ -131,7 +131,7 @@ private fun speedLabel(speed: Float): String =
 
 /** "720p", or "1080p60" above [STANDARD_FRAME_RATE]. */
 @Composable
-private fun qualityLabel(quality: VideoQuality): String =
+internal fun qualityLabel(quality: VideoQuality): String =
     if (quality.frameRate > 0) {
         stringResource(R.string.player_quality_resolution_fps, quality.resolution, quality.frameRate)
     } else {
@@ -160,7 +160,7 @@ private const val YOUTUBE_ORIGINAL_SUFFIX = " - original"
  * added: first the region, then the track's own name and its channel layout.
  */
 @Composable
-private fun trackLabels(options: List<TrackOption>): List<String> {
+internal fun trackLabels(options: List<TrackOption>): List<String> {
     val locale = LocalConfiguration.current.locales[0]
     val original = stringResource(R.string.player_audio_original)
     val details = options.mapIndexed { position, option ->
