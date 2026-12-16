@@ -59,6 +59,9 @@
     <string name="search_error">Couldn\'t search</string>
     <string name="search_no_results">No results</string>
     <string name="search_no_results_message">Try different words.</string>
+    <string name="search_youtube_videos">Videos</string>
+    <string name="search_youtube_channels">Channels</string>
+    <string name="search_youtube_playlists">Playlists</string>
     <string name="search_music_top_result">Top result</string>
     <string name="search_music_songs">Songs</string>
     <string name="search_music_videos">Videos</string>
