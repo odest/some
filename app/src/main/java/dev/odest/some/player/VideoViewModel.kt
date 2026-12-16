@@ -117,6 +117,14 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     private val skipSponsors = AppSettings(application).skipSponsors
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
+    private val watchPositions = WatchPositions(application)
+
+    /**
+     * The key the loaded video's position is kept under, or null while none is loaded and for live
+     * streams, which have no position to come back to.
+     */
+    private var watchKey: String? = null
+
     /** Whether the loaded video still waits for its tracks to start in [defaultQuality]. */
     private var needsDefaultQuality = false
 
@@ -171,6 +179,11 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!playWhenReady) stopWaitingForNetwork()
+        }
+
+        // Paused, buffering, or at the end, which starts it over next time.
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) saveWatchPosition()
         }
     }
 
@@ -232,6 +245,8 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Opens [source] in place of the current video and plays it, at normal speed. */
     fun open(source: VideoSource) {
+        saveWatchPosition()
+        watchKey = null
         remainingVideos = emptyList()
         loadJob?.cancel()
         clearSkips()
@@ -252,10 +267,14 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pause() {
         exoPlayer?.pause()
+        // Already paused, as while buffering, which doesn't tell the listener again.
+        saveWatchPosition()
     }
 
     /** Stops the video and closes it. */
     fun close() {
+        saveWatchPosition()
+        watchKey = null
         remainingVideos = emptyList()
         loadJob?.cancel()
         clearSkips()
@@ -270,14 +289,18 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     private fun load() {
         val opened = _video.value ?: return
         _video.value = opened.copy(status = OpenVideo.Status.LOADING)
+        watchKey = null
         loadJob = viewModelScope.launch {
             var videoId: String? = null
+            var key: String? = null
             val loaded = try {
                 when (val source = opened.source) {
                     is VideoSource.Local -> {
-                        val title = withContext(Dispatchers.IO) {
-                            getApplication<Application>().contentResolver.displayName(source.uri)
+                        val file = withContext(Dispatchers.IO) {
+                            getApplication<Application>().contentResolver.localFile(source.uri)
                         }
+                        key = file.watchKey ?: "local:${source.uri}"
+                        val title = file.title
                         MediaItem.Builder()
                             .setUri(source.uri)
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
@@ -286,6 +309,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                     is VideoSource.YouTube -> {
                         val video = YouTube.playableVideo(source.url)
                         videoId = video.videoId
+                        if (!video.isLive) key = "youtube:${video.videoId}"
                         val title = source.title ?: video.title
                         MediaItem.Builder()
                             .setUri(video.hlsUrl)
@@ -308,16 +332,18 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             val (mediaItem, ready) = loaded
+            val startMs = key?.let { watchPositions.positionOf(it) }
             player.run {
                 // A quality picked for the previous video doesn't carry over.
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
                     .build()
                 needsDefaultQuality = true
-                setMediaItem(mediaItem)
+                if (startMs != null) setMediaItem(mediaItem, startMs) else setMediaItem(mediaItem)
                 prepare()
                 playWhenReady = true
             }
+            watchKey = key
             _video.value = ready.copy(status = OpenVideo.Status.READY)
 
             // Live streams have nothing to skip.
@@ -398,6 +424,20 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         if (qualities.size < 2) return
         val resolution = preferredResolution(qualities.map { it.resolution }, max) ?: return
         player.selectQuality(qualities.first { it.resolution == resolution })
+    }
+
+    /**
+     * Keeps where the loaded video is, to play on from there when it is opened again, however close
+     * to the end. Only a video played to its very end starts over. Nothing is kept until the video
+     * knows its length.
+     */
+    private fun saveWatchPosition() {
+        val key = watchKey ?: return
+        val player = exoPlayer ?: return
+        if (player.duration == C.TIME_UNSET) return
+        val positionMs = player.currentPosition
+        val ended = player.playbackState == Player.STATE_ENDED
+        viewModelScope.launch { watchPositions.save(key, positionMs, ended) }
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -486,13 +526,30 @@ internal fun youTubeDataSourceFactory(context: Context): DataSource.Factory {
     return DefaultDataSource.Factory(context, http)
 }
 
-/** The file name of [uri] without its extension, or null if the provider doesn't report one. */
-private fun ContentResolver.displayName(uri: Uri): String? =
+/** A file's name and size, as its provider reports them, either of which may be missing. */
+private class LocalFile(val name: String?, val size: Long?) {
+
+    /** The file name without its extension. */
+    val title: String? get() = name?.substringBeforeLast('.')
+
+    /**
+     * Tells the file apart by its name and size rather than its URI, since an app that shares the
+     * same file again may give it a different URI.
+     */
+    val watchKey: String? get() = if (name != null && size != null) "local:$name:$size" else null
+}
+
+private fun ContentResolver.localFile(uri: Uri): LocalFile =
     try {
-        query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0)?.substringBeforeLast('.') else null
-        }
+        query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 && !cursor.isNull(it) }
+                ?.let(cursor::getString)
+            val size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !cursor.isNull(it) }
+                ?.let(cursor::getLong)
+            LocalFile(name, size)
+        } ?: LocalFile(null, null)
     } catch (_: SecurityException) {
         // Read access can be revoked; the player then shows the error.
-        null
+        LocalFile(null, null)
     }
