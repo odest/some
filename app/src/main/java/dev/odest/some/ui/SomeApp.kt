@@ -76,6 +76,7 @@ import dev.odest.some.ui.assistant.ControlResult
 import kotlinx.coroutines.flow.map
 import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
+import dev.odest.some.ui.components.LocalTabReselected
 import dev.odest.some.ui.home.HomeScreen
 import dev.odest.some.ui.home.CollectionScreen
 import dev.odest.some.ui.home.ArtistScreen
@@ -645,8 +646,8 @@ private fun TabsScaffold(
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
-    // A tap on the Search tab while it is already showing, which the tab answers itself.
-    val searchReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
+    // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
+    val tabReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
     // The picture of the artist whose page is on top, once it has loaded.
     var artistArtwork by remember { mutableStateOf<String?>(null) }
@@ -690,7 +691,7 @@ private fun TabsScaffold(
                     onClick = {
                         // A page open over the tab closes first; only the tab itself answers a second tap.
                         val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen
-                        if (selected && onTab && destination == Destination.SEARCH) searchReselected.tryEmit(Unit)
+                        if (selected && onTab) tabReselected.tryEmit(Unit)
                         onCloseMusicPages()
                         channelUrl = null
                         playlistUrl = null
@@ -726,6 +727,7 @@ private fun TabsScaffold(
                 // Keep the shelf and its scroll position while the collection is open.
                 Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalTabReselected provides tabReselected) {
                     TabContent(
                         current = current,
                         currentMusicUri = currentMusicUri,
@@ -740,8 +742,9 @@ private fun TabsScaffold(
                         onOpenLink = onOpenLink,
                         searchEntry = tabEntry,
                         onSearchEntryOpened = onTabEntryOpened,
-                        searchReselected = searchReselected,
+                        searchReselected = tabReselected,
                     )
+                    }
                 }
                 // Pages under the top one stay composed, hidden, so they keep their scroll position.
                 musicRoutes.forEachIndexed { index, route ->

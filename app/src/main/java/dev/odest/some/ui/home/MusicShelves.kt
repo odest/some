@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -83,6 +84,7 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.ScrollToTopOnReselect
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
@@ -231,7 +233,10 @@ private fun Shelves(
         }
     }
 
+    val listState = rememberLazyListState()
+    ScrollToTopOnReselect(listState)
     LazyColumn(
+        state = listState,
         // The switcher area already ends 16 dp above the first item, as on the videos.
         contentPadding = PaddingValues(top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
         modifier = Modifier.fillMaxSize(),

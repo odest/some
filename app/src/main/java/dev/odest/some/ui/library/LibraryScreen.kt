@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -76,6 +78,7 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.PagerSection
+import dev.odest.some.ui.components.ScrollToTopOnReselect
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.coverShape
@@ -311,9 +314,12 @@ private fun VideoGrid(
     val locales = LocalConfiguration.current.locales
     val formatSize: (Long) -> String = remember(context, locales) { { bytes -> Formatter.formatShortFileSize(context, bytes) } }
 
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(gridState)
     // The same columns as the videos on Home: one on a phone, more on wider windows.
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = VideoCardMinWidth),
+        state = gridState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
@@ -353,7 +359,10 @@ private fun MusicList(
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onLongClick: (LocalSong) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    ScrollToTopOnReselect(listState)
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

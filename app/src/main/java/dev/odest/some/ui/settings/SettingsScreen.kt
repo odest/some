@@ -82,6 +82,7 @@ import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.ScrollToTopOnReselect
 import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.ui.components.segmentedShape
 import java.util.Locale
@@ -138,12 +139,14 @@ fun SettingsScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
+    ScrollToTopOnReselect(scrollState)
     // The whole window scrolls, even beside the groups, which stay at most ListMaxWidth wide in
     // the middle on a wide window.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(contentPadding)
             .padding(EdgePadding)
             .wrapContentWidth()

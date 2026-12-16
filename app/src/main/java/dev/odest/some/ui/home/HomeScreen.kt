@@ -79,6 +79,7 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.LiveBadge
 import dev.odest.some.ui.components.LoadMoreFooter
 import dev.odest.some.ui.components.PagerSection
+import dev.odest.some.ui.components.ScrollToTopOnReselect
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.youtube.LiveStream
@@ -290,9 +291,12 @@ private fun FeedList(
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val details = rememberVideoDetails()
     val liveBadge = stringResource(R.string.live_badge)
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(gridState)
     // As many columns as fit: one on a phone, more on wider windows. The shelves span them all.
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VideoCardMinWidth),
+        state = gridState,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
@@ -428,6 +432,7 @@ private fun LiveStreamList(
     onLoadMore: () -> Unit,
 ) {
     val listState = rememberLazyGridState()
+    ScrollToTopOnReselect(listState)
     val isNearEnd by remember(listState) {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
