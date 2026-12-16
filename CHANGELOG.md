@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.21.0](https://github.com/odest/some/compare/v0.20.0...v0.21.0) (2026-12-16)
+
+
+### Features
+
+* **player:** add an options panel, brightness, volume and pinch gestures, and resume ([f210860](https://github.com/odest/some/commit/f210860a54e93d6fbf4d628027d0f08986692e82))
+* **player:** gather settings and actions in one options panel ([c702de7](https://github.com/odest/some/commit/c702de799bf49b1f86093834d7732d196436994d))
+* **player:** pinch the video to fill the screen or fit it back ([ef1839f](https://github.com/odest/some/commit/ef1839fd4724f18db8456d4b85ecff950af00d02))
+* **player:** resume a video from where it was left ([440624f](https://github.com/odest/some/commit/440624f44e3069fce3e74b8a5d8c18bdd67e43a3))
+* **player:** swipe the video's sides to change brightness and volume ([39feb64](https://github.com/odest/some/commit/39feb64cc527341b51969628333ca079b55bfeff))
+* **search:** filter video results by kind ([9adbede](https://github.com/odest/some/commit/9adbede13790a45c492404764fa5594a7950aeee))
+* **search:** filter video results by kind ([b2471b3](https://github.com/odest/some/commit/b2471b375bc8be76baa4b959c1bf24fb12af53f6))
+* **search:** keep a kind filter for video results ([e1ebe8f](https://github.com/odest/some/commit/e1ebe8f56a104b34476c61dea9de7c389743d3ca))
+* **shorts:** add the options panel and keep the speed between Shorts ([37b9195](https://github.com/odest/some/commit/37b9195ea98096799a01dd3c52baaaf0d403117e))
+* **youtube:** search by kind ([00f3ce9](https://github.com/odest/some/commit/00f3ce9c1e91dc11fcb1f9be0909e96de04e3a00))
+
+
+### Bug Fixes
+
+* **player:** draw a subtitle line once when YouTube sends it twice ([1d4ba67](https://github.com/odest/some/commit/1d4ba67fdc31443dee48d9f7f242a2aa6057945e))
+* **player:** hide a text subtitle line after ten seconds ([c4fcb8e](https://github.com/odest/some/commit/c4fcb8e12f6b7793a711d308ac84e98b7923a81a))
+
 ## [0.20.0](https://github.com/odest/some/compare/v0.19.0...v0.20.0) (2026-12-15)
 
 
