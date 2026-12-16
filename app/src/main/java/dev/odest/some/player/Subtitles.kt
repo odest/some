@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,12 +31,25 @@ import androidx.media3.common.Player
 import androidx.media3.common.listen
 import androidx.media3.common.text.Cue
 import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Text height as a fraction of the video height; matches Media3's default subtitle size. */
 private const val TEXT_SIZE_FRACTION = 0.0533f
 
 /** Gap between the bottom of the video and the lowest subtitle, as a fraction of video height. */
 private const val BOTTOM_PADDING_FRACTION = 0.08f
+
+/**
+ * The longest a line of text stays on screen. A subtitle track in an MP4 file stores how long each
+ * line lasts, but Media3 drops it and keeps a line until the next one comes. Every line is followed
+ * by one that clears it, except the track's last, which would stay on screen to the end of the video.
+ * Subtitle guidelines keep a line to a few seconds, so this is well above any real one.
+ */
+private const val MAX_LINE_DURATION_MS = 10_000L
+
+/** How often a line's time on screen is checked against [MAX_LINE_DURATION_MS]. */
+private val LineExpiryCheckInterval = 250.milliseconds
 
 /**
  * Draws the player's current subtitles. Size it to the video area so that cues land where
@@ -45,9 +61,25 @@ private const val BOTTOM_PADDING_FRACTION = 0.08f
 @OptIn(UnstableApi::class)
 @Composable
 fun Subtitles(player: Player, modifier: Modifier = Modifier) {
-    val cues by produceState(player.currentCues.cues, player) {
+    var cues by remember(player) { mutableStateOf(player.currentCues.cues) }
+    // Where the player was when the cues last changed, and whether the text has been on screen for
+    // longer than a line is meant to be.
+    var shownAtMs by remember(player) { mutableLongStateOf(player.currentPosition) }
+    var expired by remember(player) { mutableStateOf(false) }
+    LaunchedEffect(player) {
         player.listen { events ->
-            if (events.contains(Player.EVENT_CUES)) value = currentCues.cues
+            if (events.contains(Player.EVENT_CUES)) {
+                cues = currentCues.cues
+                shownAtMs = currentPosition
+                expired = false
+            }
+        }
+    }
+    // Measured in the video's own time, so a paused video keeps its line.
+    LaunchedEffect(player, cues) {
+        while (cues.isNotEmpty() && !expired) {
+            if (player.currentPosition - shownAtMs > MAX_LINE_DURATION_MS) expired = true
+            delay(LineExpiryCheckInterval)
         }
     }
 
@@ -58,7 +90,11 @@ fun Subtitles(player: Player, modifier: Modifier = Modifier) {
 
         // YouTube's WebVTT subtitles hold every cue twice, with the same timing and text, and
         // the player stacks the two. The same line twice says nothing more.
-        val lines = cues.mapNotNull { cue -> cue.text?.toString()?.takeIf { it.isNotBlank() } }.distinct()
+        val lines = if (expired) {
+            emptyList()
+        } else {
+            cues.mapNotNull { cue -> cue.text?.toString()?.takeIf { it.isNotBlank() } }.distinct()
+        }
         if (lines.isNotEmpty()) {
             val fontSize = with(LocalDensity.current) { (maxHeight * TEXT_SIZE_FRACTION).toSp() }
             Column(
