@@ -5,7 +5,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,6 +124,9 @@ private val SkipNoticeBesideChapterGap = 8.dp
 /** Gap between the screen's side and the indicator of a double tap seek. */
 private val SeekIndicatorSidePadding = 48.dp
 
+/** How far a swipe on a side of the video goes to take its brightness or volume from none to full. */
+private val SwipeAdjustRange = 300.dp
+
 /** Which sheet is open: the options, a track selection, or the chapter list. */
 internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
 
@@ -130,7 +137,9 @@ internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS 
  * A loading indicator replaces the play button while the player loads or buffers, and stays
  * on screen when the controls are hidden. Tapping the video toggles the controls. Double tapping
  * its left or right half seeks back or forward, and holding it down plays it at 2x, except for
- * live streams. While the video plays, the controls hide on their
+ * live streams. Swiping its left third up or down changes the screen's brightness, and its right
+ * third the volume; a swipe in the middle is left to whatever holds the player, such as the sheet
+ * it collapses into. While the video plays, the controls hide on their
  * own after a few seconds without interaction, but never while the user is seeking or picking
  * a track. The screen stays on while the video plays. Everything uses the dark color scheme,
  * because it sits on top of video.
@@ -182,6 +191,7 @@ fun VideoPlayer(
 
     val holdToSpeedUp = rememberHoldToSpeedUpState(player)
     val doubleTapSeek = rememberDoubleTapSeekState(player)
+    val swipeAdjust = rememberSwipeAdjustState()
 
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
@@ -237,6 +247,38 @@ fun VideoPlayer(
                             if (!isLive && holdToSpeedUp.start()) controlsVisible = false
                         },
                     )
+                }
+                .pointerInput(swipeAdjust) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val setting = when {
+                            down.position.x < size.width / 3f -> SwipeSetting.BRIGHTNESS
+                            down.position.x > size.width * 2f / 3f -> SwipeSetting.VOLUME
+                            else -> return@awaitEachGesture
+                        }
+                        // Consumed once it starts, so the sheet holding the player doesn't move too.
+                        val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
+                            if (!holdToSpeedUp.isActive && swipeAdjust.start(setting)) {
+                                change.consume()
+                                controlsVisible = false
+                            }
+                        }
+                        if (drag == null || swipeAdjust.setting == null) return@awaitEachGesture
+                        val rangePx = SwipeAdjustRange.toPx()
+                        try {
+                            // Kept within the player, so a finger that goes past its edge and
+                            // comes back doesn't count the way back as a swipe the other way.
+                            val height = size.height.toFloat()
+                            verticalDrag(drag.id) { change ->
+                                val y = change.position.y.coerceIn(0f, height)
+                                val previousY = change.previousPosition.y.coerceIn(0f, height)
+                                swipeAdjust.adjust((previousY - y) / rangePx)
+                                change.consume()
+                            }
+                        } finally {
+                            swipeAdjust.stop()
+                        }
+                    }
                 },
         ) {
             val videoArea = Modifier.resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp)
@@ -304,6 +346,16 @@ fun VideoPlayer(
 
             if (holdToSpeedUp.isActive) {
                 SpeedUpIndicator(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(top = IndicatorTopPadding),
+                )
+            }
+            swipeAdjust.setting?.let { setting ->
+                SwipeAdjustIndicator(
+                    setting = setting,
+                    level = swipeAdjust.level,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
