@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
@@ -127,6 +130,12 @@ private val SeekIndicatorSidePadding = 48.dp
 /** How far a swipe on a side of the video goes to take its brightness or volume from none to full. */
 private val SwipeAdjustRange = 300.dp
 
+/** How far two fingers spread apart, or pinch together, to fill the screen with the video or fit it back. */
+private const val PINCH_SWITCH_ZOOM = 1.1f
+
+/** How long the notice of a pinch's switch between filling and fitting stays on screen. */
+private val ZoomNoticeDuration = 2.seconds
+
 /** Which sheet is open: the options, a track selection, or the chapter list. */
 internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
 
@@ -139,7 +148,8 @@ internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS 
  * its left or right half seeks back or forward, and holding it down plays it at 2x, except for
  * live streams. Swiping its left third up or down changes the screen's brightness, and its right
  * third the volume; a swipe in the middle is left to whatever holds the player, such as the sheet
- * it collapses into. While the video plays, the controls hide on their
+ * it collapses into. Spreading two fingers apart fills the screen with the video, cropping its
+ * edges, and pinching them together fits it back. While the video plays, the controls hide on their
  * own after a few seconds without interaction, but never while the user is seeking or picking
  * a track. The screen stays on while the video plays. Everything uses the dark color scheme,
  * because it sits on top of video.
@@ -192,6 +202,17 @@ fun VideoPlayer(
     val holdToSpeedUp = rememberHoldToSpeedUpState(player)
     val doubleTapSeek = rememberDoubleTapSeekState(player)
     val swipeAdjust = rememberSwipeAdjustState()
+    // Whether the video fills the screen, cropped, instead of fitting in it.
+    var fill by rememberSaveable { mutableStateOf(value = false) }
+    var showZoomNotice by remember { mutableStateOf(value = false) }
+    // Bumped on every switch, so a second one in a row shows its notice for the whole time too.
+    var zoomSwitches by remember { mutableIntStateOf(0) }
+    LaunchedEffect(zoomSwitches) {
+        if (showZoomNotice) {
+            delay(ZoomNoticeDuration)
+            showZoomNotice = false
+        }
+    }
 
     var controlsVisible by rememberSaveable { mutableStateOf(value = true) }
     var openSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
@@ -218,6 +239,7 @@ fun VideoPlayer(
         Box(
             modifier = modifier
                 .background(Color.Black)
+                .clipToBounds()
                 .onGloballyPositioned { playerBottomPx = it.positionInWindow().y + it.size.height }
                 .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
                 .pointerInput(player, isLive) {
@@ -257,8 +279,10 @@ fun VideoPlayer(
                             else -> return@awaitEachGesture
                         }
                         // Consumed once it starts, so the sheet holding the player doesn't move too.
+                        // Two fingers are a pinch, not a swipe.
                         val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, _ ->
-                            if (!holdToSpeedUp.isActive && swipeAdjust.start(setting)) {
+                            val oneFinger = currentEvent.changes.count { it.pressed } == 1
+                            if (oneFinger && !holdToSpeedUp.isActive && swipeAdjust.start(setting)) {
                                 change.consume()
                                 controlsVisible = false
                             }
@@ -279,16 +303,42 @@ fun VideoPlayer(
                             swipeAdjust.stop()
                         }
                     }
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        var zoom = 1f
+                        var switched = false
+                        do {
+                            val event = awaitPointerEvent()
+                            if (event.changes.count { it.pressed } >= 2) {
+                                zoom *= event.calculateZoom()
+                                // Once per pinch, however far the fingers go on.
+                                if (!switched && (zoom > PINCH_SWITCH_ZOOM || zoom < 1f / PINCH_SWITCH_ZOOM)) {
+                                    fill = zoom > 1f
+                                    switched = true
+                                    showZoomNotice = true
+                                    zoomSwitches++
+                                }
+                                // So neither a tap, a swipe, nor the sheet holding the player take it.
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
                 },
         ) {
-            val videoArea = Modifier.resizeWithContentScale(ContentScale.Fit, presentationState.videoSizeDp)
+            val videoArea = Modifier.resizeWithContentScale(
+                if (fill) ContentScale.Crop else ContentScale.Fit,
+                presentationState.videoSizeDp,
+            )
 
             // PlayerSurface must stay in composition so the player can attach to it.
             PlayerSurface(player = player, modifier = videoArea)
             if (presentationState.coverSurface) {
                 Box(Modifier.fillMaxSize().background(Color.Black))
             }
-            Subtitles(player = player, modifier = videoArea.fillMaxSize())
+            // While the video is cropped, the subtitles stay on the screen instead of on the video.
+            Subtitles(player = player, modifier = if (fill) Modifier.fillMaxSize() else videoArea.fillMaxSize())
 
             AnimatedVisibility(
                 visible = controlsVisible,
@@ -346,6 +396,15 @@ fun VideoPlayer(
 
             if (holdToSpeedUp.isActive) {
                 SpeedUpIndicator(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(top = IndicatorTopPadding),
+                )
+            }
+            if (showZoomNotice) {
+                ZoomIndicator(
+                    fill = fill,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))

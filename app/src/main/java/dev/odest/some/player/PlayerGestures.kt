@@ -268,6 +268,17 @@ fun SeekIndicator(forward: Boolean, seconds: Int, modifier: Modifier = Modifier)
     }
 }
 
+/** Shows whether a pinch made the video fill the screen or fit it again. */
+@Composable
+fun ZoomIndicator(fill: Boolean, modifier: Modifier = Modifier) {
+    IndicatorPill(modifier) {
+        Text(
+            text = stringResource(if (fill) R.string.player_zoom_fill else R.string.player_zoom_original),
+            style = MaterialTheme.typography.labelLarge,
+        )
+    }
+}
+
 /** Shows the level of the brightness or volume being swiped. */
 @Composable
 fun SwipeAdjustIndicator(setting: SwipeSetting, level: Float, modifier: Modifier = Modifier) {
