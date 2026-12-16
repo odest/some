@@ -57,6 +57,9 @@
     <string name="search_error">Arama yapılamadı</string>
     <string name="search_no_results">Sonuç yok</string>
     <string name="search_no_results_message">Farklı kelimelerle dene.</string>
+    <string name="search_youtube_videos">Videolar</string>
+    <string name="search_youtube_channels">Kanallar</string>
+    <string name="search_youtube_playlists">Oynatma listeleri</string>
     <string name="search_music_top_result">En iyi sonuç</string>
     <string name="search_music_songs">Şarkılar</string>
     <string name="search_music_videos">Videolar</string>

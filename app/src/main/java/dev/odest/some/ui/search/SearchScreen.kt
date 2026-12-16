@@ -129,6 +129,7 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Podcasts
 import dev.odest.some.youtube.SearchItem
+import dev.odest.some.youtube.SearchKind
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.Flow
@@ -177,6 +178,8 @@ fun SearchScreen(
     viewModel: SearchViewModel = viewModel(),
 ) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
+    val videoFilter by viewModel.videoFilter.collectAsStateWithLifecycle()
+    val filteredVideos by viewModel.filteredVideos.collectAsStateWithLifecycle()
     val music by viewModel.music.collectAsStateWithLifecycle()
     val musicFilter by viewModel.musicFilter.collectAsStateWithLifecycle()
     val filteredMusic by viewModel.filteredMusic.collectAsStateWithLifecycle()
@@ -199,6 +202,9 @@ fun SearchScreen(
     val videoList = remember((videos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) { LazyGridState() }
     val musicList = remember((music as? SearchResults.Loaded)?.items?.firstOrNull()?.key) { LazyListState() }
     // So does a new filter.
+    val filteredVideoGrid = remember(videoFilter, (filteredVideos as? SearchResults.Loaded)?.items?.firstOrNull()?.url) {
+        LazyGridState()
+    }
     val filteredMusicGrid = remember(musicFilter, (filteredMusic as? SearchResults.Loaded)?.items?.firstOrNull()?.key) {
         LazyGridState()
     }
@@ -216,19 +222,21 @@ fun SearchScreen(
     }
 
     // A second tap on the tab: back to the top first, then a new search.
-    LaunchedEffect(reselected, videoList, musicList, filteredMusicGrid) {
+    LaunchedEffect(reselected, videoList, filteredVideoGrid, musicList, filteredMusicGrid) {
         reselected.collect {
             if (searchBarState.currentValue == SearchBarValue.Expanded) return@collect
             val isMusic = SearchSection.entries[pagerState.currentPage] == SearchSection.MUSIC
-            val isFiltered = isMusic && viewModel.musicFilter.value != null
+            val isFiltered = if (isMusic) viewModel.musicFilter.value != null else viewModel.videoFilter.value != null
             val shown = when {
-                isFiltered -> viewModel.filteredMusic.value
+                isMusic && isFiltered -> viewModel.filteredMusic.value
                 isMusic -> viewModel.music.value
+                isFiltered -> viewModel.filteredVideos.value
                 else -> viewModel.videos.value
             }
             val atTop = when {
-                isFiltered -> filteredMusicGrid.firstVisibleItemIndex == 0 && filteredMusicGrid.firstVisibleItemScrollOffset == 0
+                isMusic && isFiltered -> filteredMusicGrid.firstVisibleItemIndex == 0 && filteredMusicGrid.firstVisibleItemScrollOffset == 0
                 isMusic -> musicList.firstVisibleItemIndex == 0 && musicList.firstVisibleItemScrollOffset == 0
+                isFiltered -> filteredVideoGrid.firstVisibleItemIndex == 0 && filteredVideoGrid.firstVisibleItemScrollOffset == 0
                 else -> videoList.firstVisibleItemIndex == 0 && videoList.firstVisibleItemScrollOffset == 0
             }
             val scrollState = barScroll.scrollState
@@ -238,8 +246,9 @@ fun SearchScreen(
                 coroutineScope {
                     launch { animate(scrollState.scrollOffset, 0f) { value, _ -> scrollState.scrollOffset = value } }
                     when {
-                        isFiltered -> filteredMusicGrid.animateScrollToItem(0)
+                        isMusic && isFiltered -> filteredMusicGrid.animateScrollToItem(0)
                         isMusic -> musicList.animateScrollToItem(0)
+                        isFiltered -> filteredVideoGrid.animateScrollToItem(0)
                         else -> videoList.animateScrollToItem(0)
                     }
                 }
@@ -247,7 +256,13 @@ fun SearchScreen(
         }
     }
 
-    // A chip or a section's arrow: the results of that kind start from the top, with the bar in view.
+    // A chip: the results of that kind start from the top, with the bar in view.
+    val filterVideos: (SearchKind?) -> Unit = { kind ->
+        viewModel.filterVideos(kind)
+        barScroll.scrollState.scrollOffset = 0f
+    }
+
+    // A chip or a section's arrow: the same for music.
     val filterMusic: (MusicSearchSection.Kind?) -> Unit = { kind ->
         viewModel.filterMusic(kind)
         barScroll.scrollState.scrollOffset = 0f
@@ -402,14 +417,33 @@ fun SearchScreen(
                     .fillMaxSize()
                     .padding(top = ResultsTop, bottom = bottomPadding)
                 when (SearchSection.entries[page]) {
-                    SearchSection.VIDEOS -> Results(videos, fill, onRetry = viewModel::retryVideos) { state ->
-                        VideoResultList(
-                            state = state,
-                            listState = videoList,
-                            contentPadding = videoPadding,
-                            onOpenVideo = onOpenVideo,
-                            onLoadMore = viewModel::loadMoreVideos,
-                        )
+                    SearchSection.VIDEOS -> {
+                        val chips = @Composable { modifier: Modifier ->
+                            VideoFilterChips(selected = videoFilter, onSelect = filterVideos, modifier = modifier)
+                        }
+                        val isFiltered = videoFilter != null
+                        val results = if (isFiltered) filteredVideos else videos
+                        if (results is SearchResults.Loaded && results.items.isNotEmpty()) {
+                            VideoResultList(
+                                state = results,
+                                listState = if (isFiltered) filteredVideoGrid else videoList,
+                                contentPadding = videoPadding,
+                                chips = chips,
+                                onOpenVideo = onOpenVideo,
+                                onLoadMore = if (isFiltered) viewModel::loadMoreFilteredVideos else viewModel::loadMoreVideos,
+                            )
+                        } else {
+                            // The chips stay while the results load, fail, or find nothing,
+                            // so another kind is still a tap away.
+                            Column(Modifier.fillMaxSize().padding(top = ResultsTop, bottom = bottomPadding)) {
+                                chips(Modifier.fillMaxWidth())
+                                Results(
+                                    results,
+                                    Modifier.fillMaxWidth().weight(1f),
+                                    onRetry = if (isFiltered) viewModel::retryFilteredVideos else viewModel::retryVideos,
+                                ) {}
+                            }
+                        }
                     }
                     SearchSection.MUSIC -> {
                         val open = rememberOpenMusicItem(
@@ -1210,16 +1244,48 @@ private fun MusicResultItemRow(
     }
 }
 
+/** The video results' filters, in YouTube's order; null is all of them. */
+private val VideoFilters = listOf(null, SearchKind.VIDEOS, SearchKind.CHANNELS, SearchKind.PLAYLISTS)
+
+private val SearchKind.title: Int
+    get() = when (this) {
+        SearchKind.VIDEOS -> R.string.search_youtube_videos
+        SearchKind.CHANNELS -> R.string.search_youtube_channels
+        SearchKind.PLAYLISTS -> R.string.search_youtube_playlists
+    }
+
 /**
- * The videos, channels, and playlists, mixed in YouTube's order, in a lazy grid, which composes
- * only the cards on screen, with the same columns as the videos on Home. Scrolling near the end
- * loads the next page; a footer shows its progress or a retry button.
+ * "All" and a chip for each kind of YouTube result, as YouTube's search filters have them.
+ * Picking a kind searches for it alone; "All" goes back to them mixed.
+ */
+@Composable
+private fun VideoFilterChips(
+    selected: SearchKind?,
+    onSelect: (SearchKind?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FilterChipRow(
+        items = VideoFilters,
+        selected = selected,
+        key = { it?.name ?: KEY_FILTER_ALL },
+        label = { stringResource(it?.title ?: R.string.search_music_all) },
+        onSelect = onSelect,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The videos, channels, and playlists, mixed in YouTube's order or of one kind, under the filter
+ * chips, in a lazy grid, which composes only the cards on screen, with the same columns as the
+ * videos on Home. Scrolling near the end loads the next page; a footer shows its progress or a
+ * retry button.
  */
 @Composable
 private fun VideoResultList(
     state: SearchResults.Loaded<SearchItem>,
     listState: LazyGridState,
     contentPadding: PaddingValues,
+    chips: @Composable (Modifier) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onLoadMore: () -> Unit,
 ) {
@@ -1237,6 +1303,11 @@ private fun VideoResultList(
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
+        // The first item, so they scroll away with the results; to the screen's edges, as on
+        // the music results, keeping their 16 dp inside. The grid's gap follows them.
+        item(key = KEY_FILTERS, contentType = KEY_FILTERS, span = { GridItemSpan(maxLineSpan) }) {
+            chips(Modifier.fullBleed(ResultEdge))
+        }
         items(state.items, key = SearchItem::url, contentType = { it::class }) { item ->
             when (item) {
                 is SearchItem.Video -> VideoCard(

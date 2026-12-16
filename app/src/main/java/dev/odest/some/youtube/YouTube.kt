@@ -126,6 +126,14 @@ sealed interface SearchItem {
     ) : SearchItem
 }
 
+/** A kind of YouTube search result that the search can be narrowed to, with NewPipe's filter for it. */
+enum class SearchKind(internal val filter: String) {
+    /** Videos and live streams. */
+    VIDEOS(YoutubeSearchQueryHandlerFactory.VIDEOS),
+    CHANNELS(YoutubeSearchQueryHandlerFactory.CHANNELS),
+    PLAYLISTS(YoutubeSearchQueryHandlerFactory.PLAYLISTS),
+}
+
 /** One page of search results, and where the next one starts. */
 class SearchPage internal constructor(
     val items: List<SearchItem>,
@@ -300,7 +308,10 @@ object YouTube {
     )
 
     /** The first page of videos and live streams matching [query], without channels or playlists. */
-    suspend fun search(query: String): SearchPage = search(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS))
+    suspend fun search(query: String): SearchPage = search(query, SearchKind.VIDEOS)
+
+    /** The first page of results of one [kind] matching [query], as YouTube's search filter gives them. */
+    suspend fun search(query: String, kind: SearchKind): SearchPage = search(query, listOf(kind.filter))
 
     /**
      * The first page of everything matching [query], in YouTube's order: videos and live streams,
