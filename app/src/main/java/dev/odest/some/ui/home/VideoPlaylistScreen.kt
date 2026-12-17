@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -107,13 +108,21 @@ internal fun VideoPlaylistScreen(
                                 }
                             }
                         }
-                        Button(onClick = { model.playAll(url, onPlayAll) },
-                            enabled = videos.isNotEmpty() && !model.loading,
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier.fillMaxWidth().height(ActionHeight)) {
-                            Icon(Icons.Default.PlayArrow, null)
-                            Spacer(Modifier.width(ItemGap))
-                            Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
+                            Button(onClick = { model.playAll(url, onPlayAll) },
+                                enabled = videos.isNotEmpty() && !model.loading,
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.weight(1f).height(ActionHeight)) {
+                                Icon(Icons.Default.PlayArrow, null)
+                                Spacer(Modifier.width(ItemGap))
+                                Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                            }
+                            FilledTonalIconButton(onClick = { model.playAll(url) { onPlayAll(it.shuffled()) } },
+                                enabled = videos.isNotEmpty() && !model.loading,
+                                shapes = IconButtonDefaults.shapes(),
+                                modifier = Modifier.size(ActionHeight)) {
+                                Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
+                            }
                         }
                     }
                 }
