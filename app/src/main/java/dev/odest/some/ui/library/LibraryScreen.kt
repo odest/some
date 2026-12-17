@@ -73,10 +73,11 @@ import dev.odest.some.R
 import dev.odest.some.library.LocalMedia
 import dev.odest.some.music.LikedSongs
 import dev.odest.some.music.toLikedSong
-import dev.odest.some.ui.music.rememberLike
-import dev.odest.some.ui.music.rememberVideoLike
+import dev.odest.some.ui.components.rememberLike
+import dev.odest.some.ui.components.rememberVideoLike
 import dev.odest.some.player.LikedVideos
-import dev.odest.some.player.toLikedVideo
+import dev.odest.some.player.toKeptVideo
+import dev.odest.some.ui.home.VideoListKind
 import androidx.compose.material.icons.filled.Favorite
 import dev.odest.some.library.LocalSong
 import dev.odest.some.library.LocalVideo
@@ -152,7 +153,7 @@ fun LibraryScreen(
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
-    onOpenLikedVideos: () -> Unit,
+    onOpenVideoList: (VideoListKind) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
 ) {
@@ -172,17 +173,10 @@ fun LibraryScreen(
     val likedSubtitle = pluralStringResource(R.plurals.collection_count, liked.size, liked.size)
     val likedCard = if (liked.isEmpty()) null else MusicCollection(LIKED_ID, likedTitle, likedSubtitle, null)
     val musicCards = remember(likedCard, savedMusic) { listOfNotNull(likedCard) + savedMusic }
-    // The liked videos lead the saved videos the same way.
+    // The app's own video lists, the liked ones and watch later, lead the saved videos the same way.
+    val videoListCards = VideoListKind.entries.mapNotNull { rememberVideoListCard(it) }
+    val videoCards = remember(videoListCards, savedVideos) { videoListCards + savedVideos }
     val likedVideosStore = remember(context) { LikedVideos(context) }
-    val likedVideos by likedVideosStore.items.collectAsStateWithLifecycle(initialValue = emptyList())
-    val likedVideosTitle = stringResource(R.string.library_liked_videos)
-    val likedVideosSubtitle = pluralStringResource(R.plurals.search_video_count, likedVideos.size, likedVideos.size)
-    val likedVideosCard = if (likedVideos.isEmpty()) {
-        null
-    } else {
-        SavedCollection(SavedKind.VIDEO, LIKED_ID, likedVideosTitle, likedVideosSubtitle, null)
-    }
-    val videoCards = remember(likedVideosCard, savedVideos) { listOfNotNull(likedVideosCard) + savedVideos }
     val openVideoPlaylist = LocalOpenVideoPlaylist.current
     val scope = rememberCoroutineScope()
     val savedTitle = stringResource(R.string.library_saved)
@@ -227,10 +221,10 @@ fun LibraryScreen(
                 thumbnailUrl = SavedCollection::thumbnailUrl,
                 videoTitle = SavedCollection::title,
                 subtitle = SavedCollection::subtitle,
-                onClick = { if (it.id == LIKED_ID) onOpenLikedVideos() else openVideoPlaylist(it.id) },
-                onLongClick = { if (it.id != LIKED_ID) savedMenu = MenuCollection.of(it) },
+                onClick = { card -> videoListOf(card.id)?.let(onOpenVideoList) ?: openVideoPlaylist(card.id) },
+                onLongClick = { if (videoListOf(it.id) == null) savedMenu = MenuCollection.of(it) },
                 action = showAll(SavedKind.VIDEO),
-                coverIcon = { if (it.id == LIKED_ID) Icons.Filled.Favorite else null },
+                coverIcon = { videoListOf(it.id)?.coverIcon },
             )
         }
     }
@@ -258,7 +252,7 @@ fun LibraryScreen(
     // A deleted video can't be played from the liked videos any more, so its like goes with it.
     var deletingVideo by remember { mutableStateOf<LocalVideo?>(null) }
     val deleteVideo = rememberMediaDelete(onDeleted = {
-        deletingVideo?.let { likedVideosStore.set(it.toLikedVideo(), false) }
+        deletingVideo?.let { likedVideosStore.set(it.toKeptVideo(), false) }
         viewModel.refresh(videos = true, music = false)
     })
     // A deleted song can't be played from the liked songs any more, so its like goes with it.
@@ -288,8 +282,8 @@ fun LibraryScreen(
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openVideoPlaylist(it.id) },
-                    likedVideos = likedVideosCard,
-                    onOpenLiked = onOpenLikedVideos,
+                    videoLists = videoListCards,
+                    onOpenVideoList = { card -> videoListOf(card.id)?.let(onOpenVideoList) },
                 )
             } else if (!videoGranted) {
                 AboveSaved(videoShelf, fill) { modifier ->
@@ -435,7 +429,7 @@ internal fun LocalSongMenu(song: LocalSong, onDelete: () -> Unit, onDismiss: () 
 @Composable
 internal fun LocalVideoMenu(video: LocalVideo, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    val like = rememberVideoLike(remember(video) { video.toLikedVideo() })
+    val like = rememberVideoLike(remember(video) { video.toKeptVideo() })
     LibraryMenu(
         title = video.title,
         // The liked videos don't keep a file's size.
@@ -511,6 +505,23 @@ private const val CONTENT_TYPE_SAVED = "saved"
  */
 private const val LIKED_ID = "some:liked"
 
+/** Stands for one of the app's own video lists among the saved collections, as [LIKED_ID] does. */
+private fun videoListId(kind: VideoListKind) = "some:${kind.name.lowercase()}"
+
+/** The app's own video list a saved collection stands for, or null for a YouTube playlist. */
+private fun videoListOf(id: String) = VideoListKind.entries.firstOrNull { videoListId(it) == id }
+
+/** The card for one of the app's own video lists, or null while the list is empty. */
+@Composable
+private fun rememberVideoListCard(kind: VideoListKind): SavedCollection? {
+    val context = LocalContext.current
+    val store = remember(context, kind) { kind.store(context) }
+    val items by store.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val title = stringResource(kind.title)
+    val subtitle = pluralStringResource(R.plurals.search_video_count, items.size, items.size)
+    return if (items.isEmpty()) null else SavedCollection(SavedKind.VIDEO, videoListId(kind), title, subtitle, null)
+}
+
 /** The content's distance from the sides, which the saved shelf reaches past to scroll edge to edge. */
 private val Edge = 16.dp
 
@@ -570,8 +581,9 @@ private fun AllSaved(
     onBack: () -> Unit,
     onOpen: (SavedCollection) -> Unit,
     liked: MusicCollection? = null,
-    likedVideos: SavedCollection? = null,
     onOpenLiked: () -> Unit = {},
+    videoLists: List<SavedCollection> = emptyList(),
+    onOpenVideoList: (SavedCollection) -> Unit = {},
 ) {
     val gap = if (isVideo) VideoCardGap else CoverGridGap
     val playlistLabel = stringResource(R.string.search_playlist)
@@ -610,24 +622,22 @@ private fun AllSaved(
                 )
             }
         }
-        likedVideos?.let { card ->
-            item(key = LIKED_ID) {
-                VideoCard(
-                    title = card.title,
-                    channelName = null,
-                    channelAvatarUrl = null,
-                    thumbnail = null,
-                    isLive = false,
-                    durationSeconds = null,
-                    details = card.subtitle.orEmpty(),
-                    liveBadge = "",
-                    downloadKeys = emptyList(),
-                    onClick = onOpenLiked,
-                    onLongClick = null,
-                    titleMinLines = VideoCardGridTitleLines,
-                    iconCover = Icons.Filled.Favorite,
-                )
-            }
+        gridItemsIndexed(videoLists, key = { _, card -> card.id }) { _, card ->
+            VideoCard(
+                title = card.title,
+                channelName = null,
+                channelAvatarUrl = null,
+                thumbnail = null,
+                isLive = false,
+                durationSeconds = null,
+                details = card.subtitle.orEmpty(),
+                liveBadge = "",
+                downloadKeys = emptyList(),
+                onClick = { onOpenVideoList(card) },
+                onLongClick = null,
+                titleMinLines = VideoCardGridTitleLines,
+                iconCover = videoListOf(card.id)?.coverIcon,
+            )
         }
         gridItemsIndexed(items, key = { _, item -> item.id }) { _, item ->
             if (isVideo) {

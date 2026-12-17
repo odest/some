@@ -1,6 +1,8 @@
 package dev.odest.some.ui.home
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -43,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,11 +57,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odest.some.R
 import dev.odest.some.library.LocalVideo
-import dev.odest.some.player.LikedVideo
+import dev.odest.some.player.KeptVideo
 import dev.odest.some.player.LikedVideos
+import dev.odest.some.player.VideoList
+import dev.odest.some.player.WatchLater
 import dev.odest.some.player.isLocal
 import dev.odest.some.player.thumbnail
-import dev.odest.some.player.toLikedVideo
+import dev.odest.some.player.toKeptVideo
 import dev.odest.some.player.toLocalVideo
 import dev.odest.some.player.toYouTubeVideo
 import dev.odest.some.ui.components.EmptyState
@@ -75,26 +82,44 @@ private val HeaderHeight = 48.dp
 private val ActionHeight = 64.dp
 private val CoverCorner = 32.dp
 
+/** The app's own lists of videos, each with a card on the Library's saved shelf and a page. */
+enum class VideoListKind(
+    @param:StringRes val title: Int,
+    @param:StringRes val emptyMessage: Int,
+    val coverIcon: ImageVector,
+    val emptyIcon: ImageVector,
+) {
+    LIKED(R.string.library_liked_videos, R.string.library_liked_videos_empty, Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder),
+    WATCH_LATER(R.string.library_watch_later, R.string.library_watch_later_empty, Icons.Filled.WatchLater, Icons.Outlined.WatchLater),
+    ;
+
+    fun store(context: Context): VideoList = when (this) {
+        LIKED -> LikedVideos(context)
+        WATCH_LATER -> WatchLater(context)
+    }
+}
+
 /**
- * The liked videos, as the liked songs' page shows its songs: the heart cover and the title, play
- * all and shuffle, and the videos, the latest liked first. YouTube videos and the device's own
- * share the list. A tap opens one video, as on a playlist's page.
+ * One of the app's lists of videos, as the liked songs' page shows its songs: the list's icon as
+ * the cover and its title, play all and shuffle, and the videos, the latest added first. YouTube
+ * videos and the device's own share the liked list. A tap opens one video, as on a playlist's page.
  *
  * @param onOpen Opens the one video.
  * @param onPlayAll Plays the videos in the order given.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun LikedVideosScreen(
+internal fun VideoListScreen(
+    kind: VideoListKind,
     bottomPadding: Dp,
     onBack: () -> Unit,
-    onOpen: (LikedVideo) -> Unit,
-    onPlayAll: (List<LikedVideo>) -> Unit,
+    onOpen: (KeptVideo) -> Unit,
+    onPlayAll: (List<KeptVideo>) -> Unit,
 ) {
     val context = LocalContext.current
-    val likedVideos = remember(context) { LikedVideos(context) }
-    val liked by likedVideos.items.collectAsStateWithLifecycle(initialValue = null)
-    val videos = remember(liked) { liked.orEmpty().asReversed() }
+    val store = remember(context, kind) { kind.store(context) }
+    val items by store.items.collectAsStateWithLifecycle(initialValue = null)
+    val videos = remember(items) { items.orEmpty().asReversed() }
     BackHandler(onBack = onBack)
     val onDevice = stringResource(R.string.library_on_device)
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
@@ -103,7 +128,7 @@ internal fun LikedVideosScreen(
     // can't be played any more, so its like goes with it.
     var deletingFile by remember { mutableStateOf<LocalVideo?>(null) }
     val deleteFile = rememberMediaDelete(onDeleted = {
-        deletingFile?.let { likedVideos.set(it.toLikedVideo(), false) }
+        deletingFile?.let { LikedVideos(context).set(it.toKeptVideo(), false) }
     })
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(Modifier.fillMaxSize()) {
@@ -124,11 +149,11 @@ internal fun LikedVideosScreen(
                     ) {
                         // Wide, as a playlist's cover of video frames is.
                         IconCover(
-                            Icons.Filled.Favorite,
+                            kind.coverIcon,
                             Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)),
                         )
                         Text(
-                            stringResource(R.string.library_liked_videos),
+                            stringResource(kind.title),
                             style = MaterialTheme.typography.headlineLargeEmphasized,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = GroupGap),
@@ -169,14 +194,14 @@ internal fun LikedVideosScreen(
                             )
                         }
                     }
-                } else if (liked != null) {
-                    // Once the last like is taken back here; the Library shows no card without likes.
+                } else if (items != null) {
+                    // Once the last video is taken out here; the Library shows no card for an empty list.
                     item {
                         EmptyState(
-                            icon = Icons.Outlined.FavoriteBorder,
+                            icon = kind.emptyIcon,
                             shape = MaterialShapes.Clover4Leaf,
                             title = stringResource(R.string.empty_title),
-                            message = stringResource(R.string.library_liked_videos_empty),
+                            message = stringResource(kind.emptyMessage),
                             modifier = Modifier.widthIn(max = ListMaxWidth).fillMaxWidth(),
                         )
                     }
