@@ -73,6 +73,8 @@ import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.player.OpenVideo
+import dev.odest.some.player.toLikedVideo
+import androidx.compose.runtime.remember
 import dev.odest.some.player.PlayerSheets
 import dev.odest.some.player.TrackSheet
 import dev.odest.some.player.rememberTrackSelectionState
@@ -119,7 +121,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
     val trackSelection = rememberTrackSelectionState(viewModel.player)
     // Shorts are never live.
     val short = shorts[pagerState.currentPage]
-    val actions = rememberVideoActions(short.url, short.title, isLive = false)
+    val actions = rememberVideoActions(short.url, short.title, isLive = false, liked = remember(short) { short.toLikedVideo() })
 
     SomeTheme(darkTheme = true) {
         Box(

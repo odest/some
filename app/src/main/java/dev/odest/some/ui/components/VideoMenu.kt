@@ -26,6 +26,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.player.toLikedVideo
+import dev.odest.some.ui.music.rememberVideoLike
 import dev.odest.some.share.parseYouTubeLink
 import dev.odest.some.youtube.YouTubeVideo
 import kotlinx.coroutines.launch
@@ -51,7 +54,8 @@ private class VideoAction(val icon: ImageVector, val label: Int, val onClick: ()
 
 /**
  * What can be done with a YouTube video besides watching it, in a bottom sheet opened by a long
- * press on its row: the video on top, its choices below as one segmented group. It downloads as
+ * press on its row: the video on top, its choices below as one segmented group. It likes the
+ * video, and downloads it as
  * a video or as music, as the share sheet's entries do; YouTube Music knows every video, so its
  * audio gets the title and channel. A live stream has no file to download, which a tap on either
  * says.
@@ -69,6 +73,7 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
     }
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
 
+    val like = rememberVideoLike(remember(video) { video.toLikedVideo() })
     val videoId = video.videoId
     val download = { start: (String) -> Unit ->
         if (video.isLive) {
@@ -79,6 +84,10 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
         }
     }
     val actions = listOfNotNull(
+        VideoAction(like.icon, like.label) {
+            like.toggle()
+            close()
+        },
         if (videoId != null) {
             VideoAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
                 download { id -> Downloads.downloadVideo(context, id, video.title) }
