@@ -195,6 +195,8 @@
     <string name="music_next">Next</string>
     <string name="music_previous">Previous</string>
     <string name="music_shuffle">Shuffle</string>
+    <string name="collection_save">Save</string>
+    <string name="collection_unsave">Remove from saved</string>
     <string name="music_repeat_off">Repeat off</string>
     <string name="music_repeat_all">Repeat all</string>
     <string name="music_repeat_one">Repeat one</string>

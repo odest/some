@@ -27,9 +27,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.youtube.SavedCollection
+import dev.odest.some.youtube.SavedKind
 import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeVideo
 
@@ -123,6 +126,11 @@ internal fun VideoPlaylistScreen(
                                 modifier = Modifier.size(ActionHeight)) {
                                 Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
                             }
+                            SaveButton(
+                                SavedCollection(SavedKind.VIDEO, url, playlist?.name.orEmpty(),
+                                    playlist?.uploaderName, cover),
+                                Modifier.size(ActionHeight),
+                                enabled = videos.isNotEmpty() && !model.loading)
                         }
                     }
                 }

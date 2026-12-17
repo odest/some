@@ -192,6 +192,8 @@
     <string name="music_next">Sonraki</string>
     <string name="music_previous">Önceki</string>
     <string name="music_shuffle">Karıştır</string>
+    <string name="collection_save">Kaydet</string>
+    <string name="collection_unsave">Kaydedilenlerden kaldır</string>
     <string name="music_repeat_off">Tekrar kapalı</string>
     <string name="music_repeat_all">Tümünü tekrarla</string>
     <string name="music_repeat_one">Bu şarkıyı tekrarla</string>
