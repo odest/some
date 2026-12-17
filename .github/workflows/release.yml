@@ -40,12 +40,50 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      pr: ${{ steps.release.outputs.pr }}
     steps:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # Redraws the README's release badge on release-please's pull request, so the new version
+  # ships in the same merge as the version bump. A push with GITHUB_TOKEN starts no workflow,
+  # and release-please rewrites its branch on every push to main, after which this runs again.
+  release-badge:
+    needs: release-please
+    if: needs.release-please.outputs.pr != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BRANCH }}
+          # Needed to push the badge back to the branch.
+          persist-credentials: true
+
+      - name: Draw release badge
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet fonttools==4.45.1 uharfbuzz==0.57.0
+          "$RUNNER_TEMP/venv/bin/python" tools/badges/generate_release.py
+
+      - name: Commit badge
+        run: |
+          if git diff --quiet -- assets/badges/release.svg; then
+            echo "Release badge is up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/badges/release.svg
+          git commit -m "chore: update release badge"
+          git push origin "HEAD:$BRANCH"
 
   apk:
     needs: release-please
