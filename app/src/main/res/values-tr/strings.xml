@@ -201,6 +201,10 @@
     <string name="library_liked_empty">Beğendiğin şarkılar burada görünür.</string>
     <string name="library_liked_videos">Beğenilen videolar</string>
     <string name="library_liked_videos_empty">Beğendiğin videolar burada görünür.</string>
+    <string name="library_watch_later">Sonra izle</string>
+    <string name="library_watch_later_empty">Sonra izlemek için kaydettiğin videolar burada görünür.</string>
+    <string name="video_watch_later_add">Sonra izle\'ye ekle</string>
+    <string name="video_watch_later_remove">Sonra izle\'den çıkar</string>
     <string name="collection_open_channel">Kanala git</string>
     <string name="library_on_device">Bu cihazda</string>
     <string name="library_saved_empty">Kaydettiklerin burada görünür.</string>

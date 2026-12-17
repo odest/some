@@ -204,6 +204,10 @@
     <string name="library_liked_empty">Songs you like show up here.</string>
     <string name="library_liked_videos">Liked videos</string>
     <string name="library_liked_videos_empty">Videos you like show up here.</string>
+    <string name="library_watch_later">Watch later</string>
+    <string name="library_watch_later_empty">Videos you save for later show up here.</string>
+    <string name="video_watch_later_add">Save to Watch later</string>
+    <string name="video_watch_later_remove">Remove from Watch later</string>
     <string name="collection_open_channel">Go to channel</string>
     <string name="library_on_device">On this device</string>
     <string name="library_saved_empty">What you save shows up here.</string>

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.download.Downloads
 import dev.odest.some.ui.components.coverSeed
 import dev.odest.some.ui.components.coverShape

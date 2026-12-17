@@ -75,6 +75,7 @@ import androidx.media3.ui.compose.state.rememberRepeatButtonState
 import androidx.media3.ui.compose.state.rememberShuffleButtonState
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.music.cover
 import dev.odest.some.music.toLikedSong
@@ -369,7 +370,7 @@ private fun LikeButton(item: MediaItem?) {
     // From the queued item, which changes at once on a skip.
     val like = rememberLike(remember(item) { item?.toLikedSong() })
     IconToggleButton(
-        checked = like.isLiked,
+        checked = like.isOn,
         onCheckedChange = { like.toggle() },
         enabled = like.enabled,
         shapes = IconButtonDefaults.toggleableShapes(),
