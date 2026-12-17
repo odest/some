@@ -128,7 +128,9 @@ internal fun VideoPlaylistScreen(
                             }
                             SaveButton(
                                 SavedCollection(SavedKind.VIDEO, url, playlist?.name.orEmpty(),
-                                    playlist?.uploaderName, cover),
+                                    playlist?.uploaderName, cover,
+                                    videoCount = playlist?.streamCount?.takeIf { it >= 0 },
+                                    squareThumbnail = squareCover),
                                 Modifier.size(ActionHeight),
                                 enabled = videos.isNotEmpty() && !model.loading)
                         }

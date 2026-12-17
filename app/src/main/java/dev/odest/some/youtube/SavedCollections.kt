@@ -19,6 +19,8 @@ enum class SavedKind { MUSIC, VIDEO }
  * An album, playlist or podcast kept in the library: enough to show it and open its page again.
  *
  * @param id A music collection's playlist ID, or a video playlist's address.
+ * @param videoCount How many videos a video playlist had when saved, if known.
+ * @param squareThumbnail Whether a video playlist's cover is square, such as a podcast's.
  */
 @Serializable
 data class SavedCollection(
@@ -27,6 +29,8 @@ data class SavedCollection(
     val title: String,
     val subtitle: String?,
     val thumbnailUrl: String?,
+    val videoCount: Long? = null,
+    val squareThumbnail: Boolean = false,
 )
 
 /** [collection] as a saved music collection. */
