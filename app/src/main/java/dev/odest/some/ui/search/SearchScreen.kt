@@ -125,6 +125,7 @@ import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.home.LocalOpenArtist
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
+import dev.odest.some.ui.home.MenuCollection
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Podcasts
@@ -824,10 +825,23 @@ private fun rememberOpenMusicItem(
             is MusicSearchItem.Video -> onOpenVideo(item.toVideo())
             is MusicSearchItem.Collection -> onOpenCollection(item.collection)
             is MusicSearchItem.Artist -> openArtist(MusicArtistLink(item.artist.browseId, item.artist.name))
-            is MusicSearchItem.Podcast -> openPlaylist("https://www.youtube.com/playlist?list=${item.playlistId}")
+            is MusicSearchItem.Podcast -> openPlaylist(item.playlistUrl)
         }
     }
 }
+
+/** A podcast is a YouTube playlist, opened and saved as one. */
+private val MusicSearchItem.Podcast.playlistUrl get() = "https://www.youtube.com/playlist?list=$playlistId"
+
+/** The podcast's long-press menu, as a YouTube playlist's with its square cover. */
+private fun MusicSearchItem.Podcast.menu() = MenuCollection.Video(
+    url = playlistUrl,
+    title = title,
+    channelName = subtitle,
+    channelUrl = null,
+    thumbnailUrl = thumbnailUrl,
+    squareThumbnail = true,
+)
 
 /** Whether a music result is the song or video playing now. */
 private fun isCurrentMusicItem(currentVideoId: String?, currentVideoUrl: String?): (MusicSearchItem) -> Boolean = { item ->
@@ -1004,12 +1018,14 @@ private fun FilteredMusicList(
                     thumbnailUrl = item.collection.thumbnailUrl,
                     title = item.collection.title,
                     subtitle = item.collection.subtitle,
+                    menu = MenuCollection.Music(item.collection),
                     onClick = { onOpen(item) },
                 )
                 is MusicSearchItem.Podcast -> CollectionGridItem(
                     thumbnailUrl = item.thumbnailUrl,
                     title = item.title,
                     subtitle = item.subtitle,
+                    menu = item.menu(),
                     onClick = { onOpen(item) },
                 )
                 is MusicSearchItem.Artist -> ArtistGridItem(item.artist, onClick = { onOpen(item) })
@@ -1092,6 +1108,7 @@ private fun MusicResultSection(
                 opening = null,
                 onPlay = { collection -> podcasts.find { it.playlistId == collection.playlistId }?.let(onOpen) },
                 action = showAll,
+                menuFor = { collection -> podcasts.find { it.playlistId == collection.playlistId }?.menu() },
             )
         }
     }

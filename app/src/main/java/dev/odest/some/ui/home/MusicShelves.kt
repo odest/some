@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -452,7 +453,10 @@ internal fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollec
     CollectionShelf(shelf.title, shelf.collections, opening, onPlay = onPlay)
 }
 
-/** Albums or playlists under [title], as on Home, with [action] at the end of the title. */
+/**
+ * Albums or playlists under [title], as on Home, with [action] at the end of the title. A long
+ * press opens the collection's menu; [menuFor] says what it is, as a podcast is a YouTube playlist.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CollectionShelf(
@@ -460,8 +464,11 @@ internal fun CollectionShelf(
     collections: List<MusicCollection>,
     opening: MusicCollection?,
     action: (@Composable () -> Unit)? = null,
+    menuFor: (MusicCollection) -> MenuCollection? = { MenuCollection.Music(it) },
     onPlay: (MusicCollection) -> Unit,
 ) {
+    var menu by remember { mutableStateOf<MenuCollection?>(null) }
+    menu?.let { CollectionMenu(it, onDismiss = { menu = null }) }
     // A title line and a subtitle line at the user's font size, below the cover. Nothing is drawn
     // behind the text, so any rounding up shows as no more than spacing.
     val typography = MaterialTheme.typography
@@ -481,6 +488,7 @@ internal fun CollectionShelf(
                 isOpening = collection == opening,
                 interactions = interactions,
                 onClick = { onPlay(collection) },
+                onLongClick = { menu = menuFor(collection) },
                 // The carousel narrows items at its edges with a mask. Shaped like the cover, the
                 // mask keeps its corners round as it narrows, and rounds them further while pressed.
                 modifier = mask(CoverMaskShape(CollectionWidth, corner)),
@@ -557,12 +565,13 @@ private fun CollectionItem(
     isOpening: Boolean,
     interactions: MutableInteractionSource,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier,
 ) {
     Column(
         modifier
             .fillMaxSize()
-            .clickable(interactionSource = interactions, indication = ripple(), onClick = onClick),
+            .combinedClickable(interactionSource = interactions, indication = ripple(), onClick = onClick, onLongClick = onLongClick),
     ) {
         // As tall as the mask's rounded part, even when the carousel makes items a little wider.
         Box(
@@ -780,7 +789,8 @@ internal val ArtistGridMinWidth = ArtistWidth
 
 /**
  * An album, playlist, or podcast in a grid: its square cover, filling the cell's width, with the
- * title and subtitle below it, as on a shelf. The cover's corners round further while pressed.
+ * title and subtitle below it, as on a shelf. The cover's corners round further while pressed. A
+ * long press opens [menu], the collection's menu.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -788,9 +798,12 @@ internal fun CollectionGridItem(
     thumbnailUrl: String?,
     title: String,
     subtitle: String?,
+    menu: MenuCollection?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    if (menuOpen && menu != null) CollectionMenu(menu, onDismiss = { menuOpen = false })
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
@@ -798,7 +811,12 @@ internal fun CollectionGridItem(
     Column(
         modifier
             .clip(RoundedCornerShape(CoverCorner))
-            .clickable(interactionSource = interactions, indication = ripple(), onClick = onClick),
+            .combinedClickable(
+                interactionSource = interactions,
+                indication = ripple(),
+                onClick = onClick,
+                onLongClick = menu?.let { { menuOpen = true } },
+            ),
     ) {
         AsyncImage(
             model = thumbnailUrl,

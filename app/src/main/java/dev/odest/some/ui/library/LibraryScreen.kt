@@ -92,7 +92,9 @@ import dev.odest.some.ui.components.currentTrackSemantics
 import dev.odest.some.ui.components.musicRowColor
 import dev.odest.some.ui.components.musicRowSupportingColor
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.ui.home.CollectionMenu
 import dev.odest.some.ui.home.CollectionShelf
+import dev.odest.some.ui.home.MenuCollection
 import dev.odest.some.ui.home.EmptyShelf
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
 import dev.odest.some.ui.home.ShelfHeader
@@ -169,6 +171,7 @@ fun LibraryScreen(
             }
         }
     }
+    var savedMenu by remember { mutableStateOf<MenuCollection?>(null) }
     // Shown even while nothing is saved, so the saved part of the Library is known from the start.
     val musicShelf: @Composable () -> Unit = if (savedMusic.isEmpty()) {
         { EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = false) }
@@ -186,10 +189,12 @@ fun LibraryScreen(
                 videoTitle = SavedCollection::title,
                 subtitle = SavedCollection::subtitle,
                 onClick = { openVideoPlaylist(it.id) },
+                onLongClick = { savedMenu = MenuCollection.of(it) },
                 action = showAll(SavedKind.VIDEO),
             )
         }
     }
+    savedMenu?.let { CollectionMenu(it, onDismiss = { savedMenu = null }) }
     var videoGranted by remember { mutableStateOf(context.isGranted(LocalMedia.videoPermission)) }
     var musicGranted by remember { mutableStateOf(context.isGranted(LocalMedia.musicPermission)) }
 
@@ -464,6 +469,7 @@ private fun AllSaved(
 ) {
     val gap = if (isVideo) VideoCardGap else CoverGridGap
     val playlistLabel = stringResource(R.string.search_playlist)
+    var menu by remember { mutableStateOf<MenuCollection?>(null) }
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
     LazyVerticalGrid(
@@ -500,7 +506,7 @@ private fun AllSaved(
                     liveBadge = "",
                     downloadKeys = emptyList(),
                     onClick = { onOpen(item) },
-                    onLongClick = null,
+                    onLongClick = { menu = MenuCollection.of(item) },
                     titleMinLines = VideoCardGridTitleLines,
                     badge = item.videoCount?.let { count ->
                         pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
@@ -514,11 +520,13 @@ private fun AllSaved(
                     thumbnailUrl = item.thumbnailUrl,
                     title = item.title,
                     subtitle = item.subtitle,
+                    menu = MenuCollection.of(item),
                     onClick = { onOpen(item) },
                 )
             }
         }
     }
+    menu?.let { CollectionMenu(it, onDismiss = { menu = null }) }
 }
 
 @Composable
