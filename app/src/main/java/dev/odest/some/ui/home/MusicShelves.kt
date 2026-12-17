@@ -695,7 +695,8 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
 
 /**
  * Videos of any kind under [title], in the carousel music videos have on Home, with [action] at
- * the end of the title.
+ * the end of the title. [coverIcon] fills the cover of one that has no picture of its own, such as
+ * the liked videos.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -708,6 +709,7 @@ internal fun <T> VideoShelf(
     onClick: (T) -> Unit,
     onLongClick: ((T) -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
+    coverIcon: (T) -> ImageVector? = { null },
 ) {
     val typography = MaterialTheme.typography
     val textHeight = with(LocalDensity.current) {
@@ -731,15 +733,20 @@ internal fun <T> VideoShelf(
                         onLongClick = onLongClick?.let { { it(video) } },
                     ),
             ) {
-                AsyncImage(
-                    model = thumbnailUrl(video),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(VideoCoverHeight)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                )
+                val icon = coverIcon(video)
+                if (icon != null) {
+                    IconCover(icon, Modifier.fillMaxWidth().height(VideoCoverHeight))
+                } else {
+                    AsyncImage(
+                        model = thumbnailUrl(video),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(VideoCoverHeight)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    )
+                }
                 ItemText(videoTitle(video), subtitle(video))
             }
         }

@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import dev.odest.some.ui.home.IconCover
 import dev.odest.some.ui.home.LocalOpenChannel
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -151,6 +152,8 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
  * doesn't pass for a video. They take room of their own above it.
  * @param squareThumbnail Shows a square thumbnail, such as a podcast's cover, whole in the middle
  * of the 16:9 frame instead of cropping it.
+ * @param iconCover Fills the thumbnail in place of a picture, for what has none of its own, such
+ * as the liked videos.
  */
 @Composable
 fun VideoCard(
@@ -173,6 +176,7 @@ fun VideoCard(
     badgeIcon: ImageVector? = null,
     stacked: Boolean = false,
     squareThumbnail: Boolean = false,
+    iconCover: ImageVector? = null,
 ) {
     val openChannel = LocalOpenChannel.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -215,10 +219,10 @@ fun VideoCard(
                 Box(Modifier.padding(top = StackStep * 2)) {
                     StackLayer(step = 2, color = MaterialTheme.colorScheme.surfaceContainerHighest)
                     StackLayer(step = 1, color = MaterialTheme.colorScheme.outlineVariant)
-                    Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail)
+                    Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail, iconCover)
                 }
             } else {
-                Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail)
+                Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail, iconCover)
             }
             if (channelName != null) {
                 Row(
@@ -314,6 +318,7 @@ private fun Thumbnail(
     liveBadge: String,
     downloadKeys: List<String>,
     square: Boolean,
+    iconCover: ImageVector?,
 ) {
     Box(
         modifier = Modifier
@@ -322,6 +327,9 @@ private fun Thumbnail(
             .clip(RoundedCornerShape(ThumbnailCorner))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
+        if (iconCover != null) {
+            IconCover(iconCover, Modifier.fillMaxSize())
+        }
         if (placeholder != null) {
             Icon(
                 imageVector = placeholder,

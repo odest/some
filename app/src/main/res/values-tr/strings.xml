@@ -199,6 +199,8 @@
     <string name="library_saved">Kaydedilenler</string>
     <string name="library_liked_songs">Beğenilen şarkılar</string>
     <string name="library_liked_empty">Beğendiğin şarkılar burada görünür.</string>
+    <string name="library_liked_videos">Beğenilen videolar</string>
+    <string name="library_liked_videos_empty">Beğendiğin videolar burada görünür.</string>
     <string name="collection_open_channel">Kanala git</string>
     <string name="library_on_device">Bu cihazda</string>
     <string name="library_saved_empty">Kaydettiklerin burada görünür.</string>

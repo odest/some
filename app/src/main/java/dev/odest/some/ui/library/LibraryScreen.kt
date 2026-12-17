@@ -74,6 +74,9 @@ import dev.odest.some.library.LocalMedia
 import dev.odest.some.music.LikedSongs
 import dev.odest.some.music.toLikedSong
 import dev.odest.some.ui.music.rememberLike
+import dev.odest.some.ui.music.rememberVideoLike
+import dev.odest.some.player.LikedVideos
+import dev.odest.some.player.toLikedVideo
 import androidx.compose.material.icons.filled.Favorite
 import dev.odest.some.library.LocalSong
 import dev.odest.some.library.LocalVideo
@@ -149,6 +152,7 @@ fun LibraryScreen(
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
+    onOpenLikedVideos: () -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
 ) {
@@ -168,6 +172,17 @@ fun LibraryScreen(
     val likedSubtitle = pluralStringResource(R.plurals.collection_count, liked.size, liked.size)
     val likedCard = if (liked.isEmpty()) null else MusicCollection(LIKED_ID, likedTitle, likedSubtitle, null)
     val musicCards = remember(likedCard, savedMusic) { listOfNotNull(likedCard) + savedMusic }
+    // The liked videos lead the saved videos the same way.
+    val likedVideosStore = remember(context) { LikedVideos(context) }
+    val likedVideos by likedVideosStore.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val likedVideosTitle = stringResource(R.string.library_liked_videos)
+    val likedVideosSubtitle = pluralStringResource(R.plurals.search_video_count, likedVideos.size, likedVideos.size)
+    val likedVideosCard = if (likedVideos.isEmpty()) {
+        null
+    } else {
+        SavedCollection(SavedKind.VIDEO, LIKED_ID, likedVideosTitle, likedVideosSubtitle, null)
+    }
+    val videoCards = remember(likedVideosCard, savedVideos) { listOfNotNull(likedVideosCard) + savedVideos }
     val openVideoPlaylist = LocalOpenVideoPlaylist.current
     val scope = rememberCoroutineScope()
     val savedTitle = stringResource(R.string.library_saved)
@@ -202,19 +217,20 @@ fun LibraryScreen(
             )
         }
     }
-    val videoShelf: @Composable () -> Unit = if (savedVideos.isEmpty()) {
+    val videoShelf: @Composable () -> Unit = if (videoCards.isEmpty()) {
         { EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = true) }
     } else {
         {
             VideoShelf(
                 title = savedTitle,
-                videos = savedVideos,
+                videos = videoCards,
                 thumbnailUrl = SavedCollection::thumbnailUrl,
                 videoTitle = SavedCollection::title,
                 subtitle = SavedCollection::subtitle,
-                onClick = { openVideoPlaylist(it.id) },
-                onLongClick = { savedMenu = MenuCollection.of(it) },
+                onClick = { if (it.id == LIKED_ID) onOpenLikedVideos() else openVideoPlaylist(it.id) },
+                onLongClick = { if (it.id != LIKED_ID) savedMenu = MenuCollection.of(it) },
                 action = showAll(SavedKind.VIDEO),
+                coverIcon = { if (it.id == LIKED_ID) Icons.Filled.Favorite else null },
             )
         }
     }
@@ -239,7 +255,12 @@ fun LibraryScreen(
 
     var menuVideo by remember { mutableStateOf<LocalVideo?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
-    val deleteVideo = rememberMediaDelete(onDeleted = { viewModel.refresh(videos = true, music = false) })
+    // A deleted video can't be played from the liked videos any more, so its like goes with it.
+    var deletingVideo by remember { mutableStateOf<LocalVideo?>(null) }
+    val deleteVideo = rememberMediaDelete(onDeleted = {
+        deletingVideo?.let { likedVideosStore.set(it.toLikedVideo(), false) }
+        viewModel.refresh(videos = true, music = false)
+    })
     // A deleted song can't be played from the liked songs any more, so its like goes with it.
     var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
     val deleteSong = rememberMediaDelete(onDeleted = {
@@ -259,7 +280,7 @@ fun LibraryScreen(
             .consumeWindowInsets(contentPadding),
     ) { page ->
         when (LibrarySection.entries[page]) {
-            LibrarySection.VIDEOS -> if (allSaved == SavedKind.VIDEO && savedVideos.isNotEmpty()) {
+            LibrarySection.VIDEOS -> if (allSaved == SavedKind.VIDEO && videoCards.isNotEmpty()) {
                 AllSaved(
                     title = savedTitle,
                     isVideo = true,
@@ -267,6 +288,8 @@ fun LibraryScreen(
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openVideoPlaylist(it.id) },
+                    likedVideos = likedVideosCard,
+                    onOpenLiked = onOpenLikedVideos,
                 )
             } else if (!videoGranted) {
                 AboveSaved(videoShelf, fill) { modifier ->
@@ -354,17 +377,14 @@ fun LibraryScreen(
     }
 
     menuVideo?.let { video ->
-        LibraryMenu(
-            title = video.title,
-            subtitle = Formatter.formatShortFileSize(context, video.sizeBytes),
-            actions = listOf(
-                LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(video.uri, video.title, "video/*") },
-                LibraryAction(Icons.Outlined.Delete, R.string.library_delete) { deleteVideo(video.uri, video.title) },
-            ),
+        LocalVideoMenu(
+            video = video,
+            onDelete = {
+                deletingVideo = video
+                deleteVideo(video.uri, video.title)
+            },
             onDismiss = { menuVideo = null },
-        ) {
-            VideoMenuArt(video)
-        }
+        )
     }
     menuSong?.let { song ->
         LocalSongMenu(
@@ -403,6 +423,31 @@ internal fun LocalSongMenu(song: LocalSong, onDelete: () -> Unit, onDismiss: () 
         onDismiss = onDismiss,
     ) {
         SongCover(song, coverShape(song.id), MenuCoverSize)
+    }
+}
+
+/**
+ * What can be done with a video on the device besides watching it: liking, sharing and deleting
+ * it. The Library and the liked videos open the same menu.
+ *
+ * @param onDelete Asks to delete the video. The screen owns the asking, which outlives the menu.
+ */
+@Composable
+internal fun LocalVideoMenu(video: LocalVideo, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val like = rememberVideoLike(remember(video) { video.toLikedVideo() })
+    LibraryMenu(
+        title = video.title,
+        // The liked videos don't keep a file's size.
+        subtitle = video.sizeBytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) },
+        actions = listOf(
+            LibraryAction(like.icon, like.label) { like.toggle() },
+            LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(video.uri, video.title, "video/*") },
+            LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onDelete),
+        ),
+        onDismiss = onDismiss,
+    ) {
+        VideoMenuArt(video)
     }
 }
 
@@ -460,7 +505,10 @@ private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_SONG = "song"
 private const val CONTENT_TYPE_SAVED = "saved"
 
-/** Stands for the liked songs among the saved collections, which no YouTube Music ID can be. */
+/**
+ * Stands for the liked songs or videos among the saved collections, which no YouTube Music ID or
+ * YouTube playlist URL can be.
+ */
 private const val LIKED_ID = "some:liked"
 
 /** The content's distance from the sides, which the saved shelf reaches past to scroll edge to edge. */
@@ -522,6 +570,7 @@ private fun AllSaved(
     onBack: () -> Unit,
     onOpen: (SavedCollection) -> Unit,
     liked: MusicCollection? = null,
+    likedVideos: SavedCollection? = null,
     onOpenLiked: () -> Unit = {},
 ) {
     val gap = if (isVideo) VideoCardGap else CoverGridGap
@@ -558,6 +607,25 @@ private fun AllSaved(
                     menu = null,
                     onClick = onOpenLiked,
                     icon = Icons.Filled.Favorite,
+                )
+            }
+        }
+        likedVideos?.let { card ->
+            item(key = LIKED_ID) {
+                VideoCard(
+                    title = card.title,
+                    channelName = null,
+                    channelAvatarUrl = null,
+                    thumbnail = null,
+                    isLive = false,
+                    durationSeconds = null,
+                    details = card.subtitle.orEmpty(),
+                    liveBadge = "",
+                    downloadKeys = emptyList(),
+                    onClick = onOpenLiked,
+                    onLongClick = null,
+                    titleMinLines = VideoCardGridTitleLines,
+                    iconCover = Icons.Filled.Favorite,
                 )
             }
         }

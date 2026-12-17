@@ -99,7 +99,9 @@ import dev.odest.some.ui.music.rememberNowPlayingState
 import dev.odest.some.ui.music.rememberPlayerSheetState
 import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.PlaybackSpeeds
+import dev.odest.some.player.LikedVideo
 import dev.odest.some.player.VideoSource
+import dev.odest.some.player.toSource
 import dev.odest.some.player.VideoViewModel
 import dev.odest.some.ui.player.VideoMiniPlayer
 import dev.odest.some.ui.player.VideoSheet
@@ -489,6 +491,10 @@ private fun Tabs(
                     videoViewModel.playAll(videos.map { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) })
                     playerSheet.expand()
                 },
+                onPlayLikedVideos = { videos ->
+                    videoViewModel.playAll(videos.map { it.toSource() })
+                    playerSheet.expand()
+                },
             )
         }
         // The Shorts cover everything, the player sheet too, until closed.
@@ -670,10 +676,12 @@ private fun TabsScaffold(
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     onPlayVideos: (List<YouTubeVideo>) -> Unit,
+    onPlayLikedVideos: (List<LikedVideo>) -> Unit,
 ) {
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
+    var likedVideosOpen by rememberSaveable { mutableStateOf(false) }
     // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
     val tabReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
@@ -686,6 +694,7 @@ private fun TabsScaffold(
             channelUrl = null
             playlistUrl = null
             subscriptionsOpen = false
+            likedVideosOpen = false
         }
         shownMusicPages = musicRoutes.size
     }
@@ -695,6 +704,7 @@ private fun TabsScaffold(
         channelUrl = null
         playlistUrl = null
         subscriptionsOpen = false
+        likedVideosOpen = false
         // The Search tab opens its bar or the recognition itself; the Library tab is all there is.
         if (tabEntry == AppEntry.LIBRARY) onTabEntryOpened()
     }
@@ -718,12 +728,13 @@ private fun TabsScaffold(
                     selected = selected,
                     onClick = {
                         // A page open over the tab closes first; only the tab itself answers a second tap.
-                        val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen
+                        val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !likedVideosOpen
                         if (selected && onTab) tabReselected.tryEmit(Unit)
                         onCloseMusicPages()
                         channelUrl = null
                         playlistUrl = null
                         subscriptionsOpen = false
+                        likedVideosOpen = false
                         onSelect(destination)
                     },
                     icon = {
@@ -740,7 +751,7 @@ private fun TabsScaffold(
         val density = LocalDensity.current
         var miniPlayerHeight by remember { mutableStateOf(0.dp) }
         Box(Modifier.fillMaxSize()) {
-            if (playlistUrl != null || musicRoutes.isNotEmpty()) {
+            if (playlistUrl != null || musicRoutes.isNotEmpty() || likedVideosOpen) {
                 val top = musicRoutes.lastOrNull()
                 val artwork = when {
                     playlistUrl != null -> playlistArtwork
@@ -753,7 +764,7 @@ private fun TabsScaffold(
             // The navigation component has already taken its side's insets.
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !likedVideosOpen) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTabReselected provides tabReselected) {
                     TabContent(
@@ -767,6 +778,7 @@ private fun TabsScaffold(
                         onPlayAll = onPlayAll,
                         onPlayCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                         onOpenLiked = { onOpenMusicPage(MusicRoute.Liked) },
+                        onOpenLikedVideos = { likedVideosOpen = true },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
                         searchEntry = tabEntry,
@@ -822,6 +834,17 @@ private fun TabsScaffold(
                         )
                     }
                 }
+                if (likedVideosOpen) {
+                    // Kept under a channel or playlist opened over it, as the subscriptions are.
+                    Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
+                        dev.odest.some.ui.home.LikedVideosScreen(
+                            bottomPadding = miniPlayerHeight,
+                            onBack = { likedVideosOpen = false },
+                            onOpen = { onOpenVideo(it.toSource()) },
+                            onPlayAll = onPlayLikedVideos,
+                        )
+                    }
+                }
                 listOfNotNull(channelUrl, playlistUrl).distinct().forEach { url ->
                     key(url) {
                         Box(if (url == channelUrl && playlistUrl != null) Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() } else Modifier) {
@@ -863,6 +886,7 @@ private fun TabContent(
     onPlayAll: (List<MusicTrack>) -> Unit,
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
+    onOpenLikedVideos: () -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     searchEntry: AppEntry?,
@@ -914,6 +938,7 @@ private fun TabContent(
             onPlayMusic = onPlayMusic,
             onOpenCollection = onPlayCollection,
             onOpenLiked = onOpenLiked,
+            onOpenLikedVideos = onOpenLikedVideos,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }

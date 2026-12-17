@@ -202,6 +202,8 @@
     <string name="library_saved">Saved</string>
     <string name="library_liked_songs">Liked songs</string>
     <string name="library_liked_empty">Songs you like show up here.</string>
+    <string name="library_liked_videos">Liked videos</string>
+    <string name="library_liked_videos_empty">Videos you like show up here.</string>
     <string name="collection_open_channel">Go to channel</string>
     <string name="library_on_device">On this device</string>
     <string name="library_saved_empty">What you save shows up here.</string>

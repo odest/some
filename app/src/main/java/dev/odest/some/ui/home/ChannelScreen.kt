@@ -405,7 +405,7 @@ private fun PageStatus(pageModel: ChannelViewModel, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun MediaRow(image: String?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
+internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(Edge), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
