@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.23.0](https://github.com/odest/some/compare/v0.22.0...v0.23.0) (2026-12-17)
+
+
+### Features
+
+* **library:** add collection menu with save, play, queue and share ([fac677c](https://github.com/odest/some/commit/fac677c9872edca6ad82a2fd3a7ed81b40a23277))
+* **library:** add save button to collection and video playlist pages ([8d42ebf](https://github.com/odest/some/commit/8d42ebf139dd46e863071d92bb9a38efbc9ae750))
+* **library:** keep video count and cover shape of saved playlists ([dcdf271](https://github.com/odest/some/commit/dcdf27143adfb97a0299fe364c0c9c5ee84f34c6))
+* **library:** open collection menu on long press of lists ([57ef8f2](https://github.com/odest/some/commit/57ef8f254a851bcfc0e578a614d149fa8f179f11))
+* **library:** save collections, like songs and videos, and keep a watch later list ([3f28875](https://github.com/odest/some/commit/3f28875fc15862f7a5926c86896fb8d52f6f668b))
+* **library:** show liked songs first on the saved shelf with their own page ([c38a624](https://github.com/odest/some/commit/c38a624972aaf0c5b6e927debe3d9dd9c5df0f77))
+* **library:** show liked videos first on the saved video shelf with their own page ([9578a23](https://github.com/odest/some/commit/9578a23c51dcf6a3bc6712bb618247a2c9828605))
+* **library:** show saved collections above the files on the library tab ([fe926ce](https://github.com/odest/some/commit/fe926cec305098d25e36e49c26eae866494e3c5b))
+* **library:** show watch later on the saved video shelf with its own page ([d9bc4d5](https://github.com/odest/some/commit/d9bc4d585e7627f436ffdacd62c40fb398e01ce1))
+* **music:** like songs with a heart in the player and the song menus ([77c87ea](https://github.com/odest/some/commit/77c87eac50e040a332a0c769336d23be992b405f))
+* **music:** raise the queue from the player's bottom and give the player an options menu ([e8534f6](https://github.com/odest/some/commit/e8534f64f9f6775420732da9580e50c90c34d1f9))
+* **notification:** show the app logo in the media notification ([d1471b0](https://github.com/odest/some/commit/d1471b03f856cc4fcdc7588aca19d9cdd54ce811))
+* **video:** add shuffle button to video playlist page ([4ea1fd3](https://github.com/odest/some/commit/4ea1fd3db5585b41dac8f0bfffec454abccb1b9f))
+* **video:** keep a watch later list beside the liked videos ([c6de328](https://github.com/odest/some/commit/c6de328e91204648eeccf2ad264b305a1a290ed4))
+* **video:** keep liked videos on the device ([1a45139](https://github.com/odest/some/commit/1a4513943ba44e1a4a680f57c8c47144cb8114c2))
+* **video:** like videos from their menu and the player's options ([54b5352](https://github.com/odest/some/commit/54b5352d89428cacc9e001dda5fb4e5ad002d4c9))
+* **video:** save videos to watch later from their menu and the player's options ([40d2d19](https://github.com/odest/some/commit/40d2d1979caa35b82e63f287a892a4d57d289e79))
+
+
+### Bug Fixes
+
+* **home:** show a lone short whole instead of cutting it ([528219c](https://github.com/odest/some/commit/528219c9c2e9b8bfa5ca7a3d4a7936156185e0aa))
+* **search:** hide video filter chips on empty, error and loading states ([4405c30](https://github.com/odest/some/commit/4405c30d05961b3a26ce27a8a1de2671a6b173cb))
+* **strings:** call songs songs on collection pages in English ([30b211b](https://github.com/odest/some/commit/30b211bd95b0d229880d974c80601004f132de64))
+* **tabs:** keep the section a tab was on when switching tabs ([40f3349](https://github.com/odest/some/commit/40f3349a6eba4d1af075380be3db175b474503e8))
+
 ## [0.22.0](https://github.com/odest/some/compare/v0.21.0...v0.22.0) (2026-12-16)
 
 
