@@ -505,7 +505,7 @@ internal fun CollectionShelf(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShelfRow(
+internal fun ShelfRow(
     count: Int,
     itemWidth: Dp,
     height: Dp,
