@@ -29,7 +29,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import dev.odest.some.music.toLikedSong
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.download.Downloads
 import dev.odest.some.ui.components.coverSeed
 import dev.odest.some.ui.components.coverShape
@@ -59,7 +62,8 @@ private class MenuAction(
 
 /**
  * What can be done with a YouTube Music song besides playing it, in a bottom sheet opened by a
- * long press on its row: the song on top, its choices below as one segmented group.
+ * long press on its row: the song on top, its choices below as one segmented group, the like
+ * first.
  *
  * The queue actions go to the same [MusicViewModel] as the player, since the tabs and their
  * screens share one ViewModel store.
@@ -82,8 +86,12 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
     }
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
     val openArtist = LocalOpenArtist.current
+    val like = rememberLike(remember(track) { track.toLikedSong() })
 
     val actions = listOf(
+        MenuAction(like.icon, stringResource(like.label)) {
+            choose { like.toggle() }
+        },
         MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.track_play_next)) {
             choose { music.playNext(track) }
         },

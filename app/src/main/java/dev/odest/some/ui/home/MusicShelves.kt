@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,6 +69,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.ripple
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -446,7 +453,11 @@ internal fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollec
     CollectionShelf(shelf.title, shelf.collections, opening, onPlay = onPlay)
 }
 
-/** Albums or playlists under [title], as on Home, with [action] at the end of the title. */
+/**
+ * Albums or playlists under [title], as on Home, with [action] at the end of the title. A long
+ * press opens the collection's menu; [menuFor] says what it is, as a podcast is a YouTube playlist.
+ * A collection [coverIcon] gives an icon for, such as the liked songs, shows it as its cover.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CollectionShelf(
@@ -454,8 +465,12 @@ internal fun CollectionShelf(
     collections: List<MusicCollection>,
     opening: MusicCollection?,
     action: (@Composable () -> Unit)? = null,
+    menuFor: (MusicCollection) -> MenuCollection? = { MenuCollection.Music(it) },
+    coverIcon: (MusicCollection) -> ImageVector? = { null },
     onPlay: (MusicCollection) -> Unit,
 ) {
+    var menu by remember { mutableStateOf<MenuCollection?>(null) }
+    menu?.let { CollectionMenu(it, onDismiss = { menu = null }) }
     // A title line and a subtitle line at the user's font size, below the cover. Nothing is drawn
     // behind the text, so any rounding up shows as no more than spacing.
     val typography = MaterialTheme.typography
@@ -465,26 +480,61 @@ internal fun CollectionShelf(
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
         ShelfHeader(title, action)
-        HorizontalUncontainedCarousel(
-            state = rememberCarouselState { collections.size },
-            itemWidth = CollectionWidth,
-            itemSpacing = ItemGap,
-            contentPadding = PaddingValues(horizontal = EdgePadding),
-            modifier = Modifier.height(CollectionWidth + CollectionTextGap + textHeight),
-        ) { index ->
+        ShelfRow(collections.size, CollectionWidth, CollectionWidth + CollectionTextGap + textHeight) { index, mask ->
             val collection = collections[index]
             val interactions = remember { MutableInteractionSource() }
             val pressed by interactions.collectIsPressedAsState()
             val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
             CollectionItem(
                 collection = collection,
+                icon = coverIcon(collection),
                 isOpening = collection == opening,
                 interactions = interactions,
                 onClick = { onPlay(collection) },
+                onLongClick = { menu = menuFor(collection) },
                 // The carousel narrows items at its edges with a mask. Shaped like the cover, the
                 // mask keeps its corners round as it narrows, and rounds them further while pressed.
-                modifier = Modifier.maskClip(CoverMaskShape(CollectionWidth, corner)),
+                modifier = mask(CoverMaskShape(CollectionWidth, corner)),
             )
+        }
+    }
+}
+
+/**
+ * [count] items [itemWidth] wide in a carousel, or in a plain row when they all fit. The
+ * uncontained carousel always cuts its last item short, even with room to spare, so a shelf of one
+ * or two would show them cut. Each item gets the modifier that cuts it to a shape: the carousel's
+ * mask, or a plain clip in the row.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun ShelfRow(
+    count: Int,
+    itemWidth: Dp,
+    height: Dp,
+    item: @Composable (index: Int, mask: @Composable (Shape) -> Modifier) -> Unit,
+) {
+    BoxWithConstraints {
+        val fits = itemWidth * count + ItemGap * (count - 1) + EdgePadding * 2 <= maxWidth
+        if (fits) {
+            Row(
+                Modifier.padding(horizontal = EdgePadding).height(height),
+                horizontalArrangement = Arrangement.spacedBy(ItemGap),
+            ) {
+                repeat(count) { index ->
+                    Box(Modifier.width(itemWidth).fillMaxHeight()) { item(index) { Modifier.clip(it) } }
+                }
+            }
+        } else {
+            HorizontalUncontainedCarousel(
+                state = rememberCarouselState { count },
+                itemWidth = itemWidth,
+                itemSpacing = ItemGap,
+                contentPadding = PaddingValues(horizontal = EdgePadding),
+                modifier = Modifier.height(height),
+            ) { index ->
+                item(index) { Modifier.maskClip(it) }
+            }
         }
     }
 }
@@ -515,15 +565,17 @@ private class CoverMaskShape(private val coverHeight: Dp, private val corner: Dp
 @Composable
 private fun CollectionItem(
     collection: MusicCollection,
+    icon: ImageVector?,
     isOpening: Boolean,
     interactions: MutableInteractionSource,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier,
 ) {
     Column(
         modifier
             .fillMaxSize()
-            .clickable(interactionSource = interactions, indication = ripple(), onClick = onClick),
+            .combinedClickable(interactionSource = interactions, indication = ripple(), onClick = onClick, onLongClick = onLongClick),
     ) {
         // As tall as the mask's rounded part, even when the carousel makes items a little wider.
         Box(
@@ -533,12 +585,16 @@ private fun CollectionItem(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                model = collection.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (icon != null) {
+                IconCover(icon, Modifier.fillMaxSize())
+            } else {
+                AsyncImage(
+                    model = collection.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             if (isOpening) {
                 Box(
                     Modifier
@@ -573,6 +629,53 @@ private val VideoWidth = 256.dp
 /** A video cover's height in its 16:9 frame. */
 private val VideoCoverHeight = VideoWidth * 9 / 16
 
+/** The dashed edge of an empty shelf's cover: its width, and each dash and gap. */
+private val EmptyCoverStroke = 2.dp
+private val EmptyCoverDash = 8.dp
+
+/**
+ * A shelf with nothing on it yet: under [title], one empty cover with a dashed edge where the first
+ * item will go, as big as an album's or, when [wide], a video's, with [icon] in it and [message]
+ * below it saying what will show there.
+ */
+@Composable
+internal fun EmptyShelf(title: String, message: String, icon: ImageVector, wide: Boolean) {
+    val width = if (wide) VideoWidth else CollectionWidth
+    val coverHeight = if (wide) VideoCoverHeight else CollectionWidth
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Column {
+        ShelfHeader(title)
+        Column(Modifier.padding(horizontal = EdgePadding).width(width)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(coverHeight)
+                    .drawBehind {
+                        // Inside the cover's bounds, so the edge lines up with a cover's.
+                        val stroke = EmptyCoverStroke.toPx()
+                        val dash = EmptyCoverDash.toPx()
+                        drawRoundRect(
+                            color = outline,
+                            topLeft = Offset(stroke / 2, stroke / 2),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(CoverCorner.toPx() - stroke / 2),
+                            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = CollectionTextGap),
+            )
+        }
+    }
+}
+
 /**
  * Music videos in a carousel like the albums', with wide covers. A tap plays the video as a song,
  * as YouTube Music does.
@@ -592,7 +695,8 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
 
 /**
  * Videos of any kind under [title], in the carousel music videos have on Home, with [action] at
- * the end of the title.
+ * the end of the title. [coverIcon] fills the cover of one that has no picture of its own, such as
+ * the liked videos.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -605,6 +709,7 @@ internal fun <T> VideoShelf(
     onClick: (T) -> Unit,
     onLongClick: ((T) -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
+    coverIcon: (T) -> ImageVector? = { null },
 ) {
     val typography = MaterialTheme.typography
     val textHeight = with(LocalDensity.current) {
@@ -613,20 +718,13 @@ internal fun <T> VideoShelf(
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
         ShelfHeader(title, action)
-        HorizontalUncontainedCarousel(
-            state = rememberCarouselState { videos.size },
-            itemWidth = VideoWidth,
-            itemSpacing = ItemGap,
-            contentPadding = PaddingValues(horizontal = EdgePadding),
-            modifier = Modifier.height(VideoCoverHeight + CollectionTextGap + textHeight),
-        ) { index ->
+        ShelfRow(videos.size, VideoWidth, VideoCoverHeight + CollectionTextGap + textHeight) { index, mask ->
             val video = videos[index]
             val interactions = remember { MutableInteractionSource() }
             val pressed by interactions.collectIsPressedAsState()
             val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
             Column(
-                Modifier
-                    .maskClip(CoverMaskShape(VideoCoverHeight, corner))
+                mask(CoverMaskShape(VideoCoverHeight, corner))
                     .fillMaxSize()
                     .combinedClickable(
                         interactionSource = interactions,
@@ -635,15 +733,20 @@ internal fun <T> VideoShelf(
                         onLongClick = onLongClick?.let { { it(video) } },
                     ),
             ) {
-                AsyncImage(
-                    model = thumbnailUrl(video),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(VideoCoverHeight)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                )
+                val icon = coverIcon(video)
+                if (icon != null) {
+                    IconCover(icon, Modifier.fillMaxWidth().height(VideoCoverHeight))
+                } else {
+                    AsyncImage(
+                        model = thumbnailUrl(video),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(VideoCoverHeight)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                    )
+                }
                 ItemText(videoTitle(video), subtitle(video))
             }
         }
@@ -701,7 +804,8 @@ internal val ArtistGridMinWidth = ArtistWidth
 
 /**
  * An album, playlist, or podcast in a grid: its square cover, filling the cell's width, with the
- * title and subtitle below it, as on a shelf. The cover's corners round further while pressed.
+ * title and subtitle below it, as on a shelf. The cover's corners round further while pressed. A
+ * long press opens [menu], the collection's menu.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -709,9 +813,13 @@ internal fun CollectionGridItem(
     thumbnailUrl: String?,
     title: String,
     subtitle: String?,
+    menu: MenuCollection?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    if (menuOpen && menu != null) CollectionMenu(menu, onDismiss = { menuOpen = false })
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
@@ -719,21 +827,49 @@ internal fun CollectionGridItem(
     Column(
         modifier
             .clip(RoundedCornerShape(CoverCorner))
-            .clickable(interactionSource = interactions, indication = ripple(), onClick = onClick),
+            .combinedClickable(
+                interactionSource = interactions,
+                indication = ripple(),
+                onClick = onClick,
+                onLongClick = menu?.let { { menuOpen = true } },
+            ),
     ) {
-        AsyncImage(
-            model = thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(corner))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        )
+        val cover = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(corner))
+        if (icon != null) {
+            IconCover(icon, cover)
+        } else {
+            AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = cover.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+        }
         ItemText(title, subtitle)
     }
 }
+
+/**
+ * A cover drawn rather than loaded, for a list of the app's own such as the liked songs: [icon]
+ * large on the primary container colour.
+ */
+@Composable
+internal fun IconCover(icon: ImageVector, modifier: Modifier = Modifier) {
+    Box(modifier.background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.fillMaxSize(IconCoverFraction),
+        )
+    }
+}
+
+/** How much of an [IconCover] its icon fills. */
+private const val IconCoverFraction = 0.4f
 
 /** An artist in a grid: the picture in the artist's own shape, with the name centred below it. */
 @Composable

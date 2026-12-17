@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,9 +27,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.youtube.SavedCollection
+import dev.odest.some.youtube.SavedKind
 import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeVideo
 
@@ -107,13 +111,29 @@ internal fun VideoPlaylistScreen(
                                 }
                             }
                         }
-                        Button(onClick = { model.playAll(url, onPlayAll) },
-                            enabled = videos.isNotEmpty() && !model.loading,
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier.fillMaxWidth().height(ActionHeight)) {
-                            Icon(Icons.Default.PlayArrow, null)
-                            Spacer(Modifier.width(ItemGap))
-                            Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
+                            Button(onClick = { model.playAll(url, onReady = onPlayAll) },
+                                enabled = videos.isNotEmpty() && !model.loading,
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.weight(1f).height(ActionHeight)) {
+                                Icon(Icons.Default.PlayArrow, null)
+                                Spacer(Modifier.width(ItemGap))
+                                Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                            }
+                            FilledTonalIconButton(onClick = { model.playAll(url) { onPlayAll(it.shuffled()) } },
+                                enabled = videos.isNotEmpty() && !model.loading,
+                                shapes = IconButtonDefaults.shapes(),
+                                modifier = Modifier.size(ActionHeight)) {
+                                Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
+                            }
+                            SaveButton(
+                                SavedCollection(SavedKind.VIDEO, url, playlist?.name.orEmpty(),
+                                    playlist?.uploaderName, cover,
+                                    videoCount = playlist?.streamCount?.takeIf { it >= 0 },
+                                    squareThumbnail = squareCover,
+                                    channelUrl = playlist?.uploaderUrl?.takeIf { it.isNotBlank() }),
+                                Modifier.size(ActionHeight),
+                                enabled = videos.isNotEmpty() && !model.loading)
                         }
                     }
                 }

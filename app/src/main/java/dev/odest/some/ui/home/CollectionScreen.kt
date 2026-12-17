@@ -31,6 +31,7 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.music.TrackMenu
@@ -177,6 +178,7 @@ internal fun CollectionScreen(
                             ) {
                                 Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
                             }
+                            SaveButton(savedMusic(collection), Modifier.size(ActionHeight), enabled = tracks.isNotEmpty())
                         }
                     }
                 }

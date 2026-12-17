@@ -34,8 +34,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +53,9 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.ui.home.CollectionMenu
 import dev.odest.some.ui.home.LocalOpenChannel
+import dev.odest.some.ui.home.MenuCollection
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
 import dev.odest.some.ui.home.isSquare
 import dev.odest.some.youtube.SearchItem
@@ -354,11 +358,25 @@ private fun ChannelPicture(channel: SearchItem.Channel) {
  * A playlist found by a search, as a video card set apart from the videos: covers stacked behind
  * its own, the number of videos with a playlist icon where a video's length would be, and
  * "Playlist" or "Mix" and who made it below. A square cover, such as a podcast's, shows whole.
- * Tapping it opens the playlist.
+ * Tapping it opens the playlist; a long press opens its menu.
  */
 @Composable
 internal fun PlaylistCard(playlist: SearchItem.Playlist, liveBadge: String, titleMinLines: Int, modifier: Modifier = Modifier) {
     val openPlaylist = LocalOpenVideoPlaylist.current
+    val square = isSquare(playlist.thumbnailWidth, playlist.thumbnailHeight)
+    var menuOpen by remember { mutableStateOf(false) }
+    if (menuOpen) {
+        val menu = MenuCollection.Video(
+            url = playlist.url,
+            title = playlist.title,
+            channelName = playlist.channelName,
+            channelUrl = playlist.channelUrl,
+            thumbnailUrl = playlist.thumbnailUrl,
+            videoCount = playlist.videoCount,
+            squareThumbnail = square,
+        )
+        CollectionMenu(menu, onDismiss = { menuOpen = false })
+    }
     val kind = stringResource(if (playlist.isMix) R.string.search_mix else R.string.search_playlist)
     VideoCard(
         title = playlist.title,
@@ -373,14 +391,14 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, liveBadge: String, titl
         liveBadge = liveBadge,
         downloadKeys = emptyList(),
         onClick = { openPlaylist(playlist.url) },
-        onLongClick = null,
+        onLongClick = { menuOpen = true },
         modifier = modifier,
         titleMinLines = titleMinLines,
         badge = playlist.videoCount?.let { count ->
             pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
         } ?: kind,
         badgeIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
-        squareThumbnail = isSquare(playlist.thumbnailWidth, playlist.thumbnailHeight),
+        squareThumbnail = square,
         stacked = true,
     )
 }

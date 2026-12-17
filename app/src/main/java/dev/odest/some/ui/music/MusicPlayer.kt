@@ -23,11 +23,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalDensity
+import dev.odest.some.ui.components.ListMaxWidth
+import kotlinx.coroutines.launch
 import androidx.window.core.layout.WindowSizeClass
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -75,8 +90,11 @@ import androidx.media3.ui.compose.state.rememberRepeatButtonState
 import androidx.media3.ui.compose.state.rememberShuffleButtonState
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.music.cover
+import dev.odest.some.music.toLikedSong
+import androidx.media3.common.MediaItem
 import dev.odest.some.music.artistLinks
 import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.player.formatTime
@@ -88,6 +106,15 @@ private val SourceTitlePadding = 8.dp
 private val SourceTargetHeight = 48.dp
 private val SourceArrowSize = 16.dp
 private val SourceArrowGap = 4.dp
+private val LikeTitleGap = 4.dp
+/** The sides of the player whose cover sits beside the controls, which the queue's arrow lines up with. */
+internal val PlayerSideBySideEdge = 16.dp
+private val TopBarHorizontalPadding = 12.dp
+private val TopBarVerticalPadding = 8.dp
+/** The top bar's buttons and their padding, which the cover starts below when beside the controls. */
+private val TopBarHeight = 48.dp + TopBarVerticalPadding * 2
+/** Between the cover and the controls side by side. */
+internal val PlayerSideBySideGap = 32.dp
 
 @Composable
 internal fun MusicArtworkBackdrop(cover: Any?, baseColor: Color = MaterialTheme.colorScheme.surface) {
@@ -117,10 +144,11 @@ internal fun MusicArtworkBackdrop(cover: Any?, baseColor: Color = MaterialTheme.
 
 /**
  * The full-screen music player: a large cover over a blurred copy of it, the title and artist,
- * the seek bar and the transport controls. Swiping the cover skips, and the queue opens in a
- * sheet. In landscape the cover sits beside the controls.
+ * the seek bar and the transport controls. Swiping the cover skips. The queue rises from an arrow
+ * at the bottom, by a tap or a swipe up, and a swipe down or back lowers it again without closing
+ * the player. In landscape the cover sits beside the controls.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun MusicPlayer(
     player: Player,
@@ -130,65 +158,126 @@ fun MusicPlayer(
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showQueue by rememberSaveable { mutableStateOf(false) }
+    var showMenu by rememberSaveable { mutableStateOf(false) }
     val cover = nowPlaying.mediaItem?.cover
+    val scope = rememberCoroutineScope()
+    val scaffoldState = rememberBottomSheetScaffoldState()
+    val queueSheet = scaffoldState.bottomSheetState
+    val queueOpen = queueSheet.targetValue == SheetValue.Expanded
+    val toggleQueue: () -> Unit = {
+        scope.launch { if (queueOpen) queueSheet.partialExpand() else queueSheet.expand() }
+    }
+    // Back lowers the queue first; the player closes on the next.
+    BackHandler(enabled = queueOpen) { scope.launch { queueSheet.partialExpand() } }
+    val density = LocalDensity.current
+    // The arrow stays clear of the gesture bar; the sheet reaches under it.
+    val peekHeight = UpNextHandleHeight + WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+    val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val sheetBackground = BottomSheetDefaults.ContainerColor
 
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         MusicArtworkBackdrop(cover)
 
-        BoxWithConstraints(
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Side by side only when the window is too short to stack a cover over the controls,
+        // as on a phone held sideways: a compact height, below 480 dp. A square window, such
+        // as an unfolded foldable, has room to stack them.
+        val sideBySide = maxHeight < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
+        // Up, the sheet stops below the status bar.
+        val sheetHeight = maxHeight - statusBarHeight
+        // Where the sheet's top is while it is down, and how far it rises from there.
+        val downOffset = with(density) { (maxHeight - peekHeight).toPx() }
+        val travel = with(density) { (sheetHeight - peekHeight).toPx() }
+        BottomSheetScaffold(
+            scaffoldState = scaffoldState,
+            sheetPeekHeight = peekHeight,
+            sheetContainerColor = Color.Transparent,
+            sheetContentColor = MaterialTheme.colorScheme.onSurface,
+            sheetTonalElevation = 0.dp,
+            sheetShadowElevation = 0.dp,
+            sheetDragHandle = null,
+            // As wide as the other sheets and the rows; its arrow stays centred either way.
+            sheetMaxWidth = ListMaxWidth,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            sheetContent = {
+                UpNextSheet(
+                    player = player,
+                    nowPlaying = nowPlaying,
+                    height = sheetHeight,
+                    background = sheetBackground,
+                    expansion = {
+                        // Unknown until the sheet is first laid out.
+                        val offset = runCatching { queueSheet.requireOffset() }.getOrNull()
+                        if (offset == null || travel <= 0f) 0f else ((downOffset - offset) / travel).coerceIn(0f, 1f)
+                    },
+                    isOpening = queueOpen,
+                    onToggle = toggleQueue,
+                )
+            },
+        ) {
+        // Clear of the arrow the queue rises from. The sheet takes touches across its whole width,
+        // so nothing of the player sits beside the arrow either.
+        Box(
             Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(bottom = peekHeight),
         ) {
-            // Side by side only when the window is too short to stack a cover over the controls,
-            // as on a phone held sideways: a compact height, below 480 dp. A square window, such
-            // as an unfolded foldable, has room to stack them.
-            val sideBySide = maxHeight < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
             Column(Modifier.fillMaxSize()) {
-                TopBar(
-                    sourceTitle = source?.title,
-                    onOpenSource = { source?.let(onOpenSource) },
-                    onCollapse = onCollapse,
-                    onOpenQueue = { showQueue = true },
-                )
                 if (sideBySide) {
+                    // The controls keep the whole height, which a phone held sideways barely has:
+                    // the top bar lies over the row, and only the cover starts below it.
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(32.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = PlayerSideBySideEdge),
+                        horizontalArrangement = Arrangement.spacedBy(PlayerSideBySideGap),
                     ) {
                         // The cover and the controls share the width; the cover is as large a
                         // square as fits its half, so it never crowds the controls out.
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            PlayerCover(
-                                player = player,
-                                model = cover,
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            Spacer(Modifier.height(TopBarHeight))
+                            Box(
                                 modifier = Modifier
-                                    .widthIn(max = MaxCoverSize)
-                                    .aspectRatio(1f, matchHeightConstraintsFirst = true),
-                            )
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(bottom = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                PlayerCover(
+                                    player = player,
+                                    model = cover,
+                                    modifier = Modifier
+                                        .widthIn(max = MaxCoverSize)
+                                        .aspectRatio(1f, matchHeightConstraintsFirst = true),
+                                )
+                            }
                         }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .widthIn(max = MaxCoverSize),
+                                .fillMaxHeight()
+                                .widthIn(max = MaxCoverSize)
+                                .padding(vertical = 8.dp),
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Details(player, nowPlaying)
                         }
                     }
                 } else {
+                    TopBar(
+                        sourceTitle = source?.title,
+                        onOpenSource = { source?.let(onOpenSource) },
+                        onCollapse = onCollapse,
+                        onOpenMenu = { showMenu = true },
+                        sourceOverCover = false,
+                        modifier = Modifier.padding(horizontal = TopBarHorizontalPadding, vertical = TopBarVerticalPadding),
+                    )
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .weight(1f)
+                            .fillMaxWidth()
                             .padding(horizontal = 16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -216,40 +305,81 @@ fun MusicPlayer(
                         ) {
                             Details(player, nowPlaying)
                         }
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
+            if (sideBySide) {
+                // Across the whole width, with the options at the far end, as when upright.
+                TopBar(
+                    sourceTitle = source?.title,
+                    onOpenSource = { source?.let(onOpenSource) },
+                    onCollapse = onCollapse,
+                    onOpenMenu = { showMenu = true },
+                    sourceOverCover = true,
+                    modifier = Modifier.padding(horizontal = PlayerSideBySideEdge, vertical = TopBarVerticalPadding),
+                )
+            }
+        }
+        }
         }
     }
 
-    if (showQueue) {
-        QueueSheet(player = player, nowPlaying = nowPlaying, onDismiss = { showQueue = false })
+    if (showMenu) {
+        PlayerMenu(item = nowPlaying.mediaItem, onDismiss = { showMenu = false })
     }
 }
 
+/**
+ * Collapse at the start, the options at the end, and what is playing from between them.
+ *
+ * @param sourceOverCover For the player whose cover sits beside the controls: the source stays
+ *   over the cover's half, so it doesn't reach over the controls' like.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TopBar(
     sourceTitle: String?,
     onOpenSource: () -> Unit,
     onCollapse: () -> Unit,
-    onOpenQueue: () -> Unit,
+    onOpenMenu: () -> Unit,
+    sourceOverCover: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val collapse = @Composable {
         FilledTonalIconButton(onClick = onCollapse, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.music_collapse))
         }
+    }
+    val menu = @Composable {
+        FilledTonalIconButton(onClick = onOpenMenu, shapes = IconButtonDefaults.shapes()) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
+        }
+    }
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (sourceOverCover) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                collapse()
+                SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
+            }
+            Spacer(Modifier.width(PlayerSideBySideGap))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { menu() }
+        } else {
+            collapse()
+            SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
+            menu()
+        }
+    }
+}
+
+/** "Playing from" and the album or playlist, which a tap opens; empty without one. */
+@Composable
+private fun SourceTitle(sourceTitle: String?, onOpenSource: () -> Unit, modifier: Modifier) {
         if (sourceTitle.isNullOrBlank()) {
-            Spacer(Modifier.weight(1f))
+            Spacer(modifier)
         } else {
             Column(
-                modifier = Modifier.weight(1f).padding(horizontal = SourceTitlePadding)
+                modifier = modifier.padding(horizontal = SourceTitlePadding)
                     .clip(MaterialTheme.shapes.large)
                     .clickable(role = Role.Button, onClickLabel = stringResource(R.string.music_open_source), onClick = onOpenSource)
                     .heightIn(min = SourceTargetHeight),
@@ -277,10 +407,6 @@ private fun TopBar(
                 }
             }
         }
-        FilledTonalIconButton(onClick = onOpenQueue, shapes = IconButtonDefaults.shapes()) {
-            Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.music_up_next))
-        }
-    }
 }
 
 /** The cover, which shrinks a little while paused. Swiping it skips. */
@@ -313,6 +439,8 @@ private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifi
 @Composable
 private fun Details(player: Player, nowPlaying: NowPlayingState) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        LikeButton(nowPlaying.mediaItem)
+        Spacer(Modifier.height(LikeTitleGap))
         Text(
             text = nowPlaying.metadata.title?.toString().orEmpty(),
             style = MaterialTheme.typography.headlineSmall,
@@ -352,6 +480,25 @@ private fun Details(player: Player, nowPlaying: NowPlayingState) {
     Spacer(Modifier.height(16.dp))
 
     Controls(player)
+}
+
+/**
+ * Likes the song playing, or takes the like back. It waits until the liked songs have been read,
+ * and stays off for a file another app shared, which can't be found again later.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LikeButton(item: MediaItem?) {
+    // From the queued item, which changes at once on a skip.
+    val like = rememberLike(remember(item) { item?.toLikedSong() })
+    IconToggleButton(
+        checked = like.isOn,
+        onCheckedChange = { like.toggle() },
+        enabled = like.enabled,
+        shapes = IconButtonDefaults.toggleableShapes(),
+    ) {
+        Icon(like.icon, contentDescription = stringResource(like.label))
+    }
 }
 
 /** Shuffle, previous, play/pause, next and repeat. */

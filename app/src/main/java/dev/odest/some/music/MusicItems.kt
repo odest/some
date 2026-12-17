@@ -119,6 +119,62 @@ internal val MediaItem.artistLinks: List<MusicArtistLink>
         return ids.zip(names) { id, name -> MusicArtistLink(id, name) }
     }
 
+/**
+ * The item as a liked song, or null if it can't be found again later: a file another app shared
+ * is readable only while it plays, so only YouTube Music songs and the device's own songs count.
+ */
+fun MediaItem.toLikedSong(): LikedSong? {
+    val uri = requestMetadata.mediaUri ?: return null
+    val isDeviceSong = uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority == MediaStore.AUTHORITY
+    if (uri.youTubeMusicVideoId == null && !isDeviceSong) return null
+    return LikedSong(
+        id = mediaId,
+        title = mediaMetadata.title?.toString().orEmpty(),
+        artist = mediaMetadata.artist?.toString(),
+        artworkUrl = mediaMetadata.artworkUri?.toString(),
+        durationMs = mediaMetadata.durationMs,
+        albumId = mediaMetadata.extras?.getLong(EXTRA_ALBUM_ID) ?: 0,
+        artistLinks = artistLinks,
+    )
+}
+
+/** The YouTube Music song as it is kept when liked. */
+fun MusicTrack.toLikedSong(): LikedSong? = toMediaItem().toLikedSong()
+
+/** The song from the device as it is kept when liked. */
+fun LocalSong.toLikedSong(): LikedSong? = toMediaItem().toLikedSong()
+
+/** A liked YouTube Music song as the song it was, or null for a song from the device. */
+fun LikedSong.toTrack(): MusicTrack? {
+    val videoId = id.toUri().youTubeMusicVideoId ?: return null
+    return MusicTrack(
+        videoId = videoId,
+        title = title,
+        artists = artist,
+        album = null,
+        thumbnailUrl = artworkUrl,
+        artworkUrl = artworkUrl,
+        durationSeconds = durationMs?.div(1_000),
+        artistLinks = artistLinks,
+    )
+}
+
+/** A liked song from the device as the file it was, or null for a YouTube Music song. */
+fun LikedSong.toLocalSong(): LocalSong? {
+    val uri = id.toUri().takeIf { it.scheme == ContentResolver.SCHEME_CONTENT } ?: return null
+    return LocalSong(
+        id = ContentUris.parseId(uri),
+        uri = uri,
+        title = title,
+        artist = artist,
+        albumId = albumId,
+        durationMs = durationMs ?: 0,
+    )
+}
+
+/** The liked song as a queue item, as it would be queued from where it was liked. */
+fun LikedSong.toMediaItem(): MediaItem? = toTrack()?.toMediaItem() ?: toLocalSong()?.toMediaItem()
+
 /** The video ID of a YouTube Music song queued to start its radio, or null for other items. */
 internal val MediaItem.radioSeed: String?
     get() = requestMetadata.mediaUri?.youTubeMusicVideoId

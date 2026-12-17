@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.odest.some.library.LocalSong
+import dev.odest.some.music.LikedSong
 import dev.odest.some.music.PlaybackService
 import dev.odest.some.music.toMediaItem
 import dev.odest.some.youtube.MusicTrack
@@ -216,11 +217,34 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    /** Queues the collection in order right after the current song, or starts it if the queue is empty. */
+    fun playNext(tracks: List<MusicTrack>, collection: MusicCollection): Boolean {
+        val controller = _controller.value
+        if (controller == null || tracks.isEmpty()) return false
+        val items = tracks.map { it.toMediaItem(collection = collection) }
+        if (controller.mediaItemCount == 0) return playItems(items, 0)
+        controller.addMediaItems(controller.currentMediaItemIndex + 1, items)
+        return true
+    }
+
     private fun enqueue(item: MediaItem, add: (MediaController, MediaItem) -> Unit): Boolean {
         val controller = _controller.value ?: return false
         if (controller.mediaItemCount == 0) return playItems(listOf(item), 0)
         add(controller, item)
         return true
+    }
+
+    /**
+     * Replaces the queue with the liked [songs] and plays them from the one at [index].
+     *
+     * @return false if the service isn't connected yet, so nothing plays.
+     */
+    fun playLiked(songs: List<LikedSong>, index: Int): Boolean {
+        val items = songs.mapNotNull { it.toMediaItem() }
+        if (items.isEmpty()) return false
+        // A song that can't be queued is left out, so the tapped one keeps its place.
+        val start = songs.take(index).count { it.toMediaItem() != null }
+        return playItems(items, start.coerceAtMost(items.lastIndex))
     }
 
     private fun playItems(items: List<MediaItem>, index: Int): Boolean {

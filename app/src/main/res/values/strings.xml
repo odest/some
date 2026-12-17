@@ -192,9 +192,25 @@
     <string name="music_now_playing">Now playing</string>
     <string name="music_collapse">Minimize player</string>
     <string name="music_up_next">Up next</string>
+    <string name="music_like">Like</string>
+    <string name="music_unlike">Remove like</string>
     <string name="music_next">Next</string>
     <string name="music_previous">Previous</string>
     <string name="music_shuffle">Shuffle</string>
+    <string name="collection_save">Save</string>
+    <string name="collection_unsave">Remove from saved</string>
+    <string name="library_saved">Saved</string>
+    <string name="library_liked_songs">Liked songs</string>
+    <string name="library_liked_empty">Songs you like show up here.</string>
+    <string name="library_liked_videos">Liked videos</string>
+    <string name="library_liked_videos_empty">Videos you like show up here.</string>
+    <string name="library_watch_later">Watch later</string>
+    <string name="library_watch_later_empty">Videos you save for later show up here.</string>
+    <string name="video_watch_later_add">Save to Watch later</string>
+    <string name="video_watch_later_remove">Remove from Watch later</string>
+    <string name="collection_open_channel">Go to channel</string>
+    <string name="library_on_device">On this device</string>
+    <string name="library_saved_empty">What you save shows up here.</string>
     <string name="music_repeat_off">Repeat off</string>
     <string name="music_repeat_all">Repeat all</string>
     <string name="music_repeat_one">Repeat one</string>
@@ -259,10 +275,10 @@
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 surround</string>
     <string name="player_audio_surround_7_1">7.1 surround</string>
-    <string name="collection_tracks">Tracks</string>
-    <plurals name="collection_count"><item quantity="one">%1$d track</item><item quantity="other">%1$d tracks</item></plurals>
-    <string name="collection_count_more">%1$d+ tracks</string>
-    <string name="collection_empty">No tracks available.</string>
+    <string name="collection_tracks">Songs</string>
+    <plurals name="collection_count"><item quantity="one">%1$d song</item><item quantity="other">%1$d songs</item></plurals>
+    <string name="collection_count_more">%1$d+ songs</string>
+    <string name="collection_empty">No songs available.</string>
     <string name="collection_queued">Added to queue</string>
     <string name="collection_queue_failed">Couldn\'t add to queue.</string>
     <string name="music_playing_from">Playing from</string>

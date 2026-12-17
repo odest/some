@@ -19,11 +19,13 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ShuffleOrder.DefaultShuffleOrder
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.odest.some.MainActivity
+import dev.odest.some.R
 import dev.odest.some.widget.NowPlayingPublisher
 import dev.odest.some.youtube.MusicAudioStream
 import dev.odest.some.youtube.RadioPage
@@ -95,6 +97,10 @@ class PlaybackService : MediaSessionService() {
             .setSessionActivity(openApp)
             .setCallback(SessionCallback())
             .build()
+        // The notification's corner shows the app's logo rather than Media3's play icon.
+        setMediaNotificationProvider(
+            DefaultMediaNotificationProvider(this).apply { setSmallIcon(R.drawable.ic_notification) },
+        )
         widget = NowPlayingPublisher(this, player, scope).also { it.start() }
     }
 

@@ -22,4 +22,11 @@ sealed interface MusicRoute {
     data class Artist(val artist: MusicArtistLink) : MusicRoute {
         override val key get() = "artist:${artist.browseId}"
     }
+
+    /** The songs liked in Some, from the Library. */
+    @Serializable
+    @SerialName("liked")
+    data object Liked : MusicRoute {
+        override val key get() = "liked"
+    }
 }

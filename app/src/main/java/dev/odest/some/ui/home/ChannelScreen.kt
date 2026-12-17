@@ -2,7 +2,6 @@ package dev.odest.some.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -121,12 +120,22 @@ internal class ChannelViewModel : ViewModel() {
     var next: Page? = null
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
-    fun playAll(url: String, onReady: (List<YouTubeVideo>) -> Unit) {
+    /**
+     * Loads the rest of the playlist at [url] and hands over all its videos. From a long press, its
+     * page may not have opened yet, so the first page loads too.
+     */
+    fun playAll(url: String, onFailure: () -> Unit = {}, onReady: (List<YouTubeVideo>) -> Unit) {
         if (loading) return
         loading = true
         failed = false
         viewModelScope.launch {
             try {
+                if (playlist == null) {
+                    val first = YouTube.playlist(url)
+                    playlist = first
+                    items = first.relatedItems.distinctBy { it.url }
+                    next = first.nextPage
+                }
                 val seen = mutableSetOf<Page>()
                 // A mix from a search never ends: each page follows on from the last. It stops once a
                 // page brings nothing new, or after as many pages as the longest playlist has.
@@ -139,7 +148,7 @@ internal class ChannelViewModel : ViewModel() {
                 val videos = YouTube.videos(items)
                 onReady(videos)
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { failed = true }
+            catch (_: Exception) { failed = true; onFailure() }
             finally { loading = false }
         }
     }
@@ -396,7 +405,7 @@ private fun PageStatus(pageModel: ChannelViewModel, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun MediaRow(image: String?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
+internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(Edge), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -432,12 +441,25 @@ private fun ShortTile(video: YouTubeVideo, modifier: Modifier, onClick: () -> Un
     }
 }
 
-/** A playlist beside its cover stack, square or horizontal as its cover is. */
+/** A playlist beside its cover stack, square or horizontal as its cover is. A long press opens its menu. */
 @Composable
 private fun PlaylistTile(item: PlaylistInfoItem, modifier: Modifier, onClick: () -> Unit) {
     val square = isSquare(item.thumbnails)
+    var menuOpen by remember { mutableStateOf(false) }
+    if (menuOpen) {
+        val menu = MenuCollection.Video(
+            url = item.url,
+            title = item.name,
+            channelName = item.uploaderName?.takeIf { it.isNotBlank() },
+            channelUrl = item.uploaderUrl?.takeIf { it.isNotBlank() },
+            thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
+            videoCount = item.streamCount.takeIf { it >= 0 },
+            squareThumbnail = square,
+        )
+        CollectionMenu(menu, onDismiss = { menuOpen = false })
+    }
     Row(modifier.clip(RoundedCornerShape(Corner)).background(MaterialTheme.colorScheme.surfaceContainer)
-        .clickable(onClick = onClick).padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), verticalAlignment = Alignment.CenterVertically,
+        .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true }).padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Edge)) {
         Box(Modifier.width(if (square) SquareCover else Cover).padding(top = StackStep * 2)) {
             Box(Modifier.matchParentSize().offset(y = -StackStep * 2).padding(horizontal = StackInset * 2)

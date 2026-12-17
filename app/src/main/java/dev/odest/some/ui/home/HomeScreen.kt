@@ -32,8 +32,6 @@ import android.widget.Toast
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -363,18 +361,13 @@ private fun ShortsShelf(
     // The list already starts 16 dp below the switcher; the gap between the list's items adds
     // 12 dp to these 4, so the shelf sits 16 dp from both.
     Column(modifier.padding(bottom = 4.dp)) {
-        HorizontalUncontainedCarousel(
-            state = rememberCarouselState { shorts.size },
-            itemWidth = ShortWidth,
-            itemSpacing = 8.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier = Modifier.height(ShortWidth * 16 / 9),
-        ) { index ->
+        // A plain row when every Short fits, since the carousel would cut the last one short.
+        ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask ->
             val short = shorts[index]
             Box(
                 Modifier
                     .fillMaxSize()
-                    .maskClip(shape)
+                    .then(mask(shape))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .combinedClickable(onClick = { onOpen(index) }, onLongClick = { onLongClick(short) }),
             ) {
