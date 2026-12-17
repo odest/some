@@ -216,6 +216,16 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    /** Queues the collection in order right after the current song, or starts it if the queue is empty. */
+    fun playNext(tracks: List<MusicTrack>, collection: MusicCollection): Boolean {
+        val controller = _controller.value
+        if (controller == null || tracks.isEmpty()) return false
+        val items = tracks.map { it.toMediaItem(collection = collection) }
+        if (controller.mediaItemCount == 0) return playItems(items, 0)
+        controller.addMediaItems(controller.currentMediaItemIndex + 1, items)
+        return true
+    }
+
     private fun enqueue(item: MediaItem, add: (MediaController, MediaItem) -> Unit): Boolean {
         val controller = _controller.value ?: return false
         if (controller.mediaItemCount == 0) return playItems(listOf(item), 0)

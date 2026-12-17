@@ -21,6 +21,8 @@ enum class SavedKind { MUSIC, VIDEO }
  * @param id A music collection's playlist ID, or a video playlist's address.
  * @param videoCount How many videos a video playlist had when saved, if known.
  * @param squareThumbnail Whether a video playlist's cover is square, such as a podcast's.
+ * @param channelUrl The channel that made a video playlist, if known.
+ * @param artistLinks The artists a music collection's subtitle names.
  */
 @Serializable
 data class SavedCollection(
@@ -31,6 +33,8 @@ data class SavedCollection(
     val thumbnailUrl: String?,
     val videoCount: Long? = null,
     val squareThumbnail: Boolean = false,
+    val channelUrl: String? = null,
+    val artistLinks: List<MusicArtistLink> = emptyList(),
 )
 
 /** [collection] as a saved music collection. */
@@ -40,7 +44,11 @@ fun savedMusic(collection: MusicCollection) = SavedCollection(
     title = collection.title,
     subtitle = collection.subtitle,
     thumbnailUrl = collection.thumbnailUrl,
+    artistLinks = collection.artistLinks,
 )
+
+/** A saved music collection as the app shows and opens it. */
+fun SavedCollection.toMusicCollection() = MusicCollection(id, title, subtitle, thumbnailUrl, artistLinks)
 
 private val Context.savedCollectionsDataStore: DataStore<Preferences> by preferencesDataStore(name = "saved_collections")
 

@@ -112,7 +112,7 @@ internal fun VideoPlaylistScreen(
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
-                            Button(onClick = { model.playAll(url, onPlayAll) },
+                            Button(onClick = { model.playAll(url, onReady = onPlayAll) },
                                 enabled = videos.isNotEmpty() && !model.loading,
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(ActionHeight)) {
@@ -130,7 +130,8 @@ internal fun VideoPlaylistScreen(
                                 SavedCollection(SavedKind.VIDEO, url, playlist?.name.orEmpty(),
                                     playlist?.uploaderName, cover,
                                     videoCount = playlist?.streamCount?.takeIf { it >= 0 },
-                                    squareThumbnail = squareCover),
+                                    squareThumbnail = squareCover,
+                                    channelUrl = playlist?.uploaderUrl?.takeIf { it.isNotBlank() }),
                                 Modifier.size(ActionHeight),
                                 enabled = videos.isNotEmpty() && !model.loading)
                         }

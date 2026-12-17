@@ -360,7 +360,29 @@ private fun Tabs(
         else -> null
     }
 
-    CompositionLocalProvider(LocalOpenArtist provides openArtist) {
+    // What a collection's long-press menu plays, as its page's buttons would.
+    val collectionPlayer = remember(musicViewModel, videoViewModel, playerSheet, hasMusic) {
+        dev.odest.some.ui.home.CollectionPlayer(
+            playMusic = { tracks, collection ->
+                if (musicViewModel.playAll(tracks, 0, collection)) {
+                    videoViewModel.close()
+                    playerSheet.expand()
+                }
+            },
+            queueMusic = { tracks, collection, next ->
+                val queued = if (next) musicViewModel.playNext(tracks, collection) else musicViewModel.addToQueue(tracks, collection)
+                if (queued && !hasMusic) videoViewModel.close()
+            },
+            playVideos = { videos ->
+                videoViewModel.playAll(videos.map { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) })
+                playerSheet.expand()
+            },
+        )
+    }
+    CompositionLocalProvider(
+        LocalOpenArtist provides openArtist,
+        dev.odest.some.ui.home.LocalCollectionPlayer provides collectionPlayer,
+    ) {
     Box {
         PlayerSheetLayout(
             state = playerSheet,
