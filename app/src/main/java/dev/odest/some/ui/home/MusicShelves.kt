@@ -456,6 +456,7 @@ internal fun CollectionShelf(shelf: MusicShelf.Collections, opening: MusicCollec
 /**
  * Albums or playlists under [title], as on Home, with [action] at the end of the title. A long
  * press opens the collection's menu; [menuFor] says what it is, as a podcast is a YouTube playlist.
+ * A collection [coverIcon] gives an icon for, such as the liked songs, shows it as its cover.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -465,6 +466,7 @@ internal fun CollectionShelf(
     opening: MusicCollection?,
     action: (@Composable () -> Unit)? = null,
     menuFor: (MusicCollection) -> MenuCollection? = { MenuCollection.Music(it) },
+    coverIcon: (MusicCollection) -> ImageVector? = { null },
     onPlay: (MusicCollection) -> Unit,
 ) {
     var menu by remember { mutableStateOf<MenuCollection?>(null) }
@@ -485,6 +487,7 @@ internal fun CollectionShelf(
             val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
             CollectionItem(
                 collection = collection,
+                icon = coverIcon(collection),
                 isOpening = collection == opening,
                 interactions = interactions,
                 onClick = { onPlay(collection) },
@@ -562,6 +565,7 @@ private class CoverMaskShape(private val coverHeight: Dp, private val corner: Dp
 @Composable
 private fun CollectionItem(
     collection: MusicCollection,
+    icon: ImageVector?,
     isOpening: Boolean,
     interactions: MutableInteractionSource,
     onClick: () -> Unit,
@@ -581,12 +585,16 @@ private fun CollectionItem(
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                model = collection.thumbnailUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (icon != null) {
+                IconCover(icon, Modifier.fillMaxSize())
+            } else {
+                AsyncImage(
+                    model = collection.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
             if (isOpening) {
                 Box(
                     Modifier
@@ -801,6 +809,7 @@ internal fun CollectionGridItem(
     menu: MenuCollection?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen && menu != null) CollectionMenu(menu, onDismiss = { menuOpen = false })
@@ -818,19 +827,42 @@ internal fun CollectionGridItem(
                 onLongClick = menu?.let { { menuOpen = true } },
             ),
     ) {
-        AsyncImage(
-            model = thumbnailUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(corner))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-        )
+        val cover = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(corner))
+        if (icon != null) {
+            IconCover(icon, cover)
+        } else {
+            AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = cover.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+        }
         ItemText(title, subtitle)
     }
 }
+
+/**
+ * A cover drawn rather than loaded, for a list of the app's own such as the liked songs: [icon]
+ * large on the primary container colour.
+ */
+@Composable
+internal fun IconCover(icon: ImageVector, modifier: Modifier = Modifier) {
+    Box(modifier.background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.fillMaxSize(IconCoverFraction),
+        )
+    }
+}
+
+/** How much of an [IconCover] its icon fills. */
+private const val IconCoverFraction = 0.4f
 
 /** An artist in a grid: the picture in the artist's own shape, with the name centred below it. */
 @Composable

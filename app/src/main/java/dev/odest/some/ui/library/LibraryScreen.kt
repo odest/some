@@ -71,6 +71,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.library.LocalMedia
+import dev.odest.some.music.LikedSongs
+import dev.odest.some.music.toLikedSong
+import dev.odest.some.ui.music.rememberLike
+import androidx.compose.material.icons.filled.Favorite
 import dev.odest.some.library.LocalSong
 import dev.odest.some.library.LocalVideo
 import dev.odest.some.player.formatTime
@@ -144,6 +148,7 @@ fun LibraryScreen(
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     onOpenCollection: suspend (MusicCollection) -> Unit,
+    onOpenLiked: () -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
 ) {
@@ -156,6 +161,13 @@ fun LibraryScreen(
             .map { MusicCollection(it.id, it.title, it.subtitle, it.thumbnailUrl) }
     }
     val savedVideos = remember(saved) { saved.filter { it.kind == SavedKind.VIDEO }.asReversed() }
+    // The liked songs lead the saved music as one card, once something is liked.
+    val likedStore = remember(context) { LikedSongs(context) }
+    val liked by likedStore.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val likedTitle = stringResource(R.string.library_liked_songs)
+    val likedSubtitle = pluralStringResource(R.plurals.collection_count, liked.size, liked.size)
+    val likedCard = if (liked.isEmpty()) null else MusicCollection(LIKED_ID, likedTitle, likedSubtitle, null)
+    val musicCards = remember(likedCard, savedMusic) { listOfNotNull(likedCard) + savedMusic }
     val openVideoPlaylist = LocalOpenVideoPlaylist.current
     val scope = rememberCoroutineScope()
     val savedTitle = stringResource(R.string.library_saved)
@@ -163,7 +175,9 @@ fun LibraryScreen(
     // null for the shelves. Back returns to them.
     var allSaved by rememberSaveable { mutableStateOf<SavedKind?>(null) }
     BackHandler(enabled = allSaved != null) { allSaved = null }
-    val openMusic: (MusicCollection) -> Unit = { scope.launch { onOpenCollection(it) } }
+    val openMusic: (MusicCollection) -> Unit = {
+        if (it.playlistId == LIKED_ID) onOpenLiked() else scope.launch { onOpenCollection(it) }
+    }
     val showAll: (SavedKind) -> @Composable () -> Unit = { kind ->
         {
             FilledTonalIconButton(onClick = { allSaved = kind }, shapes = IconButtonDefaults.shapes()) {
@@ -173,10 +187,20 @@ fun LibraryScreen(
     }
     var savedMenu by remember { mutableStateOf<MenuCollection?>(null) }
     // Shown even while nothing is saved, so the saved part of the Library is known from the start.
-    val musicShelf: @Composable () -> Unit = if (savedMusic.isEmpty()) {
+    val musicShelf: @Composable () -> Unit = if (musicCards.isEmpty()) {
         { EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = false) }
     } else {
-        { CollectionShelf(savedTitle, savedMusic, opening = null, action = showAll(SavedKind.MUSIC), onPlay = openMusic) }
+        {
+            CollectionShelf(
+                title = savedTitle,
+                collections = musicCards,
+                opening = null,
+                action = showAll(SavedKind.MUSIC),
+                menuFor = { if (it.playlistId == LIKED_ID) null else MenuCollection.Music(it) },
+                coverIcon = { if (it.playlistId == LIKED_ID) Icons.Filled.Favorite else null },
+                onPlay = openMusic,
+            )
+        }
     }
     val videoShelf: @Composable () -> Unit = if (savedVideos.isEmpty()) {
         { EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = true) }
@@ -216,9 +240,12 @@ fun LibraryScreen(
     var menuVideo by remember { mutableStateOf<LocalVideo?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
     val deleteVideo = rememberMediaDelete(onDeleted = { viewModel.refresh(videos = true, music = false) })
-    val deleteSong = rememberMediaDelete(onDeleted = { viewModel.refresh(videos = false, music = true) })
-    // The queue actions go to the same MusicViewModel as the player.
-    val player: MusicViewModel = viewModel()
+    // A deleted song can't be played from the liked songs any more, so its like goes with it.
+    var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
+    val deleteSong = rememberMediaDelete(onDeleted = {
+        deletingSong?.toLikedSong()?.let { likedStore.set(it, false) }
+        viewModel.refresh(videos = false, music = true)
+    })
 
     SectionPager(
         sections = LibrarySection.entries,
@@ -276,7 +303,7 @@ fun LibraryScreen(
                     )
                 }
             }
-            LibrarySection.MUSIC -> if (allSaved == SavedKind.MUSIC && savedMusic.isNotEmpty()) {
+            LibrarySection.MUSIC -> if (allSaved == SavedKind.MUSIC && musicCards.isNotEmpty()) {
                 AllSaved(
                     title = savedTitle,
                     isVideo = false,
@@ -284,6 +311,8 @@ fun LibraryScreen(
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openMusic(MusicCollection(it.id, it.title, it.subtitle, it.thumbnailUrl)) },
+                    liked = likedCard,
+                    onOpenLiked = onOpenLiked,
                 )
             } else if (!musicGranted) {
                 AboveSaved(musicShelf, fill) { modifier ->
@@ -338,19 +367,42 @@ fun LibraryScreen(
         }
     }
     menuSong?.let { song ->
-        LibraryMenu(
-            title = song.title,
-            subtitle = song.artist ?: stringResource(R.string.music_unknown_artist),
-            actions = listOf(
-                LibraryAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) { player.playNext(song) },
-                LibraryAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) { player.addToQueue(song) },
-                LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(song.uri, song.title, "audio/*") },
-                LibraryAction(Icons.Outlined.Delete, R.string.library_delete) { deleteSong(song.uri, song.title) },
-            ),
+        LocalSongMenu(
+            song = song,
+            onDelete = {
+                deletingSong = song
+                deleteSong(song.uri, song.title)
+            },
             onDismiss = { menuSong = null },
-        ) {
-            SongCover(song, coverShape(song.id), MenuCoverSize)
-        }
+        )
+    }
+}
+
+/**
+ * What can be done with a song on the device besides playing it: liking it, queueing, sharing
+ * and deleting it. The Library and the liked songs open the same menu.
+ *
+ * @param onDelete Asks to delete the song. The screen owns the asking, which outlives the menu.
+ */
+@Composable
+internal fun LocalSongMenu(song: LocalSong, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    // The queue actions go to the same MusicViewModel as the player.
+    val player: MusicViewModel = viewModel()
+    val like = rememberLike(remember(song) { song.toLikedSong() })
+    LibraryMenu(
+        title = song.title,
+        subtitle = song.artist ?: stringResource(R.string.music_unknown_artist),
+        actions = listOf(
+            LibraryAction(like.icon, like.label) { like.toggle() },
+            LibraryAction(Icons.AutoMirrored.Outlined.PlaylistPlay, R.string.track_play_next) { player.playNext(song) },
+            LibraryAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) { player.addToQueue(song) },
+            LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(song.uri, song.title, "audio/*") },
+            LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onDelete),
+        ),
+        onDismiss = onDismiss,
+    ) {
+        SongCover(song, coverShape(song.id), MenuCoverSize)
     }
 }
 
@@ -407,6 +459,9 @@ private fun LibraryEmpty(icon: ImageVector, shape: RoundedPolygon, message: Stri
 private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_SONG = "song"
 private const val CONTENT_TYPE_SAVED = "saved"
+
+/** Stands for the liked songs among the saved collections, which no YouTube Music ID can be. */
+private const val LIKED_ID = "some:liked"
 
 /** The content's distance from the sides, which the saved shelf reaches past to scroll edge to edge. */
 private val Edge = 16.dp
@@ -466,6 +521,8 @@ private fun AllSaved(
     bottomPadding: Dp,
     onBack: () -> Unit,
     onOpen: (SavedCollection) -> Unit,
+    liked: MusicCollection? = null,
+    onOpenLiked: () -> Unit = {},
 ) {
     val gap = if (isVideo) VideoCardGap else CoverGridGap
     val playlistLabel = stringResource(R.string.search_playlist)
@@ -489,6 +546,19 @@ private fun AllSaved(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
                 }
                 Text(title, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        // First, as on the shelf.
+        liked?.let { card ->
+            item(key = LIKED_ID) {
+                CollectionGridItem(
+                    thumbnailUrl = null,
+                    title = card.title,
+                    subtitle = card.subtitle,
+                    menu = null,
+                    onClick = onOpenLiked,
+                    icon = Icons.Filled.Favorite,
+                )
             }
         }
         gridItemsIndexed(items, key = { _, item -> item.id }) { _, item ->
@@ -622,7 +692,7 @@ private fun MusicList(
 
 /** The album cover next to the title, artist and duration. */
 @Composable
-private fun SongRow(
+internal fun SongRow(
     song: LocalSong,
     shape: Shape,
     artShape: Shape,

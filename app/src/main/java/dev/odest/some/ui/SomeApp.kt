@@ -82,6 +82,7 @@ import dev.odest.some.ui.home.CollectionScreen
 import dev.odest.some.ui.home.ArtistScreen
 import dev.odest.some.ui.home.LocalOpenArtist
 import dev.odest.some.ui.home.MusicRoute
+import dev.odest.some.music.LikedSong
 import dev.odest.some.youtube.MusicArtistLink
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
@@ -471,6 +472,9 @@ private fun Tabs(
                 onPlayTracks = { tracks, index ->
                     if (musicViewModel.playAll(tracks, index)) videoViewModel.close()
                 },
+                onPlayLiked = { songs, index ->
+                    if (musicViewModel.playLiked(songs, index)) videoViewModel.close()
+                },
                 onAddCollectionToQueue = { tracks, source ->
                     musicViewModel.addToQueue(tracks, source).also { added ->
                         if (added && !hasMusic) videoViewModel.close()
@@ -662,6 +666,7 @@ private fun TabsScaffold(
     onPlayCollection: (List<MusicTrack>, Int, MusicCollection) -> Unit,
     onAddCollectionToQueue: (List<MusicTrack>, MusicCollection) -> Boolean,
     onPlayTracks: (List<MusicTrack>, Int) -> Unit,
+    onPlayLiked: (List<LikedSong>, Int) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     onPlayVideos: (List<YouTubeVideo>) -> Unit,
@@ -761,6 +766,7 @@ private fun TabsScaffold(
                         onPlayTrack = onPlayTrack,
                         onPlayAll = onPlayAll,
                         onPlayCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
+                        onOpenLiked = { onOpenMusicPage(MusicRoute.Liked) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
                         searchEntry = tabEntry,
@@ -795,6 +801,13 @@ private fun TabsScaffold(
                                     onOpenCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                                     onOpenArtist = { onOpenMusicPage(MusicRoute.Artist(it)) },
                                     onArtwork = { artistArtwork = it },
+                                )
+                                MusicRoute.Liked -> dev.odest.some.ui.home.LikedSongsScreen(
+                                    bottomPadding = miniPlayerHeight,
+                                    currentMusicUri = currentMusicUri?.toString(),
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onPlay = onPlayLiked,
                                 )
                             }
                         }
@@ -849,6 +862,7 @@ private fun TabContent(
     onPlayTrack: (MusicTrack) -> Unit,
     onPlayAll: (List<MusicTrack>) -> Unit,
     onPlayCollection: suspend (MusicCollection) -> Unit,
+    onOpenLiked: () -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     searchEntry: AppEntry?,
@@ -899,6 +913,7 @@ private fun TabContent(
             onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
             onPlayMusic = onPlayMusic,
             onOpenCollection = onPlayCollection,
+            onOpenLiked = onOpenLiked,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }
