@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/odest/some/compare/v0.23.0...v0.23.1) (2026-12-17)
+
+
+### Documentation
+
+* rewrite README intro, features and install section ([f0349f4](https://github.com/odest/some/commit/f0349f43bd320fca73f1aa2fc70e07a1226f6684))
+
 ## [0.23.0](https://github.com/odest/some/compare/v0.22.0...v0.23.0) (2026-12-17)
 
 
