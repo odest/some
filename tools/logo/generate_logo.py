@@ -8,6 +8,7 @@ Writes:
   app/src/main/res/values/ic_launcher_colors.xml     palette (background, letters)
   app/src/main/res/drawable/ic_launcher_background.xml
   app/src/main/res/drawable/ic_launcher_foreground.xml   also the themed-icon (monochrome) layer
+  app/src/main/res/drawable/ic_notification.xml          small icon of the media notification
   app/src/main/ic_launcher-playstore.png               512 x 512 Play Store icon
 
 Usage (from the repository root):
@@ -41,6 +42,9 @@ ARC_RES = 48
 # 108 dp adaptive canvas). 0.353 matches the middle circle of the icon grid
 # and keeps the disc well inside the 66 dp safe zone.
 DISC_OF_VISIBLE = 0.353
+
+# The disc's radius in the 24 dp notification icon, which has no safe zone of its own.
+NOTIFICATION_DISC_RADIUS = 11
 
 # seams: (start, control, end) of a quadratic curve; a start outside the
 # balloon makes the seam run in from the edge
@@ -158,6 +162,23 @@ def write_android(g):
         android:fillColor="@color/ic_launcher_letters"
         android:fillType="evenOdd"
         android:pathData="{path_data(g, scale, 54)}" />
+</vector>
+""", encoding="utf-8")
+
+    # The small icon of the media notification: the letters alone on a 24 dp canvas, filled
+    # with one colour as the system wants, and tinted by it.
+    (RES / "drawable" / "ic_notification.xml").write_text(
+        f"""<?xml version="1.0" encoding="utf-8"?>
+{generated}
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="{path_data(g, NOTIFICATION_DISC_RADIUS, 12)}" />
 </vector>
 """, encoding="utf-8")
 
