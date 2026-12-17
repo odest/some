@@ -67,7 +67,7 @@ import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.SkipNotice
 import dev.odest.some.player.VideoPlayer
 import dev.odest.some.player.VideoSource
-import dev.odest.some.player.toLikedVideo
+import dev.odest.some.player.toKeptVideo
 import androidx.compose.runtime.remember
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.music.MiniPlayPauseButton
@@ -120,12 +120,12 @@ fun VideoSheet(
             modifier = modifier.fillMaxSize(),
             // A file on the device can only be liked.
             actions = run {
-                val liked = remember(video.source, video.title, video.channelName) {
-                    video.source.toLikedVideo(video.title, video.channelName)
+                val kept = remember(video.source, video.title, video.channelName) {
+                    video.source.toKeptVideo(video.title, video.channelName)
                 }
                 when (val source = video.source) {
-                    is VideoSource.YouTube -> rememberVideoActions(source.url, video.title ?: source.title, video.isLive, liked)
-                    is VideoSource.Local -> listOfNotNull(rememberLikeAction(liked))
+                    is VideoSource.YouTube -> rememberVideoActions(source.url, video.title ?: source.title, video.isLive, kept)
+                    is VideoSource.Local -> listOfNotNull(rememberLikeAction(kept))
                 }
             },
         )
