@@ -77,6 +77,8 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.music.cover
+import dev.odest.some.music.toLikedSong
+import androidx.media3.common.MediaItem
 import dev.odest.some.music.artistLinks
 import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.player.formatTime
@@ -88,6 +90,7 @@ private val SourceTitlePadding = 8.dp
 private val SourceTargetHeight = 48.dp
 private val SourceArrowSize = 16.dp
 private val SourceArrowGap = 4.dp
+private val LikeTitleGap = 4.dp
 
 @Composable
 internal fun MusicArtworkBackdrop(cover: Any?, baseColor: Color = MaterialTheme.colorScheme.surface) {
@@ -313,6 +316,8 @@ private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifi
 @Composable
 private fun Details(player: Player, nowPlaying: NowPlayingState) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        LikeButton(nowPlaying.mediaItem)
+        Spacer(Modifier.height(LikeTitleGap))
         Text(
             text = nowPlaying.metadata.title?.toString().orEmpty(),
             style = MaterialTheme.typography.headlineSmall,
@@ -352,6 +357,25 @@ private fun Details(player: Player, nowPlaying: NowPlayingState) {
     Spacer(Modifier.height(16.dp))
 
     Controls(player)
+}
+
+/**
+ * Likes the song playing, or takes the like back. It waits until the liked songs have been read,
+ * and stays off for a file another app shared, which can't be found again later.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LikeButton(item: MediaItem?) {
+    // From the queued item, which changes at once on a skip.
+    val like = rememberLike(remember(item) { item?.toLikedSong() })
+    IconToggleButton(
+        checked = like.isLiked,
+        onCheckedChange = { like.toggle() },
+        enabled = like.enabled,
+        shapes = IconButtonDefaults.toggleableShapes(),
+    ) {
+        Icon(like.icon, contentDescription = stringResource(like.label))
+    }
 }
 
 /** Shuffle, previous, play/pause, next and repeat. */

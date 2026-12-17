@@ -189,12 +189,16 @@
     <string name="music_now_playing">Şimdi çalıyor</string>
     <string name="music_collapse">Oynatıcıyı küçült</string>
     <string name="music_up_next">Sıradakiler</string>
+    <string name="music_like">Beğen</string>
+    <string name="music_unlike">Beğeniyi kaldır</string>
     <string name="music_next">Sonraki</string>
     <string name="music_previous">Önceki</string>
     <string name="music_shuffle">Karıştır</string>
     <string name="collection_save">Kaydet</string>
     <string name="collection_unsave">Kaydedilenlerden kaldır</string>
     <string name="library_saved">Kaydedilenler</string>
+    <string name="library_liked_songs">Beğenilen şarkılar</string>
+    <string name="library_liked_empty">Beğendiğin şarkılar burada görünür.</string>
     <string name="collection_open_channel">Kanala git</string>
     <string name="library_on_device">Bu cihazda</string>
     <string name="library_saved_empty">Kaydettiklerin burada görünür.</string>
