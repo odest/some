@@ -421,27 +421,35 @@ fun SearchScreen(
                         val chips = @Composable { modifier: Modifier ->
                             VideoFilterChips(selected = videoFilter, onSelect = filterVideos, modifier = modifier)
                         }
-                        val isFiltered = videoFilter != null
-                        val results = if (isFiltered) filteredVideos else videos
-                        if (results is SearchResults.Loaded && results.items.isNotEmpty()) {
-                            VideoResultList(
-                                state = results,
-                                listState = if (isFiltered) filteredVideoGrid else videoList,
-                                contentPadding = videoPadding,
-                                chips = chips,
-                                onOpenVideo = onOpenVideo,
-                                onLoadMore = if (isFiltered) viewModel::loadMoreFilteredVideos else viewModel::loadMoreVideos,
-                            )
+                        if (videoFilter == null) {
+                            Results(videos, fill, onRetry = viewModel::retryVideos) { state ->
+                                VideoResultList(
+                                    state = state,
+                                    listState = videoList,
+                                    contentPadding = videoPadding,
+                                    chips = chips,
+                                    onOpenVideo = onOpenVideo,
+                                    onLoadMore = viewModel::loadMoreVideos,
+                                )
+                            }
                         } else {
-                            // The chips stay while the results load, fail, or find nothing,
-                            // so another kind is still a tap away.
-                            Column(Modifier.fillMaxSize().padding(top = ResultsTop, bottom = bottomPadding)) {
-                                chips(Modifier.fillMaxWidth())
-                                Results(
-                                    results,
-                                    Modifier.fillMaxWidth().weight(1f),
-                                    onRetry = if (isFiltered) viewModel::retryFilteredVideos else viewModel::retryVideos,
-                                ) {}
+                            val results = filteredVideos
+                            if (results is SearchResults.Loaded && results.items.isNotEmpty()) {
+                                VideoResultList(
+                                    state = results,
+                                    listState = filteredVideoGrid,
+                                    contentPadding = videoPadding,
+                                    chips = chips,
+                                    onOpenVideo = onOpenVideo,
+                                    onLoadMore = viewModel::loadMoreFilteredVideos,
+                                )
+                            } else {
+                                // The chips stay while the results load, fail, or find nothing,
+                                // so another kind is still a tap away.
+                                Column(Modifier.fillMaxSize().padding(top = ResultsTop, bottom = bottomPadding)) {
+                                    chips(Modifier.fillMaxWidth())
+                                    Results(results, Modifier.fillMaxWidth().weight(1f), onRetry = viewModel::retryFilteredVideos) {}
+                                }
                             }
                         }
                     }
