@@ -92,6 +92,33 @@ import dev.odest.some.ui.components.currentTrackSemantics
 import dev.odest.some.ui.components.musicRowColor
 import dev.odest.some.ui.components.musicRowSupportingColor
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.ui.home.CollectionShelf
+import dev.odest.some.ui.home.EmptyShelf
+import dev.odest.some.ui.home.LocalOpenVideoPlaylist
+import dev.odest.some.ui.home.ShelfHeader
+import dev.odest.some.ui.home.VideoShelf
+import dev.odest.some.ui.home.fullBleed
+import dev.odest.some.youtube.MusicCollection
+import dev.odest.some.youtube.SavedCollection
+import dev.odest.some.youtube.SavedCollections
+import dev.odest.some.youtube.SavedKind
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.ui.res.pluralStringResource
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import dev.odest.some.ui.home.CollectionGridItem
+import dev.odest.some.ui.home.CollectionGridMinWidth
+import kotlinx.coroutines.launch
 
 /** The kinds of media the Library tab shows, in switcher order. */
 private enum class LibrarySection(override val label: Int, override val icon: ImageVector) : PagerSection {
@@ -114,10 +141,55 @@ fun LibraryScreen(
     contentPadding: PaddingValues,
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
+    onOpenCollection: suspend (MusicCollection) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
 ) {
     val context = LocalContext.current
+    // What was saved from YouTube Music and YouTube, the latest first, each on its own side.
+    val savedStore = remember(context) { SavedCollections(context) }
+    val saved by savedStore.items.collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedMusic = remember(saved) {
+        saved.filter { it.kind == SavedKind.MUSIC }.asReversed()
+            .map { MusicCollection(it.id, it.title, it.subtitle, it.thumbnailUrl) }
+    }
+    val savedVideos = remember(saved) { saved.filter { it.kind == SavedKind.VIDEO }.asReversed() }
+    val openVideoPlaylist = LocalOpenVideoPlaylist.current
+    val scope = rememberCoroutineScope()
+    val savedTitle = stringResource(R.string.library_saved)
+    // The side whose saved collections show all at once, as a section's arrow in Search does, or
+    // null for the shelves. Back returns to them.
+    var allSaved by rememberSaveable { mutableStateOf<SavedKind?>(null) }
+    BackHandler(enabled = allSaved != null) { allSaved = null }
+    val openMusic: (MusicCollection) -> Unit = { scope.launch { onOpenCollection(it) } }
+    val showAll: (SavedKind) -> @Composable () -> Unit = { kind ->
+        {
+            FilledTonalIconButton(onClick = { allSaved = kind }, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.search_music_show_all))
+            }
+        }
+    }
+    // Shown even while nothing is saved, so the saved part of the Library is known from the start.
+    val musicShelf: @Composable () -> Unit = if (savedMusic.isEmpty()) {
+        { EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = false) }
+    } else {
+        { CollectionShelf(savedTitle, savedMusic, opening = null, action = showAll(SavedKind.MUSIC), onPlay = openMusic) }
+    }
+    val videoShelf: @Composable () -> Unit = if (savedVideos.isEmpty()) {
+        { EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = true) }
+    } else {
+        {
+            VideoShelf(
+                title = savedTitle,
+                videos = savedVideos,
+                thumbnailUrl = SavedCollection::thumbnailUrl,
+                videoTitle = SavedCollection::title,
+                subtitle = SavedCollection::subtitle,
+                onClick = { openVideoPlaylist(it.id) },
+                action = showAll(SavedKind.VIDEO),
+            )
+        }
+    }
     var videoGranted by remember { mutableStateOf(context.isGranted(LocalMedia.videoPermission)) }
     var musicGranted by remember { mutableStateOf(context.isGranted(LocalMedia.musicPermission)) }
 
@@ -155,61 +227,89 @@ fun LibraryScreen(
             .consumeWindowInsets(contentPadding),
     ) { page ->
         when (LibrarySection.entries[page]) {
-            LibrarySection.VIDEOS -> if (!videoGranted) {
-                PermissionRequest(
-                    permission = LocalMedia.videoPermission,
-                    icon = Icons.Outlined.VideoLibrary,
-                    title = stringResource(R.string.library_video_permission_title),
-                    message = stringResource(R.string.library_video_permission),
-                    onGranted = {
-                        videoGranted = true
-                        viewModel.refresh(videos = true, music = false)
-                    },
-                    modifier = fill,
+            LibrarySection.VIDEOS -> if (allSaved == SavedKind.VIDEO && savedVideos.isNotEmpty()) {
+                AllSaved(
+                    title = savedTitle,
+                    isVideo = true,
+                    items = savedVideos,
+                    bottomPadding = bottomPadding,
+                    onBack = { allSaved = null },
+                    onOpen = { openVideoPlaylist(it.id) },
                 )
+            } else if (!videoGranted) {
+                AboveSaved(videoShelf, fill) { modifier ->
+                    PermissionRequest(
+                        permission = LocalMedia.videoPermission,
+                        icon = Icons.Outlined.VideoLibrary,
+                        title = stringResource(R.string.library_video_permission_title),
+                        message = stringResource(R.string.library_video_permission),
+                        onGranted = {
+                            videoGranted = true
+                            viewModel.refresh(videos = true, music = false)
+                        },
+                        modifier = modifier,
+                    )
+                }
             } else {
                 val videos by viewModel.videos.collectAsStateWithLifecycle()
                 when {
-                    videos == null -> Loading(fill)
-                    videos!!.isEmpty() -> LibraryEmpty(
-                        icon = Icons.Outlined.VideoLibrary,
-                        shape = MaterialShapes.Clover4Leaf,
-                        message = stringResource(R.string.library_no_videos),
-                        modifier = fill,
-                    )
+                    videos == null -> AboveSaved(videoShelf, fill) { Loading(it) }
+                    videos!!.isEmpty() -> AboveSaved(videoShelf, fill) { modifier ->
+                        LibraryEmpty(
+                            icon = Icons.Outlined.VideoLibrary,
+                            shape = MaterialShapes.Clover4Leaf,
+                            message = stringResource(R.string.library_no_videos),
+                            modifier = modifier,
+                        )
+                    }
                     else -> VideoGrid(
                         videos = videos!!,
                         bottomPadding = bottomPadding,
+                        savedShelf = videoShelf,
                         onOpenVideo = onOpenVideo,
                         onLongClick = { menuVideo = it },
                     )
                 }
             }
-            LibrarySection.MUSIC -> if (!musicGranted) {
-                PermissionRequest(
-                    permission = LocalMedia.musicPermission,
-                    icon = Icons.Outlined.LibraryMusic,
-                    title = stringResource(R.string.library_music_permission_title),
-                    message = stringResource(R.string.library_music_permission),
-                    onGranted = {
-                        musicGranted = true
-                        viewModel.refresh(videos = false, music = true)
-                    },
-                    modifier = fill,
+            LibrarySection.MUSIC -> if (allSaved == SavedKind.MUSIC && savedMusic.isNotEmpty()) {
+                AllSaved(
+                    title = savedTitle,
+                    isVideo = false,
+                    items = saved.filter { it.kind == SavedKind.MUSIC }.asReversed(),
+                    bottomPadding = bottomPadding,
+                    onBack = { allSaved = null },
+                    onOpen = { openMusic(MusicCollection(it.id, it.title, it.subtitle, it.thumbnailUrl)) },
                 )
+            } else if (!musicGranted) {
+                AboveSaved(musicShelf, fill) { modifier ->
+                    PermissionRequest(
+                        permission = LocalMedia.musicPermission,
+                        icon = Icons.Outlined.LibraryMusic,
+                        title = stringResource(R.string.library_music_permission_title),
+                        message = stringResource(R.string.library_music_permission),
+                        onGranted = {
+                            musicGranted = true
+                            viewModel.refresh(videos = false, music = true)
+                        },
+                        modifier = modifier,
+                    )
+                }
             } else {
                 val music by viewModel.music.collectAsStateWithLifecycle()
                 when {
-                    music == null -> Loading(fill)
-                    music!!.isEmpty() -> LibraryEmpty(
-                        icon = Icons.Outlined.LibraryMusic,
-                        shape = MaterialShapes.Clover4Leaf,
-                        message = stringResource(R.string.library_no_music),
-                        modifier = fill,
-                    )
+                    music == null -> AboveSaved(musicShelf, fill) { Loading(it) }
+                    music!!.isEmpty() -> AboveSaved(musicShelf, fill) { modifier ->
+                        LibraryEmpty(
+                            icon = Icons.Outlined.LibraryMusic,
+                            shape = MaterialShapes.Clover4Leaf,
+                            message = stringResource(R.string.library_no_music),
+                            modifier = modifier,
+                        )
+                    }
                     else -> MusicList(
                         music = music!!,
                         bottomPadding = bottomPadding,
+                        savedShelf = musicShelf,
                         currentMusicUri = currentMusicUri,
                         onPlayMusic = onPlayMusic,
                         onLongClick = { menuSong = it },
@@ -301,11 +401,131 @@ private fun LibraryEmpty(icon: ImageVector, shape: RoundedPolygon, message: Stri
 
 private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_SONG = "song"
+private const val CONTENT_TYPE_SAVED = "saved"
+
+/** The content's distance from the sides, which the saved shelf reaches past to scroll edge to edge. */
+private val Edge = 16.dp
+
+/** Between the saved shelf and what is below it, as between shelves on Home. */
+private val ShelfGap = 24.dp
+
+/** Between the songs in their segmented group. */
+private val SongRowGap = 2.dp
+
+/**
+ * The saved shelf at the top of a list, then a title for the files on the phone below it, so the
+ * two don't run together.
+ */
+@Composable
+private fun SavedHeader(shelf: @Composable () -> Unit, modifier: Modifier) {
+    Column(modifier) {
+        shelf()
+        Spacer(Modifier.height(ShelfGap))
+        ShelfHeader(stringResource(R.string.library_on_device))
+    }
+}
+
+/**
+ * The saved shelf above a state that fills the rest: asking for access, loading, or nothing on the
+ * phone. The saved shelf doesn't need the access, so it shows anyway.
+ */
+@Composable
+private fun AboveSaved(shelf: @Composable () -> Unit, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    Column(modifier) {
+        shelf()
+        Spacer(Modifier.height(ShelfGap))
+        ShelfHeader(stringResource(R.string.library_on_device))
+        content(Modifier.weight(1f).fillMaxWidth())
+    }
+}
+
+
+/** Between covers side by side in the grid of saved albums and playlists, as in Search. */
+private val CoverGridGap = 8.dp
+
+/** The back button draws its icon 12 dp inside its touch target, so the icon lines up 16 dp from the edge. */
+private val BackButtonInset = 4.dp
+
+private val AllSavedHeaderHeight = 48.dp
+
+/**
+ * Every saved collection of one side at once, as a section's arrow in Search shows all its
+ * results: covers for music, playlist cards for video, as many columns as fit. A back button
+ * beside the title returns to the shelves.
+ */
+@Composable
+private fun AllSaved(
+    title: String,
+    isVideo: Boolean,
+    items: List<SavedCollection>,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onOpen: (SavedCollection) -> Unit,
+) {
+    val gap = if (isVideo) VideoCardGap else CoverGridGap
+    val playlistLabel = stringResource(R.string.search_playlist)
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(gridState)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(if (isVideo) VideoCardMinWidth else CollectionGridMinWidth),
+        state = gridState,
+        contentPadding = PaddingValues(start = Edge, end = Edge, top = SectionSwitcherAreaHeight, bottom = Edge + bottomPadding),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_SAVED) {
+            Row(
+                Modifier.fullBleed(Edge).height(AllSavedHeaderHeight).padding(start = BackButtonInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
+                }
+                Text(title, style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        gridItemsIndexed(items, key = { _, item -> item.id }) { _, item ->
+            if (isVideo) {
+                VideoCard(
+                    title = item.title,
+                    channelName = null,
+                    channelAvatarUrl = null,
+                    thumbnail = item.thumbnailUrl,
+                    isLive = false,
+                    durationSeconds = null,
+                    // As a playlist in Search: the kind and who made it below, the number of
+                    // videos on the cover.
+                    details = listOfNotNull(playlistLabel, item.subtitle).joinToString(" · "),
+                    liveBadge = "",
+                    downloadKeys = emptyList(),
+                    onClick = { onOpen(item) },
+                    onLongClick = null,
+                    titleMinLines = VideoCardGridTitleLines,
+                    badge = item.videoCount?.let { count ->
+                        pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
+                    } ?: playlistLabel,
+                    badgeIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    stacked = true,
+                    squareThumbnail = item.squareThumbnail,
+                )
+            } else {
+                CollectionGridItem(
+                    thumbnailUrl = item.thumbnailUrl,
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    onClick = { onOpen(item) },
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun VideoGrid(
     videos: List<LocalVideo>,
     bottomPadding: Dp,
+    savedShelf: @Composable () -> Unit,
     onOpenVideo: (Uri) -> Unit,
     onLongClick: (LocalVideo) -> Unit,
 ) {
@@ -325,6 +545,10 @@ private fun VideoGrid(
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
+        // Across every column and out to the screen's edges, with a title for the videos below.
+        item(span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_SAVED) {
+            SavedHeader(savedShelf, Modifier.fullBleed(Edge))
+        }
         items(videos, key = LocalVideo::id, contentType = { CONTENT_TYPE_VIDEO }) { video ->
             // The same card as the videos on Home and in Search, with the file size for details
             // and no channel.
@@ -355,6 +579,7 @@ private fun VideoGrid(
 private fun MusicList(
     music: List<LocalSong>,
     bottomPadding: Dp,
+    savedShelf: @Composable () -> Unit,
     currentMusicUri: Uri?,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onLongClick: (LocalSong) -> Unit,
@@ -364,11 +589,15 @@ private fun MusicList(
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(SongRowGap),
         horizontalAlignment = Alignment.CenterHorizontally,
         // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
+        // Out to the screen's edges, with a title for the songs below.
+        item(contentType = CONTENT_TYPE_SAVED) {
+            SavedHeader(savedShelf, Modifier.fullBleed(Edge))
+        }
         itemsIndexed(music, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
             SongRow(
                 song = song,

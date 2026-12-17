@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -67,6 +68,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.ripple
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
@@ -465,13 +471,7 @@ internal fun CollectionShelf(
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
         ShelfHeader(title, action)
-        HorizontalUncontainedCarousel(
-            state = rememberCarouselState { collections.size },
-            itemWidth = CollectionWidth,
-            itemSpacing = ItemGap,
-            contentPadding = PaddingValues(horizontal = EdgePadding),
-            modifier = Modifier.height(CollectionWidth + CollectionTextGap + textHeight),
-        ) { index ->
+        ShelfRow(collections.size, CollectionWidth, CollectionWidth + CollectionTextGap + textHeight) { index, mask ->
             val collection = collections[index]
             val interactions = remember { MutableInteractionSource() }
             val pressed by interactions.collectIsPressedAsState()
@@ -483,8 +483,47 @@ internal fun CollectionShelf(
                 onClick = { onPlay(collection) },
                 // The carousel narrows items at its edges with a mask. Shaped like the cover, the
                 // mask keeps its corners round as it narrows, and rounds them further while pressed.
-                modifier = Modifier.maskClip(CoverMaskShape(CollectionWidth, corner)),
+                modifier = mask(CoverMaskShape(CollectionWidth, corner)),
             )
+        }
+    }
+}
+
+/**
+ * [count] items [itemWidth] wide in a carousel, or in a plain row when they all fit. The
+ * uncontained carousel always cuts its last item short, even with room to spare, so a shelf of one
+ * or two would show them cut. Each item gets the modifier that cuts it to a shape: the carousel's
+ * mask, or a plain clip in the row.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ShelfRow(
+    count: Int,
+    itemWidth: Dp,
+    height: Dp,
+    item: @Composable (index: Int, mask: @Composable (Shape) -> Modifier) -> Unit,
+) {
+    BoxWithConstraints {
+        val fits = itemWidth * count + ItemGap * (count - 1) + EdgePadding * 2 <= maxWidth
+        if (fits) {
+            Row(
+                Modifier.padding(horizontal = EdgePadding).height(height),
+                horizontalArrangement = Arrangement.spacedBy(ItemGap),
+            ) {
+                repeat(count) { index ->
+                    Box(Modifier.width(itemWidth).fillMaxHeight()) { item(index) { Modifier.clip(it) } }
+                }
+            }
+        } else {
+            HorizontalUncontainedCarousel(
+                state = rememberCarouselState { count },
+                itemWidth = itemWidth,
+                itemSpacing = ItemGap,
+                contentPadding = PaddingValues(horizontal = EdgePadding),
+                modifier = Modifier.height(height),
+            ) { index ->
+                item(index) { Modifier.maskClip(it) }
+            }
         }
     }
 }
@@ -573,6 +612,53 @@ private val VideoWidth = 256.dp
 /** A video cover's height in its 16:9 frame. */
 private val VideoCoverHeight = VideoWidth * 9 / 16
 
+/** The dashed edge of an empty shelf's cover: its width, and each dash and gap. */
+private val EmptyCoverStroke = 2.dp
+private val EmptyCoverDash = 8.dp
+
+/**
+ * A shelf with nothing on it yet: under [title], one empty cover with a dashed edge where the first
+ * item will go, as big as an album's or, when [wide], a video's, with [icon] in it and [message]
+ * below it saying what will show there.
+ */
+@Composable
+internal fun EmptyShelf(title: String, message: String, icon: ImageVector, wide: Boolean) {
+    val width = if (wide) VideoWidth else CollectionWidth
+    val coverHeight = if (wide) VideoCoverHeight else CollectionWidth
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Column {
+        ShelfHeader(title)
+        Column(Modifier.padding(horizontal = EdgePadding).width(width)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(coverHeight)
+                    .drawBehind {
+                        // Inside the cover's bounds, so the edge lines up with a cover's.
+                        val stroke = EmptyCoverStroke.toPx()
+                        val dash = EmptyCoverDash.toPx()
+                        drawRoundRect(
+                            color = outline,
+                            topLeft = Offset(stroke / 2, stroke / 2),
+                            size = Size(size.width - stroke, size.height - stroke),
+                            cornerRadius = CornerRadius(CoverCorner.toPx() - stroke / 2),
+                            style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = CollectionTextGap),
+            )
+        }
+    }
+}
+
 /**
  * Music videos in a carousel like the albums', with wide covers. A tap plays the video as a song,
  * as YouTube Music does.
@@ -613,20 +699,13 @@ internal fun <T> VideoShelf(
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
         ShelfHeader(title, action)
-        HorizontalUncontainedCarousel(
-            state = rememberCarouselState { videos.size },
-            itemWidth = VideoWidth,
-            itemSpacing = ItemGap,
-            contentPadding = PaddingValues(horizontal = EdgePadding),
-            modifier = Modifier.height(VideoCoverHeight + CollectionTextGap + textHeight),
-        ) { index ->
+        ShelfRow(videos.size, VideoWidth, VideoCoverHeight + CollectionTextGap + textHeight) { index, mask ->
             val video = videos[index]
             val interactions = remember { MutableInteractionSource() }
             val pressed by interactions.collectIsPressedAsState()
             val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
             Column(
-                Modifier
-                    .maskClip(CoverMaskShape(VideoCoverHeight, corner))
+                mask(CoverMaskShape(VideoCoverHeight, corner))
                     .fillMaxSize()
                     .combinedClickable(
                         interactionSource = interactions,

@@ -871,6 +871,7 @@ private fun TabContent(
             currentMusicUri = currentMusicUri,
             onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
             onPlayMusic = onPlayMusic,
+            onOpenCollection = onPlayCollection,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }
