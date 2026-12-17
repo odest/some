@@ -120,6 +120,7 @@ import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import dev.odest.some.AppEntry
@@ -865,6 +866,10 @@ private fun TabContent(
     }
     // The scaffold around the tabs already keeps them clear of the status bar.
     val contentPadding = PaddingValues(bottom = extraBottomPadding)
+    // A tab that leaves the composition keeps what it saved, such as the section it was on, until
+    // it comes back.
+    val stateHolder = rememberSaveableStateHolder()
+    stateHolder.SaveableStateProvider(current.name) {
     when (current) {
         Destination.HOME -> HomeScreen(
             contentPadding = contentPadding,
@@ -896,5 +901,6 @@ private fun TabContent(
             onOpenCollection = onPlayCollection,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
+    }
     }
 }
