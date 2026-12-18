@@ -3,6 +3,8 @@ package dev.odest.some.ui.music
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -18,8 +20,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.LibraryAdd
+import dev.odest.some.ui.library.AddSongToPlaylistSheet
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -77,10 +84,20 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
     val likeAction = PlayerMenuAction(like.icon, stringResource(like.label)) {
         choose { like.toggle() }
     }
+    // The playlists to add to open in the menu's place, once it has slid away.
+    var adding by remember { mutableStateOf(false) }
+    if (adding && liked != null) {
+        AddSongToPlaylistSheet(liked, onDismiss)
+        return
+    }
+    val addAction = PlayerMenuAction(Icons.Outlined.LibraryAdd, stringResource(R.string.playlist_add)) {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { adding = true }
+    }
 
     val actions = when {
         track != null -> listOf(
             likeAction,
+            addAction,
             PlayerMenuAction(Icons.Outlined.MusicNote, stringResource(R.string.track_download_music)) {
                 requestDownload { Downloads.downloadSong(context, track) }
             },
@@ -98,6 +115,7 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
         }
         local != null -> listOf(
             likeAction,
+            addAction,
             PlayerMenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
                 choose { context.shareFile(local.uri, local.title, "audio/*") }
             },
@@ -108,7 +126,8 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier.padding(
+            // Scrolls on a short screen, where the choices don't all fit.
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(
                 start = ActionsHorizontalPadding,
                 end = ActionsHorizontalPadding,
                 top = ActionsTopPadding,

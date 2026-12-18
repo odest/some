@@ -26,8 +26,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import dev.odest.some.ui.library.AddVideoToPlaylistSheet
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +44,10 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import dev.odest.some.player.canWatchLater
 import dev.odest.some.player.toKeptVideo
 import dev.odest.some.share.parseYouTubeLink
@@ -55,14 +63,17 @@ private class VideoAction(val icon: ImageVector, val label: Int, val onClick: ()
 /**
  * What can be done with a YouTube video besides watching it, in a bottom sheet opened by a long
  * press on its row: the video on top, its choices below as one segmented group. It likes the
- * video, saves it to watch later, and downloads it as
+ * video, saves it to watch later, adds it to a playlist, and downloads it as
  * a video or as music, as the share sheet's entries do; YouTube Music knows every video, so its
  * audio gets the title and channel. A live stream has no file to download, which a tap on either
  * says.
+ *
+ * @param onRemoveFromPlaylist Takes the video out of the playlist whose page the menu opened on, or
+ *   null anywhere else.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
+fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit, onRemoveFromPlaylist: (() -> Unit)? = null) {
     val context = LocalContext.current
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
@@ -76,6 +87,12 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
     val kept = remember(video) { video.toKeptVideo() }
     val like = rememberVideoLike(kept)
     val watchLater = rememberWatchLater(kept.takeIf(::canWatchLater))
+    // The playlists to add to, which open in the menu's place once it has slid away.
+    var adding by remember { mutableStateOf(false) }
+    if (adding) {
+        AddVideoToPlaylistSheet(kept, onDismiss)
+        return
+    }
     val videoId = video.videoId
     val download = { start: (String) -> Unit ->
         if (video.isLive) {
@@ -98,6 +115,19 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
             }
         } else {
             null
+        },
+        if (!video.isLive) {
+            VideoAction(Icons.Outlined.LibraryAdd, R.string.playlist_add) {
+                scope.launch { sheetState.hide() }.invokeOnCompletion { adding = true }
+            }
+        } else {
+            null
+        },
+        onRemoveFromPlaylist?.let { remove ->
+            VideoAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove) {
+                remove()
+                close()
+            }
         },
         if (videoId != null) {
             VideoAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
@@ -123,7 +153,10 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit) {
         Header(video)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            // Scrolls on a short screen, where the choices don't all fit under the header.
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         ) {
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(
