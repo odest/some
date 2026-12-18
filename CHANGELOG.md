@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.24.0](https://github.com/odest/some/compare/v0.23.0...v0.24.0) (2026-12-18)
+
+
+### Features
+
+* add user-made music and video playlists to the library, menus and players ([5350ada](https://github.com/odest/some/commit/5350adae6f7170def96658c03e48778442cc4f5e))
+* **library:** add songs and videos to playlists from their menus ([5ff0bbc](https://github.com/odest/some/commit/5ff0bbc72b63cd66c2a942ae729ab6a1fbe0d93b))
+* **library:** add user-made music and video playlists ([ee9d408](https://github.com/odest/some/commit/ee9d408eb86e628cc8c62e972a3ff0f8e42b5acc))
+* **player:** add videos to playlists from the player options ([11871f9](https://github.com/odest/some/commit/11871f987131b4d9f485a2669a45cf119ec03ab8))
+* **player:** lay out the landscape music player without the top bar ([b3311a0](https://github.com/odest/some/commit/b3311a0f5bce116168cab276fa86a5d62ddb214e))
+
+
+### Bug Fixes
+
+* **home:** load letterbox-free thumbnails on video cards ([829f495](https://github.com/odest/some/commit/829f495d3555a50a73f279675281d587e8ebbc22))
+* **library:** let the saved shelf and empty states scroll on short screens ([7ba1e20](https://github.com/odest/some/commit/7ba1e2087622f76c633d8f456e239d2e75e34434))
+* **ui:** give video card titles a second line only when cards sit side by side ([001b9bd](https://github.com/odest/some/commit/001b9bd5bf99e64cfb8d035ff0914b1e6458b337))
+
 ## [0.23.0](https://github.com/odest/some/compare/v0.22.0...v0.23.0) (2026-12-17)
 
 
