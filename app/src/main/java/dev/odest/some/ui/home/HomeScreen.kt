@@ -87,7 +87,7 @@ import dev.odest.some.youtube.YouTubeVideo
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.VideoCardGap
-import dev.odest.some.ui.components.VideoCardGridTitleLines
+import dev.odest.some.ui.components.rememberGridTitleLines
 import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.components.rememberVideoDetails
 
@@ -291,6 +291,7 @@ private fun FeedList(
     val liveBadge = stringResource(R.string.live_badge)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
+    val titleLines = rememberGridTitleLines(gridState)
     // As many columns as fit: one on a phone, more on wider windows. The shelves span them all.
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VideoCardMinWidth),
@@ -329,7 +330,7 @@ private fun FeedList(
                 liveBadge = liveBadge,
                 onClick = { onOpenVideo(video) },
                 onLongClick = { menuVideo = video },
-                titleMinLines = VideoCardGridTitleLines,
+                titleMinLines = titleLines,
             )
         }
     }
@@ -362,7 +363,7 @@ private fun ShortsShelf(
     // 12 dp to these 4, so the shelf sits 16 dp from both.
     Column(modifier.padding(bottom = 4.dp)) {
         // A plain row when every Short fits, since the carousel would cut the last one short.
-        ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask ->
+        ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask, _ ->
             val short = shorts[index]
             Box(
                 Modifier
@@ -426,6 +427,7 @@ private fun LiveStreamList(
 ) {
     val listState = rememberLazyGridState()
     ScrollToTopOnReselect(listState)
+    val titleLines = rememberGridTitleLines(listState)
     val isNearEnd by remember(listState) {
         derivedStateOf {
             val layoutInfo = listState.layoutInfo
@@ -477,7 +479,7 @@ private fun LiveStreamList(
                 downloadKeys = emptyList(),
                 onClick = { onOpenStream(stream) },
                 onLongClick = null,
-                titleMinLines = VideoCardGridTitleLines,
+                titleMinLines = titleLines,
             )
         }
         if (state.isLoadingMore || state.loadMoreFailed) {

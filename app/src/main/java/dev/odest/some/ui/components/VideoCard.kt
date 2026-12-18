@@ -34,7 +34,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,10 +68,16 @@ val VideoCardGap = 12.dp
 val VideoCardMinWidth = 320.dp
 
 /**
- * The lines a card's title takes in a grid, even when it is shorter, so cards side by side are the
- * same height and their details lines up.
+ * The lines a card's title takes at least in [state]'s grid. While cards sit side by side, two, even
+ * for a shorter title, so they are the same height and their details line up. In one column there
+ * is nothing beside a card to line up with, so a short title takes one line. It changes only when
+ * the number of columns does, not as the grid scrolls.
  */
-const val VideoCardGridTitleLines = 2
+@Composable
+fun rememberGridTitleLines(state: LazyGridState): Int {
+    val sideBySide by remember(state) { derivedStateOf { state.layoutInfo.maxSpan > 1 } }
+    return if (sideBySide) 2 else 1
+}
 
 private val CardCorner = 28.dp
 /** The corners while pressed, which spring back once let go. */

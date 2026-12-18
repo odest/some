@@ -65,6 +65,22 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.MaterialShapes
 import dev.odest.some.ui.music.TrackMenu
 import dev.odest.some.youtube.MusicTrack
+import android.content.Context
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import dev.odest.some.library.MusicPlaylists
+import dev.odest.some.ui.library.PlaylistOptionsButton
+import dev.odest.some.ui.library.musicCover
+
+/**
+ * Forgets a song whose file was deleted, which can't be played any more: it leaves the liked songs
+ * and every playlist.
+ */
+internal fun forgetDeletedSong(context: Context, song: LikedSong) {
+    LikedSongs(context).set(song, false)
+    MusicPlaylists(context).removeEverywhere(song.id)
+}
 
 private val Edge = 16.dp
 private val GroupGap = 24.dp
@@ -83,7 +99,6 @@ private val CoverCorner = 32.dp
  * @param currentMusicUri The song playing, to mark its row.
  * @param onPlay Plays the liked songs in the order given, from the one at the index.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LikedSongsScreen(
     bottomPadding: Dp,
@@ -95,16 +110,105 @@ internal fun LikedSongsScreen(
     val context = LocalContext.current
     val likedSongs = remember(context) { LikedSongs(context) }
     val liked by likedSongs.items.collectAsStateWithLifecycle(initialValue = null)
-    val songs = remember(liked) { liked.orEmpty().asReversed() }
+    val songs = remember(liked) { liked?.asReversed() }
+    SongListPage(
+        title = stringResource(R.string.library_liked_songs),
+        cover = { IconCover(Icons.Filled.Favorite, it) },
+        songs = songs,
+        emptyIcon = Icons.Outlined.FavoriteBorder,
+        emptyMessage = stringResource(R.string.library_liked_empty),
+        bottomPadding = bottomPadding,
+        currentMusicUri = currentMusicUri,
+        isOnTop = isOnTop,
+        onBack = onBack,
+        onPlay = onPlay,
+    )
+}
+
+/**
+ * A music playlist made in the app, as the liked songs' page shows them: its cover, play all and
+ * shuffle, and the songs in the order they were added. A song's menu takes it out. Its options
+ * rename or delete it; once it is deleted, the page closes.
+ */
+@Composable
+internal fun MusicPlaylistScreen(
+    id: String,
+    bottomPadding: Dp,
+    currentMusicUri: String?,
+    onBack: () -> Unit,
+    onPlay: (List<LikedSong>, Int) -> Unit,
+    isOnTop: Boolean = true,
+) {
+    val context = LocalContext.current
+    val store = remember(context) { MusicPlaylists(context) }
+    val playlists by store.playlists.collectAsStateWithLifecycle(initialValue = null)
+    val playlist = playlists?.firstOrNull { it.id == id }
+    val gone = playlists != null && playlist == null
+    LaunchedEffect(gone) { if (gone) onBack() }
+    if (playlist == null) return
+    SongListPage(
+        title = playlist.name,
+        cover = { modifier ->
+            val model = playlist.musicCover()
+            if (model == null) IconCover(Icons.AutoMirrored.Filled.QueueMusic, modifier) else CoverImage(model, modifier)
+        },
+        songs = playlist.items,
+        emptyIcon = Icons.AutoMirrored.Filled.QueueMusic,
+        emptyMessage = stringResource(R.string.playlist_empty),
+        bottomPadding = bottomPadding,
+        currentMusicUri = currentMusicUri,
+        isOnTop = isOnTop,
+        onBack = onBack,
+        onPlay = onPlay,
+        onRemove = { song -> store.set(id, song, false) },
+        toolbarAction = {
+            PlaylistOptionsButton(
+                name = playlist.name,
+                onRename = { store.rename(id, it) },
+                onDelete = { store.delete(id) },
+            )
+        },
+    )
+}
+
+/**
+ * A page of songs kept in the app, as an album's page shows its songs: the [cover] and [title],
+ * play all and shuffle, and the songs. YouTube Music songs and the device's own share the list.
+ * While there are none, it says what will show there.
+ *
+ * @param songs The songs, or null until they have been read.
+ * @param onRemove Takes a song out of the list from its menu, or null where the menu can't.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SongListPage(
+    title: String,
+    cover: @Composable (Modifier) -> Unit,
+    songs: List<LikedSong>?,
+    emptyIcon: ImageVector,
+    emptyMessage: String,
+    bottomPadding: Dp,
+    currentMusicUri: String?,
+    isOnTop: Boolean,
+    onBack: () -> Unit,
+    onPlay: (List<LikedSong>, Int) -> Unit,
+    onRemove: ((LikedSong) -> Unit)? = null,
+    toolbarAction: @Composable () -> Unit = {},
+) {
+    val context = LocalContext.current
     BackHandler(enabled = isOnTop, onBack = onBack)
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
+    // The song as the list keeps it, for taking it out from either menu.
+    var menuItem by remember { mutableStateOf<LikedSong?>(null) }
+    val removeMenuItem = onRemove?.let { remove -> { menuItem?.let(remove); Unit } }
     // Asked here rather than in the menu, which closes while the system asks. A deleted song
-    // can't be played any more, so its like goes with it.
+    // can't be played any more, so it leaves the liked songs and the playlists.
     var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
     val deleteSong = rememberMediaDelete(onDeleted = {
-        deletingSong?.toLikedSong()?.let { likedSongs.set(it, false) }
+        deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
     })
+    val shown = songs.orEmpty()
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
@@ -122,9 +226,9 @@ internal fun LikedSongsScreen(
                         Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        IconCover(Icons.Filled.Favorite, Modifier.size(CoverSize).clip(RoundedCornerShape(CoverCorner)))
+                        cover(Modifier.size(CoverSize).clip(RoundedCornerShape(CoverCorner)))
                         Text(
-                            stringResource(R.string.library_liked_songs),
+                            title,
                             style = MaterialTheme.typography.headlineLargeEmphasized,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = GroupGap),
@@ -134,8 +238,8 @@ internal fun LikedSongsScreen(
                             horizontalArrangement = Arrangement.spacedBy(ItemGap),
                         ) {
                             Button(
-                                onClick = { onPlay(songs, 0) },
-                                enabled = songs.isNotEmpty(),
+                                onClick = { onPlay(shown, 0) },
+                                enabled = shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(ActionHeight),
                             ) {
@@ -144,8 +248,8 @@ internal fun LikedSongsScreen(
                                 Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(
-                                onClick = { onPlay(songs.shuffled(), 0) },
-                                enabled = songs.isNotEmpty(),
+                                onClick = { onPlay(shown.shuffled(), 0) },
+                                enabled = shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(ActionHeight),
                             ) {
@@ -154,31 +258,30 @@ internal fun LikedSongsScreen(
                         }
                     }
                 }
-                if (songs.isNotEmpty()) {
+                if (shown.isNotEmpty()) {
                     item {
                         Row(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.collection_tracks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             Text(
-                                pluralStringResource(R.plurals.collection_count, songs.size, songs.size),
+                                pluralStringResource(R.plurals.collection_count, shown.size, shown.size),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                } else if (liked != null) {
-                    // Once the last like is taken back here; the Library shows no card without likes.
+                } else if (songs != null) {
                     item {
                         EmptyState(
-                            icon = Icons.Outlined.FavoriteBorder,
+                            icon = emptyIcon,
                             shape = MaterialShapes.Clover4Leaf,
                             title = stringResource(R.string.empty_title),
-                            message = stringResource(R.string.library_liked_empty),
+                            message = emptyMessage,
                             modifier = Modifier.widthIn(max = ListMaxWidth).fillMaxWidth(),
                         )
                     }
                 }
-                itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
-                    val shape = segmentedShape(index, songs.size)
+                itemsIndexed(shown, key = { _, song -> song.id }) { index, song ->
+                    val shape = segmentedShape(index, shown.size)
                     val rowModifier = Modifier.widthIn(max = ListMaxWidth)
                     val isCurrent = song.id == currentMusicUri
                     val track = song.toTrack()
@@ -186,8 +289,11 @@ internal fun LikedSongsScreen(
                         TrackRow(
                             track = track,
                             shape = shape,
-                            onClick = { onPlay(songs, index) },
-                            onLongClick = { menuTrack = track },
+                            onClick = { onPlay(shown, index) },
+                            onLongClick = {
+                                menuItem = song
+                                menuTrack = track
+                            },
                             modifier = rowModifier,
                             isCurrent = isCurrent,
                         )
@@ -198,16 +304,19 @@ internal fun LikedSongsScreen(
                                 shape = shape,
                                 artShape = coverShape(local.id),
                                 isCurrent = isCurrent,
-                                onClick = { onPlay(songs, index) },
-                                onLongClick = { menuSong = local },
+                                onClick = { onPlay(shown, index) },
+                                onLongClick = {
+                                    menuItem = song
+                                    menuSong = local
+                                },
                                 modifier = rowModifier,
                             )
                         }
                     }
                 }
             }
-            CollectionToolbar(onBack)
-            menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
+            CollectionToolbar(onBack, toolbarAction)
+            menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }, onRemoveFromPlaylist = removeMenuItem) }
             menuSong?.let { song ->
                 LocalSongMenu(
                     song = song,
@@ -216,6 +325,7 @@ internal fun LikedSongsScreen(
                         deleteSong(song.uri, song.title)
                     },
                     onDismiss = { menuSong = null },
+                    onRemoveFromPlaylist = removeMenuItem,
                 )
             }
         }

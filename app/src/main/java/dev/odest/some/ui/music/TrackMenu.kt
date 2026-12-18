@@ -3,6 +3,8 @@ package dev.odest.some.ui.music
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +21,8 @@ import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import dev.odest.some.ui.home.LocalOpenArtist
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -29,8 +33,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import dev.odest.some.ui.library.AddSongToPlaylistSheet
 import dev.odest.some.music.toLikedSong
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,10 +75,13 @@ private class MenuAction(
  *
  * The queue actions go to the same [MusicViewModel] as the player, since the tabs and their
  * screens share one ViewModel store.
+ *
+ * @param onRemoveFromPlaylist Takes the song out of the playlist whose page the menu opened on, or
+ *   null anywhere else.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
+fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit, onRemoveFromPlaylist: (() -> Unit)? = null) {
     val context = LocalContext.current
     val music: MusicViewModel = viewModel()
     val sheetState = rememberPanelSheetState()
@@ -86,17 +97,35 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
     }
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
     val openArtist = LocalOpenArtist.current
-    val like = rememberLike(remember(track) { track.toLikedSong() })
+    val liked = remember(track) { track.toLikedSong() }
+    val like = rememberLike(liked)
+    // The playlists to add to open in the menu's place, once it has slid away.
+    var adding by remember { mutableStateOf(false) }
+    if (adding && liked != null) {
+        AddSongToPlaylistSheet(liked, onDismiss)
+        return
+    }
 
-    val actions = listOf(
+    val actions = listOfNotNull(
         MenuAction(like.icon, stringResource(like.label)) {
             choose { like.toggle() }
         },
+        // The queue first, then the playlists, so the two kinds of list don't mix.
         MenuAction(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.track_play_next)) {
             choose { music.playNext(track) }
         },
         MenuAction(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.track_add_to_queue)) {
             choose { music.addToQueue(track) }
+        },
+        liked?.let {
+            MenuAction(Icons.Outlined.LibraryAdd, stringResource(R.string.playlist_add)) {
+                scope.launch { sheetState.hide() }.invokeOnCompletion { adding = true }
+            }
+        },
+        onRemoveFromPlaylist?.let { remove ->
+            MenuAction(Icons.Outlined.RemoveCircleOutline, stringResource(R.string.playlist_remove)) {
+                choose(remove)
+            }
         },
         MenuAction(Icons.Outlined.MusicNote, stringResource(R.string.track_download_music)) {
             requestDownload { Downloads.downloadSong(context, track) }
@@ -118,7 +147,10 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit) {
         Header(track)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            // Scrolls on a short screen, where the choices don't all fit under the header.
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         ) {
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(

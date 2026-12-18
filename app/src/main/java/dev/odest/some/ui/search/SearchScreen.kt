@@ -92,7 +92,7 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.VideoCardGap
-import dev.odest.some.ui.components.VideoCardGridTitleLines
+import dev.odest.some.ui.components.rememberGridTitleLines
 import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.rememberVideoDetails
@@ -951,6 +951,7 @@ private fun FilteredMusicList(
 ) {
     var menuItem by remember { mutableStateOf<MusicSearchItem?>(null) }
     LoadMoreEffect(gridState, state.items.size, onLoadMore)
+    val titleLines = rememberGridTitleLines(gridState)
     val isRows = kind == MusicSearchSection.Kind.SONGS
     val gap = when (kind) {
         MusicSearchSection.Kind.SONGS -> ResultRowGap
@@ -1012,7 +1013,7 @@ private fun FilteredMusicList(
                     downloadKeys = emptyList(),
                     onClick = { onOpen(item) },
                     onLongClick = { menuItem = item },
-                    titleMinLines = VideoCardGridTitleLines,
+                    titleMinLines = titleLines,
                 )
                 is MusicSearchItem.Collection -> CollectionGridItem(
                     thumbnailUrl = item.collection.thumbnailUrl,
@@ -1316,6 +1317,7 @@ private fun VideoResultList(
 ) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     LoadMoreEffect(listState, state.items.size, onLoadMore)
+    val titleLines = rememberGridTitleLines(listState)
 
     val details = rememberVideoDetails()
     val liveBadge = stringResource(R.string.live_badge)
@@ -1341,10 +1343,10 @@ private fun VideoResultList(
                     liveBadge = liveBadge,
                     onClick = { onOpenVideo(item.video) },
                     onLongClick = { menuVideo = item.video },
-                    titleMinLines = VideoCardGridTitleLines,
+                    titleMinLines = titleLines,
                 )
                 is SearchItem.Channel -> ChannelCard(item)
-                is SearchItem.Playlist -> PlaylistCard(item, liveBadge, titleMinLines = VideoCardGridTitleLines)
+                is SearchItem.Playlist -> PlaylistCard(item, liveBadge, titleMinLines = titleLines)
             }
         }
         if (state.isLoadingMore || state.loadMoreFailed) {

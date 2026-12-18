@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,8 +31,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** One choice in a [LibraryMenu]; the menu closes once it is picked. */
-class LibraryAction(val icon: ImageVector, @param:StringRes val label: Int, val onClick: () -> Unit)
+/**
+ * One choice in a [LibraryMenu]; the menu closes once it is picked.
+ *
+ * @param opensPanel For a choice that opens another panel in the menu's place: it runs once the
+ *   menu has slid away, and the menu's owner, which shows that panel, isn't dismissed.
+ */
+class LibraryAction(
+    val icon: ImageVector,
+    @param:StringRes val label: Int,
+    val opensPanel: Boolean = false,
+    val onClick: () -> Unit,
+)
 
 private val HeaderHorizontalPadding = 24.dp
 private val HeaderVerticalPadding = 8.dp
@@ -83,7 +95,8 @@ fun LibraryMenu(
         }
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier.padding(
+            // Scrolls on a short screen, where the choices don't all fit under the header.
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(
                 start = ActionsHorizontalPadding,
                 end = ActionsHorizontalPadding,
                 top = ActionsTopPadding,
@@ -93,9 +106,11 @@ fun LibraryMenu(
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(
                     onClick = {
-                        action.onClick()
+                        if (!action.opensPanel) action.onClick()
                         // Slides the sheet away before it leaves, instead of cutting it off.
-                        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+                        scope.launch { sheetState.hide() }.invokeOnCompletion {
+                            if (action.opensPanel) action.onClick() else onDismiss()
+                        }
                     },
                     shapes = ListItemDefaults.segmentedShapes(index, actions.size),
                     colors = ListItemDefaults.segmentedColors(),

@@ -125,7 +125,7 @@ fun VideoSheet(
                 }
                 when (val source = video.source) {
                     is VideoSource.YouTube -> rememberVideoActions(source.url, video.title ?: source.title, video.isLive, kept)
-                    is VideoSource.Local -> listOfNotNull(rememberLikeAction(kept))
+                    is VideoSource.Local -> listOfNotNull(rememberLikeAction(kept), kept?.let(::playlistAction))
                 }
             },
         )

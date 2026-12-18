@@ -100,7 +100,7 @@ import dev.odest.some.ui.music.rememberPlayerSheetState
 import dev.odest.some.player.OpenVideo
 import dev.odest.some.player.PlaybackSpeeds
 import dev.odest.some.player.KeptVideo
-import dev.odest.some.ui.home.VideoListKind
+import dev.odest.some.ui.home.VideoListRoute
 import dev.odest.some.player.VideoSource
 import dev.odest.some.player.toSource
 import dev.odest.some.player.VideoViewModel
@@ -682,8 +682,9 @@ private fun TabsScaffold(
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
-    // The app's own video list open over the tab, if any.
-    var videoListOpen by rememberSaveable { mutableStateOf<VideoListKind?>(null) }
+    // The video list open over the tab, if any: one of the app's own or a playlist made in it.
+    var videoListJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val videoListOpen = remember(videoListJson) { videoListJson?.let { Json.decodeFromString<VideoListRoute>(it) } }
     // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
     val tabReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var playlistArtwork by remember(playlistUrl) { mutableStateOf<String?>(null) }
@@ -696,7 +697,7 @@ private fun TabsScaffold(
             channelUrl = null
             playlistUrl = null
             subscriptionsOpen = false
-            videoListOpen = null
+            videoListJson = null
         }
         shownMusicPages = musicRoutes.size
     }
@@ -706,7 +707,7 @@ private fun TabsScaffold(
         channelUrl = null
         playlistUrl = null
         subscriptionsOpen = false
-        videoListOpen = null
+        videoListJson = null
         // The Search tab opens its bar or the recognition itself; the Library tab is all there is.
         if (tabEntry == AppEntry.LIBRARY) onTabEntryOpened()
     }
@@ -736,7 +737,7 @@ private fun TabsScaffold(
                         channelUrl = null
                         playlistUrl = null
                         subscriptionsOpen = false
-                        videoListOpen = null
+                        videoListJson = null
                         onSelect(destination)
                     },
                     icon = {
@@ -780,7 +781,8 @@ private fun TabsScaffold(
                         onPlayAll = onPlayAll,
                         onPlayCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                         onOpenLiked = { onOpenMusicPage(MusicRoute.Liked) },
-                        onOpenVideoList = { videoListOpen = it },
+                        onOpenMusicPlaylist = { onOpenMusicPage(MusicRoute.Playlist(it)) },
+                        onOpenVideoList = { videoListJson = Json.encodeToString<VideoListRoute>(it) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
                         searchEntry = tabEntry,
@@ -823,6 +825,14 @@ private fun TabsScaffold(
                                     onBack = onCloseMusicPage,
                                     onPlay = onPlayLiked,
                                 )
+                                is MusicRoute.Playlist -> dev.odest.some.ui.home.MusicPlaylistScreen(
+                                    id = route.id,
+                                    bottomPadding = miniPlayerHeight,
+                                    currentMusicUri = currentMusicUri?.toString(),
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onPlay = onPlayLiked,
+                                )
                             }
                         }
                     }
@@ -836,17 +846,26 @@ private fun TabsScaffold(
                         )
                     }
                 }
-                videoListOpen?.let { kind ->
+                videoListOpen?.let { route ->
                     // Kept under a channel or playlist opened over it, as the subscriptions are.
                     Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
-                        key(kind) {
-                            dev.odest.some.ui.home.VideoListScreen(
-                                kind = kind,
-                                bottomPadding = miniPlayerHeight,
-                                onBack = { videoListOpen = null },
-                                onOpen = { onOpenVideo(it.toSource()) },
-                                onPlayAll = onPlayKeptVideos,
-                            )
+                        key(route) {
+                            when (route) {
+                                is VideoListRoute.Own -> dev.odest.some.ui.home.VideoListScreen(
+                                    kind = route.kind,
+                                    bottomPadding = miniPlayerHeight,
+                                    onBack = { videoListJson = null },
+                                    onOpen = { onOpenVideo(it.toSource()) },
+                                    onPlayAll = onPlayKeptVideos,
+                                )
+                                is VideoListRoute.Playlist -> dev.odest.some.ui.home.VideoPlaylistScreen(
+                                    id = route.id,
+                                    bottomPadding = miniPlayerHeight,
+                                    onBack = { videoListJson = null },
+                                    onOpen = { onOpenVideo(it.toSource()) },
+                                    onPlayAll = onPlayKeptVideos,
+                                )
+                            }
                         }
                     }
                 }
@@ -891,7 +910,8 @@ private fun TabContent(
     onPlayAll: (List<MusicTrack>) -> Unit,
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
-    onOpenVideoList: (VideoListKind) -> Unit,
+    onOpenMusicPlaylist: (String) -> Unit,
+    onOpenVideoList: (VideoListRoute) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     searchEntry: AppEntry?,
@@ -943,6 +963,7 @@ private fun TabContent(
             onPlayMusic = onPlayMusic,
             onOpenCollection = onPlayCollection,
             onOpenLiked = onOpenLiked,
+            onOpenMusicPlaylist = onOpenMusicPlaylist,
             onOpenVideoList = onOpenVideoList,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)

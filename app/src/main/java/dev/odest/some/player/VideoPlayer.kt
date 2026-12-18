@@ -136,8 +136,8 @@ private const val PINCH_SWITCH_ZOOM = 1.1f
 /** How long the notice of a pinch's switch between filling and fitting stays on screen. */
 private val ZoomNoticeDuration = 2.seconds
 
-/** Which sheet is open: the options, a track selection, or the chapter list. */
-internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, CHAPTERS }
+/** Which sheet is open: the options, a track selection, an action's own panel, or the chapter list. */
+internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, ACTION, CHAPTERS }
 
 /**
  * Video surface with subtitles and Material 3 Expressive playback controls, usable anywhere
