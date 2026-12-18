@@ -73,6 +73,14 @@ import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.library.LocalVideoMenu
 import dev.odest.some.ui.library.rememberMediaDelete
 import dev.odest.some.youtube.YouTubeVideo
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.runtime.LaunchedEffect
+import dev.odest.some.library.VideoPlaylists
+import dev.odest.some.ui.library.PlaylistOptionsButton
+import dev.odest.some.ui.library.videoCover
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 private val Edge = 16.dp
 private val GroupGap = 24.dp
@@ -99,6 +107,20 @@ enum class VideoListKind(
     }
 }
 
+/** A list of videos with a page of its own, opened over the tabs. */
+@Serializable
+sealed interface VideoListRoute {
+    /** One of the app's own lists. */
+    @Serializable
+    @SerialName("own")
+    data class Own(val kind: VideoListKind) : VideoListRoute
+
+    /** A playlist made in the app. */
+    @Serializable
+    @SerialName("playlist")
+    data class Playlist(val id: String) : VideoListRoute
+}
+
 /**
  * One of the app's lists of videos, as the liked songs' page shows its songs: the list's icon as
  * the cover and its title, play all and shuffle, and the videos, the latest added first. YouTube
@@ -107,7 +129,6 @@ enum class VideoListKind(
  * @param onOpen Opens the one video.
  * @param onPlayAll Plays the videos in the order given.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun VideoListScreen(
     kind: VideoListKind,
@@ -119,16 +140,113 @@ internal fun VideoListScreen(
     val context = LocalContext.current
     val store = remember(context, kind) { kind.store(context) }
     val items by store.items.collectAsStateWithLifecycle(initialValue = null)
-    val videos = remember(items) { items.orEmpty().asReversed() }
+    val videos = remember(items) { items?.asReversed() }
+    VideoListPage(
+        title = stringResource(kind.title),
+        cover = { IconCover(kind.coverIcon, it) },
+        videos = videos,
+        emptyIcon = kind.emptyIcon,
+        emptyMessage = stringResource(kind.emptyMessage),
+        bottomPadding = bottomPadding,
+        onBack = onBack,
+        onOpen = onOpen,
+        onPlayAll = onPlayAll,
+    )
+}
+
+/**
+ * A video playlist made in the app, as the app's own lists show theirs: its first video's
+ * thumbnail as the cover, play all and shuffle, and the videos in the order they were added. A
+ * video's menu takes it out. Its options rename or delete it; once it is deleted, the page closes.
+ */
+@Composable
+internal fun VideoPlaylistScreen(
+    id: String,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onOpen: (KeptVideo) -> Unit,
+    onPlayAll: (List<KeptVideo>) -> Unit,
+) {
+    val context = LocalContext.current
+    val store = remember(context) { VideoPlaylists(context) }
+    val playlists by store.playlists.collectAsStateWithLifecycle(initialValue = null)
+    val playlist = playlists?.firstOrNull { it.id == id }
+    val gone = playlists != null && playlist == null
+    LaunchedEffect(gone) { if (gone) onBack() }
+    if (playlist == null) return
+    VideoListPage(
+        title = playlist.name,
+        cover = { modifier ->
+            val model = playlist.videoCover()
+            if (model == null) {
+                IconCover(Icons.AutoMirrored.Filled.PlaylistPlay, modifier)
+            } else {
+                CoverImage(model, modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest))
+            }
+        },
+        videos = playlist.items,
+        emptyIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
+        emptyMessage = stringResource(R.string.playlist_empty),
+        bottomPadding = bottomPadding,
+        onBack = onBack,
+        onOpen = onOpen,
+        onPlayAll = onPlayAll,
+        onRemove = { video -> store.set(id, video, false) },
+        toolbarAction = {
+            PlaylistOptionsButton(
+                name = playlist.name,
+                onRename = { store.rename(id, it) },
+                onDelete = { store.delete(id) },
+            )
+        },
+    )
+}
+
+/**
+ * Forgets a video whose file was deleted, which can't be played any more: it leaves the liked
+ * videos and every playlist.
+ */
+internal fun forgetDeletedVideo(context: Context, video: KeptVideo) {
+    LikedVideos(context).set(video, false)
+    VideoPlaylists(context).removeEverywhere(video.id)
+}
+
+/**
+ * A page of videos kept in the app: the [cover], wide as a playlist's cover of video frames is, and
+ * the [title], play all and shuffle, and the videos. While there are none, it says what will show
+ * there.
+ *
+ * @param videos The videos, or null until they have been read.
+ * @param onRemove Takes a video out of the list from its menu, or null where the menu can't.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun VideoListPage(
+    title: String,
+    cover: @Composable (Modifier) -> Unit,
+    videos: List<KeptVideo>?,
+    emptyIcon: ImageVector,
+    emptyMessage: String,
+    bottomPadding: Dp,
+    onBack: () -> Unit,
+    onOpen: (KeptVideo) -> Unit,
+    onPlayAll: (List<KeptVideo>) -> Unit,
+    onRemove: ((KeptVideo) -> Unit)? = null,
+    toolbarAction: @Composable () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val shown = videos.orEmpty()
     BackHandler(onBack = onBack)
     val onDevice = stringResource(R.string.library_on_device)
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     var menuFile by remember { mutableStateOf<LocalVideo?>(null) }
-    // Asked here rather than in the menu, which closes while the system asks. A deleted video
-    // can't be played any more, so its like goes with it.
+    // The video as the list keeps it, for taking it out from either menu.
+    var menuItem by remember { mutableStateOf<KeptVideo?>(null) }
+    val removeMenuItem = onRemove?.let { remove -> { menuItem?.let(remove); Unit } }
+    // Asked here rather than in the menu, which closes while the system asks.
     var deletingFile by remember { mutableStateOf<LocalVideo?>(null) }
     val deleteFile = rememberMediaDelete(onDeleted = {
-        deletingFile?.let { LikedVideos(context).set(it.toKeptVideo(), false) }
+        deletingFile?.let { forgetDeletedVideo(context, it.toKeptVideo()) }
     })
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(Modifier.fillMaxSize()) {
@@ -147,13 +265,9 @@ internal fun VideoListScreen(
                         Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        // Wide, as a playlist's cover of video frames is.
-                        IconCover(
-                            kind.coverIcon,
-                            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)),
-                        )
+                        cover(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)))
                         Text(
-                            stringResource(kind.title),
+                            title,
                             style = MaterialTheme.typography.headlineLargeEmphasized,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = GroupGap),
@@ -163,8 +277,8 @@ internal fun VideoListScreen(
                             horizontalArrangement = Arrangement.spacedBy(ItemGap),
                         ) {
                             Button(
-                                onClick = { onPlayAll(videos) },
-                                enabled = videos.isNotEmpty(),
+                                onClick = { onPlayAll(shown) },
+                                enabled = shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(ActionHeight),
                             ) {
@@ -173,8 +287,8 @@ internal fun VideoListScreen(
                                 Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(
-                                onClick = { onPlayAll(videos.shuffled()) },
-                                enabled = videos.isNotEmpty(),
+                                onClick = { onPlayAll(shown.shuffled()) },
+                                enabled = shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(ActionHeight),
                             ) {
@@ -183,32 +297,31 @@ internal fun VideoListScreen(
                         }
                     }
                 }
-                if (videos.isNotEmpty()) {
+                if (shown.isNotEmpty()) {
                     item {
                         Row(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.library_videos), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             Text(
-                                pluralStringResource(R.plurals.search_video_count, videos.size, videos.size),
+                                pluralStringResource(R.plurals.search_video_count, shown.size, shown.size),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                } else if (items != null) {
-                    // Once the last video is taken out here; the Library shows no card for an empty list.
+                } else if (videos != null) {
                     item {
                         EmptyState(
-                            icon = kind.emptyIcon,
+                            icon = emptyIcon,
                             shape = MaterialShapes.Clover4Leaf,
                             title = stringResource(R.string.empty_title),
-                            message = stringResource(kind.emptyMessage),
+                            message = emptyMessage,
                             modifier = Modifier.widthIn(max = ListMaxWidth).fillMaxWidth(),
                         )
                     }
                 }
-                itemsIndexed(videos, key = { _, video -> video.id }) { index, video ->
+                itemsIndexed(shown, key = { _, video -> video.id }) { index, video ->
                     Surface(
-                        shape = segmentedShape(index, videos.size),
+                        shape = segmentedShape(index, shown.size),
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                     ) {
@@ -216,6 +329,7 @@ internal fun VideoListScreen(
                             Modifier.combinedClickable(
                                 onClick = { onOpen(video) },
                                 onLongClick = {
+                                    menuItem = video
                                     menuVideo = video.toYouTubeVideo()
                                     menuFile = video.toLocalVideo()
                                 },
@@ -232,8 +346,8 @@ internal fun VideoListScreen(
                     }
                 }
             }
-            CollectionToolbar(onBack)
-            menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
+            CollectionToolbar(onBack, toolbarAction)
+            menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }, onRemoveFromPlaylist = removeMenuItem) }
             menuFile?.let { file ->
                 LocalVideoMenu(
                     video = file,
@@ -242,6 +356,7 @@ internal fun VideoListScreen(
                         deleteFile(file.uri, file.title)
                     },
                     onDismiss = { menuFile = null },
+                    onRemoveFromPlaylist = removeMenuItem,
                 )
             }
         }

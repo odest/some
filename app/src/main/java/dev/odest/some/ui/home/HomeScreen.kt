@@ -363,7 +363,7 @@ private fun ShortsShelf(
     // 12 dp to these 4, so the shelf sits 16 dp from both.
     Column(modifier.padding(bottom = 4.dp)) {
         // A plain row when every Short fits, since the carousel would cut the last one short.
-        ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask ->
+        ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask, _ ->
             val short = shorts[index]
             Box(
                 Modifier

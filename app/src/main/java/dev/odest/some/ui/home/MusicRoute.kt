@@ -29,4 +29,11 @@ sealed interface MusicRoute {
     data object Liked : MusicRoute {
         override val key get() = "liked"
     }
+
+    /** A music playlist made in Some, from the Library. */
+    @Serializable
+    @SerialName("playlist")
+    data class Playlist(val id: String) : MusicRoute {
+        override val key get() = "playlist:$id"
+    }
 }
