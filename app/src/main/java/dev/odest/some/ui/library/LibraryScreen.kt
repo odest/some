@@ -7,6 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -243,9 +247,6 @@ fun LibraryScreen(
     // switcher at the top and the mini player at the bottom.
     val layoutDirection = LocalLayoutDirection.current
     val bottomPadding = contentPadding.calculateBottomPadding()
-    val fill = Modifier
-        .fillMaxSize()
-        .padding(top = SectionSwitcherAreaHeight, bottom = bottomPadding)
 
     var menuVideo by remember { mutableStateOf<LocalVideo?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
@@ -286,7 +287,7 @@ fun LibraryScreen(
                     onOpenVideoList = { card -> videoListOf(card.id)?.let(onOpenVideoList) },
                 )
             } else if (!videoGranted) {
-                AboveSaved(videoShelf, fill) { modifier ->
+                AboveSaved(videoShelf, bottomPadding) { modifier ->
                     PermissionRequest(
                         permission = LocalMedia.videoPermission,
                         icon = Icons.Outlined.VideoLibrary,
@@ -302,8 +303,8 @@ fun LibraryScreen(
             } else {
                 val videos by viewModel.videos.collectAsStateWithLifecycle()
                 when {
-                    videos == null -> AboveSaved(videoShelf, fill) { Loading(it) }
-                    videos!!.isEmpty() -> AboveSaved(videoShelf, fill) { modifier ->
+                    videos == null -> AboveSaved(videoShelf, bottomPadding) { Loading(it) }
+                    videos!!.isEmpty() -> AboveSaved(videoShelf, bottomPadding) { modifier ->
                         LibraryEmpty(
                             icon = Icons.Outlined.VideoLibrary,
                             shape = MaterialShapes.Clover4Leaf,
@@ -332,7 +333,7 @@ fun LibraryScreen(
                     onOpenLiked = onOpenLiked,
                 )
             } else if (!musicGranted) {
-                AboveSaved(musicShelf, fill) { modifier ->
+                AboveSaved(musicShelf, bottomPadding) { modifier ->
                     PermissionRequest(
                         permission = LocalMedia.musicPermission,
                         icon = Icons.Outlined.LibraryMusic,
@@ -348,8 +349,8 @@ fun LibraryScreen(
             } else {
                 val music by viewModel.music.collectAsStateWithLifecycle()
                 when {
-                    music == null -> AboveSaved(musicShelf, fill) { Loading(it) }
-                    music!!.isEmpty() -> AboveSaved(musicShelf, fill) { modifier ->
+                    music == null -> AboveSaved(musicShelf, bottomPadding) { Loading(it) }
+                    music!!.isEmpty() -> AboveSaved(musicShelf, bottomPadding) { modifier ->
                         LibraryEmpty(
                             icon = Icons.Outlined.LibraryMusic,
                             shape = MaterialShapes.Clover4Leaf,
@@ -545,16 +546,30 @@ private fun SavedHeader(shelf: @Composable () -> Unit, modifier: Modifier) {
 }
 
 /**
- * The saved shelf above a state that fills the rest: asking for access, loading, or nothing on the
- * phone. The saved shelf doesn't need the access, so it shows anyway.
+ * The saved shelf above a state centred in the rest: asking for access, loading, or nothing on the
+ * phone. The saved shelf doesn't need the access, so it shows anyway. The whole page scrolls, so on
+ * a short screen the state below the shelf can still be reached.
  */
 @Composable
-private fun AboveSaved(shelf: @Composable () -> Unit, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
-    Column(modifier) {
-        shelf()
-        Spacer(Modifier.height(ShelfGap))
-        ShelfHeader(stringResource(R.string.library_on_device))
-        content(Modifier.weight(1f).fillMaxWidth())
+private fun AboveSaved(shelf: @Composable () -> Unit, bottomPadding: Dp, content: @Composable (Modifier) -> Unit) {
+    val scrollState = rememberScrollState()
+    ScrollToTopOnReselect(scrollState)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // At least the page's height, so the spacers centre the state when there is room for it.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .heightIn(min = maxHeight)
+                .padding(top = SectionSwitcherAreaHeight, bottom = Edge + bottomPadding),
+        ) {
+            shelf()
+            Spacer(Modifier.height(ShelfGap))
+            ShelfHeader(stringResource(R.string.library_on_device))
+            Spacer(Modifier.weight(1f))
+            content(Modifier.fillMaxWidth())
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 
