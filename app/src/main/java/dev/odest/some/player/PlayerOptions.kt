@@ -34,8 +34,16 @@ import dev.odest.some.R
 /**
  * Something the player's options offer to do with the video, such as downloading or sharing it,
  * given by whoever knows where the video comes from.
+ *
+ * @param panel The choices of a panel of its own, titled [label], which opens in the options'
+ *   place instead of [onClick]; given a function that closes it.
  */
-class PlayerAction(val icon: ImageVector, @param:StringRes val label: Int, val onClick: () -> Unit)
+class PlayerAction(
+    val icon: ImageVector,
+    @param:StringRes val label: Int,
+    val panel: (@Composable (close: () -> Unit) -> Unit)? = null,
+    val onClick: () -> Unit = {},
+)
 
 /** Space below the last row of the options. */
 private val OptionsBottomPadding = 16.dp
@@ -105,8 +113,8 @@ internal fun PlayerOptionsList(
 /**
  * The options panel and the panels of its settings, shared by the video and Shorts players:
  * [openSheet] says which is open, and [onOpenSheetChange] opens another or, with null, closes
- * them. A setting picked in the options opens its panel once the options have slid away.
- * [TrackSheet.CHAPTERS] is the video player's own.
+ * them. A setting picked in the options opens its panel once the options have slid away, and so
+ * does an action with a panel of its own. [TrackSheet.CHAPTERS] is the video player's own.
  *
  * They draw over the box they are placed in, which should fill the screen.
  */
@@ -122,6 +130,9 @@ internal fun BoxScope.PlayerSheets(
 ) {
     // The setting picked in the options, whose panel opens once the options have slid away.
     var nextSheet by rememberSaveable { mutableStateOf<TrackSheet?>(null) }
+    // The label of the action whose panel is open, kept while it slides away.
+    var panelLabel by rememberSaveable { mutableStateOf<Int?>(null) }
+    val panelAction = actions.firstOrNull { it.label == panelLabel && it.panel != null }
     val closeSheet = { onOpenSheetChange(null) }
 
     // One panel per sheet, so each keeps its content while it slides away.
@@ -143,10 +154,23 @@ internal fun BoxScope.PlayerSheets(
                 close()
             },
             onAction = { action ->
-                close()
-                action.onClick()
+                if (action.panel != null) {
+                    panelLabel = action.label
+                    nextSheet = TrackSheet.ACTION
+                    close()
+                } else {
+                    close()
+                    action.onClick()
+                }
             },
         )
+    }
+    AdaptiveSheet(
+        visible = openSheet == TrackSheet.ACTION && panelAction != null,
+        title = panelAction?.let { stringResource(it.label) }.orEmpty(),
+        onDismiss = closeSheet,
+    ) { close ->
+        panelAction?.panel?.invoke(close)
     }
     AdaptiveSheet(
         visible = openSheet == TrackSheet.SPEED,
