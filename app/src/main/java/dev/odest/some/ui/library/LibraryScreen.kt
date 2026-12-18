@@ -97,7 +97,7 @@ import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.TrackRowEnding
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.VideoCardGap
-import dev.odest.some.ui.components.VideoCardGridTitleLines
+import dev.odest.some.ui.components.rememberGridTitleLines
 import dev.odest.some.ui.components.VideoCardMinWidth
 import dev.odest.some.ui.music.MusicViewModel
 import dev.odest.some.ui.components.currentTrackSemantics
@@ -605,6 +605,7 @@ private fun AllSaved(
     var menu by remember { mutableStateOf<MenuCollection?>(null) }
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
+    val titleLines = rememberGridTitleLines(gridState)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(if (isVideo) VideoCardMinWidth else CollectionGridMinWidth),
         state = gridState,
@@ -650,7 +651,7 @@ private fun AllSaved(
                 downloadKeys = emptyList(),
                 onClick = { onOpenVideoList(card) },
                 onLongClick = null,
-                titleMinLines = VideoCardGridTitleLines,
+                titleMinLines = titleLines,
                 iconCover = videoListOf(card.id)?.coverIcon,
             )
         }
@@ -670,7 +671,7 @@ private fun AllSaved(
                     downloadKeys = emptyList(),
                     onClick = { onOpen(item) },
                     onLongClick = { menu = MenuCollection.of(item) },
-                    titleMinLines = VideoCardGridTitleLines,
+                    titleMinLines = titleLines,
                     badge = item.videoCount?.let { count ->
                         pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
                     } ?: playlistLabel,
@@ -707,6 +708,7 @@ private fun VideoGrid(
 
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
+    val titleLines = rememberGridTitleLines(gridState)
     // The same columns as the videos on Home: one on a phone, more on wider windows.
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = VideoCardMinWidth),
@@ -736,7 +738,7 @@ private fun VideoGrid(
                 onClick = { onOpenVideo(video.uri) },
                 onLongClick = { onLongClick(video) },
                 placeholder = Icons.Outlined.Movie,
-                titleMinLines = VideoCardGridTitleLines,
+                titleMinLines = titleLines,
             )
         }
     }
