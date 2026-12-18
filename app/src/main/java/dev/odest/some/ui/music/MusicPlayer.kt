@@ -111,8 +111,10 @@ private val LikeTitleGap = 4.dp
 internal val PlayerSideBySideEdge = 16.dp
 private val TopBarHorizontalPadding = 12.dp
 private val TopBarVerticalPadding = 8.dp
-/** The top bar's buttons and their padding, which the cover starts below when beside the controls. */
-private val TopBarHeight = 48.dp + TopBarVerticalPadding * 2
+/** Above and below the cover and the controls side by side. */
+private val SideBySideVerticalPadding = 16.dp
+/** Between the title and artist and the like beside them. */
+private val TitleLikeGap = 8.dp
 /** Between the cover and the controls side by side. */
 internal val PlayerSideBySideGap = 32.dp
 
@@ -146,7 +148,8 @@ internal fun MusicArtworkBackdrop(cover: Any?, baseColor: Color = MaterialTheme.
  * The full-screen music player: a large cover over a blurred copy of it, the title and artist,
  * the seek bar and the transport controls. Swiping the cover skips. The queue rises from an arrow
  * at the bottom, by a tap or a swipe up, and a swipe down or back lowers it again without closing
- * the player. In landscape the cover sits beside the controls.
+ * the player. In landscape the cover sits beside the controls, without the top bar, which the
+ * short window has no room for; back closes the player.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -226,43 +229,37 @@ fun MusicPlayer(
         ) {
             Column(Modifier.fillMaxSize()) {
                 if (sideBySide) {
-                    // The controls keep the whole height, which a phone held sideways barely has:
-                    // the top bar lies over the row, and only the cover starts below it.
+                    // A phone held sideways barely has the height for the controls, so there is no
+                    // top bar: the cover and the controls take it all, centred beside each other.
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = PlayerSideBySideEdge),
+                            .padding(horizontal = PlayerSideBySideEdge, vertical = SideBySideVerticalPadding),
                         horizontalArrangement = Arrangement.spacedBy(PlayerSideBySideGap),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         // The cover and the controls share the width; the cover is as large a
                         // square as fits its half, so it never crowds the controls out.
-                        Column(Modifier.weight(1f).fillMaxHeight()) {
-                            Spacer(Modifier.height(TopBarHeight))
-                            Box(
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PlayerCover(
+                                player = player,
+                                model = cover,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                                    .padding(bottom = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                PlayerCover(
-                                    player = player,
-                                    model = cover,
-                                    modifier = Modifier
-                                        .widthIn(max = MaxCoverSize)
-                                        .aspectRatio(1f, matchHeightConstraintsFirst = true),
-                                )
-                            }
+                                    .widthIn(max = MaxCoverSize)
+                                    .aspectRatio(1f, matchHeightConstraintsFirst = true),
+                            )
                         }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
-                                .widthIn(max = MaxCoverSize)
-                                .padding(vertical = 8.dp),
-                            verticalArrangement = Arrangement.Center,
+                                .widthIn(max = MaxCoverSize),
                         ) {
-                            Details(player, nowPlaying)
+                            Details(player, nowPlaying, sideBySide = true)
                         }
                     }
                 } else {
@@ -271,7 +268,6 @@ fun MusicPlayer(
                         onOpenSource = { source?.let(onOpenSource) },
                         onCollapse = onCollapse,
                         onOpenMenu = { showMenu = true },
-                        sourceOverCover = false,
                         modifier = Modifier.padding(horizontal = TopBarHorizontalPadding, vertical = TopBarVerticalPadding),
                     )
                     Column(
@@ -303,22 +299,11 @@ fun MusicPlayer(
                                 .widthIn(max = MaxCoverSize)
                                 .fillMaxWidth(),
                         ) {
-                            Details(player, nowPlaying)
+                            Details(player, nowPlaying, sideBySide = false)
                         }
                         Spacer(Modifier.height(8.dp))
                     }
                 }
-            }
-            if (sideBySide) {
-                // Across the whole width, with the options at the far end, as when upright.
-                TopBar(
-                    sourceTitle = source?.title,
-                    onOpenSource = { source?.let(onOpenSource) },
-                    onCollapse = onCollapse,
-                    onOpenMenu = { showMenu = true },
-                    sourceOverCover = true,
-                    modifier = Modifier.padding(horizontal = PlayerSideBySideEdge, vertical = TopBarVerticalPadding),
-                )
             }
         }
         }
@@ -330,12 +315,7 @@ fun MusicPlayer(
     }
 }
 
-/**
- * Collapse at the start, the options at the end, and what is playing from between them.
- *
- * @param sourceOverCover For the player whose cover sits beside the controls: the source stays
- *   over the cover's half, so it doesn't reach over the controls' like.
- */
+/** Collapse at the start, the options at the end, and what is playing from between them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TopBar(
@@ -343,31 +323,15 @@ private fun TopBar(
     onOpenSource: () -> Unit,
     onCollapse: () -> Unit,
     onOpenMenu: () -> Unit,
-    sourceOverCover: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val collapse = @Composable {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = onCollapse, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.music_collapse))
         }
-    }
-    val menu = @Composable {
+        SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
         FilledTonalIconButton(onClick = onOpenMenu, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
-        }
-    }
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (sourceOverCover) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                collapse()
-                SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
-            }
-            Spacer(Modifier.width(PlayerSideBySideGap))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { menu() }
-        } else {
-            collapse()
-            SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
-            menu()
         }
     }
 }
@@ -433,29 +397,26 @@ private fun PlayerCover(player: Player, model: Any?, modifier: Modifier = Modifi
 /**
  * Title and artist, the seek bar with its times, and the transport controls. While the seek bar
  * is dragged, the elapsed time shows where it points; the song seeks once it is let go.
+ *
+ * @param sideBySide For the player whose cover sits beside the controls: the title and artist
+ *   start at the edge with the like beside them, and the transport buttons are a size smaller, so
+ *   they fit half the width.
  */
 @androidx.annotation.OptIn(UnstableApi::class, ExperimentalApi::class)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Details(player: Player, nowPlaying: NowPlayingState) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        LikeButton(nowPlaying.mediaItem)
-        Spacer(Modifier.height(LikeTitleGap))
-        Text(
-            text = nowPlaying.metadata.title?.toString().orEmpty(),
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1,
-            modifier = Modifier.basicMarquee(),
-        )
-        // From the queued item, which changes at once on a skip, unlike the service's metadata.
-        ArtistLinks(nowPlaying.mediaItem?.artistLinks.orEmpty()) { linkModifier ->
-            Text(
-                text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = linkModifier.basicMarquee(),
-            )
+private fun Details(player: Player, nowPlaying: NowPlayingState, sideBySide: Boolean) {
+    if (sideBySide) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { TitleAndArtist(nowPlaying) }
+            Spacer(Modifier.width(TitleLikeGap))
+            LikeButton(nowPlaying.mediaItem)
+        }
+    } else {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            LikeButton(nowPlaying.mediaItem)
+            Spacer(Modifier.height(LikeTitleGap))
+            TitleAndArtist(nowPlaying)
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -479,7 +440,28 @@ private fun Details(player: Player, nowPlaying: NowPlayingState) {
     }
     Spacer(Modifier.height(16.dp))
 
-    Controls(player)
+    Controls(player, compact = sideBySide)
+}
+
+/** The song's title, and its artist, whose names open them. Both scroll when too long. */
+@Composable
+private fun TitleAndArtist(nowPlaying: NowPlayingState) {
+    Text(
+        text = nowPlaying.metadata.title?.toString().orEmpty(),
+        style = MaterialTheme.typography.headlineSmall,
+        maxLines = 1,
+        modifier = Modifier.basicMarquee(),
+    )
+    // From the queued item, which changes at once on a skip, unlike the service's metadata.
+    ArtistLinks(nowPlaying.mediaItem?.artistLinks.orEmpty()) { linkModifier ->
+        Text(
+            text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = linkModifier.basicMarquee(),
+        )
+    }
 }
 
 /**
@@ -501,11 +483,20 @@ private fun LikeButton(item: MediaItem?) {
     }
 }
 
-/** Shuffle, previous, play/pause, next and repeat. */
+/**
+ * Shuffle, previous, play/pause, next and repeat.
+ *
+ * @param compact Previous and next at the standard size and play/pause at the medium one, for
+ *   the half width beside the cover.
+ */
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Controls(player: Player) {
+private fun Controls(player: Player, compact: Boolean) {
+    val skipContainer = if (compact) IconButtonDefaults.smallContainerSize() else IconButtonDefaults.mediumContainerSize()
+    val skipIcon = if (compact) IconButtonDefaults.smallIconSize else IconButtonDefaults.mediumIconSize
+    val playContainer = if (compact) IconButtonDefaults.mediumContainerSize() else IconButtonDefaults.largeContainerSize()
+    val playIcon = if (compact) IconButtonDefaults.mediumIconSize else IconButtonDefaults.largeIconSize
     val shuffle = rememberShuffleButtonState(player)
     val previous = rememberPreviousButtonState(player)
     val playPause = rememberPlayPauseButtonState(player)
@@ -535,36 +526,36 @@ private fun Controls(player: Player) {
                 onClick = previous::onClick,
                 enabled = previous.isEnabled,
                 shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+                modifier = Modifier.size(skipContainer),
             ) {
                 Icon(
                     imageVector = Icons.Filled.SkipPrevious,
                     contentDescription = stringResource(R.string.music_previous),
-                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                    modifier = Modifier.size(skipIcon),
                 )
             }
             FilledIconButton(
                 onClick = playPause::onClick,
                 enabled = playPause.isEnabled,
                 shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.size(IconButtonDefaults.largeContainerSize()),
+                modifier = Modifier.size(playContainer),
             ) {
                 Icon(
                     imageVector = if (playPause.showPlay) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                     contentDescription = stringResource(if (playPause.showPlay) R.string.player_play else R.string.player_pause),
-                    modifier = Modifier.size(IconButtonDefaults.largeIconSize),
+                    modifier = Modifier.size(playIcon),
                 )
             }
             FilledTonalIconButton(
                 onClick = next::onClick,
                 enabled = next.isEnabled,
                 shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.size(IconButtonDefaults.mediumContainerSize()),
+                modifier = Modifier.size(skipContainer),
             ) {
                 Icon(
                     imageVector = Icons.Filled.SkipNext,
                     contentDescription = stringResource(R.string.music_next),
-                    modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
+                    modifier = Modifier.size(skipIcon),
                 )
             }
         }
