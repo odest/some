@@ -38,7 +38,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,6 +113,9 @@ private val StackStep = 4.dp
 private val StackInset = 8.dp
 private val LiveDotSize = 8.dp
 private val LiveDotGap = 8.dp
+
+private const val HQ_DEFAULT = "/hqdefault."
+private const val HQ_720 = "/hq720."
 
 /**
  * Formats a video's details line: its view count, or for live streams how many are watching,
@@ -346,10 +351,16 @@ private fun Thumbnail(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
+        // YouTube's 480 px thumbnail is 4:3 with the 16:9 frame between black bars, and its JPEG
+        // edges leave a dark line at the top of the crop. The 1280 px one is the frame alone, but
+        // videos uploaded below 720p have none, so they keep the 480 px one.
+        val hd = remember(model) { (model as? String)?.takeIf { HQ_DEFAULT in it }?.replace(HQ_DEFAULT, HQ_720) }
+        var hdFailed by remember(model) { mutableStateOf(false) }
         AsyncImage(
-            model = model,
+            model = if (hd != null && !hdFailed) hd else model,
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            onError = { if (hd != null) hdFailed = true },
             modifier = if (square) {
                 Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
             } else {
