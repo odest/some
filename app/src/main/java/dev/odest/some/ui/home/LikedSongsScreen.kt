@@ -52,6 +52,12 @@ import dev.odest.some.music.LikedSongs
 import dev.odest.some.music.toLocalSong
 import dev.odest.some.music.toTrack
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeroCoverCorner
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.PrimaryActionHeight
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.segmentedShape
@@ -82,14 +88,7 @@ internal fun forgetDeletedSong(context: Context, song: LikedSong) {
     MusicPlaylists(context).removeEverywhere(song.id)
 }
 
-private val Edge = 16.dp
-private val GroupGap = 24.dp
-private val ItemGap = 8.dp
-private val RowGap = 2.dp
-private val HeaderHeight = 48.dp
-private val ActionHeight = 64.dp
 private val CoverSize = 248.dp
-private val CoverCorner = 32.dp
 
 /**
  * The liked songs, as an album's page shows its songs: the heart cover and the title, play all and
@@ -209,30 +208,41 @@ private fun SongListPage(
         deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
     })
     val shown = songs.orEmpty()
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = Edge, end = Edge,
-                    top = CollectionContentTop, bottom = Edge + bottomPadding,
+                    start = EdgePadding, end = EdgePadding,
+                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(RowGap),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
                     Column(
-                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap),
+                        // With the gap between the rows, 24 dp above the songs.
+                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - SegmentGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        cover(Modifier.size(CoverSize).clip(RoundedCornerShape(CoverCorner)))
+                        cover(Modifier.size(CoverSize).clip(RoundedCornerShape(HeroCoverCorner)))
                         Text(
                             title,
                             style = MaterialTheme.typography.headlineLargeEmphasized,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = GroupGap),
                         )
+                        // How many songs, below the title as on an album's page.
+                        if (shown.isNotEmpty()) {
+                            Text(
+                                pluralStringResource(R.plurals.collection_count, shown.size, shown.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = ItemGap),
+                            )
+                        }
                         Row(
                             Modifier.fillMaxWidth().padding(top = GroupGap),
                             horizontalArrangement = Arrangement.spacedBy(ItemGap),
@@ -241,7 +251,7 @@ private fun SongListPage(
                                 onClick = { onPlay(shown, 0) },
                                 enabled = shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.weight(1f).height(ActionHeight),
+                                modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
@@ -251,25 +261,14 @@ private fun SongListPage(
                                 onClick = { onPlay(shown.shuffled(), 0) },
                                 enabled = shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
-                                modifier = Modifier.size(ActionHeight),
+                                modifier = Modifier.size(PrimaryActionHeight),
                             ) {
                                 Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
                             }
                         }
                     }
                 }
-                if (shown.isNotEmpty()) {
-                    item {
-                        Row(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.collection_tracks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                            Text(
-                                pluralStringResource(R.plurals.collection_count, shown.size, shown.size),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else if (songs != null) {
+                if (shown.isEmpty() && songs != null) {
                     item {
                         EmptyState(
                             icon = emptyIcon,
