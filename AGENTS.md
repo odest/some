@@ -14,7 +14,7 @@ Scope is deliberately narrow. Implement only what the current features need, and
 - `minSdk` 26
 - Dependency versions live in `gradle/libs.versions.toml`. Add new libraries there and reference them through `libs.*` in `app/build.gradle.kts`.
 
-## Layout
+## Source layout
 
 ```
 app/src/main/java/dev/odest/some/   Kotlin sources
@@ -36,18 +36,6 @@ app/src/androidTest/                   Instrumented tests (device)
 
 Use `gradlew.bat` on Windows.
 
-## Screenshot tool
-
-- Project asset generators live under `tools/`, alongside `tools/logo/generate_logo.py`.
-- From the project root, run `./tools/screenshots/capture.ps1 music-player` in PowerShell to capture the current screen and save `assets/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
-- Requires `adb`, ImageMagick (`magick`), and `cwebp` on PATH. The tool captures the main display, reads its current dimensions and status/navigation bar sizes (including the camera cutout) from Android, crops the top/bottom in portrait and only actual left/right cutout or system-bar bounds in landscape. Android already rotates these bounds: never map a bottom gesture bar onto a side or assume equal output lengths across orientations, then converts with `cwebp -q 80`. Do not hard-code device sizes or bar heights. Wait for rotation/folding to finish before capturing.
-- Use lowercase, hyphenated names without an extension, matching the existing assets. A successful capture replaces the WebP with that name; intermediate PNGs are temporary and removed afterward. Navigate to the intended screen and wait for artwork/loading to finish before capturing.
-
-## Device verification
-
-- Verify text input by tapping it with the emulator hardware keyboard disabled and checking that the on-screen keyboard appears and typing filters/submits correctly. A focused field or injected adb text is not proof that the keyboard works.
-- Verify the voice assistant on a real phone, through its own speaker and microphone. The emulator uses the computer's audio, so it proves neither echo cancellation nor how the assistant hears itself.
-
 ## Conventions
 
 - UI is written in Compose. Do not add XML layouts.
@@ -55,38 +43,35 @@ Use `gradlew.bat` on Windows.
 - Request only the permissions a feature needs, and declare them in the manifest alongside the feature that uses them.
 - Commit messages follow Conventional Commits.
 
-## Voice assistant
+## Device verification
 
-The assistant is a voice conversation with Gemini over the Live API (`gemini-4-live`), opened from the FAB in the mini player bar. The model calls tools to do things in the app.
+- Verify text input by tapping it with the emulator hardware keyboard disabled and checking that the on-screen keyboard appears and typing filters/submits correctly. A focused field or injected adb text is not proof that the keyboard works.
+- Verify the voice assistant on a real phone, through its own speaker and microphone. The emulator uses the computer's audio, so it proves neither echo cancellation nor how the assistant hears itself.
 
-- It is off by default. Settings turns it on only after the user's own Gemini API key passes a check (`assistant/GeminiKey.kt`); turning it off deletes the key. While it is off, nothing of it shows: no FAB, no microphone request, no requests to Gemini. `AppSettings.assistantKey` being non-null is what "on" means.
-- The microphone permission is asked for when the assistant first opens, not in Settings.
-- One conversation per opening: nothing is saved, and there is no history or typed chat.
-- Music and video pause while it is open and play on once it closes, unless it played something else or was asked to stop.
+## Screenshot tool
 
-### Tools
+- Project asset generators live under `tools/`, alongside `tools/logo/generate_logo.py`.
+- From the project root, run `./tools/screenshots/capture.ps1 music-player` in PowerShell to capture the current screen and save `assets/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
+- Requires `adb`, ImageMagick (`magick`), and `cwebp` on PATH. The tool captures the main display, reads its current dimensions and status/navigation bar sizes (including the camera cutout) from Android, crops the top/bottom in portrait and only actual left/right cutout or system-bar bounds in landscape. Android already rotates these bounds: never map a bottom gesture bar onto a side or assume equal output lengths across orientations, then converts with `cwebp -q 80`. Do not hard-code device sizes or bar heights. Wait for rotation/folding to finish before capturing.
+- Use lowercase, hyphenated names without an extension, matching the existing assets. A successful capture replaces the WebP with that name; intermediate PNGs are temporary and removed afterward. Navigate to the intended screen and wait for artwork/loading to finish before capturing.
 
-Tools wrap features the app already has, such as playing, queuing, downloading, and the player's controls. Don't add a tool for something the app can't do on its own, like web search. When a new feature is worth doing by voice, give it a tool in the same change or a following one.
+## UI design
 
-A tool runs through these files:
+Every screen uses the same spacing, shapes, and colours. The shared values live in `ui/components/Dimens.kt`; the shared parts of covers (badges, the playlist stack) in `ui/components/CoverParts.kt`. Before laying out a screen, read how an existing one does it, and reuse its parts instead of Material defaults that look different.
 
-1. `assistant/LiveConnection.kt`: the declaration in `setup` (name, description, parameters, `"behavior": "BLOCKING"` so the model speaks only once it has the result), parsing the call into a `LiveEvent`, and an `answerX` function for its response.
-2. `ui/assistant/AssistantViewModel.kt`: handling the event, mostly through `startSearch` or `lookUp`, and a line in `INSTRUCTION` saying when to call the tool and what to say after it. Update the instruction's list of what the assistant can't do yet.
-3. `ui/assistant/AssistantSheet.kt` and `ui/SomeApp.kt`: anything that needs the UI or the players, handed over through a flow and, when the model must hear the outcome, a `CompletableDeferred`.
+### Required workflow
 
-Rules for tools:
+These are implementation requirements, not optional styling suggestions.
 
-- Reuse the app's own code for the feature, such as `MusicViewModel`, `VideoViewModel`, `Downloads`, `rememberDownloadRequest`, and `SongSearch`, so the assistant behaves as a tap in the app would.
-- Check what would fail before acting, and answer with an error the model can say: a live stream can't be downloaded, a song without a video can't be saved as one, a queue can't be added to with nothing playing.
-- Nothing may start playing over the conversation. Playing tools end it: what was found plays once the model has said what it is. Other tools keep the conversation going.
-- Tool descriptions, results, errors, and `INSTRUCTION` are written in English for the model and are not user-facing strings. The model answers in the user's language.
-- Only search the phone when the user said so, or when the tool's own rule says so (songs look on the phone first, then YouTube Music; videos only on the phone when asked).
-- Read the player's state from what changes at once, such as `currentMediaItem` on the `MediaController`, not from what follows the music service's answer, such as `mediaMetadata`.
+1. Read this part and the closest existing screen before editing a layout. Use `ui/home/MusicShelves.kt`, `ui/home/CollectionScreen.kt`, `ui/components/ListParts.kt`, and `ui/home/ChannelScreen.kt` as the relevant references.
+2. Reuse existing components and shared spacing constants. Use Material 3 Expressive components and motion; do not substitute a different layout just because it is a Material default.
+3. Calculate the final visible spacing, including parent padding, child padding, lazy-list arrangement, and built-in component padding. Two individually correct values can still produce an incorrect total.
+4. Verify both horizontal and vertical spacing. Check the expanded and collapsed header, every content tab, the last item, and loading/error/empty states.
+5. Compare emulator screenshots with an existing tab. A successful build alone does not verify layout. Test a short list as well as a long one, and check that content starts at the top.
 
-## Layout and spacing
+### Spacing and structure
 
-Every screen uses the same spacing. Before laying out a screen, read how an existing one does it (`ui/home/MusicShelves.kt` keeps the values in one place), and reuse its parts instead of Material defaults that look different.
-
+- Take spacing, corner, and height values from `ui/components/Dimens.kt`. Name a value only one screen needs as a constant at the top of its file, not as a bare number. Never define a shared value again in a file, and never give a local constant the name of a shared one with another value.
 - Spacing is on a 4 dp grid. The exceptions are the 2 dp gap between segmented rows and the established 10 dp vertical padding inside cover-led list rows.
 - Content sits 16 dp from the screen's sides.
 - Tabs have no page title; the navigation bar already names them.
@@ -95,14 +80,58 @@ Every screen uses the same spacing. Before laying out a screen, read how an exis
 - Any content that can outgrow the screen scrolls: pages, empty and error states, and the choices in a panel. A small phone or a phone held sideways has far less height than it seems, and content that doesn't scroll there is cut off. In a panel, the header (cover, title) may stay in place, with the choices scrolling below it (`verticalScroll` on their `Column`, as in `ui/music/TrackMenu.kt`). Check new screens and panels on a small phone.
 - Groups and shelves are 24 dp apart. Items side by side in a row are 8 dp apart.
 - A group's title uses `titleLarge`, sits in a 48 dp tall header and lines up with the 16 dp edge.
-- A panel, such as a menu or a list of choices, is a Material `ModalBottomSheet`, as in `ui/components/VideoMenu.kt` and `ui/music/TrackMenu.kt`. Give it `rememberPanelSheetState()` from `ui/components/PanelSheetState.kt`, so it opens to its content's full height instead of stopping halfway on a short screen, and make its choices scroll for when even that isn't enough. Once a choice is made, hide the sheet state, then dismiss, so the panel closes with its animation.
-- `AdaptiveSheet` from `ui/components/AdaptiveSheet.kt` is only for the player's panels (quality, speed, and the like in `player/VideoPlayer.kt`), where the video stays sideways. Don't use it anywhere else. While the screen is upright it is a bottom sheet; while it is sideways it slides in full height from the end side. Place it in a `Box` that fills the screen, give it the title, and call the `close` its content receives once a choice is made.
-- Rows that belong together form a segmented group: each row is a `Surface` in `surfaceContainer` with `segmentedShape(index, count)` from `ui/components/ListParts.kt`, 2 dp apart. On the page background, don't use Material's `SegmentedListItem`; its container blends into the background. It is fine inside bottom sheets.
-- A row that starts with an icon has 16 dp horizontal and 12 dp vertical padding. A row that starts with a 52 dp cover has 12 dp horizontal and 10 dp vertical padding. The icon or cover is 16 dp from the text. Icons use `onSurfaceVariant`.
-- Row text: the title is `titleMedium`, the line under it is `bodyMedium` in `onSurfaceVariant`.
+- Primary collection actions are 64 dp tall. Group headers and author-row touch targets are at least 48 dp tall.
 - Touch targets are at least 48 dp, with at least 8 dp between them.
-- Name spacing values as constants at the top of the file, not as bare numbers.
+- A panel, such as a menu or a list of choices, is a Material `ModalBottomSheet`, as in `ui/components/VideoMenu.kt` and `ui/music/TrackMenu.kt`. Give it `rememberPanelSheetState()` from `ui/components/PanelSheetState.kt`, so it opens to its content's full height instead of stopping halfway on a short screen, and make its choices scroll for when even that isn't enough. Build it from `ui/components/MenuParts.kt`: `SheetTitle` for a titled panel, `MenuHeader` for a menu about one thing (its art, title, and subtitle), and `Modifier.sheetChoices()` for the choices; a field and its button take `SheetFieldToButtonGap` and `SheetButtonHeight` from `Dimens.kt`. Once a choice is made, hide the sheet state, then dismiss, so the panel closes with its animation.
+- `AdaptiveSheet` from `ui/components/AdaptiveSheet.kt` is only for the player's panels (quality, speed, and the like in `player/VideoPlayer.kt`), where the video stays sideways. Don't use it anywhere else. While the screen is upright it is a bottom sheet; while it is sideways it slides in full height from the end side. Place it in a `Box` that fills the screen, give it the title, and call the `close` its content receives once a choice is made.
 - After changing a layout, compare a screenshot of it with another tab.
+
+### Rows and Shorts
+
+- Rows that belong together form a segmented group: each row is a `Surface` in `surfaceContainer` with `segmentedShape(index, count)` from `ui/components/ListParts.kt`, 2 dp apart. On the page background, don't use Material's `SegmentedListItem`; its container blends into the background. It is fine inside bottom sheets.
+- A row that starts with an icon has 16 dp horizontal and 12 dp vertical padding. A row that starts with a 52 dp cover, including a channel's video rows, has 12 dp horizontal and 10 dp vertical padding. The icon or cover is 16 dp from the text. Icons use `onSurfaceVariant`. Do not apply these row insets to full video cards, which retain `VideoCard`'s own padding.
+- Row text: the title is `titleMedium`, at most two lines with an ellipsis; the line under it is `bodyMedium` in `onSurfaceVariant`, 4 dp below.
+- Home and channel Shorts use the shared `ShortTextPadding` (12 dp on the sides and bottom) and `ShortDetailsGap` (4 dp). The gradient area starts with 24 dp top padding. Keep text at the bottom of the image, inside the same rounded clip. Channel Shorts show only the title. Do not fetch individual video details to fill in missing Shorts view counts; Home may show counts already supplied by its RSS feed.
+
+### Covers, badges, and shelf actions
+
+What a cover shows and where it shows it is the same on every screen, for cards, rows, shelves, and grids alike.
+
+- **On the cover, top end:** how much is inside, for a video playlist: the playlist icon and "N videos". Nothing else goes there.
+- **On the cover, bottom end:** time, for a video: its length, or the live badge for a live stream. `CoverBadges` places both. Show the length wherever it is known, on cards, rows, and shelves; leave the badge out only when the service doesn't give it.
+- Every badge is the same: `labelMedium`, `shapes.small`, 8 dp across and 4 dp down inside, 8 dp from the cover's edges, whatever the cover's size. Count and length badges are `OnImage` text on `ImageBadgeColor`; the live badge is `error`/`onError`. Download progress takes the middle of the cover.
+- **Below the cover:** the title, then one supporting line: `Kind · Owner`, such as "Playlist · Channel" or "Album · Artist". Leave the kind out where the section, chip, or page already names it. For a list made in the app, the owner is the user, so the line says how many songs it has instead; a video list made in the app has its count on the cover and no supporting line. Lines YouTube Music words itself, such as its search results' subtitles, show as given.
+- **A detail page** (playlist, album, artist songs) puts its count in the metadata below the title, not on the cover and not beside a section header. It has no section header that repeats the page's title.
+- **Video playlists** are stacked (`PlaylistStack`) wherever they show, among videos or not, including the liked videos and the playlists made in the app, so they never pass for one video. A square cover, such as a podcast's, shows whole in the middle of the 16:9 frame, still stacked; only a channel's grid where every cover is square and the playlist page give it a square frame (see "Channel and playlist structure").
+- The stack reserves its own 8 dp above the cover, in 4 dp steps. This is part of the cover, not an extra gap between rows. In a carousel, its mask draws the stack too (`addPlaylistStack`), so the covers behind stay narrower than the one in front as the item narrows.
+- **Music collections** (albums, playlists, podcasts on YouTube Music, the liked songs) are flat square covers: no stack and no badge, as on YouTube Music.
+- **Live streams** show the live badge on the cover and a `LiveDot` before the viewers in the supporting line, on cards and rows alike.
+- **Shapes:** a song's cover uses `coverShape`, a channel's or an artist's picture uses `avatarShape` everywhere, including the best match in Search. Video thumbnails and collection covers are rounded rectangles, except in the rows of a segmented group of music results, where every 52 dp cover uses `coverShape` like the songs beside it.
+- **Corners** come from `Dimens.kt`, and an inner corner is the outer one less the padding between them:
+  - `ContainerCorner` (28 dp, `extraLarge`): cards and the ends of a segmented group, whose rows meet at `SegmentInnerCorner` (4 dp).
+  - `CardCoverCorner` (20 dp): a thumbnail inside a card's 8 dp padding.
+  - `CoverCorner` (16 dp, `large`): a cover on its own, in a shelf, a grid, a row, or a Short. It rounds to `PressedCoverCorner` (32 dp) while pressed.
+  - `HeroCoverCorner` (32 dp): the large cover at the top of a detail page.
+- **Text:** items under a cover in a shelf or grid use `titleSmall` and `bodySmall`; rows and cards use `titleMedium` and `bodyMedium`.
+- **A shelf's or group's action** sits at the end of its header (`ShelfHeader`), as one `FilledTonalIconButton` whose icon says what it does: `ShowAllButton` (an arrow, "Show all") opens everything in the group; a play icon plays it. Don't put "All" or "See all" as text, and don't add a card at the end of a row to open the rest.
+- **Sub-pages** opened inside a tab, such as all the saved collections, start with a 48 dp header: a `FilledTonalIconButton` back button with its container 16 dp from the edge, and the page's title beside it in `titleLarge`. Detail pages use `CollectionToolbar`, whose back button is the same.
+- **Empty and failed states:** a whole page with nothing to show uses `EmptyState`; one empty shelf on a page with others uses `EmptyShelf`, with an icon for the kind of thing that will show there. A list whose next page failed shows the error message with the retry button 8 dp below it (`LoadMoreFooter`).
+
+### Colour
+
+Colours come from `MaterialTheme.colorScheme` roles, which follow the device's dynamic colours. Most of a screen is surface; colour is kept for what needs attention, in the spirit of 60-30-10: about 60% surfaces, 30% containers, 10% accents.
+
+- **Page background:** `surface`, with `onSurface` on it. Don't use `background`/`onBackground`.
+- **Rows, cards, and segmented groups:** `surfaceContainer`. Don't mix container levels for the same kind of thing.
+- **Behind a picture while it loads, or when there is none:** `surfaceContainerHighest`. When something is drawn in the picture's place, such as a note, an icon, or a channel's initial, it is `onSecondaryContainer` on `secondaryContainer`.
+- **Selected or playing now:** `secondaryContainer`, with `onSecondaryContainer` for its text and icons.
+- **Secondary text and row icons:** `onSurfaceVariant`. Don't lower an "on" colour's alpha for emphasis; that is only for disabled states. The one exception is text on a container with no variant role, such as the mini players on the vibrant floating toolbar, where the line under the title is the content colour at 0.8 alpha.
+- **Accents (`primary`):** only for the main action (a filled button), progress, and the active state of a control. Not for plain text or decoration. A tonal button or icon button uses the secondary container colours Material gives it.
+- **Illustrations:** the empty-state shape (`EmptyState`) and a cover drawn for a list of the app's own (`IconCover`) use `primaryContainer`/`onPrimaryContainer`, as the single accent on an otherwise empty area.
+- **Decorative lines** (dashed edges, the playlist stack's middle layer) use `outlineVariant`.
+- **`error`** is for errors, destructive actions, and live streams only.
+- **Over images and video:** text and icons are `OnImage` (white, fixed). Badges sit on `ImageBadgeColor`; a dimmed picture uses `ImageScrim`, and text at a picture's bottom sits on `rememberImageTextGradient()`, all drawn from `colorScheme.scrim` in `CoverParts.kt`. These are the only fixed colours outside the players and the widgets; don't write `Color.Black` or `Color.White` elsewhere, and don't write hex colours.
+- Pair each colour with its own content colour (`onX` on `X`), so contrast holds in every dynamic scheme.
 
 ### Adaptive layout
 
@@ -125,15 +154,18 @@ The app adapts to the window's width, not to the kind of device. A foldable, spl
 - A shape drawn to line up with a sized child, such as the cover mask on music cards, converts dp with `roundToPx()`, as `Modifier.height` does. Converting with `toPx()` leaves a hairline on densities that don't divide evenly.
 - Verify adaptive layouts on a foldable emulator both unfolded and folded (`adb emu fold` / `adb emu unfold`), and check that the scroll position survives the change.
 
-### Required layout workflow
+### Channel and playlist structure
 
-These are implementation requirements, not optional styling suggestions.
-
-1. Read this section and the closest existing screen before editing a layout. Use `ui/home/MusicShelves.kt`, `ui/home/CollectionScreen.kt`, `ui/components/ListParts.kt`, and `ui/home/ChannelScreen.kt` as the relevant references.
-2. Reuse existing components and shared spacing constants. Use Material 3 Expressive components and motion; do not substitute a different layout just because it is a Material default.
-3. Calculate the final visible spacing, including parent padding, child padding, lazy-list arrangement, and built-in component padding. Two individually correct values can still produce an incorrect total.
-4. Verify both horizontal and vertical spacing. Check the expanded and collapsed header, every content tab, the last item, and loading/error/empty states.
-5. Compare emulator screenshots with an existing tab. A successful build alone does not verify layout. Test a short list as well as a long one, and check that content starts at the top.
+- Use official Compose `HorizontalPager`, `PrimaryTabRow` (or `PrimaryScrollableTabRow` when localized labels do not fit), and `Tab` for channel content tabs.
+- The shared channel header is outside the horizontal pager. A horizontal swipe changes only the content page.
+- Vertical scrolling collapses the shared header; content tabs remain above the content. Scrolling back to the top restores the header. Use `TwoRowsTopAppBar` with its official nested-scroll behavior, not manual drag handling.
+- Tabs of playlists (playlists, podcasts, courses, releases) are a grid like the Shorts tab's: `GridCells.Adaptive` with two columns on a phone, in the page's centred column, 8 dp apart. Each item is a stacked cover with its count badge and the title below in `titleSmall`, without a card, as on the Library's shelves. The frames are square when every cover on the page is square, horizontal otherwise. Tabs of videos stay segmented rows.
+- Set pager page alignment to the top and let each lazy list fill its page. A single item must not appear centered vertically.
+- Account for the app bar's built-in padding before adding local padding. Keep the visible cover edge at 16 dp and the visible gap below the top control consistent with the rest of the app.
+- Playlist detail metadata is one row: channel avatar and localized “by channel name” on the left, video count right-aligned on the same row. The title is above it. Keep the author group at least 48 dp tall.
+- The playlist detail page has no ordering chips or reversal behavior. Do not leave spacing reserved for removed controls.
+- Music album/playlist, music artist, and video playlist detail pages share the artwork-backdrop layout: blur extends behind the status bar, content scrolls under floating controls, and the toolbar has no panel background. No page pins its title: the large heading scrolls away with the content, leaving only the floating back/action buttons over the artwork. Use `CollectionToolbar` and `CollectionContentTop` for all of them. Keep the collapsing app bar only on channel pages. A video playlist page's cover follows the cover's own shape: square when YouTube's largest thumbnail is square, as a podcast's or an album's own cover is, horizontal otherwise (`isSquare` in `ui/home/ChannelScreen.kt`); a channel's playlist grid follows its covers as above. Don't decide it by tab or playlist type; Music covers remain square; an artist's picture uses `avatarShape`.
+- Music detail pages (albums, playlists, artists) open on a stack of `MusicRoute`s in `ui/SomeApp.kt`: opening one pushes it, back pops it, and the pages under the top one stay composed but hidden so they keep their scroll position. Open an artist from anywhere through `LocalOpenArtist`.
 
 ### Spacing reference
 
@@ -160,39 +192,47 @@ These are implementation requirements, not optional styling suggestions.
 - Do not retain a padded tab container on a page with no tabs. This must not turn a 24 dp action-to-list gap into 48 dp.
 - Use start/end padding so alignment follows layout direction. Match both text and cover insets between equivalent rows; do not add an extra end inset to only one row type.
 
-### Rows, Shorts, and badges
+## Features
 
-- Icon-led rows use 16 dp horizontal and 12 dp vertical padding.
-- Cover-led list rows, including horizontal channel video and playlist rows, use 12 dp horizontal and 10 dp vertical padding. Their text starts 16 dp after the cover. Do not apply these row insets to full video cards, which retain `VideoCard`'s own padding.
-- Video and playlist row titles use `titleMedium`, at most two lines, and ellipsis. Supporting text uses `bodyMedium` in `onSurfaceVariant`, separated by 4 dp.
-- Home and channel Shorts use the shared `ShortTextPadding` (12 dp on the sides and bottom) and `ShortDetailsGap` (4 dp). The gradient area starts with 24 dp top padding. Keep text at the bottom of the image, inside the same rounded clip. Channel Shorts show only the title. Do not fetch individual video details to fill in missing Shorts view counts; Home may show counts already supplied by its RSS feed.
-- Duration badges use 8 dp horizontal and 4 dp vertical inner padding, with an 8 dp inset from the thumbnail edge.
-- Playlist cover stacks reserve their own 8 dp at the top, in 4 dp steps. This is part of the cover, not an extra gap between rows. The playlist title and video count sit beside the cover, with the count below the title.
-- Primary collection actions are 64 dp tall. Group headers and author-row touch targets are at least 48 dp tall.
+### Voice assistant
 
-### Channel and playlist structure
+The assistant is a voice conversation with Gemini over the Live API (`gemini-4-live`), opened from the FAB in the mini player bar. The model calls tools to do things in the app.
 
-- Use official Compose `HorizontalPager`, `PrimaryTabRow` (or `PrimaryScrollableTabRow` when localized labels do not fit), and `Tab` for channel content tabs.
-- The shared channel header is outside the horizontal pager. A horizontal swipe changes only the content page.
-- Vertical scrolling collapses the shared header; content tabs remain above the content. Scrolling back to the top restores the header. Use `TwoRowsTopAppBar` with its official nested-scroll behavior, not manual drag handling.
-- Set pager page alignment to the top and let each lazy list fill its page. A single item must not appear centered vertically.
-- Account for the app bar's built-in padding before adding local padding. Keep the visible cover edge at 16 dp and the visible gap below the top control consistent with the rest of the app.
-- Playlist detail metadata is one row: channel avatar and localized “by channel name” on the left, video count right-aligned on the same row. The title is above it. Keep the author group at least 48 dp tall.
-- The playlist detail page has no ordering chips or reversal behavior. Do not leave spacing reserved for removed controls.
-- Music album/playlist, music artist, and video playlist detail pages share the artwork-backdrop layout: blur extends behind the status bar, content scrolls under floating controls, and the toolbar has no panel background. No page pins its title: the large heading scrolls away with the content, leaving only the floating back/action buttons over the artwork. Use `CollectionToolbar` and `CollectionContentTop` for all of them. Keep the collapsing app bar only on channel pages. Video playlist covers follow the cover's own shape: square when YouTube's largest thumbnail is square, as a podcast's or an album's own cover is, horizontal otherwise (`isSquare` in `ui/home/ChannelScreen.kt`), both in channel tabs and on the playlist page. Don't decide it by tab or playlist type; Music covers remain square; an artist's picture uses `avatarShape`.
-- Music detail pages (albums, playlists, artists) open on a stack of `MusicRoute`s in `ui/SomeApp.kt`: opening one pushes it, back pops it, and the pages under the top one stay composed but hidden so they keep their scroll position. Open an artist from anywhere through `LocalOpenArtist`.
+- It is off by default. Settings turns it on only after the user's own Gemini API key passes a check (`assistant/GeminiKey.kt`); turning it off deletes the key. While it is off, nothing of it shows: no FAB, no microphone request, no requests to Gemini. `AppSettings.assistantKey` being non-null is what "on" means.
+- The microphone permission is asked for when the assistant first opens, not in Settings.
+- One conversation per opening: nothing is saved, and there is no history or typed chat.
+- Music and video pause while it is open and play on once it closes, unless it played something else or was asked to stop.
 
-## Widgets
+#### Tools
+
+Tools wrap features the app already has, such as playing, queuing, downloading, and the player's controls. Don't add a tool for something the app can't do on its own, like web search. When a new feature is worth doing by voice, give it a tool in the same change or a following one.
+
+A tool runs through these files:
+
+1. `assistant/LiveConnection.kt`: the declaration in `setup` (name, description, parameters, `"behavior": "BLOCKING"` so the model speaks only once it has the result), parsing the call into a `LiveEvent`, and an `answerX` function for its response.
+2. `ui/assistant/AssistantViewModel.kt`: handling the event, mostly through `startSearch` or `lookUp`, and a line in `INSTRUCTION` saying when to call the tool and what to say after it. Update the instruction's list of what the assistant can't do yet.
+3. `ui/assistant/AssistantSheet.kt` and `ui/SomeApp.kt`: anything that needs the UI or the players, handed over through a flow and, when the model must hear the outcome, a `CompletableDeferred`.
+
+Rules for tools:
+
+- Reuse the app's own code for the feature, such as `MusicViewModel`, `VideoViewModel`, `Downloads`, `rememberDownloadRequest`, and `SongSearch`, so the assistant behaves as a tap in the app would.
+- Check what would fail before acting, and answer with an error the model can say: a live stream can't be downloaded, a song without a video can't be saved as one, a queue can't be added to with nothing playing.
+- Nothing may start playing over the conversation. Playing tools end it: what was found plays once the model has said what it is. Other tools keep the conversation going.
+- Tool descriptions, results, errors, and `INSTRUCTION` are written in English for the model and are not user-facing strings. The model answers in the user's language.
+- Only search the phone when the user said so, or when the tool's own rule says so (songs look on the phone first, then YouTube Music; videos only on the phone when asked).
+- Read the player's state from what changes at once, such as `currentMediaItem` on the `MediaController`, not from what follows the music service's answer, such as `mediaMetadata`.
+
+### Widgets
 
 Home screen widgets live in `widget/` and are written with Glance (`libs.androidx.glance.*`), not XML layouts. There are two: Now playing and Search.
 
-### Content
+#### Content
 
 - Now playing follows music only: `NowPlayingPublisher` reads the `PlaybackService` player into `NowPlayingStore`. Video pauses when the app stops, so a video widget would need background video playback, which the app doesn't have. Don't add it without asking.
 - Buttons reuse what the app already does: playback goes through a `MediaController` (`PlaybackActions.kt`), and screens open through `AppEntry` (player, search, song recognition). The recognize button shows only on devices with a microphone.
 - Every state has content: with nothing playing, a note tile stands in for the artwork and the text says what a tap does. No empty areas at any size.
 
-### Design
+#### Design
 
 - Material 3 Expressive, drawn from `GlanceTheme` (`SomeWidgetTheme`), so it follows the device's dynamic colours. Colours fixed regardless of theme (`fixedColor`) are only for content drawn over artwork, with `widget_scrim` behind it.
 - Shared parts and sizes are in `WidgetParts.kt`: `widgetContainer`, `WidgetIconButton`, `NoteTile`, the text styles, and `WidgetPillMaxHeight` (80 dp). Reuse them.
@@ -201,23 +241,23 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 - Drop parts by the room `LocalSize` gives (`SizeMode.Exact`) instead of squeezing them: text, then the previous and next buttons, then the cover. Buttons never shrink below their circle.
 - Glance has no `MaterialShapes` and corners work only from API 31. Don't work around missing shapes with bitmap masks or similar; use what Glance supports.
 
-### Size
+#### Size
 
 - Sizes are in `res/values/dimens.xml`, read by `res/xml/*_widget_info.xml`. Use `targetCellWidth`/`targetCellHeight` for the drop size, and keep `minHeight`/`minResizeHeight` at 40 dp for one row. Launcher3 counts every grid it may use, including its short landscape rows and widget padding, so a taller minimum takes two rows on a small phone.
 - Search resizes only sideways. Some launchers still offer vertical handles; the pill stays capped and centred.
 
-### Previews
+#### Previews
 
 - From Android 15, the picker shows previews drawn from the widgets themselves (`providePreview`, published by `WidgetPreviews.kt`). Raise `PreviewsVersion` whenever a preview changes, or devices keep the old one.
 - Below Android 15 the picker shows the static `previewImage`: `res/drawable-xxhdpi/widget_*_preview.webp`. These are screenshots of the generated previews in the Pixel emulator's widget picker, in its green theme to match the app. They must stay in `drawable-xxhdpi`; in `drawable-nodpi` a low-density phone draws them too large and the picker cuts them off. Crop to the widget, make the corners outside its rounded shape transparent, convert with `cwebp -q 80`, and recapture them whenever the design changes.
 - Don't add `previewLayout`: it needs XML layouts.
 
-### Verification
+#### Verification
 
 - Check each widget on the Pixel emulator at every size from 1 row up, both empty and while playing, and on a small phone if one is connected. Open the resize handles with a long press and release, not a held swipe.
 - A launcher reads widget sizes when it places a widget: a widget placed before a size change keeps its old span until it is removed and added again.
 
-## App shortcuts
+### App shortcuts
 
 Long-pressing the app's icon offers Search, Identify music, and Library (`AppShortcuts.kt`).
 
@@ -227,7 +267,7 @@ Long-pressing the app's icon offers Search, Identify music, and Library (`AppSho
 - Keep the list short, at most four, and only for places the app already has. Labels reuse the app's own strings.
 - Check each shortcut on the emulator both while the app is running and after `am force-stop`.
 
-## Quick Settings tile
+### Quick Settings tile
 
 The Identify music tile (`recognition/RecognitionTileService.kt`) opens the app listening for a song.
 
