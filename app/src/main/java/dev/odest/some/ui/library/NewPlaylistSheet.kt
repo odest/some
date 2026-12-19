@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,23 +33,18 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import dev.odest.some.R
+import dev.odest.some.ui.components.SheetButtonHeight
+import dev.odest.some.ui.components.SheetFieldToButtonGap
+import dev.odest.some.ui.components.SheetBottomPadding
+import dev.odest.some.ui.components.SheetContentHorizontalPadding
+import dev.odest.some.ui.components.SheetContentTopPadding
+import dev.odest.some.ui.components.SheetTitle
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
-
-// As the settings' sheet with a field: the title 24 dp from the sides, the content 16 dp.
-private val TitleHorizontalPadding = 24.dp
-private val TitleVerticalPadding = 8.dp
-private val ContentPadding = 16.dp
-private val FieldToButtonGap = 16.dp
-private val BottomPadding = 24.dp
-
-/** Material 3's medium button height, as tall as the field above it. */
-private val ButtonHeight = 56.dp
 
 /** The longest the sheet waits for the keyboard to go down before it slides away anyway. */
 private val KeyboardDownTimeout = 500.milliseconds
@@ -97,11 +91,7 @@ private fun PlaylistNameSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         // Read in the sheet, whose window the keyboard is on.
         val imeVisible by rememberUpdatedState(WindowInsets.isImeVisible)
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = TitleHorizontalPadding, vertical = TitleVerticalPadding),
-        )
+        SheetTitle(title)
         PlaylistNameForm(
             confirmLabel = confirmLabel,
             initialName = initialName,
@@ -113,7 +103,7 @@ private fun PlaylistNameSheet(
                     onDismiss()
                 }
             },
-            modifier = Modifier.padding(start = ContentPadding, end = ContentPadding, top = TitleVerticalPadding, bottom = BottomPadding),
+            modifier = Modifier.padding(start = SheetContentHorizontalPadding, end = SheetContentHorizontalPadding, top = SheetContentTopPadding, bottom = SheetBottomPadding),
         )
     }
 }
@@ -158,14 +148,14 @@ internal fun PlaylistNameForm(
                 .fillMaxWidth()
                 .focusRequester(focusRequester),
         )
-        Spacer(Modifier.height(FieldToButtonGap))
+        Spacer(Modifier.height(SheetFieldToButtonGap))
         Button(
             onClick = { confirm() },
             enabled = canConfirm,
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(ButtonHeight),
+                .height(SheetButtonHeight),
         ) {
             Text(confirmLabel)
         }
