@@ -30,7 +30,7 @@
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
     <string name="live_load_error">Canlı yayınlar yüklenemedi</string>
     <string name="home_feed_error">Aboneliklerin yüklenemedi</string>
-    <string name="subscriptions_all">Tümü</string>
+    <string name="subscriptions_title">Abonelikler</string>
     <string name="subscriptions_unsubscribe">Abonelikten çık</string>
     <string name="subscriptions_last_upload">%1$s yüklendi</string>
     <string name="subscriptions_unsubscribe_title">%1$s aboneliğinden çıkılsın mı?</string>
@@ -68,7 +68,7 @@
     <string name="search_music_artists">Sanatçılar</string>
     <string name="search_music_podcasts">Podcast\'ler</string>
     <string name="search_music_all">Tümü</string>
-    <string name="search_music_show_all">Tümünü göster</string>
+    <string name="show_all">Tümünü göster</string>
     <string name="recognition_button">Müziği tanı</string>
     <string name="recognition_listening">Dinleniyor…</string>
     <string name="recognition_listening_message">Telefonu müziğe yaklaştır.</string>
@@ -282,7 +282,6 @@
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 çevresel ses</string>
     <string name="player_audio_surround_7_1">7.1 çevresel ses</string>
-    <string name="collection_tracks">Şarkılar</string>
     <plurals name="collection_count"><item quantity="one">%1$d şarkı</item><item quantity="other">%1$d şarkı</item></plurals>
     <string name="collection_count_more">%1$d+ şarkı</string>
     <string name="collection_empty">Gösterilecek şarkı yok.</string>
@@ -291,7 +290,6 @@
     <string name="music_playing_from">Çalınan kaynak</string>
     <string name="music_open_source">Kaynak albümü veya çalma listesini aç</string>
     <string name="artist_mix">Mix</string>
-    <string name="artist_show_all">Tümünü göster</string>
     <string name="artist_open">Sanatçıya git</string>
     <string name="artist_open_named">Sanatçıya git (%1$s)</string>
 

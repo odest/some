@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.ui.components.ContainerCorner
+import dev.odest.some.ui.components.CoverRowHorizontalPadding
+import dev.odest.some.ui.components.CoverRowVerticalPadding
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.RowCoverSize
 import dev.odest.some.ui.components.VideoCard
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.home.CollectionMenu
@@ -62,11 +66,6 @@ import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.Subscription
 import dev.odest.some.youtube.Subscriptions
 import kotlinx.coroutines.launch
-
-private val RowCoverSize = 52.dp
-private val RowPaddingHorizontal = 12.dp
-private val RowPaddingVertical = 10.dp
-private val RowCoverGap = 16.dp
 
 /**
  * A YouTube Music result that isn't a song, as a row of a segmented group: a video, an album, a
@@ -99,7 +98,7 @@ internal fun MusicResultRow(
             modifier = Modifier
                 .currentTrackSemantics(isCurrent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = RowPaddingHorizontal, vertical = RowPaddingVertical),
+                .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -120,7 +119,7 @@ internal fun MusicResultRow(
                     )
                 }
             }
-            Spacer(Modifier.width(RowCoverGap))
+            Spacer(Modifier.width(RowLeadingGap))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -196,7 +195,7 @@ internal fun TopResultRow(
                     )
                 }
             }
-            Spacer(Modifier.width(RowCoverGap))
+            Spacer(Modifier.width(RowLeadingGap))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -217,9 +216,6 @@ internal fun TopResultRow(
         }
     }
 }
-
-/** The same corners as a video card, so the cards in one grid look alike. */
-private val CardCorner = 28.dp
 
 /** Around the card's content, and between the picture, the text, and the button. */
 private val ChannelCardPadding = 16.dp
@@ -246,7 +242,7 @@ internal fun ChannelCard(channel: SearchItem.Channel, modifier: Modifier = Modif
     val scope = rememberCoroutineScope()
     Surface(
         onClick = { openChannel(channel.url) },
-        shape = RoundedCornerShape(CardCorner),
+        shape = RoundedCornerShape(ContainerCorner),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -356,12 +352,15 @@ private fun ChannelPicture(channel: SearchItem.Channel) {
 
 /**
  * A playlist found by a search, as a video card set apart from the videos: covers stacked behind
- * its own, the number of videos with a playlist icon where a video's length would be, and
- * "Playlist" or "Mix" and who made it below. A square cover, such as a podcast's, shows whole.
- * Tapping it opens the playlist; a long press opens its menu.
+ * its own, the number of videos on it, and "Playlist" or "Mix" and who made it below. A square
+ * cover, such as a podcast's, shows whole. Tapping it opens the playlist; a long press opens its
+ * menu.
+ *
+ * @param showKind Whether the line below names it a playlist or a mix, left out where the chip
+ *   picked already says so.
  */
 @Composable
-internal fun PlaylistCard(playlist: SearchItem.Playlist, liveBadge: String, titleMinLines: Int, modifier: Modifier = Modifier) {
+internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, modifier: Modifier = Modifier, showKind: Boolean = true) {
     val openPlaylist = LocalOpenVideoPlaylist.current
     val square = isSquare(playlist.thumbnailWidth, playlist.thumbnailHeight)
     var menuOpen by remember { mutableStateOf(false) }
@@ -387,17 +386,13 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, liveBadge: String, titl
         thumbnail = playlist.thumbnailUrl,
         isLive = false,
         durationSeconds = null,
-        details = listOfNotNull(kind, playlist.channelName).joinToString(" · "),
-        liveBadge = liveBadge,
+        details = listOfNotNull(kind.takeIf { showKind }, playlist.channelName).joinToString(" · "),
         downloadKeys = emptyList(),
         onClick = { openPlaylist(playlist.url) },
         onLongClick = { menuOpen = true },
         modifier = modifier,
         titleMinLines = titleMinLines,
-        badge = playlist.videoCount?.let { count ->
-            pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
-        } ?: kind,
-        badgeIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
+        videoCount = playlist.videoCount,
         squareThumbnail = square,
         stacked = true,
     )

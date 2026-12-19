@@ -74,7 +74,14 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.player.formatTime
 import dev.odest.some.ui.components.EmptyState
-import dev.odest.some.ui.components.LiveBadge
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.odest.some.ui.components.CoverCorner
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.OnImage
+import dev.odest.some.ui.components.ShortDetailsGap
+import dev.odest.some.ui.components.ShortTextPadding
+import dev.odest.some.ui.components.rememberImageTextGradient
 import dev.odest.some.ui.components.LoadMoreFooter
 import dev.odest.some.ui.components.PagerSection
 import dev.odest.some.ui.components.ScrollToTopOnReselect
@@ -252,6 +259,9 @@ private fun Videos(
     }
 }
 
+/** The feed's loading ring, wide enough for the percentage inside it. */
+private val FeedProgressSize = 72.dp
+
 /** How far the subscriptions' feeds have loaded, as a ring and a percentage, once the first one is in. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -261,7 +271,7 @@ private fun FeedLoading(progress: Float?, modifier: Modifier) {
             LoadingIndicator()
         } else {
             Box(contentAlignment = Alignment.Center) {
-                CircularWavyProgressIndicator(progress = { progress }, modifier = Modifier.size(72.dp))
+                CircularWavyProgressIndicator(progress = { progress }, modifier = Modifier.size(FeedProgressSize))
                 Text(
                     text = stringResource(R.string.home_feed_progress, (progress * 100).toInt()),
                     style = MaterialTheme.typography.labelLarge,
@@ -288,7 +298,6 @@ private fun FeedList(
 ) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val details = rememberVideoDetails()
-    val liveBadge = stringResource(R.string.live_badge)
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
     val titleLines = rememberGridTitleLines(gridState)
@@ -303,12 +312,12 @@ private fun FeedList(
     ) {
         if (channels.isNotEmpty()) {
             item(key = KEY_CHANNELS, contentType = KEY_CHANNELS, span = { GridItemSpan(maxLineSpan) }) {
-                // The gap between the rows adds 12 dp, so the shelves are 24 dp apart.
+                // The gap between the rows adds the rest, so the shelves are 24 dp apart.
                 SubscriptionStrip(
                     channels,
                     Modifier
                         .fullBleed(EdgePadding)
-                        .padding(bottom = ShelfGap - VideoCardGap),
+                        .padding(bottom = GroupGap - VideoCardGap),
                 )
             }
         }
@@ -327,7 +336,6 @@ private fun FeedList(
             VideoCard(
                 video = video,
                 details = details(video),
-                liveBadge = liveBadge,
                 onClick = { onOpenVideo(video) },
                 onLongClick = { menuVideo = video },
                 titleMinLines = titleLines,
@@ -354,14 +362,14 @@ private fun ShortsShelf(
     modifier: Modifier = Modifier,
 ) {
     // Resolved once here rather than in every card.
-    val scrim = remember { Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f)) }
-    // The same corners as the album and playlist cards on the Music page.
-    val shape = MaterialTheme.shapes.large
+    val scrim = rememberImageTextGradient()
+    // A cover on its own, as the album and playlist covers on the Music page.
+    val shape = RoundedCornerShape(CoverCorner)
     val titleStyle = MaterialTheme.typography.titleSmall
     val detailsStyle = MaterialTheme.typography.bodySmall
-    // The list already starts 16 dp below the switcher; the gap between the list's items adds
-    // 12 dp to these 4, so the shelf sits 16 dp from both.
-    Column(modifier.padding(bottom = 4.dp)) {
+    // The gap between the list's items adds to this, so the shelf sits 16 dp above the videos,
+    // as the list starts 16 dp below the switcher.
+    Column(modifier.padding(bottom = EdgePadding - VideoCardGap)) {
         // A plain row when every Short fits, since the carousel would cut the last one short.
         ShelfRow(shorts.size, ShortWidth, ShortWidth * 16 / 9) { index, mask, _ ->
             val short = shorts[index]
@@ -383,13 +391,13 @@ private fun ShortsShelf(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
                         .background(scrim)
-                        .padding(start = dev.odest.some.ui.components.ShortTextPadding, end = dev.odest.some.ui.components.ShortTextPadding, top = 24.dp, bottom = dev.odest.some.ui.components.ShortTextPadding),
-                    verticalArrangement = Arrangement.spacedBy(dev.odest.some.ui.components.ShortDetailsGap),
+                        .padding(start = ShortTextPadding, end = ShortTextPadding, top = GroupGap, bottom = ShortTextPadding),
+                    verticalArrangement = Arrangement.spacedBy(ShortDetailsGap),
                 ) {
                     Text(
                         text = short.title,
                         style = titleStyle,
-                        color = Color.White,
+                        color = OnImage,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -398,7 +406,7 @@ private fun ShortsShelf(
                         Text(
                             text = views,
                             style = detailsStyle,
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = OnImage,
                             maxLines = 1,
                         )
                     }
@@ -455,7 +463,6 @@ private fun LiveStreamList(
         }
         text
     }
-    val liveBadge = stringResource(R.string.live_badge)
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VideoCardMinWidth),
@@ -475,7 +482,6 @@ private fun LiveStreamList(
                 isLive = true,
                 durationSeconds = null,
                 details = stream.viewerCount?.let(viewerText).orEmpty(),
-                liveBadge = liveBadge,
                 downloadKeys = emptyList(),
                 onClick = { onOpenStream(stream) },
                 onLongClick = null,
@@ -495,12 +501,6 @@ private const val CONTENT_TYPE_VIDEO = "video"
 private const val KEY_FOOTER = "footer"
 private const val KEY_SHORTS = "shorts"
 private const val KEY_CHANNELS = "channels"
-
-/** The space between shelves. */
-private val ShelfGap = 24.dp
-
-/** The cards' distance from the sides of the screen. */
-private val EdgePadding = 16.dp
 
 /**
  * Lets a shelf that spans every column reach past the grid's side padding to the edges of the

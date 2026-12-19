@@ -118,8 +118,15 @@ import dev.odest.some.ui.home.ArtistGridMinWidth
 import dev.odest.some.ui.home.CollectionGridItem
 import dev.odest.some.ui.home.CollectionGridMinWidth
 import dev.odest.some.ui.home.fullBleed
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.FloatingControlElevation
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.IconRowHorizontalPadding
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.home.ShelfHeader
+import dev.odest.some.ui.home.ShowAllButton
 import dev.odest.some.ui.home.VideoShelf
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.coverShape
@@ -216,10 +223,10 @@ fun SearchScreen(
     val density = LocalDensity.current
     val bottomPadding = contentPadding.calculateBottomPadding()
     val videoPadding = remember(barScroll, density, bottomPadding) {
-        ResultsPadding(barScroll.scrollState, density, horizontal = 16.dp, bottom = 16.dp + bottomPadding)
+        ResultsPadding(barScroll.scrollState, density, horizontal = EdgePadding, bottom = EdgePadding + bottomPadding)
     }
     val musicPadding = remember(barScroll, density, bottomPadding) {
-        ResultsPadding(barScroll.scrollState, density, horizontal = 0.dp, bottom = 16.dp + bottomPadding)
+        ResultsPadding(barScroll.scrollState, density, horizontal = 0.dp, bottom = EdgePadding + bottomPadding)
     }
 
     // A second tap on the tab: back to the top first, then a new search.
@@ -353,13 +360,13 @@ fun SearchScreen(
             modifier = modifier
                 .fillMaxWidth()
                 // As far from the status bar as from the sides.
-                .padding(start = BarEdgeMargin, top = BarEdgeMargin, end = BarEdgeMargin),
+                .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
         ) {
             SearchBar(
                 state = searchBarState,
                 inputField = inputField,
                 // Lifts it off the list scrolling underneath.
-                shadowElevation = 6.dp,
+                shadowElevation = FloatingControlElevation,
                 modifier = Modifier.weight(1f),
             )
             // Beside the bar rather than in it: typing a search and listening for a song are two things.
@@ -369,7 +376,7 @@ fun SearchScreen(
                     shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier
                         .size(SearchBarDefaults.InputFieldHeight)
-                        .shadow(6.dp, CircleShape),
+                        .shadow(FloatingControlElevation, CircleShape),
                 ) {
                     Icon(Icons.Outlined.GraphicEq, contentDescription = stringResource(R.string.recognition_button))
                 }
@@ -443,6 +450,7 @@ fun SearchScreen(
                                     chips = chips,
                                     onOpenVideo = onOpenVideo,
                                     onLoadMore = viewModel::loadMoreFilteredVideos,
+                                    filtered = true,
                                 )
                             } else {
                                 // The chips stay while the results load, fail, or find nothing,
@@ -552,17 +560,14 @@ private enum class SearchSection(override val label: Int, override val icon: Ima
     MUSIC(R.string.search_music, Icons.Outlined.MusicNote),
 }
 
-/** The bar's distance from the sides and the status bar, and from what is below it. */
-private val BarEdgeMargin = 16.dp
-
 /** Between the search bar and the button to its right. */
-private val BarButtonGap = 8.dp
+private val BarButtonGap = ItemGap
 
 /** The bar with its margin above, which is how far it slides away. */
-private val BarHeight = BarEdgeMargin + SearchBarDefaults.InputFieldHeight
+private val BarHeight = EdgePadding + SearchBarDefaults.InputFieldHeight
 
 /** The room the floating search bar takes at the top, which the empty state starts below. */
-private val BarAreaHeight = BarHeight + BarEdgeMargin
+private val BarAreaHeight = BarHeight + EdgePadding
 
 /** The room the bar and the section switcher take at the top, which the results start below. */
 private val ResultsTop = BarHeight + SectionSwitcherAreaHeight
@@ -584,8 +589,8 @@ private fun SuggestionList(
 ) {
     val count = history.size + suggestions.size
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        contentPadding = PaddingValues(EdgePadding),
+        verticalArrangement = Arrangement.spacedBy(SegmentGap),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
@@ -630,6 +635,9 @@ private fun SuggestionList(
     }
 }
 
+/** Around a suggestion's icon button, which lines its icon up 16 dp from the row's end. */
+private val SuggestionActionInset = 4.dp
+
 /** A past search or a suggestion, with an icon button at the end. */
 @Composable
 private fun SuggestionRow(
@@ -647,7 +655,8 @@ private fun SuggestionRow(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            // The icon button's touch target fills the row's height and end, so it adds no padding.
+            modifier = Modifier.padding(start = IconRowHorizontalPadding, end = SuggestionActionInset, top = SuggestionActionInset, bottom = SuggestionActionInset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -662,7 +671,7 @@ private fun SuggestionRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = RowLeadingGap),
             )
             action()
         }
@@ -775,9 +784,6 @@ private val DurationRun = Regex("^\\d+(:\\d{2})+$")
 private fun String.withoutDuration(): String =
     split(" • ").filterNot { DurationRun.matches(it.trim()) }.joinToString(" • ")
 
-/** Between the music results' sections, as between shelves on Home. */
-private val SectionGap = 24.dp
-
 /**
  * Below the filter chips, as below the mood chips on Home: with the space a section header keeps
  * above its title, the title shows about 18 dp below them.
@@ -795,12 +801,6 @@ private val MusicFilters = listOf(
     MusicSearchSection.Kind.PODCASTS,
 )
 private const val KEY_FILTER_ALL = "all"
-
-private val ResultEdge = 16.dp
-private val ResultRowGap = 2.dp
-
-/** Between cards side by side in a grid of albums, playlists, podcasts, or artists. */
-private val CoverGridGap = 8.dp
 
 /** Below the chips' touch target, above the first result of one kind. */
 private val FilteredResultsGap = 8.dp
@@ -882,8 +882,8 @@ private fun MusicResultList(
             // 16 dp inside; on a wide window they keep to the rows' column, as on an artist's page.
             Column(
                 Modifier
-                    .padding(top = if (index > 0) SectionGap else 0.dp)
-                    .widthIn(max = ListMaxWidth + ResultEdge * 2)
+                    .padding(top = if (index > 0) GroupGap else 0.dp)
+                    .widthIn(max = ListMaxWidth + EdgePadding * 2)
                     .fillMaxWidth(),
             ) {
                 // In the first section's item, so they scroll away with the results.
@@ -954,9 +954,9 @@ private fun FilteredMusicList(
     val titleLines = rememberGridTitleLines(gridState)
     val isRows = kind == MusicSearchSection.Kind.SONGS
     val gap = when (kind) {
-        MusicSearchSection.Kind.SONGS -> ResultRowGap
+        MusicSearchSection.Kind.SONGS -> SegmentGap
         MusicSearchSection.Kind.VIDEOS -> VideoCardGap
-        else -> CoverGridGap
+        else -> ItemGap
     }
     val columns = when (kind) {
         MusicSearchSection.Kind.SONGS -> GridCells.Fixed(1)
@@ -964,7 +964,6 @@ private fun FilteredMusicList(
         MusicSearchSection.Kind.ARTISTS -> GridCells.Adaptive(ArtistGridMinWidth)
         else -> GridCells.Adaptive(CollectionGridMinWidth)
     }
-    val liveBadge = stringResource(R.string.live_badge)
     LazyVerticalGrid(
         columns = columns,
         state = gridState,
@@ -978,13 +977,13 @@ private fun FilteredMusicList(
             // in the rows' column on a wide window.
             Box(
                 Modifier
-                    .fullBleed(ResultEdge)
+                    .fullBleed(EdgePadding)
                     .padding(bottom = (FilteredResultsGap - gap).coerceAtLeast(0.dp)),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 chips(
                     Modifier
-                        .then(if (isRows) Modifier.widthIn(max = ListMaxWidth + ResultEdge * 2) else Modifier)
+                        .then(if (isRows) Modifier.widthIn(max = ListMaxWidth + EdgePadding * 2) else Modifier)
                         .fillMaxWidth(),
                 )
             }
@@ -1009,7 +1008,6 @@ private fun FilteredMusicList(
                     isLive = false,
                     durationSeconds = item.durationSeconds,
                     details = item.subtitle?.withoutDuration().orEmpty(),
-                    liveBadge = liveBadge,
                     downloadKeys = emptyList(),
                     onClick = { onOpen(item) },
                     onLongClick = { menuItem = item },
@@ -1059,11 +1057,7 @@ private fun MusicResultSection(
     val showAll: (@Composable () -> Unit)? = if (section.kind == MusicSearchSection.Kind.TOP_RESULT) {
         null
     } else {
-        {
-            FilledTonalIconButton(onClick = { onShowAll(section.kind) }, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.search_music_show_all))
-            }
-        }
+        { ShowAllButton { onShowAll(section.kind) } }
     }
     when (section.kind) {
         MusicSearchSection.Kind.TOP_RESULT, MusicSearchSection.Kind.SONGS -> MusicResultRows(
@@ -1080,7 +1074,9 @@ private fun MusicResultSection(
             videos = items.filterIsInstance<MusicSearchItem.Video>(),
             thumbnailUrl = { it.thumbnailUrl },
             videoTitle = { it.title },
-            subtitle = { it.subtitle },
+            // The length shows on the cover, as on the card under the Videos chip.
+            subtitle = { it.subtitle?.withoutDuration() },
+            durationSeconds = { it.durationSeconds },
             onClick = onOpen,
             onLongClick = onLongClick,
             action = showAll,
@@ -1140,8 +1136,8 @@ private fun MusicResultRows(
     Column {
         ShelfHeader(title, action)
         Column(
-            Modifier.padding(horizontal = ResultEdge),
-            verticalArrangement = Arrangement.spacedBy(ResultRowGap),
+            Modifier.padding(horizontal = EdgePadding),
+            verticalArrangement = Arrangement.spacedBy(SegmentGap),
         ) {
             items.forEachIndexed { index, item ->
                 val shape = segmentedShape(index, items.size)
@@ -1314,13 +1310,13 @@ private fun VideoResultList(
     chips: @Composable (Modifier) -> Unit,
     onOpenVideo: (YouTubeVideo) -> Unit,
     onLoadMore: () -> Unit,
+    filtered: Boolean = false,
 ) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     LoadMoreEffect(listState, state.items.size, onLoadMore)
     val titleLines = rememberGridTitleLines(listState)
 
     val details = rememberVideoDetails()
-    val liveBadge = stringResource(R.string.live_badge)
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(VideoCardMinWidth),
@@ -1333,20 +1329,20 @@ private fun VideoResultList(
         // The first item, so they scroll away with the results; to the screen's edges, as on
         // the music results, keeping their 16 dp inside. The grid's gap follows them.
         item(key = KEY_FILTERS, contentType = KEY_FILTERS, span = { GridItemSpan(maxLineSpan) }) {
-            chips(Modifier.fullBleed(ResultEdge))
+            chips(Modifier.fullBleed(EdgePadding))
         }
         items(state.items, key = SearchItem::url, contentType = { it::class }) { item ->
             when (item) {
                 is SearchItem.Video -> VideoCard(
                     video = item.video,
                     details = details(item.video),
-                    liveBadge = liveBadge,
                     onClick = { onOpenVideo(item.video) },
                     onLongClick = { menuVideo = item.video },
                     titleMinLines = titleLines,
                 )
                 is SearchItem.Channel -> ChannelCard(item)
-                is SearchItem.Playlist -> PlaylistCard(item, liveBadge, titleMinLines = titleLines)
+                // Under the Playlists chip, only a mix still needs saying what it is.
+                is SearchItem.Playlist -> PlaylistCard(item, titleMinLines = titleLines, showKind = !filtered || item.isMix)
             }
         }
         if (state.isLoadingMore || state.loadMoreFailed) {

@@ -32,7 +32,7 @@
     <string name="home_music_playlist_failed">Couldn\'t play this.</string>
     <string name="live_load_error">Couldn\'t load live streams</string>
     <string name="home_feed_error">Couldn\'t load your subscriptions</string>
-    <string name="subscriptions_all">All</string>
+    <string name="subscriptions_title">Subscriptions</string>
     <string name="subscriptions_unsubscribe">Unsubscribe</string>
     <string name="subscriptions_last_upload">Uploaded %1$s</string>
     <string name="subscriptions_unsubscribe_title">Unsubscribe from %1$s?</string>
@@ -70,7 +70,7 @@
     <string name="search_music_artists">Artists</string>
     <string name="search_music_podcasts">Podcasts</string>
     <string name="search_music_all">All</string>
-    <string name="search_music_show_all">Show all</string>
+    <string name="show_all">Show all</string>
     <string name="recognition_button">Identify music</string>
     <string name="recognition_listening">Listening…</string>
     <string name="recognition_listening_message">Hold your phone near the music.</string>
@@ -289,7 +289,6 @@
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 surround</string>
     <string name="player_audio_surround_7_1">7.1 surround</string>
-    <string name="collection_tracks">Songs</string>
     <plurals name="collection_count"><item quantity="one">%1$d song</item><item quantity="other">%1$d songs</item></plurals>
     <string name="collection_count_more">%1$d+ songs</string>
     <string name="collection_empty">No songs available.</string>
@@ -298,7 +297,6 @@
     <string name="music_playing_from">Playing from</string>
     <string name="music_open_source">Open source collection</string>
     <string name="artist_mix">Mix</string>
-    <string name="artist_show_all">Show all</string>
     <string name="artist_open">Go to artist</string>
     <string name="artist_open_named">Go to artist (%1$s)</string>
 

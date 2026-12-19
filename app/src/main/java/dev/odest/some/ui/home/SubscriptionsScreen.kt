@@ -68,16 +68,21 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.CoverRowHorizontalPadding
+import dev.odest.some.ui.components.CoverRowVerticalPadding
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.RowCoverSize
+import dev.odest.some.ui.components.FloatingControlElevation
+import dev.odest.some.ui.components.SegmentGap
+import dev.odest.some.ui.components.SupportingGap
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.segmentedShape
 
 /** Opens the page listing every subscribed channel. */
 val LocalOpenSubscriptions = staticCompositionLocalOf<() -> Unit> { {} }
 
-// The page's spacing, which follows the other pages: 16 dp from the sides and the status bar,
-// 24 dp between shelves, 8 dp between items in a row, 2 dp between the rows of a segmented group.
-private val EdgePadding = 16.dp
-private val ItemGap = 8.dp
 private val StripAvatarSize = 72.dp
 
 /**
@@ -87,33 +92,27 @@ private val StripAvatarSize = 72.dp
  */
 private val StripItemInset = 4.dp
 private val StripNameGap = 4.dp
-private val RowGap = 2.dp
-private val CoverSize = 52.dp
-private val RowHorizontalPadding = 12.dp
-private val RowVerticalPadding = 10.dp
-private val RowContentGap = 16.dp
-private val SupportingGap = 4.dp
-private val SearchElevation = 6.dp
 
 
 /** The bar's height with its margin above, which is where the list starts below the status bar. */
 private val BarHeight = EdgePadding + SearchBarDefaults.InputFieldHeight
 
-/** How many channels the strip shows before its button to the whole list. */
+/** How many channels the strip shows; its header's arrow opens all of them. */
 private const val STRIP_COUNT = 12
 
 /**
  * The channels that uploaded last on a shelf scrolling sideways, each with its picture and name,
- * then a button to all of them. A tap on a channel opens its page.
+ * under a header whose arrow opens all of them. A tap on a channel opens its page.
  */
 @Composable
 internal fun SubscriptionStrip(channels: List<FeedChannel>, modifier: Modifier = Modifier) {
     val openChannel = LocalOpenChannel.current
     val openAll = LocalOpenSubscriptions.current
+    Column(modifier) {
+    ShelfHeader(stringResource(R.string.subscriptions_title)) { ShowAllButton(openAll) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = EdgePadding - StripItemInset),
         horizontalArrangement = Arrangement.spacedBy(ItemGap - StripItemInset * 2),
-        modifier = modifier,
     ) {
         items(channels.take(STRIP_COUNT), key = FeedChannel::id) { channel ->
             Column(
@@ -135,25 +134,9 @@ internal fun SubscriptionStrip(channels: List<FeedChannel>, modifier: Modifier =
                 )
             }
         }
-        item(key = KEY_ALL) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(StripAvatarSize + StripItemInset * 2)
-                    .clip(MaterialTheme.shapes.medium)
-                    .clickable(onClick = openAll),
-            ) {
-                Text(
-                    text = stringResource(R.string.subscriptions_all),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
+    }
     }
 }
-
-private const val KEY_ALL = "all"
 
 /** The channel's picture in the channel's own shape, or its initial while there is none. */
 @Composable
@@ -206,7 +189,7 @@ internal fun SubscriptionsScreen(
     val labeledUnsubscribe = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when (state) {
             is FeedUiState.Loaded -> {
                 val shown = remember(state.channels, query) {
@@ -222,7 +205,7 @@ internal fun SubscriptionsScreen(
                         end = EdgePadding,
                         bottom = EdgePadding + bottomPadding,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(RowGap),
+                    verticalArrangement = Arrangement.spacedBy(SegmentGap),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     // The whole width scrolls, even beside the rows.
                     modifier = Modifier.fillMaxSize(),
@@ -264,7 +247,7 @@ internal fun SubscriptionsScreen(
         Surface(
             shape = SearchBarDefaults.inputFieldShape,
             color = SearchBarDefaults.colors().containerColor,
-            shadowElevation = SearchElevation,
+            shadowElevation = FloatingControlElevation,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding)
@@ -333,10 +316,10 @@ private fun SubscriptionRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RowContentGap),
-            modifier = Modifier.padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(RowLeadingGap),
+            modifier = Modifier.padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
         ) {
-            ChannelPicture(channel, CoverSize)
+            ChannelPicture(channel, RowCoverSize)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
                 Text(
                     text = channel.name,
