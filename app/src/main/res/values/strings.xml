@@ -275,6 +275,9 @@
     <string name="player_subtitles">Subtitles</string>
     <string name="player_chapters">Chapters</string>
     <string name="player_options">Options</string>
+    <string name="player_lock">Lock</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_swipe_to_unlock">Swipe to unlock</string>
     <string name="close">Close</string>
     <string name="player_skipped_sponsor">Sponsor skipped</string>
     <string name="player_skipped_self_promotion">Self-promotion skipped</string>

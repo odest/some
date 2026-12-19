@@ -1,6 +1,8 @@
 package dev.odest.some.player
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -124,6 +126,9 @@ private val SkipNoticeAboveTrackGap = 16.dp
 /** The least room between that notice and the chapter name beside it, or it goes above the name. */
 private val SkipNoticeBesideChapterGap = 8.dp
 
+/** Gap between the bottom edge and the control that unlocks a locked player. */
+private val UnlockBottomPadding = 24.dp
+
 /** Gap between the screen's side and the indicator of a double tap seek. */
 private val SeekIndicatorSidePadding = 48.dp
 
@@ -151,7 +156,9 @@ internal enum class TrackSheet { OPTIONS, SPEED, QUALITY, AUDIO, TEXT, ACTION, C
  * it collapses into. Spreading two fingers apart fills the screen with the video, cropping its
  * edges, and pinching them together fits it back. While the video plays, the controls hide on their
  * own after a few seconds without interaction, but never while the user is seeking or picking
- * a track. The screen stays on while the video plays. Everything uses the dark color scheme,
+ * a track. The options can lock the player: then the controls and every gesture are off, the
+ * screen keeps its orientation, and a tap or back shows, at the bottom, a lock to slide to
+ * unlock it. The screen stays on while the video plays. Everything uses the dark color scheme,
  * because it sits on top of video.
  *
  * @param title Shown in the top bar, typically the video's name.
@@ -235,6 +242,33 @@ fun VideoPlayer(
         }
     }
 
+    // While locked, touches only show and hide the control that unlocks the player, and the
+    // screen keeps its orientation.
+    var locked by rememberSaveable { mutableStateOf(value = false) }
+    var unlockVisible by remember { mutableStateOf(value = false) }
+    var touchingUnlock by remember { mutableStateOf(value = false) }
+    // Hidden on its own after a while, paused or not, unless the lock is being slid.
+    LaunchedEffect(locked, unlockVisible, touchingUnlock) {
+        if (locked && unlockVisible && !touchingUnlock) {
+            delay(ControlsAutoHideDelay)
+            unlockVisible = false
+        }
+    }
+    if (locked) {
+        LockOrientation()
+        // Back shows how to unlock instead of leaving the player.
+        BackHandler { unlockVisible = true }
+    }
+    val lockAction = remember {
+        PlayerAction(icon = Icons.Outlined.Lock, label = R.string.player_lock) {
+            locked = true
+            controlsVisible = false
+            // Shown at first, so it is clear how to unlock.
+            unlockVisible = true
+        }
+    }
+    val optionsActions = actions + lockAction
+
     SomeTheme(darkTheme = true) {
         Box(
             modifier = modifier
@@ -242,12 +276,31 @@ fun VideoPlayer(
                 .clipToBounds()
                 .onGloballyPositioned { playerBottomPx = it.positionInWindow().y + it.size.height }
                 .then(if (isPlaying) Modifier.keepScreenOn() else Modifier)
+                // Outermost, so it takes a locked player's drags after the control that unlocks
+                // it, and before the sheet holding the player can move.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (!locked) return@awaitEachGesture
+                        // Past the touch slop only, so a tap's small movements still make a tap.
+                        var dragging = false
+                        do {
+                            val event = awaitPointerEvent()
+                            if (!dragging) {
+                                dragging = event.changes.any {
+                                    (it.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                }
+                            }
+                            if (dragging) event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
                 .pointerInput(player, isLive) {
                     // Set by a press that already seeked, so the tap it ends in does nothing more.
                     var pressSeeked = false
                     detectTapGestures(
                         onPress = { offset ->
-                            if (doubleTapSeek.isActive) {
+                            if (!locked && doubleTapSeek.isActive) {
                                 doubleTapSeek.seek(forward = offset.x > size.width / 2)
                                 pressSeeked = true
                             }
@@ -258,15 +311,21 @@ fun VideoPlayer(
                             }
                         },
                         onTap = {
-                            if (!pressSeeked) controlsVisible = !controlsVisible
+                            when {
+                                locked -> unlockVisible = !unlockVisible
+                                !pressSeeked -> controlsVisible = !controlsVisible
+                            }
                             pressSeeked = false
                         },
                         onDoubleTap = { offset ->
-                            if (!pressSeeked) doubleTapSeek.seek(forward = offset.x > size.width / 2)
+                            when {
+                                locked -> unlockVisible = !unlockVisible
+                                !pressSeeked -> doubleTapSeek.seek(forward = offset.x > size.width / 2)
+                            }
                             pressSeeked = false
                         },
                         onLongPress = {
-                            if (!isLive && holdToSpeedUp.start()) controlsVisible = false
+                            if (!locked && !isLive && holdToSpeedUp.start()) controlsVisible = false
                         },
                     )
                 }
@@ -274,6 +333,7 @@ fun VideoPlayer(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val setting = when {
+                            locked -> return@awaitEachGesture
                             down.position.x < size.width / 3f -> SwipeSetting.BRIGHTNESS
                             down.position.x > size.width * 2f / 3f -> SwipeSetting.VOLUME
                             else -> return@awaitEachGesture
@@ -311,7 +371,7 @@ fun VideoPlayer(
                         var switched = false
                         do {
                             val event = awaitPointerEvent()
-                            if (event.changes.count { it.pressed } >= 2) {
+                            if (!locked && event.changes.count { it.pressed } >= 2) {
                                 zoom *= event.calculateZoom()
                                 // Once per pinch, however far the fingers go on.
                                 if (!switched && (zoom > PINCH_SWITCH_ZOOM || zoom < 1f / PINCH_SWITCH_ZOOM)) {
@@ -341,7 +401,7 @@ fun VideoPlayer(
             Subtitles(player = player, modifier = if (fill) Modifier.fillMaxSize() else videoArea.fillMaxSize())
 
             AnimatedVisibility(
-                visible = controlsVisible,
+                visible = controlsVisible && !locked,
                 modifier = Modifier.fillMaxSize(),
                 enter = fadeIn(),
                 exit = fadeOut(),
@@ -354,12 +414,32 @@ fun VideoPlayer(
                     storyboard = storyboard,
                     chapters = chapters,
                     skipSegments = skipSegments,
-                    showOptionsButton = hasPlayerOptions(trackSelectionState, showSpeed = !isLive, actions),
+                    showOptionsButton = hasPlayerOptions(trackSelectionState, showSpeed = !isLive, optionsActions),
                     onOpenSheet = { openSheet = it },
                     onSeekingChange = { isSeeking = it },
                     onInteraction = { interactions++ },
                     onSeekBarCenterChange = { seekBarCenterPx = it },
                     onChapterNameBoundsChange = { chapterNameBounds = it },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = locked && unlockVisible,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                    .padding(bottom = UnlockBottomPadding),
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                SwipeToUnlock(
+                    onUnlock = {
+                        locked = false
+                        unlockVisible = false
+                        touchingUnlock = false
+                        controlsVisible = true
+                    },
+                    onTouchingChange = { touchingUnlock = it },
                 )
             }
 
@@ -456,7 +536,7 @@ fun VideoPlayer(
                 showSpeed = !isLive,
                 playbackSpeed = playbackSpeed,
                 onPlaybackSpeedChange = onPlaybackSpeedChange,
-                actions = actions,
+                actions = optionsActions,
             )
             AdaptiveSheet(
                 visible = openSheet == TrackSheet.CHAPTERS,
