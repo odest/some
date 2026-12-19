@@ -93,6 +93,7 @@ import dev.odest.some.R
 import dev.odest.some.download.Downloads
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.rememberDownloadRequest
+import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -101,7 +102,6 @@ import kotlin.math.sin
 
 // The sheet's content sits 16 dp from the sides and the bottom, and its first row 8 dp below the
 // grab handle.
-private val EdgePadding = 16.dp
 private val TopGap = 8.dp
 private val BottomPadding = 16.dp
 

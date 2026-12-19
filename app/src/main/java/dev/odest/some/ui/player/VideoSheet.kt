@@ -73,6 +73,8 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.music.MiniPlayPauseButton
 import dev.odest.some.ui.music.MiniPlayerContentHeight
 import dev.odest.some.ui.music.MiniPlayerPadding
+import dev.odest.some.ui.music.MiniPlayerTextPadding
+import dev.odest.some.ui.music.MINI_PLAYER_SUPPORTING_ALPHA
 import dev.odest.some.ui.music.fraction
 import dev.odest.some.ui.theme.SomeTheme
 
@@ -160,6 +162,12 @@ internal fun VideoLoadError(onRetry: () -> Unit, modifier: Modifier = Modifier) 
     )
 }
 
+/** The buttons over a full-screen player, such as back and options, from its corners. */
+internal val PlayerChromeInset = 8.dp
+
+/** The loading indicator in the mini player's frame, smaller than the frame's height. */
+private val MiniLoadingSize = 32.dp
+
 /** A black screen with a back button, shown in place of the player until the video is ready. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -178,7 +186,7 @@ private fun PlayerPlaceholder(onBack: () -> Unit, modifier: Modifier, content: @
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(8.dp),
+                    .padding(PlayerChromeInset),
             ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
             }
@@ -223,7 +231,7 @@ fun VideoMiniPlayer(
             contentAlignment = Alignment.Center,
         ) {
             when {
-                video.status == OpenVideo.Status.LOADING -> LoadingIndicator(Modifier.size(32.dp))
+                video.status == OpenVideo.Status.LOADING -> LoadingIndicator(Modifier.size(MiniLoadingSize))
                 video.status == OpenVideo.Status.ERROR -> Icon(
                     imageVector = Icons.Outlined.ErrorOutline,
                     contentDescription = null,
@@ -243,7 +251,7 @@ fun VideoMiniPlayer(
         Column(
             Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = MiniPlayerTextPadding),
         ) {
             // A shared link that failed to load has no title; the error then stands alone, centered.
             video.title?.takeIf { it.isNotBlank() }?.let { title ->
@@ -274,7 +282,7 @@ fun VideoMiniPlayer(
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         // Quieter than the title, in the toolbar's own content color, as in the music mini player.
-                        color = LocalContentColor.current.copy(alpha = 0.8f),
+                        color = LocalContentColor.current.copy(alpha = MINI_PLAYER_SUPPORTING_ALPHA),
                         maxLines = 1,
                         modifier = Modifier.basicMarquee(),
                     )

@@ -65,7 +65,7 @@ fun TrackRow(
             modifier = Modifier
                 .currentTrackSemantics(isCurrent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Downloading as music or as video.
@@ -75,12 +75,12 @@ fun TrackRow(
             Crossfade(targetState = progress != null, label = "cover") { downloading ->
                 if (downloading) {
                     // Full while fading out, once the song has left the downloads.
-                    DownloadProgress(progress ?: 1f, Modifier.size(CoverSize))
+                    DownloadProgress(progress ?: 1f, Modifier.size(RowCoverSize))
                 } else {
                     Cover(track)
                 }
             }
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(RowLeadingGap))
             val duration = track.durationSeconds?.let { formatTime(it * 1_000) }
             Column(Modifier.weight(1f)) {
                 Text(
@@ -107,7 +107,7 @@ fun TrackRow(
 private fun Cover(track: MusicTrack) {
     Box(
         modifier = Modifier
-            .size(CoverSize)
+            .size(RowCoverSize)
             .clip(coverShape(track.coverSeed))
             .background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
@@ -127,7 +127,6 @@ private fun Cover(track: MusicTrack) {
     }
 }
 
-private val CoverSize = 52.dp
 private val DurationGap = 12.dp
 
 @Composable

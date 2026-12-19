@@ -71,7 +71,7 @@ fun MiniPlayer(
         Column(
             Modifier
                 .weight(1f)
-                .padding(horizontal = 12.dp)
+                .padding(horizontal = MiniPlayerTextPadding)
                 .swipeToSkip(player),
         ) {
             Text(
@@ -84,7 +84,7 @@ fun MiniPlayer(
                 text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
                 style = MaterialTheme.typography.bodyMedium,
                 // Quieter than the title, in the toolbar's own content color.
-                color = LocalContentColor.current.copy(alpha = 0.8f),
+                color = LocalContentColor.current.copy(alpha = MINI_PLAYER_SUPPORTING_ALPHA),
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(),
             )
@@ -103,6 +103,19 @@ internal val MiniPlayerPadding = 8.dp
 
 /** The height of a mini player's content, so the toolbar keeps its standard height. */
 internal val MiniPlayerContentHeight = 48.dp
+
+/** Between a mini player's text and the cover and button beside it. */
+internal val MiniPlayerTextPadding = 12.dp
+
+/**
+ * The line under a mini player's title, quieter than the title in the vibrant toolbar's content
+ * colour, which has no variant to use instead.
+ */
+internal const val MINI_PLAYER_SUPPORTING_ALPHA = 0.8f
+
+/** The play/pause button inside its progress ring, clear of it, and its icon. */
+private val MiniPlayButtonSize = 36.dp
+private val MiniPlayIconSize = 20.dp
 
 /**
  * A mini player's play/pause button, ringed by a wavy circle showing [progress] that waves while
@@ -131,12 +144,12 @@ internal fun MiniPlayPauseButton(
             enabled = enabled,
             shapes = IconButtonDefaults.shapes(),
             // Inside the ring, clear of it.
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(MiniPlayButtonSize),
         ) {
             Icon(
                 imageVector = if (showPlay) Icons.Filled.PlayArrow else Icons.Filled.Pause,
                 contentDescription = stringResource(if (showPlay) R.string.player_play else R.string.player_pause),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(MiniPlayIconSize),
             )
         }
     }

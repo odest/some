@@ -83,10 +83,18 @@ import dev.odest.some.player.ShortsViewModel
 import dev.odest.some.player.SpeedUpIndicator
 import dev.odest.some.player.rememberHoldToSpeedUpState
 import dev.odest.some.ui.theme.SomeTheme
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.SupportingGap
 import dev.odest.some.youtube.YouTubeVideo
 
 /** Gap between the status bar and the 2x indicator shown while a Short is held down. */
 private val SpeedUpIndicatorTopPadding = 16.dp
+
+/** The loading indicator in the middle of a Short. */
+private val ShortLoadingSize = 72.dp
+
+/** The scrim's height above a Short's details, so the text sits on its dark end. */
+private val DetailsScrimTop = 48.dp
 
 /** A Short's width to its height. */
 private const val ShortAspectRatio = 9f / 16f
@@ -152,7 +160,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(8.dp),
+                    .padding(PlayerChromeInset),
             ) {
                 FilledTonalIconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
@@ -165,7 +173,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                    .padding(8.dp),
+                    .padding(PlayerChromeInset),
             ) {
                 FilledTonalIconButton(onClick = { openSheet = TrackSheet.OPTIONS }, shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
@@ -288,7 +296,7 @@ private fun ShortPage(
             status == OpenVideo.Status.LOADING || isBuffering -> ContainedLoadingIndicator(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .size(72.dp),
+                    .size(ShortLoadingSize),
             )
             status == OpenVideo.Status.ERROR -> VideoLoadError(
                 onRetry = onRetry,
@@ -328,8 +336,8 @@ private fun Details(short: YouTubeVideo, modifier: Modifier) {
         modifier
             .background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.7f)))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(start = 16.dp, end = 16.dp, top = 48.dp, bottom = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(start = EdgePadding, end = EdgePadding, top = DetailsScrimTop, bottom = EdgePadding),
+        verticalArrangement = Arrangement.spacedBy(SupportingGap),
     ) {
         short.channelName?.let {
             Text(
