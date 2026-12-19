@@ -3,8 +3,6 @@ package dev.odest.some.ui.music
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +46,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import dev.odest.some.ui.components.MenuArtSize
+import dev.odest.some.ui.components.MenuHeader
+import dev.odest.some.ui.components.sheetChoices
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
@@ -147,10 +147,7 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit, onRemoveFromPlaylist: ((
         Header(track)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            // Scrolls on a short screen, where the choices don't all fit under the header.
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            modifier = Modifier.sheetChoices(),
         ) {
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(
@@ -169,13 +166,10 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit, onRemoveFromPlaylist: ((
 /** The song the menu is for: its cover in the song's own shape, as in the lists, and its names. */
 @Composable
 private fun Header(track: MusicTrack) {
-    Row(
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    MenuHeader(track.title, track.artists) {
         Box(
             modifier = Modifier
-                .size(64.dp)
+                .size(MenuArtSize)
                 .clip(coverShape(track.coverSeed))
                 .background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
@@ -191,24 +185,6 @@ private fun Header(track: MusicTrack) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            track.artists?.let { artists ->
-                Text(
-                    text = artists,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }

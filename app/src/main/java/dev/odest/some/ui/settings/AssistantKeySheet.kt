@@ -21,7 +21,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,6 +40,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.odest.some.R
+import dev.odest.some.ui.components.SheetBottomPadding
+import dev.odest.some.ui.components.SheetContentHorizontalPadding
+import dev.odest.some.ui.components.SheetContentTopPadding
+import dev.odest.some.ui.components.SheetTitle
+import dev.odest.some.ui.components.SheetButtonHeight
+import dev.odest.some.ui.components.SheetFieldToButtonGap
 import dev.odest.some.ui.components.rememberPanelSheetState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.isImeVisible
@@ -50,16 +55,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
-
-// As the settings' other sheets: the title 24 dp from the sides, the content 16 dp.
-private val TitleHorizontalPadding = 24.dp
-private val TitleVerticalPadding = 8.dp
-private val ContentPadding = 16.dp
-private val FieldToButtonGap = 16.dp
-private val BottomPadding = 24.dp
-
-/** Material 3's medium button height, as tall as the field above it. */
-private val ButtonHeight = 56.dp
 
 /** The loading indicator inside the button, the size of its label's line. */
 private val ButtonIndicatorSize = 24.dp
@@ -131,13 +126,9 @@ internal fun AssistantKeySheet(
                 onDismiss()
             }
         }
-        Text(
-            text = stringResource(R.string.settings_assistant_key_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = TitleHorizontalPadding, vertical = TitleVerticalPadding),
-        )
+        SheetTitle(stringResource(R.string.settings_assistant_key_title))
         Column(
-            Modifier.padding(start = ContentPadding, end = ContentPadding, top = TitleVerticalPadding, bottom = BottomPadding),
+            Modifier.padding(start = SheetContentHorizontalPadding, end = SheetContentHorizontalPadding, top = SheetContentTopPadding, bottom = SheetBottomPadding),
         ) {
             OutlinedTextField(
                 state = key,
@@ -170,14 +161,14 @@ internal fun AssistantKeySheet(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(FieldToButtonGap))
+            Spacer(Modifier.height(SheetFieldToButtonGap))
             Button(
                 onClick = { turnOn() },
                 enabled = canTurnOn && !checking,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(ButtonHeight),
+                    .height(SheetButtonHeight),
             ) {
                 if (checking) {
                     LoadingIndicator(

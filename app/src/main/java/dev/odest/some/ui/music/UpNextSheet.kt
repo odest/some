@@ -52,17 +52,20 @@ import dev.odest.some.ui.components.currentTrackSemantics
 import dev.odest.some.ui.components.musicRowColor
 import dev.odest.some.ui.components.musicRowSupportingColor
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.ui.components.SegmentGap
+import dev.odest.some.ui.components.CoverRowHorizontalPadding
+import dev.odest.some.ui.components.CoverRowVerticalPadding
+import dev.odest.some.ui.components.RowCoverSize
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.SheetBottomPadding
+import dev.odest.some.ui.components.SheetContentHorizontalPadding
+import dev.odest.some.ui.components.SheetContentTopPadding
+import dev.odest.some.ui.components.SheetTitleHorizontalPadding
+import dev.odest.some.ui.components.SheetTitleVerticalPadding
 
 /** The arrow the queue rises from, all that shows of it while it is down. */
 internal val UpNextHandleHeight = 56.dp
 private val UpNextIconSize = 40.dp
-private val Edge = 16.dp
-private val TitleHorizontalPadding = 24.dp
-private val TitleVerticalPadding = 8.dp
-private val ListTopPadding = 8.dp
-private val ListBottomPadding = 24.dp
-private val RowGap = 2.dp
-private val QueueCoverSize = 52.dp
 private const val CONTENT_TYPE_QUEUE_ITEM = "queueItem"
 
 /**
@@ -121,7 +124,7 @@ internal fun UpNextSheet(
                 modifier = Modifier
                     .widthIn(max = ListMaxWidth)
                     .fillMaxWidth()
-                    .padding(horizontal = TitleHorizontalPadding, vertical = TitleVerticalPadding),
+                    .padding(horizontal = SheetTitleHorizontalPadding, vertical = SheetTitleVerticalPadding),
             )
             QueueList(player, nowPlaying, isOpening)
         }
@@ -147,8 +150,8 @@ private fun QueueList(player: Player, nowPlaying: NowPlayingState, isOpening: Bo
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = Edge, end = Edge, top = ListTopPadding, bottom = ListBottomPadding + bottomInset),
-        verticalArrangement = Arrangement.spacedBy(RowGap),
+        contentPadding = PaddingValues(start = SheetContentHorizontalPadding, end = SheetContentHorizontalPadding, top = SheetContentTopPadding, bottom = SheetBottomPadding + bottomInset),
+        verticalArrangement = Arrangement.spacedBy(SegmentGap),
         // The whole width scrolls, even beside the rows.
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth(),
@@ -182,17 +185,17 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick:
         modifier = modifier.fillMaxWidth().currentTrackSemantics(isCurrent),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Cover(
                 model = item.cover,
                 modifier = Modifier
-                    .size(QueueCoverSize)
+                    .size(RowCoverSize)
                     // The same shape the song has in the lists and the mini player.
                     .clip(coverShape(item.coverSeed)),
             )
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(RowLeadingGap))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = metadata.title?.toString().orEmpty(),

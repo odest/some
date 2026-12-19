@@ -82,6 +82,15 @@ import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.SheetTitle
+import dev.odest.some.ui.components.sheetChoices
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeaderHeight
+import dev.odest.some.ui.components.IconRowHorizontalPadding
+import dev.odest.some.ui.components.IconRowVerticalPadding
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.ScrollToTopOnReselect
 import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.ui.components.segmentedShape
@@ -201,7 +210,7 @@ fun SettingsScreen(
                         } else {
                             null
                         },
-                        modifier = Modifier.padding(start = IconGap),
+                        modifier = Modifier.padding(start = RowLeadingGap),
                     )
                 },
             )
@@ -302,7 +311,7 @@ fun SettingsScreen(
                         } else {
                             null
                         },
-                        modifier = Modifier.padding(start = IconGap),
+                        modifier = Modifier.padding(start = RowLeadingGap),
                     )
                 },
             )
@@ -363,20 +372,6 @@ fun SettingsScreen(
     }
 }
 
-// The page's spacing, the same as the Music page's shelves: 16 dp from the screen's edges, 24 dp
-// between groups, 2 dp between the rows of a group, and 48 dp tall headers.
-private val EdgePadding = 16.dp
-private val GroupGap = 24.dp
-private val RowGap = 2.dp
-private val HeaderHeight = 48.dp
-
-/** A row's padding, as on the search history's rows, which also lead with an icon. */
-private val RowHorizontalPadding = 16.dp
-private val RowVerticalPadding = 12.dp
-
-/** The space between a row's icon and its text. */
-private val IconGap = 16.dp
-
 /** How faded a disabled row's content is, Material's disabled content opacity. */
 private const val DISABLED_ALPHA = 0.38f
 
@@ -401,7 +396,7 @@ private fun SettingsSection(@StringRes title: Int, isFirst: Boolean = false, con
                 modifier = Modifier.semantics { heading() },
             )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(RowGap)) {
+        Column(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
             content()
         }
     }
@@ -433,11 +428,11 @@ private fun SettingsItem(
         Row(
             modifier = Modifier
                 .alpha(if (enabled) 1f else DISABLED_ALPHA)
-                .padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding),
+                .padding(horizontal = IconRowHorizontalPadding, vertical = IconRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(IconGap))
+            Spacer(Modifier.width(RowLeadingGap))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 summary?.let {
@@ -457,13 +452,13 @@ private fun SettingsItem(
 @Composable
 private fun ThemeItem(mode: ThemeMode?, onSelect: (ThemeMode) -> Unit, shape: Shape) {
     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding)) {
+        Column(Modifier.padding(horizontal = IconRowHorizontalPadding, vertical = IconRowVerticalPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Contrast, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(IconGap))
+                Spacer(Modifier.width(RowLeadingGap))
                 Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
             }
-            Spacer(Modifier.height(RowVerticalPadding))
+            Spacer(Modifier.height(IconRowVerticalPadding))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 modifier = Modifier.fillMaxWidth(),
@@ -478,7 +473,7 @@ private fun ThemeItem(mode: ThemeMode?, onSelect: (ThemeMode) -> Unit, shape: Sh
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
                         // Three buttons share the row; the default padding left no room for "System".
-                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        contentPadding = PaddingValues(horizontal = ThemeButtonPadding),
                         modifier = Modifier
                             .weight(1f)
                             .semantics { role = Role.RadioButton },
@@ -490,6 +485,9 @@ private fun ThemeItem(mode: ThemeMode?, onSelect: (ThemeMode) -> Unit, shape: Sh
         }
     }
 }
+
+/** Inside each theme button, narrower than the default so "System" fits beside the others. */
+private val ThemeButtonPadding = 8.dp
 
 @get:StringRes
 private val ThemeMode.label: Int
@@ -537,16 +535,10 @@ private fun <T> ChoiceSheet(
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberPanelSheetState()) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
+        SheetTitle(title)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            modifier = Modifier.sheetChoices(),
         ) {
             options.forEachIndexed { index, option ->
                 val isSelected = option == selected
