@@ -8,19 +8,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.odest.some.R
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.HeaderHeight
 
-internal val CollectionEdge = 16.dp
-internal val CollectionToolbarHeight = 48.dp
-internal val CollectionContentTop = CollectionEdge + CollectionToolbarHeight + CollectionEdge
+internal val CollectionContentTop = EdgePadding + HeaderHeight + EdgePadding
 
 /** Floating controls over artwork; no bar surface or pinned title. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CollectionToolbar(onBack: () -> Unit, action: @Composable () -> Unit = {}) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(CollectionEdge).height(CollectionToolbarHeight),
+        modifier = Modifier.fillMaxWidth().padding(EdgePadding).height(HeaderHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

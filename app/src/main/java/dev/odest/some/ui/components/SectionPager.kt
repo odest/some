@@ -89,21 +89,18 @@ fun SectionPager(
                 modifier = Modifier
                     .fillMaxWidth()
                     // As far from the status bar, or the header, as from the sides.
-                    .padding(start = SwitcherEdgeMargin, top = SwitcherEdgeMargin, end = SwitcherEdgeMargin),
+                    .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
             )
         }
     }
 }
 
-/** The switcher's distance from the sides and its neighboring content. */
-private val SwitcherEdgeMargin = 16.dp
 private val SwitcherWidth = 224.dp
 private val SwitcherInset = 4.dp
 private val SectionButtonHeight = 48.dp
-private val SwitcherElevation = 4.dp
 
 /** The room the floating switcher takes at the top, including its margins. */
-val SectionSwitcherAreaHeight = (SwitcherEdgeMargin + SwitcherInset) * 2 + SectionButtonHeight
+val SectionSwitcherAreaHeight = (EdgePadding + SwitcherInset) * 2 + SectionButtonHeight
 
 /**
  * Toggle buttons that switch between the sections, in a compact pill that floats over the content
@@ -135,7 +132,7 @@ private fun SectionSwitcher(
             modifier = Modifier.widthIn(max = SwitcherWidth).fillMaxWidth(),
             shape = CircleShape,
             color = ShortNavigationBarDefaults.containerColor,
-            shadowElevation = SwitcherElevation,
+            shadowElevation = FloatingControlElevation,
         ) {
             Row(Modifier.fillMaxWidth().padding(SwitcherInset)) {
                 sections.forEachIndexed { index, section ->

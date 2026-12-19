@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
@@ -61,6 +60,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.PrimaryActionHeight
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.segmentedShape
@@ -75,13 +79,9 @@ import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val Edge = 16.dp
-private val GroupGap = 24.dp
-private val ItemGap = 8.dp
-private val RowGap = 2.dp
-private val ActionHeight = 64.dp
 private val PictureSize = 200.dp
-private val AboutPadding = 16.dp
+/** Inside the About card, as far as the content is from the screen's sides. */
+private val AboutPadding = EdgePadding
 private val AboutLineGap = 4.dp
 private val ButtonIndicatorSize = 24.dp
 
@@ -188,10 +188,10 @@ internal fun ArtistScreen(
     }
     val name = artist?.name ?: artistLink.name
 
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
-                contentPadding = PaddingValues(top = CollectionContentTop, bottom = Edge + bottomPadding),
+                contentPadding = PaddingValues(top = CollectionContentTop, bottom = EdgePadding + bottomPadding),
                 // The whole width scrolls, even beside the column the page keeps to.
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxSize(),
@@ -215,7 +215,7 @@ internal fun ArtistScreen(
                         Box(
                             Modifier
                                 .padding(top = GroupGap)
-                                .widthIn(max = ListMaxWidth + Edge * 2)
+                                .widthIn(max = ListMaxWidth + EdgePadding * 2)
                                 .fillMaxWidth(),
                         ) {
                             Section(
@@ -238,7 +238,8 @@ internal fun ArtistScreen(
                         ) {
                             if (model.failed) {
                                 Text(stringResource(R.string.home_music_error_title), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.load_error_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.load_error_message), style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Button(onClick = { model.load(artistLink.browseId) }) { Text(stringResource(R.string.retry)) }
                             } else {
                                 LoadingIndicator()
@@ -264,7 +265,7 @@ private fun Header(
     onStart: (MusicWatch) -> Unit,
 ) {
     Column(
-        Modifier.padding(horizontal = Edge).widthIn(max = ListMaxWidth).fillMaxWidth(),
+        Modifier.padding(horizontal = EdgePadding).widthIn(max = ListMaxWidth).fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
@@ -274,7 +275,7 @@ private fun Header(
             modifier = Modifier
                 .size(PictureSize)
                 .clip(avatarShape(name, browseId))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         Text(
             name,
@@ -301,7 +302,7 @@ private fun Header(
                 onClick = { shuffle?.let(onStart) },
                 enabled = shuffle != null && starting == null,
                 shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.weight(1f).height(ActionHeight),
+                modifier = Modifier.weight(1f).height(PrimaryActionHeight),
             ) {
                 if (starting != null && starting == shuffle) {
                     LoadingIndicator(Modifier.size(ButtonIndicatorSize))
@@ -316,7 +317,7 @@ private fun Header(
                     onClick = { onStart(mix) },
                     enabled = starting == null,
                     shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.size(ActionHeight),
+                    modifier = Modifier.size(PrimaryActionHeight),
                 ) {
                     if (starting == mix) {
                         LoadingIndicator(Modifier.size(ButtonIndicatorSize))
@@ -353,15 +354,11 @@ private fun Section(
                 )
             }
             ShelfHeader(section.title, action = allSongs?.let { collection ->
-                {
-                    FilledTonalIconButton(onClick = { onOpenCollection(collection) }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.artist_show_all))
-                    }
-                }
+                { ShowAllButton { onOpenCollection(collection) } }
             })
             Column(
-                Modifier.padding(horizontal = Edge),
-                verticalArrangement = Arrangement.spacedBy(RowGap),
+                Modifier.padding(horizontal = EdgePadding),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
             ) {
                 section.tracks.forEachIndexed { index, track ->
                     TrackRow(
@@ -394,7 +391,7 @@ private fun Section(
             Surface(
                 shape = segmentedShape(0, 1),
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.padding(horizontal = Edge).fillMaxWidth(),
+                modifier = Modifier.padding(horizontal = EdgePadding).fillMaxWidth(),
             ) {
                 Column(
                     Modifier

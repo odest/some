@@ -98,6 +98,7 @@ import androidx.media3.common.MediaItem
 import dev.odest.some.music.artistLinks
 import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.player.formatTime
+import dev.odest.some.ui.components.EdgePadding
 
 /** The widest the cover grows, so it stays reasonable on tablets. */
 private val MaxCoverSize = 500.dp
@@ -117,6 +118,10 @@ private val SideBySideVerticalPadding = 16.dp
 private val TitleLikeGap = 8.dp
 /** Between the cover and the controls side by side. */
 internal val PlayerSideBySideGap = 32.dp
+/** Around the cover above the controls, and between the details, the seek bar, and the controls. */
+private val PlayerSectionGap = 16.dp
+/** Below the controls, above the queue's arrow. */
+private val ControlsBottomGap = 8.dp
 
 @Composable
 internal fun MusicArtworkBackdrop(cover: Any?, baseColor: Color = MaterialTheme.colorScheme.surface) {
@@ -274,7 +279,7 @@ fun MusicPlayer(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .padding(horizontal = EdgePadding),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // The cover takes the room the details leave, as large a square as fits,
@@ -283,7 +288,7 @@ fun MusicPlayer(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp),
+                                .padding(vertical = PlayerSectionGap),
                             contentAlignment = Alignment.Center,
                         ) {
                             PlayerCover(
@@ -301,7 +306,7 @@ fun MusicPlayer(
                         ) {
                             Details(player, nowPlaying, sideBySide = false)
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(ControlsBottomGap))
                     }
                 }
             }
@@ -419,7 +424,7 @@ private fun Details(player: Player, nowPlaying: NowPlayingState, sideBySide: Boo
             TitleAndArtist(nowPlaying)
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(PlayerSectionGap))
 
     val progress = rememberProgressStateWithTickInterval(player, tickIntervalMs = 1_000)
     // Where the dragged thumb points, or null while the seek bar isn't dragged.
@@ -438,7 +443,7 @@ private fun Details(player: Player, nowPlaying: NowPlayingState, sideBySide: Boo
         Text(formatTime(scrubPositionMs ?: progress.currentPositionMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(formatTime(progress.durationMs), style = timeStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(PlayerSectionGap))
 
     Controls(player, compact = sideBySide)
 }

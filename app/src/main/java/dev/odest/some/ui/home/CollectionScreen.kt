@@ -31,6 +31,12 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ArtistLinks
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeroCoverCorner
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.PrimaryActionHeight
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
@@ -39,14 +45,7 @@ import dev.odest.some.youtube.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private val Edge = 16.dp
-private val GroupGap = 24.dp
-private val ItemGap = 8.dp
-private val RowGap = 2.dp
-private val HeaderHeight = 48.dp
-private val ActionHeight = 64.dp
 private val CoverSize = 248.dp
-private val CoverCorner = 32.dp
 private const val COLLECTION_TAG = "MusicCollection"
 
 
@@ -116,28 +115,29 @@ internal fun CollectionScreen(
     BackHandler(enabled = isOnTop, onBack = onBack)
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     val tracks = model.tracks
-    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
+    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = Edge, end = Edge,
-                    top = CollectionContentTop, bottom = Edge + bottomPadding,
+                    start = EdgePadding, end = EdgePadding,
+                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(RowGap),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
                     Column(
-                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap),
+                        // With the gap between the rows, 24 dp above the songs.
+                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - SegmentGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AsyncImage(
                             model = collection.thumbnailUrl, contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(CoverSize).clip(RoundedCornerShape(CoverCorner))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            modifier = Modifier.size(CoverSize).clip(RoundedCornerShape(HeroCoverCorner))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                         )
                         Text(
                             collection.title,
@@ -156,6 +156,18 @@ internal fun CollectionScreen(
                                 )
                             }
                         }
+                        // How many songs, among the details below the title rather than in a
+                        // header of its own.
+                        if (tracks.isNotEmpty()) {
+                            Text(
+                                if (model.hasNext) stringResource(R.string.collection_count_more, tracks.size)
+                                else pluralStringResource(R.plurals.collection_count, tracks.size, tracks.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = ItemGap),
+                            )
+                        }
                         Row(
                             Modifier.fillMaxWidth().padding(top = GroupGap),
                             horizontalArrangement = Arrangement.spacedBy(ItemGap),
@@ -164,7 +176,7 @@ internal fun CollectionScreen(
                                 onClick = { onPlay(tracks, 0) },
                                 enabled = tracks.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.weight(1f).height(ActionHeight),
+                                modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
@@ -174,24 +186,11 @@ internal fun CollectionScreen(
                                 onClick = { onPlay(tracks.shuffled(), 0) },
                                 enabled = tracks.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
-                                modifier = Modifier.size(ActionHeight),
+                                modifier = Modifier.size(PrimaryActionHeight),
                             ) {
                                 Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
                             }
-                            SaveButton(savedMusic(collection), Modifier.size(ActionHeight), enabled = tracks.isNotEmpty())
-                        }
-                    }
-                }
-                if (tracks.isNotEmpty()) {
-                    item {
-                        Row(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.collection_tracks), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                            Text(
-                                if (model.hasNext) stringResource(R.string.collection_count_more, tracks.size)
-                                else pluralStringResource(R.plurals.collection_count, tracks.size, tracks.size),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            SaveButton(savedMusic(collection), Modifier.size(PrimaryActionHeight), enabled = tracks.isNotEmpty())
                         }
                     }
                 }
@@ -219,10 +218,12 @@ internal fun CollectionScreen(
                             model.loading -> LoadingIndicator()
                             model.failed -> {
                                 Text(stringResource(R.string.home_music_error_title), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.load_error_message), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.load_error_message), style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Button(onClick = { model.load(collection.playlistId) }) { Text(stringResource(R.string.retry)) }
                             }
-                            tracks.isEmpty() -> Text(stringResource(R.string.collection_empty))
+                            tracks.isEmpty() -> Text(stringResource(R.string.collection_empty), style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

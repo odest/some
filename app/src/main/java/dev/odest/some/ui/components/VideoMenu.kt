@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,13 +39,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
 import androidx.compose.material.icons.outlined.LibraryAdd
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import dev.odest.some.player.canWatchLater
 import dev.odest.some.player.toKeptVideo
@@ -153,10 +150,7 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit, onRemoveFromPlaylist: 
         Header(video)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            // Scrolls on a short screen, where the choices don't all fit under the header.
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            modifier = Modifier.sheetChoices(),
         ) {
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(
@@ -175,15 +169,12 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit, onRemoveFromPlaylist: 
 /** The video the menu is for: its thumbnail, as in the lists, and its title and channel. */
 @Composable
 private fun Header(video: YouTubeVideo) {
-    Row(
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    MenuHeader(video.title, video.channelName) {
         Box(
             modifier = Modifier
-                .width(112.dp)
+                .width(MenuArtWideWidth)
                 .aspectRatio(16f / 9f)
-                .clip(MaterialTheme.shapes.large)
+                .clip(RoundedCornerShape(CoverCorner))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             AsyncImage(
@@ -192,24 +183,6 @@ private fun Header(video: YouTubeVideo) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(
-                text = video.title,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            video.channelName?.let { channel ->
-                Text(
-                    text = channel,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }

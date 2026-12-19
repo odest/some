@@ -60,8 +60,8 @@ import dev.odest.some.download.Downloads
 import dev.odest.some.player.formatTime
 import dev.odest.some.youtube.YouTubeVideo
 
-/** Between two cards in a list, and between the columns of a grid of them. */
-val VideoCardGap = 12.dp
+/** Between two cards in a list, and between the columns of a grid of them, as between any cards. */
+val VideoCardGap = ItemGap
 
 /**
  * The narrowest a card gets in an adaptive grid. A grid fits as many columns of at least this
@@ -81,17 +81,11 @@ fun rememberGridTitleLines(state: LazyGridState): Int {
     return if (sideBySide) 2 else 1
 }
 
-private val CardCorner = 28.dp
 /** The corners while pressed, which spring back once let go. */
 private val PressedCardCorner = 20.dp
 private const val PressedCardScale = 0.98f
-/** Around the thumbnail, and below the text. */
-private val CardPadding = 8.dp
+/** Below the text; around the thumbnail is [CardPadding]. */
 private val CardBottomPadding = 12.dp
-private val ThumbnailCorner = 20.dp
-private val BadgeInset = 8.dp
-private val BadgeHorizontalPadding = 8.dp
-private val BadgeVerticalPadding = 4.dp
 private val AvatarSize = 56.dp
 /** The card's color around the avatar, setting it apart from the thumbnail it overlaps. */
 private val AvatarRing = 4.dp
@@ -104,14 +98,6 @@ private val ChannelNameBottom = 6.dp
 /** The text's distance from the card's edge, on top of [CardPadding]. */
 private val TextInset = 8.dp
 private val TitleTop = 8.dp
-private val DetailsTop = 4.dp
-private val BadgeIconSize = 16.dp
-private val BadgeIconGap = 4.dp
-/** How far each cover behind a playlist's thumbnail peeks out above the one in front. */
-private val StackStep = 4.dp
-/** How much narrower each cover behind is, on each side. */
-private val StackInset = 8.dp
-private val LiveDotSize = 8.dp
 private val LiveDotGap = 8.dp
 
 private const val HQ_DEFAULT = "/hqdefault."
@@ -153,16 +139,13 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
  * @param thumbnail What Coil loads: a URL, or a frame of a file on the device.
  * @param placeholder Shows until the thumbnail loads, and stays when there is none.
  * @param details The views or viewers and the upload time, from [rememberVideoDetails].
- * @param durationSeconds Shown on the thumbnail; null for live streams and when unknown.
+ * @param durationSeconds Shown at the thumbnail's bottom end; null for live streams and when unknown.
  * @param downloadKeys The video's keys in the downloads, as a video and as music; empty if it
  * can't be downloaded.
  * @param onLongClick Opens what else can be done with the video, or null if there is nothing.
  * @param titleMinLines Keeps cards side by side the same height when their titles differ.
- * @param badge Shown on the thumbnail where the length would be, for what has none, such as a
- * playlist's number of videos.
- * @param badgeIcon Shown before [badge].
- * @param stacked Draws two more covers peeking out above the thumbnail, as a playlist's, so it
- * doesn't pass for a video. They take room of their own above it.
+ * @param videoCount A playlist's number of videos, shown at the thumbnail's top end.
+ * @param stacked Draws a playlist's thumbnail in a [PlaylistStack], so it doesn't pass for a video.
  * @param squareThumbnail Shows a square thumbnail, such as a podcast's cover, whole in the middle
  * of the 16:9 frame instead of cropping it.
  * @param iconCover Fills the thumbnail in place of a picture, for what has none of its own, such
@@ -177,7 +160,6 @@ fun VideoCard(
     isLive: Boolean,
     durationSeconds: Long?,
     details: String,
-    liveBadge: String,
     downloadKeys: List<String>,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
@@ -185,8 +167,7 @@ fun VideoCard(
     placeholder: ImageVector? = null,
     titleMinLines: Int = 1,
     channelUrl: String? = null,
-    badge: String? = null,
-    badgeIcon: ImageVector? = null,
+    videoCount: Long? = null,
     stacked: Boolean = false,
     squareThumbnail: Boolean = false,
     iconCover: ImageVector? = null,
@@ -195,7 +176,7 @@ fun VideoCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val corner by animateDpAsState(
-        targetValue = if (pressed) PressedCardCorner else CardCorner,
+        targetValue = if (pressed) PressedCardCorner else ContainerCorner,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "corner",
     )
@@ -227,15 +208,12 @@ fun VideoCard(
                 )
                 .padding(start = CardPadding, top = CardPadding, end = CardPadding, bottom = CardBottomPadding),
         ) {
-            val thumbnailBadge = durationSeconds?.let { formatTime(it * 1_000) } ?: badge
             if (stacked) {
-                Box(Modifier.padding(top = StackStep * 2)) {
-                    StackLayer(step = 2, color = MaterialTheme.colorScheme.surfaceContainerHighest)
-                    StackLayer(step = 1, color = MaterialTheme.colorScheme.outlineVariant)
-                    Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail, iconCover)
+                PlaylistStack(CardCoverCorner) {
+                    Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover)
                 }
             } else {
-                Thumbnail(thumbnail, placeholder, isLive, thumbnailBadge, badgeIcon, liveBadge, downloadKeys, squareThumbnail, iconCover)
+                Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover)
             }
             if (channelName != null) {
                 Row(
@@ -268,14 +246,10 @@ fun VideoCard(
             if (details.isNotEmpty()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = TextInset, top = DetailsTop, end = TextInset),
+                    modifier = Modifier.padding(start = TextInset, top = SupportingGap, end = TextInset),
                 ) {
                     if (isLive) {
-                        Box(
-                            Modifier
-                                .size(LiveDotSize)
-                                .background(MaterialTheme.colorScheme.error, CircleShape),
-                        )
+                        LiveDot()
                         Spacer(Modifier.width(LiveDotGap))
                     }
                     Text(
@@ -296,7 +270,6 @@ fun VideoCard(
 fun VideoCard(
     video: YouTubeVideo,
     details: String,
-    liveBadge: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -311,7 +284,6 @@ fun VideoCard(
         isLive = video.isLive,
         durationSeconds = video.durationSeconds,
         details = details,
-        liveBadge = liveBadge,
         downloadKeys = video.videoId?.let { listOf(Downloads.videoKey(it), Downloads.songKey(it)) }.orEmpty(),
         onClick = onClick,
         onLongClick = onLongClick,
@@ -320,15 +292,14 @@ fun VideoCard(
     )
 }
 
-/** The thumbnail with the live badge, or [badge], such as the length, at the top end. */
+/** The thumbnail with its [CoverBadges]: the number of videos, and the length or the live badge. */
 @Composable
 private fun Thumbnail(
     model: Any?,
     placeholder: ImageVector?,
     isLive: Boolean,
-    badge: String?,
-    badgeIcon: ImageVector?,
-    liveBadge: String,
+    durationSeconds: Long?,
+    videoCount: Long?,
     downloadKeys: List<String>,
     square: Boolean,
     iconCover: ImageVector?,
@@ -337,7 +308,7 @@ private fun Thumbnail(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(ThumbnailCorner))
+            .clip(RoundedCornerShape(CardCoverCorner))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {
         if (iconCover != null) {
@@ -367,47 +338,22 @@ private fun Thumbnail(
                 Modifier.fillMaxSize()
             },
         )
-        // At the top, so the bottom edge stays clear for the avatar. The live badge takes the
-        // length's place, since a stream has none.
-        if (isLive) {
-            LiveBadge(
-                text = liveBadge,
-                modifier = Modifier.align(Alignment.TopEnd).padding(BadgeInset),
-                style = MaterialTheme.typography.labelMedium,
-            )
-        } else if (badge != null) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.7f),
-                contentColor = Color.White,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.align(Alignment.TopEnd).padding(BadgeInset),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(BadgeIconGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = BadgeHorizontalPadding, vertical = BadgeVerticalPadding),
-                ) {
-                    if (badgeIcon != null) {
-                        Icon(badgeIcon, contentDescription = null, modifier = Modifier.size(BadgeIconSize))
-                    }
-                    Text(text = badge, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
+        // The avatar overlaps the bottom start, so the bottom end stays clear for the length.
+        CoverBadges(videoCount = videoCount, durationSeconds = durationSeconds, isLive = isLive)
         // The same keys every time, so each is read on every pass.
         val progress = downloadKeys.map { downloadProgress(it) }.firstOrNull { it != null }
         AnimatedVisibility(visible = progress != null, enter = fadeIn(), exit = fadeOut()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                    .background(ImageScrim),
                 contentAlignment = Alignment.Center,
             ) {
                 // Full while fading out, once the video has left the downloads.
                 DownloadProgress(
                     progress = progress ?: 1f,
-                    textColor = Color.White,
-                    modifier = Modifier.size(52.dp),
+                    textColor = OnImage,
+                    modifier = Modifier.size(RowCoverSize),
                 )
             }
         }
@@ -446,22 +392,6 @@ private fun ChannelAvatar(channelName: String, channelUrl: String?, url: String?
             )
         }
     }
-}
-
-/**
- * A cover behind the thumbnail, [step] steps up and that much narrower on each side, so its top
- * edge peeks out above the one in front.
- */
-@Composable
-private fun BoxScope.StackLayer(step: Int, color: Color) {
-    Box(
-        Modifier
-            .matchParentSize()
-            .offset(y = -StackStep * step)
-            .padding(horizontal = StackInset * step)
-            .clip(RoundedCornerShape(ThumbnailCorner))
-            .background(color),
-    )
 }
 
 /** Moves the content up by [by] and takes that much less room, so it overlaps what is above. */

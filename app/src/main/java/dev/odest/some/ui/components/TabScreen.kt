@@ -22,6 +22,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 
+/** The state's text keeps further in from the sides than a page's content, so lines stay short. */
+private val EmptyStateSidePadding = 32.dp
+
+/** The Material shape behind the icon, and the icon on it. */
+private val EmptyStateShapeSize = 128.dp
+private val EmptyStateIconSize = 56.dp
+
 /**
  * An icon on a Material shape over a title and message, filling [modifier].
  *
@@ -38,13 +45,13 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.padding(horizontal = 32.dp),
+        modifier = modifier.padding(horizontal = EmptyStateSidePadding),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
-                .size(128.dp)
+                .size(EmptyStateShapeSize)
                 .clip(shape.toShape())
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
@@ -52,11 +59,11 @@ fun EmptyState(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier.size(EmptyStateIconSize),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(GroupGap))
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
@@ -64,7 +71,7 @@ fun EmptyState(
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(ItemGap))
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
@@ -72,7 +79,7 @@ fun EmptyState(
             textAlign = TextAlign.Center,
         )
         if (action != null) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(GroupGap))
             action()
         }
     }

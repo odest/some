@@ -762,7 +762,7 @@ private fun TabsScaffold(
                     top is MusicRoute.Artist -> artistArtwork
                     else -> null
                 }
-                MusicArtworkBackdrop(artwork, MaterialTheme.colorScheme.background)
+                MusicArtworkBackdrop(artwork, MaterialTheme.colorScheme.surface)
             }
             // The navigation component has already taken its side's insets.
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {

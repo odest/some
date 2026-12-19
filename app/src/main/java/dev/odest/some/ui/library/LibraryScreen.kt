@@ -88,6 +88,21 @@ import dev.odest.some.library.LocalSong
 import dev.odest.some.library.LocalVideo
 import dev.odest.some.player.formatTime
 import dev.odest.some.ui.components.EmptyState
+import dev.odest.some.ui.components.CoverCorner
+import dev.odest.some.ui.components.MenuArtSize
+import dev.odest.some.ui.components.MenuArtWideWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.odest.some.ui.components.CoverRowHorizontalPadding
+import dev.odest.some.ui.components.CoverRowVerticalPadding
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeaderHeight
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.RowCoverSize
+import dev.odest.some.ui.components.IconButtonEdgeInset
+import dev.odest.some.ui.components.SegmentGap
+import dev.odest.some.ui.home.ShowAllButton
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.PagerSection
@@ -132,7 +147,6 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.ui.res.pluralStringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -203,13 +217,7 @@ fun LibraryScreen(
     val openMusic: (MusicCollection) -> Unit = {
         if (it.playlistId == LIKED_ID) onOpenLiked() else scope.launch { onOpenCollection(it) }
     }
-    val showAllButton: (() -> Unit) -> @Composable () -> Unit = { onClick ->
-        {
-            FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.search_music_show_all))
-            }
-        }
-    }
+    val showAllButton: (() -> Unit) -> @Composable () -> Unit = { onClick -> { ShowAllButton(onClick) } }
     val showAll: (SavedKind) -> @Composable () -> Unit = { kind -> showAllButton { allSaved = kind } }
     var savedMenu by remember { mutableStateOf<MenuCollection?>(null) }
     // The playlists made here, each side kept on the device.
@@ -228,10 +236,10 @@ fun LibraryScreen(
         val count = playlist.items.size
         MusicCollection(playlistId(playlist.id), playlist.name, pluralStringResource(R.plurals.collection_count, count, count), null)
     }
-    // The app's own video lists first, then the playlists made here, the newest first.
+    // The app's own video lists first, then the playlists made here, the newest first. Their
+    // count is on the cover, so they need no line below the title.
     val videoListCardsWithPlaylists = videoListCards + videoPlaylists.asReversed().map { playlist ->
-        val count = playlist.items.size
-        SavedCollection(SavedKind.VIDEO, playlistId(playlist.id), playlist.name, pluralStringResource(R.plurals.search_video_count, count, count), null)
+        SavedCollection(SavedKind.VIDEO, playlistId(playlist.id), playlist.name, null, null, videoCount = playlist.items.size.toLong())
     }
     // The music playlists as the grid of all of them takes them.
     val musicPlaylistItems = musicListCards.map { SavedCollection(SavedKind.MUSIC, it.playlistId, it.title, it.subtitle, null) }
@@ -272,7 +280,7 @@ fun LibraryScreen(
                 newItem = newMusicPlaylist,
                 onPlay = { openMusicList(it.playlistId) },
             )
-            Spacer(Modifier.height(ShelfGap))
+            Spacer(Modifier.height(GroupGap))
             if (savedMusic.isEmpty()) {
                 EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = false)
             } else {
@@ -298,8 +306,10 @@ fun LibraryScreen(
                 action = if (videoListCardsWithPlaylists.isEmpty()) null else showAllButton { allPlaylists = SavedKind.VIDEO },
                 coverIcon = { videoPlaylistIcon(it.id) },
                 newItem = newVideoPlaylist,
+                stacked = true,
+                videoCount = SavedCollection::videoCount,
             )
-            Spacer(Modifier.height(ShelfGap))
+            Spacer(Modifier.height(GroupGap))
             if (savedVideos.isEmpty()) {
                 EmptyShelf(savedTitle, stringResource(R.string.library_saved_empty), Icons.Outlined.BookmarkBorder, wide = true)
             } else {
@@ -312,6 +322,9 @@ fun LibraryScreen(
                     onClick = { card -> openVideoPlaylist(card.id) },
                     onLongClick = { savedMenu = MenuCollection.of(it) },
                     action = showAll(SavedKind.VIDEO),
+                    stacked = true,
+                    videoCount = SavedCollection::videoCount,
+                    squareThumbnail = SavedCollection::squareThumbnail,
                 )
             }
         }
@@ -545,7 +558,7 @@ internal fun LocalSongMenu(
         ),
         onDismiss = onDismiss,
     ) {
-        SongCover(song, coverShape(song.id), MenuCoverSize)
+        SongCover(song, coverShape(song.id), MenuArtSize)
     }
 }
 
@@ -590,17 +603,14 @@ internal fun LocalVideoMenu(
     }
 }
 
-private val MenuThumbnailWidth = 112.dp
-private val MenuCoverSize = 64.dp
-
 /** The video's frame in its menu, as the YouTube video menu shows its thumbnail. */
 @Composable
 private fun VideoMenuArt(video: LocalVideo) {
     Box(
         modifier = Modifier
-            .width(MenuThumbnailWidth)
+            .width(MenuArtWideWidth)
             .aspectRatio(16f / 9f)
-            .clip(MaterialTheme.shapes.large)
+            .clip(RoundedCornerShape(CoverCorner))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         contentAlignment = Alignment.Center,
     ) {
@@ -671,18 +681,8 @@ private fun rememberVideoListCard(kind: VideoListKind): SavedCollection {
     val store = remember(context, kind) { kind.store(context) }
     val items by store.items.collectAsStateWithLifecycle(initialValue = emptyList())
     val title = stringResource(kind.title)
-    val subtitle = pluralStringResource(R.plurals.search_video_count, items.size, items.size)
-    return SavedCollection(SavedKind.VIDEO, videoListId(kind), title, subtitle, null)
+    return SavedCollection(SavedKind.VIDEO, videoListId(kind), title, null, null, videoCount = items.size.toLong())
 }
-
-/** The content's distance from the sides, which the saved shelf reaches past to scroll edge to edge. */
-private val Edge = 16.dp
-
-/** Between the saved shelf and what is below it, as between shelves on Home. */
-private val ShelfGap = 24.dp
-
-/** Between the songs in their segmented group. */
-private val SongRowGap = 2.dp
 
 /**
  * The saved shelf at the top of a list, then a title for the files on the phone below it, so the
@@ -692,7 +692,7 @@ private val SongRowGap = 2.dp
 private fun SavedHeader(shelf: @Composable () -> Unit, modifier: Modifier) {
     Column(modifier) {
         shelf()
-        Spacer(Modifier.height(ShelfGap))
+        Spacer(Modifier.height(GroupGap))
         ShelfHeader(stringResource(R.string.library_on_device))
     }
 }
@@ -713,10 +713,10 @@ private fun AboveSaved(shelf: @Composable () -> Unit, bottomPadding: Dp, content
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
                 .heightIn(min = maxHeight)
-                .padding(top = SectionSwitcherAreaHeight, bottom = Edge + bottomPadding),
+                .padding(top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
         ) {
             shelf()
-            Spacer(Modifier.height(ShelfGap))
+            Spacer(Modifier.height(GroupGap))
             ShelfHeader(stringResource(R.string.library_on_device))
             Spacer(Modifier.weight(1f))
             content(Modifier.fillMaxWidth())
@@ -726,13 +726,6 @@ private fun AboveSaved(shelf: @Composable () -> Unit, bottomPadding: Dp, content
 }
 
 
-/** Between covers side by side in the grid of saved albums and playlists, as in Search. */
-private val CoverGridGap = 8.dp
-
-/** The back button draws its icon 12 dp inside its touch target, so the icon lines up 16 dp from the edge. */
-private val BackButtonInset = 4.dp
-
-private val AllSavedHeaderHeight = 48.dp
 
 /**
  * Every saved collection of one side at once, as a section's arrow in Search shows all its
@@ -751,7 +744,7 @@ private fun AllSaved(
     coverFor: (SavedCollection) -> Any? = { it.thumbnailUrl },
     menuFor: (SavedCollection) -> MenuCollection? = { MenuCollection.of(it) },
 ) {
-    val gap = if (isVideo) VideoCardGap else CoverGridGap
+    val gap = if (isVideo) VideoCardGap else ItemGap
     val playlistLabel = stringResource(R.string.search_playlist)
     var menu by remember { mutableStateOf<MenuCollection?>(null) }
     val gridState = rememberLazyGridState()
@@ -760,19 +753,20 @@ private fun AllSaved(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(if (isVideo) VideoCardMinWidth else CollectionGridMinWidth),
         state = gridState,
-        contentPadding = PaddingValues(start = Edge, end = Edge, top = SectionSwitcherAreaHeight, bottom = Edge + bottomPadding),
+        contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding, top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalArrangement = Arrangement.spacedBy(gap),
         modifier = Modifier.fillMaxSize(),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_SAVED) {
             Row(
-                Modifier.fullBleed(Edge).height(AllSavedHeaderHeight).padding(start = BackButtonInset),
+                Modifier.fullBleed(EdgePadding).height(HeaderHeight).padding(start = IconButtonEdgeInset),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
+                FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
                 }
+                Spacer(Modifier.width(ItemGap))
                 Text(title, style = MaterialTheme.typography.titleLarge)
             }
         }
@@ -789,12 +783,13 @@ private fun AllSaved(
                     isLive = false,
                     durationSeconds = null,
                     details = item.subtitle.orEmpty(),
-                    liveBadge = "",
                     downloadKeys = emptyList(),
                     onClick = { onOpen(item) },
                     onLongClick = itemMenu?.let { { menu = it } },
                     titleMinLines = titleLines,
                     iconCover = icon,
+                    videoCount = item.videoCount,
+                    stacked = true,
                 )
             } else if (isVideo) {
                 VideoCard(
@@ -807,15 +802,11 @@ private fun AllSaved(
                     // As a playlist in Search: the kind and who made it below, the number of
                     // videos on the cover.
                     details = listOfNotNull(playlistLabel, item.subtitle).joinToString(" · "),
-                    liveBadge = "",
                     downloadKeys = emptyList(),
                     onClick = { onOpen(item) },
                     onLongClick = itemMenu?.let { { menu = it } },
                     titleMinLines = titleLines,
-                    badge = item.videoCount?.let { count ->
-                        pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count)
-                    } ?: playlistLabel,
-                    badgeIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
+                    videoCount = item.videoCount,
                     stacked = true,
                     squareThumbnail = item.squareThumbnail,
                 )
@@ -854,14 +845,14 @@ private fun VideoGrid(
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = VideoCardMinWidth),
         state = gridState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
+        contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding, top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(VideoCardGap),
         verticalArrangement = Arrangement.spacedBy(VideoCardGap),
         modifier = Modifier.fillMaxSize(),
     ) {
         // Across every column and out to the screen's edges, with a title for the videos below.
         item(span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_SAVED) {
-            SavedHeader(savedShelf, Modifier.fullBleed(Edge))
+            SavedHeader(savedShelf, Modifier.fullBleed(EdgePadding))
         }
         items(videos, key = LocalVideo::id, contentType = { CONTENT_TYPE_VIDEO }) { video ->
             // The same card as the videos on Home and in Search, with the file size for details
@@ -874,7 +865,6 @@ private fun VideoGrid(
                 isLive = false,
                 durationSeconds = video.durationMs.takeIf { it > 0 }?.div(1_000),
                 details = formatSize(video.sizeBytes),
-                liveBadge = "",
                 downloadKeys = emptyList(),
                 onClick = { onOpenVideo(video.uri) },
                 onLongClick = { onLongClick(video) },
@@ -902,15 +892,15 @@ private fun MusicList(
     ScrollToTopOnReselect(listState)
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = SectionSwitcherAreaHeight, bottom = 16.dp + bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(SongRowGap),
+        contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding, top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(SegmentGap),
         horizontalAlignment = Alignment.CenterHorizontally,
         // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
         // Out to the screen's edges, with a title for the songs below.
         item(contentType = CONTENT_TYPE_SAVED) {
-            SavedHeader(savedShelf, Modifier.fullBleed(Edge))
+            SavedHeader(savedShelf, Modifier.fullBleed(EdgePadding))
         }
         itemsIndexed(music, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
             SongRow(
@@ -946,11 +936,11 @@ internal fun SongRow(
             modifier = Modifier
                 .currentTrackSemantics(isCurrent)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SongCover(song, artShape, RowCoverSize)
-            Spacer(Modifier.width(16.dp))
+            Spacer(Modifier.width(RowLeadingGap))
             Column(Modifier.weight(1f)) {
                 Text(
                     text = song.title,
@@ -972,7 +962,6 @@ internal fun SongRow(
     }
 }
 
-private val RowCoverSize = 52.dp
 
 /** The song's cover, or a note while it has none. */
 @Composable

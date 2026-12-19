@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +44,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import dev.odest.some.ui.components.CoverCorner
+import dev.odest.some.ui.components.MenuArtSize
+import dev.odest.some.ui.components.MenuArtWideWidth
+import dev.odest.some.ui.components.MenuHeader
+import dev.odest.some.ui.components.sheetChoices
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -232,7 +236,7 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit) {
         Header(collection)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            modifier = Modifier.sheetChoices(),
         ) {
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(
@@ -255,13 +259,10 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit) {
 @Composable
 private fun Header(collection: MenuCollection) {
     val wide = collection is MenuCollection.Video && !collection.squareThumbnail
-    Row(
-        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    MenuHeader(collection.title, collection.subtitle) {
         Box(
-            modifier = (if (wide) Modifier.width(112.dp).aspectRatio(16f / 9f) else Modifier.size(64.dp))
-                .clip(MaterialTheme.shapes.large)
+            modifier = (if (wide) Modifier.width(MenuArtWideWidth).aspectRatio(16f / 9f) else Modifier.size(MenuArtSize))
+                .clip(RoundedCornerShape(CoverCorner))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         ) {
             AsyncImage(
@@ -270,24 +271,6 @@ private fun Header(collection: MenuCollection) {
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-        }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Text(
-                text = collection.title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            collection.subtitle?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
         }
     }
 }

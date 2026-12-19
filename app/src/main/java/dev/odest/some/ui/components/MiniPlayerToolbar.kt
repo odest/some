@@ -52,7 +52,7 @@ fun MiniPlayerToolbar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = FloatingToolbarDefaults.ScreenOffset, end = FloatingToolbarDefaults.ScreenOffset, bottom = 8.dp)
+            .padding(start = FloatingToolbarDefaults.ScreenOffset, end = FloatingToolbarDefaults.ScreenOffset, bottom = ItemGap)
             // On a wide window, as wide as a page of rows and centred, so it lines up with them.
             .wrapContentWidth()
             .widthIn(max = ListMaxWidth)
@@ -90,4 +90,4 @@ fun MiniPlayerToolbar(
 }
 
 /** The gap the toolbar leaves before its own FAB. */
-private val ToolbarToFabGap = 8.dp
+private val ToolbarToFabGap = ItemGap

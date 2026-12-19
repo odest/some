@@ -6,29 +6,21 @@ import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import dev.odest.some.ui.components.rememberPanelSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import dev.odest.some.ui.components.MenuHeader
+import dev.odest.some.ui.components.sheetChoices
 import kotlinx.coroutines.launch
 
 /**
@@ -43,13 +35,6 @@ class LibraryAction(
     val opensPanel: Boolean = false,
     val onClick: () -> Unit,
 )
-
-private val HeaderHorizontalPadding = 24.dp
-private val HeaderVerticalPadding = 8.dp
-private val HeaderGap = 16.dp
-private val ActionsHorizontalPadding = 16.dp
-private val ActionsTopPadding = 8.dp
-private val ActionsBottomPadding = 24.dp
 
 /**
  * What can be done with a file in the Library besides playing it, in a bottom sheet opened by a
@@ -69,39 +54,10 @@ fun LibraryMenu(
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Row(
-            modifier = Modifier.padding(horizontal = HeaderHorizontalPadding, vertical = HeaderVerticalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            art()
-            Spacer(Modifier.width(HeaderGap))
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                subtitle?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
+        MenuHeader(title, subtitle, art)
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            // Scrolls on a short screen, where the choices don't all fit under the header.
-            modifier = Modifier.verticalScroll(rememberScrollState()).padding(
-                start = ActionsHorizontalPadding,
-                end = ActionsHorizontalPadding,
-                top = ActionsTopPadding,
-                bottom = ActionsBottomPadding,
-            ),
+            modifier = Modifier.sheetChoices(),
         ) {
             actions.forEachIndexed { index, action ->
                 SegmentedListItem(

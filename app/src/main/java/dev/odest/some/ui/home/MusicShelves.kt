@@ -91,7 +91,23 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import dev.odest.some.ui.components.CoverBadges
+import dev.odest.some.ui.components.CoverCorner
+import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.EmptyState
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeaderHeight
+import dev.odest.some.ui.components.ImageScrim
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.PlaylistStack
+import dev.odest.some.ui.components.addPlaylistStack
+import dev.odest.some.ui.components.IconButtonEdgeInset
+import dev.odest.some.ui.components.RowCoverSize
+import dev.odest.some.ui.components.CoverRowVerticalPadding
+import dev.odest.some.ui.components.PlaylistStackHeight
+import dev.odest.some.ui.components.PressedCoverCorner
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.ScrollToTopOnReselect
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
@@ -112,22 +128,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
-// The page's spacing, kept in one place so every part of it lines up:
-// 16 dp from the screen's edges, 24 dp between shelves, 8 dp below the chips, 8 dp between items
-// in a row, and 2 dp between the rows of a segmented group.
-private val EdgePadding = 16.dp
-private val ShelfGap = 24.dp
-
 /**
  * Below the chips, which filter the shelves and so sit closer to them than shelves to each other.
  * With the space a shelf header keeps above its title, the title shows about 18 dp below them.
  */
-private val ChipsGap = 8.dp
-private val ItemGap = 8.dp
-private val SongRowGap = 2.dp
+private val ChipsGap = ItemGap
 
-/** A shelf header's height, the size of the play button's touch target, with or without it. */
-private val HeaderHeight = 48.dp
+/** The room a mood's shelves take while they load. */
+private val MoodLoadingHeight = 240.dp
 
 /**
  * The Music page of Home: mood chips, then YouTube Music's shelves. Song shelves are grids of
@@ -258,7 +266,7 @@ private fun Shelves(
         }
         // The space above each item: less below the chips than between shelves.
         fun gapAbove(index: Int) = when {
-            index > 0 -> ShelfGap
+            index > 0 -> GroupGap
             hasMoods -> ChipsGap
             else -> 0.dp
         }
@@ -268,7 +276,7 @@ private fun Shelves(
                     Modifier
                         .padding(top = gapAbove(0))
                         .fillMaxWidth()
-                        .height(240.dp),
+                        .height(MoodLoadingHeight),
                     contentAlignment = Alignment.Center,
                 ) {
                     LoadingIndicator()
@@ -335,7 +343,7 @@ internal fun <T> FilterChipRow(
     ) {
         items(items, key = key) { item ->
             val isSelected = item == selected
-            val corner by animateDpAsState(if (isSelected) 16.dp else 8.dp, cornerSpec, label = "corner")
+            val corner by animateDpAsState(if (isSelected) ChipSelectedCorner else ChipCorner, cornerSpec, label = "corner")
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
@@ -361,9 +369,8 @@ internal fun ShelfHeader(title: String, action: (@Composable () -> Unit)? = null
         modifier = Modifier
             .fillMaxWidth()
             .height(HeaderHeight)
-            // An icon button draws 4 dp inside its touch target, so 12 dp here puts it 16 dp from
-            // the edge, in line with the content below.
-            .padding(start = EdgePadding, end = EdgePadding - 4.dp),
+            // The action's container 16 dp from the edge, in line with the content below.
+            .padding(start = EdgePadding, end = IconButtonEdgeInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -377,11 +384,23 @@ internal fun ShelfHeader(title: String, action: (@Composable () -> Unit)? = null
     }
 }
 
+/** A shelf's or a group's action that opens everything in it, at the end of its [ShelfHeader]. */
+@Composable
+internal fun ShowAllButton(onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.show_all))
+    }
+}
+
 /** How many songs a song shelf stacks in each column. */
 private const val SONG_ROWS = 4
 
 /** A song row's height: its 52 dp cover and 10 dp of padding above and below. */
-private val SongRowHeight = 72.dp
+private val SongRowHeight = RowCoverSize + CoverRowVerticalPadding * 2
+
+/** A chip's corners, Material's, rounding further while it is selected. */
+private val ChipCorner = 8.dp
+private val ChipSelectedCorner = 16.dp
 
 /** How much of the next column of songs shows at the end of the screen. */
 private val ColumnPeek = 24.dp
@@ -416,10 +435,10 @@ private fun SongShelf(
                 flingBehavior = rememberSnapFlingBehavior(gridState, SnapPosition.Start),
                 contentPadding = PaddingValues(horizontal = EdgePadding),
                 horizontalArrangement = Arrangement.spacedBy(ItemGap),
-                verticalArrangement = Arrangement.spacedBy(SongRowGap),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(SongRowHeight * rows + SongRowGap * (rows - 1)),
+                    .height(SongRowHeight * rows + SegmentGap * (rows - 1)),
             ) {
                 itemsIndexed(tracks, key = { _, track -> track.videoId }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, track ->
                     val inColumn = min(rows, tracks.size - index / rows * rows)
@@ -439,11 +458,10 @@ private fun SongShelf(
 private val CollectionWidth = 152.dp
 
 /** Between a cover and the title below it. */
-private val CollectionTextGap = 8.dp
+private val CollectionTextGap = ItemGap
 
-/** A cover's corners at rest, and while pressed, when they round further. */
-private val CoverCorner = 16.dp
-private val PressedCoverCorner = 32.dp
+/** The text under a cover, a little in from the cover's rounded edges. */
+private val ItemTextInset = 4.dp
 
 /**
  * The albums or playlists in a Material 3 carousel, which composes only the items on screen. Each
@@ -560,18 +578,26 @@ internal fun ShelfRow(
 }
 
 /**
- * A carousel item's mask: the cover's top [coverHeight] with rounded corners, and the text below
- * it cut straight, so text narrows with the cover at the carousel's edges.
+ * A carousel item's mask: the cover, [coverTop] down and [coverHeight] tall, with rounded corners,
+ * and the text below it cut straight, so text narrows with the cover at the carousel's edges. With
+ * a [coverTop], the room above holds a playlist's stack, which the mask draws narrower than the
+ * cover however narrow the item gets.
  */
-private class CoverMaskShape(private val coverHeight: Dp, private val corner: Dp) : Shape {
+private class CoverMaskShape(
+    private val coverHeight: Dp,
+    private val corner: Dp,
+    private val coverTop: Dp = 0.dp,
+) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         // Rounded to whole pixels as the cover's height is, so on a density where the cover isn't
         // a whole number of pixels tall, no sliver of it falls below the rounded corners.
-        val cover = with(density) { coverHeight.roundToPx() }.toFloat().coerceAtMost(size.height)
+        val top = with(density) { coverTop.roundToPx() }.toFloat().coerceAtMost(size.height)
+        val bottom = (top + with(density) { coverHeight.roundToPx() }).coerceAtMost(size.height)
         val radius = with(density) { corner.toPx() }
         val path = Path().apply {
-            addRoundRect(RoundRect(0f, 0f, size.width, cover, CornerRadius(radius)))
-            addRect(Rect(0f, cover, size.width, size.height))
+            if (top > 0f) addPlaylistStack(this, size.width, top, bottom - top, radius, density)
+            addRoundRect(RoundRect(0f, top, size.width, bottom, CornerRadius(radius)))
+            addRect(Rect(0f, bottom, size.width, size.height))
         }
         return Outline.Generic(path)
     }
@@ -615,12 +641,12 @@ private fun CollectionItem(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.4f)),
+                        .background(ImageScrim),
                 )
                 ContainedLoadingIndicator()
             }
         }
-        Column(Modifier.padding(start = 4.dp, end = 4.dp, top = CollectionTextGap)) {
+        Column(Modifier.padding(start = ItemTextInset, end = ItemTextInset, top = CollectionTextGap)) {
             Text(
                 text = collection.title,
                 style = MaterialTheme.typography.titleSmall,
@@ -642,7 +668,8 @@ private fun CollectionItem(
 
 /**
  * The card a [NewShelfItem] shows: a cover [coverHeight] tall with a dashed edge and a plus, as an
- * empty shelf's cover, and the label below it. It acts as a button.
+ * empty shelf's cover, and the label below it. It acts as a button. [coverTop] lowers it in line
+ * with covers that have a playlist's stack above them.
  */
 @Composable
 private fun NewItemCard(
@@ -652,6 +679,7 @@ private fun NewItemCard(
     interactions: MutableInteractionSource,
     maskBounds: () -> Rect?,
     modifier: Modifier,
+    coverTop: Dp = 0.dp,
 ) {
     Column(
         modifier
@@ -660,6 +688,7 @@ private fun NewItemCard(
     ) {
         Box(
             Modifier
+                .padding(top = coverTop)
                 .fillMaxWidth()
                 .height(coverHeight)
                 .dashedCoverEdge(MaterialTheme.colorScheme.outlineVariant, corner, maskBounds),
@@ -725,7 +754,7 @@ internal fun EmptyShelf(title: String, message: String, icon: ImageVector, wide:
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = CollectionTextGap),
+                modifier = Modifier.padding(start = ItemTextInset, end = ItemTextInset, top = CollectionTextGap),
             )
         }
     }
@@ -752,6 +781,10 @@ internal fun VideoShelf(title: String, videos: List<MusicVideo>, onPlay: (MusicT
  * Videos of any kind under [title], in the carousel music videos have on Home, with [action] at
  * the end of the title. [coverIcon] fills the cover of one that has no picture of its own, such as
  * the liked videos. [newItem], when given, leads the shelf.
+ *
+ * @param durationSeconds A video's length, shown on its cover where known.
+ * @param stacked Whether the shelf holds video playlists, drawn in a [PlaylistStack] with
+ *   [videoCount] on the cover; [squareThumbnail] shows a square one, such as a podcast's, whole.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -766,26 +799,33 @@ internal fun <T> VideoShelf(
     action: (@Composable () -> Unit)? = null,
     coverIcon: (T) -> ImageVector? = { null },
     newItem: NewShelfItem? = null,
+    durationSeconds: (T) -> Long? = { null },
+    stacked: Boolean = false,
+    videoCount: (T) -> Long? = { null },
+    squareThumbnail: (T) -> Boolean = { false },
 ) {
     val typography = MaterialTheme.typography
     val textHeight = with(LocalDensity.current) {
         typography.titleSmall.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
     }
+    // A playlist's stack takes room of its own above its cover, the same for every item.
+    val coverTop = if (stacked) PlaylistStackHeight else 0.dp
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
     Column {
         ShelfHeader(title, action)
         val leading = if (newItem != null) 1 else 0
-        ShelfRow(videos.size + leading, VideoWidth, VideoCoverHeight + CollectionTextGap + textHeight) { index, mask, maskBounds ->
+        ShelfRow(videos.size + leading, VideoWidth, coverTop + VideoCoverHeight + CollectionTextGap + textHeight) { index, mask, maskBounds ->
             val interactions = remember { MutableInteractionSource() }
             val pressed by interactions.collectIsPressedAsState()
             val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner, cornerSpec, label = "corner")
+            val itemMask = mask(CoverMaskShape(VideoCoverHeight, corner, coverTop))
             if (newItem != null && index == 0) {
-                NewItemCard(newItem, VideoCoverHeight, corner, interactions, maskBounds, mask(CoverMaskShape(VideoCoverHeight, corner)))
+                NewItemCard(newItem, VideoCoverHeight, corner, interactions, maskBounds, itemMask, coverTop)
                 return@ShelfRow
             }
             val video = videos[index - leading]
             Column(
-                mask(CoverMaskShape(VideoCoverHeight, corner))
+                itemMask
                     .fillMaxSize()
                     .combinedClickable(
                         interactionSource = interactions,
@@ -794,23 +834,51 @@ internal fun <T> VideoShelf(
                         onLongClick = onLongClick?.let { { it(video) } },
                     ),
             ) {
-                val icon = coverIcon(video)
-                if (icon != null) {
-                    IconCover(icon, Modifier.fillMaxWidth().height(VideoCoverHeight))
-                } else {
-                    AsyncImage(
+                val cover: @Composable () -> Unit = {
+                    ShelfVideoCover(
                         model = thumbnailUrl(video),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(VideoCoverHeight)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        icon = coverIcon(video),
+                        corner = corner,
+                        square = squareThumbnail(video),
+                        videoCount = videoCount(video),
+                        durationSeconds = durationSeconds(video),
                     )
                 }
+                if (stacked) PlaylistStack(corner) { cover() } else cover()
                 ItemText(videoTitle(video), subtitle(video))
             }
         }
+    }
+}
+
+/**
+ * A video's or a video playlist's cover on a shelf, with its [CoverBadges]: [icon] for a list of
+ * the app's own, or the picture, a [square] one whole in the middle of the frame.
+ */
+@Composable
+private fun ShelfVideoCover(model: Any?, icon: ImageVector?, corner: Dp, square: Boolean, videoCount: Long?, durationSeconds: Long?) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(VideoCoverHeight)
+            .clip(RoundedCornerShape(corner))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+    ) {
+        if (icon != null) {
+            IconCover(icon, Modifier.fillMaxSize())
+        } else {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = if (square) {
+                    Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
+                } else {
+                    Modifier.fillMaxSize()
+                },
+            )
+        }
+        CoverBadges(videoCount = videoCount, durationSeconds = durationSeconds)
     }
 }
 
@@ -848,7 +916,7 @@ internal fun ArtistShelf(
                         modifier = Modifier
                             .size(ArtistWidth)
                             .clip(avatarShape(artist.name, artist.browseId))
-                            .background(MaterialTheme.colorScheme.secondaryContainer),
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                     )
                     ItemText(artist.name, artist.subtitle, centered = true)
                 }
@@ -980,7 +1048,7 @@ internal fun ArtistGridItem(artist: MusicArtistItem, onClick: () -> Unit, modifi
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(avatarShape(artist.name, artist.browseId))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
         ItemText(artist.name, artist.subtitle, centered = true)
     }
@@ -990,7 +1058,7 @@ internal fun ArtistGridItem(artist: MusicArtistItem, onClick: () -> Unit, modifi
 @Composable
 private fun ItemText(title: String, subtitle: String?, centered: Boolean = false) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = CollectionTextGap)) {
+    Column(Modifier.fillMaxWidth().padding(start = ItemTextInset, end = ItemTextInset, top = CollectionTextGap)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,

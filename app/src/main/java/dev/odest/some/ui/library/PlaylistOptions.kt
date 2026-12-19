@@ -26,14 +26,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.odest.some.R
+import dev.odest.some.ui.components.SheetBottomPadding
+import dev.odest.some.ui.components.SheetContentHorizontalPadding
+import dev.odest.some.ui.components.SheetContentTopPadding
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.launch
-
-private val ChoicesHorizontalPadding = 16.dp
-private val ChoicesTopPadding = 8.dp
-private val ChoicesBottomPadding = 24.dp
 
 /** What the options of a playlist made in the app are showing. */
 private enum class PlaylistPanel { MENU, RENAME, DELETE }
@@ -65,10 +63,10 @@ internal fun PlaylistOptionsButton(name: String, onRename: (String) -> Unit, onD
                 Column(
                     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
                     modifier = Modifier.padding(
-                        start = ChoicesHorizontalPadding,
-                        end = ChoicesHorizontalPadding,
-                        top = ChoicesTopPadding,
-                        bottom = ChoicesBottomPadding,
+                        start = SheetContentHorizontalPadding,
+                        end = SheetContentHorizontalPadding,
+                        top = SheetContentTopPadding,
+                        bottom = SheetBottomPadding,
                     ),
                 ) {
                     choices.forEachIndexed { index, (icon, label, next) ->

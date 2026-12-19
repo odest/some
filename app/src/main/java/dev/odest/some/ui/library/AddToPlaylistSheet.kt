@@ -3,8 +3,6 @@ package dev.odest.some.ui.library
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -31,22 +29,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odest.some.R
 import dev.odest.some.library.MusicPlaylists
 import dev.odest.some.library.VideoPlaylists
 import dev.odest.some.music.LikedSong
 import dev.odest.some.player.KeptVideo
+import dev.odest.some.ui.components.SheetBottomPadding
+import dev.odest.some.ui.components.SheetContentHorizontalPadding
+import dev.odest.some.ui.components.SheetContentTopPadding
+import dev.odest.some.ui.components.SheetTitle
+import dev.odest.some.ui.components.sheetChoices
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.launch
-
-// As the other panels: the title 24 dp from the sides, the choices 16 dp.
-private val TitleHorizontalPadding = 24.dp
-private val TitleVerticalPadding = 8.dp
-private val ChoicesHorizontalPadding = 16.dp
-private val ChoicesTopPadding = 8.dp
-private val ChoicesBottomPadding = 24.dp
 
 /** One list the item can be added to: whether it is in it now, and what a tap does. */
 private class PickerRow(
@@ -92,10 +87,10 @@ internal fun VideoPlaylistPanel(video: KeptVideo, close: () -> Unit) {
                 close()
             },
             modifier = Modifier.padding(
-                start = ChoicesHorizontalPadding,
-                end = ChoicesHorizontalPadding,
-                top = ChoicesTopPadding,
-                bottom = ChoicesBottomPadding,
+                start = SheetContentHorizontalPadding,
+                end = SheetContentHorizontalPadding,
+                top = SheetContentTopPadding,
+                bottom = SheetBottomPadding,
             ),
         )
     } else {
@@ -156,11 +151,7 @@ private fun PlaylistPicker(choices: PlaylistChoices, onDismiss: () -> Unit) {
         scope.launch { sheetState.hide() }.invokeOnCompletion { next() }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Text(
-            text = stringResource(R.string.playlist_add),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = TitleHorizontalPadding, vertical = TitleVerticalPadding),
-        )
+        SheetTitle(stringResource(R.string.playlist_add))
         PlaylistChoiceList(
             choices = choices,
             onNew = { hideThen { naming = true } },
@@ -180,14 +171,7 @@ private fun PlaylistChoiceList(choices: PlaylistChoices, onNew: () -> Unit, onCh
     val count = choices.rows.size + 1
     Column(
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        modifier = Modifier
-            .verticalScroll(rememberScrollState())
-            .padding(
-                start = ChoicesHorizontalPadding,
-                end = ChoicesHorizontalPadding,
-                top = ChoicesTopPadding,
-                bottom = ChoicesBottomPadding,
-            ),
+        modifier = Modifier.sheetChoices(),
     ) {
         SegmentedListItem(
             onClick = onNew,

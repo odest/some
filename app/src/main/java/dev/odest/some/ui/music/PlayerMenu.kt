@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
@@ -40,14 +39,13 @@ import dev.odest.some.music.toLocalSong
 import dev.odest.some.music.toTrack
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberLike
+import dev.odest.some.ui.components.SheetBottomPadding
+import dev.odest.some.ui.components.SheetContentHorizontalPadding
+import dev.odest.some.ui.components.SheetContentTopPadding
 import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.ui.home.LocalOpenArtist
 import dev.odest.some.ui.library.shareFile
 import kotlinx.coroutines.launch
-
-private val ActionsHorizontalPadding = 16.dp
-private val ActionsTopPadding = 8.dp
-private val ActionsBottomPadding = 24.dp
 
 /** One choice in [PlayerMenu]. */
 private class PlayerMenuAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
@@ -128,10 +126,10 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             // Scrolls on a short screen, where the choices don't all fit.
             modifier = Modifier.verticalScroll(rememberScrollState()).padding(
-                start = ActionsHorizontalPadding,
-                end = ActionsHorizontalPadding,
-                top = ActionsTopPadding,
-                bottom = ActionsBottomPadding,
+                start = SheetContentHorizontalPadding,
+                end = SheetContentHorizontalPadding,
+                top = SheetContentTopPadding,
+                bottom = SheetBottomPadding,
             ),
         ) {
             actions.forEachIndexed { index, action ->
