@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -100,6 +101,14 @@ private val DetailsScrimTop = 48.dp
 private const val ShortAspectRatio = 9f / 16f
 
 /**
+ * How far a Short must be dragged, as a fraction of its height, to go to the next one when the
+ * finger is let go slowly. The pager's default is half. Some touch screens leave a gap over 40 ms
+ * before the finger lifts, where Compose reads the velocity as zero, so every swipe there counts
+ * as slow, and half the screen is a long way.
+ */
+private const val SHORT_SNAP_THRESHOLD = 0.2f
+
+/**
  * The Shorts of [session] full screen, one per page: swiping up goes to the next, down to the one
  * before. The Short a swipe settles on plays and loops; tapping it pauses or plays it, and
  * holding it down plays it at 2x. While it
@@ -118,6 +127,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
     val current by viewModel.current.collectAsStateWithLifecycle()
     val shorts = session.shorts
     val pagerState = rememberPagerState(initialPage = session.startIndex) { shorts.size }
+    val flingBehavior = PagerDefaults.flingBehavior(pagerState, snapPositionalThreshold = SHORT_SNAP_THRESHOLD)
     LaunchedEffect(pagerState, viewModel) {
         snapshotFlow { pagerState.settledPage }.collect(viewModel::select)
     }
@@ -140,6 +150,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
             VerticalPager(
                 state = pagerState,
                 key = { shorts[it].url },
+                flingBehavior = flingBehavior,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 val status = current?.takeIf { it.index == page }?.status
