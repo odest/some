@@ -6,18 +6,41 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.ShortTextPadding
+import dev.odest.some.ui.components.ContainerCorner
+import dev.odest.some.ui.components.CoverBadges
+import dev.odest.some.ui.components.CoverCorner
+import dev.odest.some.ui.components.CoverRowHorizontalPadding
+import dev.odest.some.ui.components.CoverRowVerticalPadding
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeaderHeight
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.LiveDot
+import dev.odest.some.ui.components.OnImage
+import dev.odest.some.ui.components.PlaylistStack
+import dev.odest.some.ui.components.PrimaryActionHeight
+import dev.odest.some.ui.components.RowLeadingGap
+import dev.odest.some.ui.components.SegmentGap
+import dev.odest.some.ui.components.SupportingGap
+import dev.odest.some.ui.components.rememberImageTextGradient
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import dev.odest.some.ui.components.PressedCoverCorner
+import dev.odest.some.ui.components.IconButtonEdgeInset
+import dev.odest.some.ui.components.rememberGridTitleLines
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import dev.odest.some.ui.components.ListMaxWidth
-import dev.odest.some.ui.components.LiveBadge
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -61,26 +84,20 @@ val LocalOpenChannel = staticCompositionLocalOf<(String) -> Unit> { {} }
 
 /** Opens a YouTube playlist's page from its URL, from anywhere. */
 val LocalOpenVideoPlaylist = staticCompositionLocalOf<(String) -> Unit> { {} }
-private val Edge = 16.dp
-private val Gap = 8.dp
-private val Group = 24.dp
-private val Header = 48.dp
-private val Action = 64.dp
 private val Avatar = 80.dp
+/** A video's or a horizontal playlist's cover beside its row's text. */
 private val Cover = 140.dp
-private val Corner = 28.dp
-private val RowGap = 2.dp
-private val StackStep = 4.dp
-private val StackInset = 8.dp
-private val RowHorizontalPadding = 12.dp
-private val RowVerticalPadding = 10.dp
-private val SupportingGap = 4.dp
-private val BadgeVerticalPadding = 4.dp
-private val BackButtonInset = 12.dp
+/** Between a live stream's dot and its viewers. */
+private val LiveDotGap = 6.dp
 /** The narrowest a Short gets in its grid: two side by side on a phone, more on wider windows. */
 private val ShortMinWidth = 160.dp
-/** A square cover, such as a podcast's, as tall as a horizontal one, rounded to the grid. */
-private val SquareCover = 80.dp
+/** The narrowest a playlist gets in its grid, as a Short: two side by side on a phone. */
+private val PlaylistMinWidth = ShortMinWidth
+/** A grid item's title, a little in from its cover's rounded edges, as on the shelves. */
+private val GridTextInset = 4.dp
+
+/** Tabs that list playlists rather than videos: podcasts, courses, and releases are playlists too. */
+private val PlaylistTabs = setOf("podcasts", "courses", "albums", "playlists")
 
 /**
  * Whether the largest of [images] is square, as a podcast's or an album's own cover is, so it is
@@ -109,9 +126,6 @@ private const val MAX_PLAY_ALL_PAGES = 50
  * channels are left out.
  */
 private val ShownTabs = setOf("videos", "shorts", "livestreams", "podcasts", "courses", "albums", "playlists")
-
-/** Tabs that list playlists rather than videos: podcasts, courses, and releases are playlists too. */
-private val PlaylistTabs = setOf("podcasts", "courses", "albums", "playlists")
 
 internal class ChannelViewModel : ViewModel() {
     var channel by mutableStateOf<ChannelInfo?>(null)
@@ -213,28 +227,29 @@ internal fun ChannelScreen(
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val density = LocalDensity.current
-    var headerHeight by remember { mutableStateOf(Avatar + Action + Group * 3) }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    var headerHeight by remember { mutableStateOf(Avatar + PrimaryActionHeight + GroupGap * 3) }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
         .nestedScroll(scrollBehavior.nestedScrollConnection)) {
         TwoRowsTopAppBar(
             title = { expanded ->
                 if (expanded) {
                 // In the same centred column as the tabs and the content on a wide window.
-                Column(verticalArrangement = Arrangement.spacedBy(Group),
+                Column(verticalArrangement = Arrangement.spacedBy(GroupGap),
                     modifier = Modifier.fillMaxWidth()
                         .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
-                        .padding(end = Gap, bottom = Group)
+                        .padding(end = ItemGap, bottom = GroupGap)
                         .wrapContentWidth()
                         .widthIn(max = ListMaxWidth)) {
                     val banner = channel?.banners?.maxByOrNull { it.height }?.url
                     banner?.let {
                         AsyncImage(it, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(Corner)))
+                            modifier = Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(ContainerCorner))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Edge)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowLeadingGap)) {
                         AsyncImage(channel?.avatars?.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(Avatar).clip(avatarShape(channel?.name.orEmpty(), url)).background(MaterialTheme.colorScheme.secondaryContainer))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Gap)) {
+                            modifier = Modifier.size(Avatar).clip(avatarShape(channel?.name.orEmpty(), url)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ItemGap)) {
                             Text(channel?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
 
                                 channel?.originalUrl?.substringAfterLast('/')?.takeIf { it.startsWith("@") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
@@ -248,7 +263,7 @@ internal fun ChannelScreen(
                             FilledTonalButton(
                                 onClick = { scope.launch { subscriptions.remove(channelId) } },
                                 shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.fillMaxWidth().height(Action),
+                                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                             ) {
                                 Text(stringResource(R.string.subscriptions_unsubscribe), style = MaterialTheme.typography.titleMedium)
                             }
@@ -261,7 +276,7 @@ internal fun ChannelScreen(
                                 },
                                 enabled = channelId != null && channel != null && subscribed != null,
                                 shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.fillMaxWidth().height(Action),
+                                modifier = Modifier.fillMaxWidth().height(PrimaryActionHeight),
                             ) {
                                 Text(stringResource(R.string.channel_subscribe), style = MaterialTheme.typography.titleMedium)
                             }
@@ -275,20 +290,20 @@ internal fun ChannelScreen(
             },
             navigationIcon = {
                 FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.padding(start = BackButtonInset)) {
+                    modifier = Modifier.padding(start = IconButtonEdgeInset)) {
                     Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.player_back))
                 }
             },
-            collapsedHeight = Header + Edge * 2,
-            expandedHeight = headerHeight + Header + Edge * 2,
+            collapsedHeight = HeaderHeight + EdgePadding * 2,
+            expandedHeight = headerHeight + HeaderHeight + EdgePadding * 2,
             windowInsets = WindowInsets(0),
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                scrolledContainerColor = MaterialTheme.colorScheme.background),
+                containerColor = MaterialTheme.colorScheme.surface,
+                scrolledContainerColor = MaterialTheme.colorScheme.surface),
             scrollBehavior = scrollBehavior,
         )
         if (tabs.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = Edge).wrapContentWidth().widthIn(max = ListMaxWidth)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = EdgePadding).wrapContentWidth().widthIn(max = ListMaxWidth)) {
                         PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 0.dp, containerColor = Color.Transparent) {
                             tabs.forEachIndexed { index, handler ->
                                 val label = when (handler.contentFilters.firstOrNull()) {
@@ -321,14 +336,14 @@ internal fun ChannelScreen(
             // The grid fills the page so it scrolls everywhere, while its cells keep to the same
             // centred column as the rest of the page.
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val side = maxOf(Edge, (maxWidth - ListMaxWidth) / 2)
+                val side = maxOf(EdgePadding, (maxWidth - ListMaxWidth) / 2)
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(ShortMinWidth),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = side, end = side,
-                        top = Edge, bottom = bottomPadding + Edge),
-                    horizontalArrangement = Arrangement.spacedBy(Gap),
-                    verticalArrangement = Arrangement.spacedBy(Gap),
+                        top = EdgePadding, bottom = bottomPadding + EdgePadding),
+                    horizontalArrangement = Arrangement.spacedBy(ItemGap),
+                    verticalArrangement = Arrangement.spacedBy(ItemGap),
                 ) {
                     itemsIndexed(videos, key = { _, video -> video.url }) { index, video ->
                         ShortTile(video, Modifier,
@@ -349,11 +364,47 @@ internal fun ChannelScreen(
             }
             return@HorizontalPager
         }
+        if (filter in PlaylistTabs) {
+            val playlists = pageModel.items.filterIsInstance<PlaylistInfoItem>()
+            // Square frames only when every cover is square, as a podcast's or an album's own is,
+            // so the covers in a row stay the same height.
+            val squareFrames = playlists.isNotEmpty() && playlists.all { isSquare(it.thumbnails) }
+            val gridState = rememberLazyGridState()
+            val titleLines = rememberGridTitleLines(gridState)
+            // In the same centred column as the Shorts.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val side = maxOf(EdgePadding, (maxWidth - ListMaxWidth) / 2)
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(PlaylistMinWidth),
+                    state = gridState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = side, end = side,
+                        top = EdgePadding, bottom = bottomPadding + EdgePadding),
+                    horizontalArrangement = Arrangement.spacedBy(ItemGap),
+                    verticalArrangement = Arrangement.spacedBy(ItemGap),
+                ) {
+                    items(playlists, key = { it.url }) { item ->
+                        PlaylistGridItem(item, squareFrames, titleLines, onClick = { onPlaylist(item.url) })
+                    }
+                    if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            LaunchedEffect(pageModel.items.size) { pageModel.load(url, tab, false, true) }
+                        }
+                    }
+                    if (pageModel.loading || pageModel.failed || pageModel.items.isEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            PageStatus(pageModel, onRetry = { pageModel.load(url, tab, false, pageModel.items.isNotEmpty()) })
+                        }
+                    }
+                }
+            }
+            return@HorizontalPager
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Edge, end = Edge,
-                top = Edge, bottom = bottomPadding + Edge),
-            verticalArrangement = Arrangement.spacedBy(if (filter in PlaylistTabs) Gap else RowGap),
+            contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding,
+                top = EdgePadding, bottom = bottomPadding + EdgePadding),
+            verticalArrangement = Arrangement.spacedBy(SegmentGap),
             // The whole width scrolls, even beside the rows.
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -368,9 +419,6 @@ internal fun ChannelScreen(
                             else video), video.durationSeconds, video.isLive)
                     }
                 }
-            }
-            items(pageModel.items.filterIsInstance<PlaylistInfoItem>(), key = { it.url }) { item ->
-                PlaylistTile(item, Modifier.widthIn(max = ListMaxWidth).fillMaxWidth(), onClick = { onPlaylist(item.url) })
             }
             if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
                 item { LaunchedEffect(pageModel.items.size) { pageModel.load(url, tab, false, true) } }
@@ -390,61 +438,71 @@ internal fun ChannelScreen(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PageStatus(pageModel: ChannelViewModel, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = Edge),
+    Column(Modifier.fillMaxWidth().padding(top = EdgePadding),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Gap)) {
+        verticalArrangement = Arrangement.spacedBy(ItemGap)) {
         when {
             pageModel.loading -> LoadingIndicator()
             pageModel.failed -> {
-                Text(stringResource(R.string.load_error_message))
+                Text(stringResource(R.string.load_error_message), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
-            pageModel.items.isEmpty() -> Text(stringResource(R.string.collection_empty))
+            pageModel.items.isEmpty() -> Text(stringResource(R.string.collection_empty), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(Edge), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(RowLeadingGap), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            // The live badge takes the length's place, since a stream has none, as on the cards.
-            if (isLive) {
-                LiveBadge(stringResource(R.string.live_badge), Modifier.align(Alignment.BottomEnd).padding(Gap))
-            } else duration?.let {
-                Surface(color = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), contentColor = androidx.compose.ui.graphics.Color.White,
-                    shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.BottomEnd).padding(Gap)) {
-                    Text(dev.odest.some.player.formatTime(it * 1000), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = Gap, vertical = BadgeVerticalPadding))
-                }
-            }
+            CoverBadges(durationSeconds = duration, isLive = isLive)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isLive) {
+                    LiveDot()
+                    Spacer(Modifier.width(LiveDotGap))
+                }
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
 
 @Composable
 private fun ShortTile(video: YouTubeVideo, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Box(modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(Corner))
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    Box(modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(CoverCorner))
+        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
         .combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         AsyncImage(video.thumbnailUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))))
-            .padding(start = ShortTextPadding, end = ShortTextPadding, top = Group, bottom = ShortTextPadding),
+            .background(rememberImageTextGradient())
+            .padding(start = ShortTextPadding, end = ShortTextPadding, top = GroupGap, bottom = ShortTextPadding),
         ) {
-            Text(video.title, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(video.title, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-/** A playlist beside its cover stack, square or horizontal as its cover is. A long press opens its menu. */
+/**
+ * A playlist in a channel's grid, as on the Library's shelves: its cover stack with the number of
+ * videos on it, and the title below, without a card around them. The tab says what kind of list it
+ * is and the channel made it, so the title stands alone. The cover's frame is square when
+ * [squareFrame], horizontal otherwise, with a square cover whole in the middle. A long press opens
+ * its menu.
+ */
 @Composable
-private fun PlaylistTile(item: PlaylistInfoItem, modifier: Modifier, onClick: () -> Unit) {
+private fun PlaylistGridItem(item: PlaylistInfoItem, squareFrame: Boolean, titleLines: Int, onClick: () -> Unit) {
     val square = isSquare(item.thumbnails)
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner,
+        MaterialTheme.motionScheme.fastSpatialSpec(), label = "corner")
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) {
         val menu = MenuCollection.Video(
@@ -458,26 +516,20 @@ private fun PlaylistTile(item: PlaylistInfoItem, modifier: Modifier, onClick: ()
         )
         CollectionMenu(menu, onDismiss = { menuOpen = false })
     }
-    Row(modifier.clip(RoundedCornerShape(Corner)).background(MaterialTheme.colorScheme.surfaceContainer)
-        .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true }).padding(horizontal = RowHorizontalPadding, vertical = RowVerticalPadding), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Edge)) {
-        Box(Modifier.width(if (square) SquareCover else Cover).padding(top = StackStep * 2)) {
-            Box(Modifier.matchParentSize().offset(y = -StackStep * 2).padding(horizontal = StackInset * 2)
-                .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest))
-            Box(Modifier.matchParentSize().offset(y = -StackStep).padding(horizontal = StackInset)
-                .clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.outlineVariant))
-            Box(Modifier.fillMaxWidth().aspectRatio(if (square) 1f else 16f / 9f).clip(MaterialTheme.shapes.large)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                AsyncImage(item.thumbnails.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    Column(Modifier.clip(RoundedCornerShape(corner))
+        .combinedClickable(interactionSource = interactions, indication = ripple(),
+            onClick = onClick, onLongClick = { menuOpen = true })) {
+        PlaylistStack(corner) {
+            Box(Modifier.fillMaxWidth().aspectRatio(if (squareFrame) 1f else 16f / 9f).clip(RoundedCornerShape(corner))
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                AsyncImage(item.thumbnails.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop,
+                    modifier = if (square && !squareFrame) Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
+                        else Modifier.fillMaxSize())
+                CoverBadges(videoCount = item.streamCount.takeIf { it >= 0 })
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
-            Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-            if (item.streamCount >= 0) {
-                Text(stringResource(R.string.channel_video_count, item.streamCount),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        Text(item.name, style = MaterialTheme.typography.titleSmall, minLines = titleLines, maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = GridTextInset, end = GridTextInset, top = ItemGap))
     }
 }

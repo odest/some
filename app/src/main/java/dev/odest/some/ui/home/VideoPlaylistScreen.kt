@@ -27,6 +27,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeaderHeight
+import dev.odest.some.ui.components.HeroCoverCorner
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.PrimaryActionHeight
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.rememberVideoDetails
@@ -36,14 +43,7 @@ import dev.odest.some.youtube.SavedKind
 import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeVideo
 
-private val Edge = 16.dp
-private val GroupGap = 24.dp
-private val ItemGap = 8.dp
-private val RowGap = 2.dp
 private val AuthorSize = 32.dp
-private val AuthorHeight = 48.dp
-private val ActionHeight = 64.dp
-private val CoverCorner = 32.dp
 /** A square cover's size, the same as a music album's. */
 private val SquareCoverSize = 248.dp
 
@@ -70,36 +70,36 @@ internal fun VideoPlaylistScreen(
     val details = rememberVideoDetails()
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
 
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = Edge, end = Edge,
-                    top = CollectionContentTop, bottom = bottomPadding + Edge),
-                verticalArrangement = Arrangement.spacedBy(RowGap),
+                contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding,
+                    top = CollectionContentTop, bottom = bottomPadding + EdgePadding),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 item {
-                    Column(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - RowGap),
+                    Column(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - SegmentGap),
                         verticalArrangement = Arrangement.spacedBy(GroupGap)) {
                         AsyncImage(cover, null, contentScale = ContentScale.Crop,
                             modifier = (if (squareCover) Modifier.size(SquareCoverSize).align(Alignment.CenterHorizontally)
                                 else Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                                .clip(RoundedCornerShape(CoverCorner))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHigh))
+                                .clip(RoundedCornerShape(HeroCoverCorner))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest))
                         Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
                             Text(playlist?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Edge)) {
-                                Row(Modifier.weight(1f).heightIn(min = AuthorHeight)
+                                horizontalArrangement = Arrangement.spacedBy(EdgePadding)) {
+                                Row(Modifier.weight(1f).heightIn(min = HeaderHeight)
                                     .clickable { playlist?.uploaderUrl?.takeIf { it.isNotBlank() }?.let(openChannel) },
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
                                     AsyncImage(playlist?.uploaderAvatars?.maxByOrNull { it.height }?.url,
                                         null, contentScale = ContentScale.Crop,
                                         modifier = Modifier.size(AuthorSize).clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.secondaryContainer))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHighest))
                                     Text(stringResource(R.string.channel_by, playlist?.uploaderName.orEmpty()),
                                         style = MaterialTheme.typography.titleSmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -115,7 +115,7 @@ internal fun VideoPlaylistScreen(
                             Button(onClick = { model.playAll(url, onReady = onPlayAll) },
                                 enabled = videos.isNotEmpty() && !model.loading,
                                 shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.weight(1f).height(ActionHeight)) {
+                                modifier = Modifier.weight(1f).height(PrimaryActionHeight)) {
                                 Icon(Icons.Default.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
                                 Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
@@ -123,7 +123,7 @@ internal fun VideoPlaylistScreen(
                             FilledTonalIconButton(onClick = { model.playAll(url) { onPlayAll(it.shuffled()) } },
                                 enabled = videos.isNotEmpty() && !model.loading,
                                 shapes = IconButtonDefaults.shapes(),
-                                modifier = Modifier.size(ActionHeight)) {
+                                modifier = Modifier.size(PrimaryActionHeight)) {
                                 Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
                             }
                             SaveButton(
@@ -132,7 +132,7 @@ internal fun VideoPlaylistScreen(
                                     videoCount = playlist?.streamCount?.takeIf { it >= 0 },
                                     squareThumbnail = squareCover,
                                     channelUrl = playlist?.uploaderUrl?.takeIf { it.isNotBlank() }),
-                                Modifier.size(ActionHeight),
+                                Modifier.size(PrimaryActionHeight),
                                 enabled = videos.isNotEmpty() && !model.loading)
                         }
                     }
@@ -150,18 +150,20 @@ internal fun VideoPlaylistScreen(
                 }
                 if (model.loading || model.failed || model.items.isEmpty()) {
                     item {
-                        Column(Modifier.fillMaxWidth().padding(top = Edge),
+                        Column(Modifier.fillMaxWidth().padding(top = EdgePadding),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(ItemGap)) {
                             when {
                                 model.loading -> LoadingIndicator()
                                 model.failed -> {
-                                    Text(stringResource(R.string.load_error_message))
+                                    Text(stringResource(R.string.load_error_message), style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Button(onClick = { model.load(url, 0, true, model.items.isNotEmpty()) }) {
                                         Text(stringResource(R.string.retry))
                                     }
                                 }
-                                else -> Text(stringResource(R.string.collection_empty))
+                                else -> Text(stringResource(R.string.collection_empty), style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

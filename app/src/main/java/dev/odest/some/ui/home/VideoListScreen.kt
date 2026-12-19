@@ -53,7 +53,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odest.some.R
 import dev.odest.some.library.LocalVideo
@@ -68,6 +67,12 @@ import dev.odest.some.player.toLocalVideo
 import dev.odest.some.player.toYouTubeVideo
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.ListMaxWidth
+import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.HeroCoverCorner
+import dev.odest.some.ui.components.ItemGap
+import dev.odest.some.ui.components.PrimaryActionHeight
+import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.library.LocalVideoMenu
@@ -81,14 +86,6 @@ import dev.odest.some.ui.library.PlaylistOptionsButton
 import dev.odest.some.ui.library.videoCover
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-
-private val Edge = 16.dp
-private val GroupGap = 24.dp
-private val ItemGap = 8.dp
-private val RowGap = 2.dp
-private val HeaderHeight = 48.dp
-private val ActionHeight = 64.dp
-private val CoverCorner = 32.dp
 
 /** The app's own lists of videos, each with a card on the Library's saved shelf and a page. */
 enum class VideoListKind(
@@ -248,30 +245,41 @@ private fun VideoListPage(
     val deleteFile = rememberMediaDelete(onDeleted = {
         deletingFile?.let { forgetDeletedVideo(context, it.toKeptVideo()) }
     })
-    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 contentPadding = PaddingValues(
-                    start = Edge, end = Edge,
-                    top = CollectionContentTop, bottom = Edge + bottomPadding,
+                    start = EdgePadding, end = EdgePadding,
+                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(RowGap),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item {
                     Column(
-                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap),
+                        // With the gap between the rows, 24 dp above the videos.
+                        Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - SegmentGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        cover(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)))
+                        cover(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(HeroCoverCorner)))
                         Text(
                             title,
                             style = MaterialTheme.typography.headlineLargeEmphasized,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().padding(top = GroupGap),
                         )
+                        // How many videos, below the title as on a playlist's page.
+                        if (shown.isNotEmpty()) {
+                            Text(
+                                pluralStringResource(R.plurals.search_video_count, shown.size, shown.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(top = ItemGap),
+                            )
+                        }
                         Row(
                             Modifier.fillMaxWidth().padding(top = GroupGap),
                             horizontalArrangement = Arrangement.spacedBy(ItemGap),
@@ -280,7 +288,7 @@ private fun VideoListPage(
                                 onClick = { onPlayAll(shown) },
                                 enabled = shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
-                                modifier = Modifier.weight(1f).height(ActionHeight),
+                                modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
@@ -290,25 +298,14 @@ private fun VideoListPage(
                                 onClick = { onPlayAll(shown.shuffled()) },
                                 enabled = shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
-                                modifier = Modifier.size(ActionHeight),
+                                modifier = Modifier.size(PrimaryActionHeight),
                             ) {
                                 Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
                             }
                         }
                     }
                 }
-                if (shown.isNotEmpty()) {
-                    item {
-                        Row(Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.library_videos), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                            Text(
-                                pluralStringResource(R.plurals.search_video_count, shown.size, shown.size),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                } else if (videos != null) {
+                if (shown.isEmpty() && videos != null) {
                     item {
                         EmptyState(
                             icon = emptyIcon,
