@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.25.0](https://github.com/odest/some/compare/v0.24.0...v0.25.0) (2026-12-19)
+
+
+### Features
+
+* **channel:** show playlist tabs as a grid ([0932c37](https://github.com/odest/some/commit/0932c37b1c965ad51c30afdd02f740b54bc06d26))
+
+
+### Refactoring
+
+* **library:** stack video lists and use shared parts ([f73bb7f](https://github.com/odest/some/commit/f73bb7f4a7eb4f622b7454d831031916d24ff71b))
+* **ui:** add shared dimensions, cover parts, and menu parts ([fc048e8](https://github.com/odest/some/commit/fc048e84648cb05fd044cd9883e6624406f68351))
+* **ui:** move counts into detail page metadata ([1b631d8](https://github.com/odest/some/commit/1b631d80282d87b1618353bde35292ed96705b26))
+* **ui:** name remaining dimensions and share floating control values ([dd988a3](https://github.com/odest/some/commit/dd988a320a95a1edb8c3dd1a0b46d606f74e0f35))
+* **ui:** share the menu header and panel layout ([ee49578](https://github.com/odest/some/commit/ee49578cc2210db8d665974ba3818933ca64cb19))
+* **ui:** unify cover badges, stacks, and show-all actions ([097ee7b](https://github.com/odest/some/commit/097ee7bb023af92c2b440cb4ba015ed1793eb224))
+* **ui:** unify layout, covers, and colours across screens ([3254e0e](https://github.com/odest/some/commit/3254e0e8f5d3cb29222fa31fcff8337d364e4a87))
+
 ## [0.24.0](https://github.com/odest/some/compare/v0.23.0...v0.24.0) (2026-12-18)
 
 
