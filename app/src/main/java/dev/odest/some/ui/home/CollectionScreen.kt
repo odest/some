@@ -58,7 +58,7 @@ internal class CollectionViewModel : ViewModel() {
         private set
     private var page by mutableStateOf<RadioPage?>(null)
     val hasNext get() = page?.hasNext == true
-    fun load(id: String, onAllLoaded: ((List<MusicTrack>) -> Unit)? = null, onFailure: (() -> Unit)? = null) {
+    fun load(collection: MusicCollection, onAllLoaded: ((List<MusicTrack>) -> Unit)? = null, onFailure: (() -> Unit)? = null) {
         if (loading) return
         val addingToQueue = onAllLoaded != null
         loading = true
@@ -69,14 +69,14 @@ internal class CollectionViewModel : ViewModel() {
                 while (page == null || hasNext) {
                     val previous = page
                     previous?.continuation?.let { seenContinuations.add(it) }
-                    val next = previous?.let { YouTubeMusic.radioAfter(it) } ?: YouTubeMusic.playlist(id)
+                    val next = previous?.let { YouTubeMusic.radioAfter(it) } ?: YouTubeMusic.playlist(collection.playlistId, collection.title, collection.thumbnailUrl)
                     val merged = (tracks + next.tracks).distinctBy { it.videoId }
                     // Some mixes keep returning pages of songs we've already seen.
                     val stalled = previous != null &&
                         (merged.size == tracks.size || next.continuation in seenContinuations)
                     tracks = merged
                     page = if (stalled) {
-                        RadioPage(next.tracks, next.playlistId, continuation = null)
+                        RadioPage(next.tracks, next.playlistId, continuation = null, next.album)
                     } else {
                         next
                     }
@@ -86,7 +86,7 @@ internal class CollectionViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(COLLECTION_TAG, "${if (addingToQueue) "Could not queue" else "Could not load"} $id after ${tracks.size} tracks", e)
+                Log.w(COLLECTION_TAG, "${if (addingToQueue) "Could not queue" else "Could not load"} ${collection.playlistId} after ${tracks.size} tracks", e)
                 failed = true
                 onFailure?.invoke()
             } finally {
@@ -110,7 +110,7 @@ internal fun CollectionScreen(
     val context = LocalContext.current
     val model: CollectionViewModel = viewModel(key = collection.playlistId)
     LaunchedEffect(collection.playlistId) {
-        if (model.tracks.isEmpty()) model.load(collection.playlistId)
+        if (model.tracks.isEmpty()) model.load(collection)
     }
     BackHandler(enabled = isOnTop, onBack = onBack)
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
@@ -205,7 +205,7 @@ internal fun CollectionScreen(
                     )
                 }
                 if (model.hasNext && !model.loading && !model.failed) {
-                    item { LaunchedEffect(tracks.size) { model.load(collection.playlistId) } }
+                    item { LaunchedEffect(tracks.size) { model.load(collection) } }
                 }
                 if (model.loading || model.failed || tracks.isEmpty()) {
                 item {
@@ -220,7 +220,7 @@ internal fun CollectionScreen(
                                 Text(stringResource(R.string.home_music_error_title), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.load_error_message), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Button(onClick = { model.load(collection.playlistId) }) { Text(stringResource(R.string.retry)) }
+                                Button(onClick = { model.load(collection) }) { Text(stringResource(R.string.retry)) }
                             }
                             tracks.isEmpty() -> Text(stringResource(R.string.collection_empty), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -237,7 +237,7 @@ internal fun CollectionScreen(
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
                     model.load(
-                        id = collection.playlistId,
+                        collection = collection,
                         onAllLoaded = { showResult(onAddToQueue(it)) },
                         onFailure = { showResult(false) },
                     )

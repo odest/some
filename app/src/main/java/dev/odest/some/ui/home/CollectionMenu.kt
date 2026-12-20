@@ -178,7 +178,7 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit) {
         is MenuCollection.Music -> {
             val model: CollectionViewModel = viewModel(key = collection.collection.playlistId)
             val withTracks = { use: (List<MusicTrack>) -> Unit ->
-                choose { model.load(collection.collection.playlistId, onAllLoaded = use, onFailure = failed) }
+                choose { model.load(collection.collection, onAllLoaded = use, onFailure = failed) }
             }
             listOf(
                 CollectionAction(Icons.Outlined.PlayArrow, stringResource(R.string.home_music_play_all)) {
