@@ -35,15 +35,10 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -82,8 +77,7 @@ import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ListMaxWidth
-import dev.odest.some.ui.components.SheetTitle
-import dev.odest.some.ui.components.sheetChoices
+import dev.odest.some.ui.components.ChoiceSheet
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeaderHeight
@@ -92,7 +86,6 @@ import dev.odest.some.ui.components.IconRowVerticalPadding
 import dev.odest.some.ui.components.RowLeadingGap
 import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.ScrollToTopOnReselect
-import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.ui.components.segmentedShape
 import java.util.Locale
 
@@ -521,40 +514,4 @@ private fun LanguageSheet(onDismiss: () -> Unit) {
         onSelect = { AppLanguage.set(context, it) },
         onDismiss = onDismiss,
     )
-}
-
-/** A bottom sheet of [options] as radio choices; picking one closes it. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun <T> ChoiceSheet(
-    title: String,
-    options: List<T>,
-    selected: T?,
-    label: @Composable (T) -> String,
-    onSelect: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberPanelSheetState()) {
-        SheetTitle(title)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-            modifier = Modifier.sheetChoices(),
-        ) {
-            options.forEachIndexed { index, option ->
-                val isSelected = option == selected
-                SegmentedListItem(
-                    selected = isSelected,
-                    onClick = {
-                        onDismiss()
-                        if (!isSelected) onSelect(option)
-                    },
-                    shapes = ListItemDefaults.segmentedShapes(index, options.size),
-                    colors = ListItemDefaults.segmentedColors(),
-                    leadingContent = { RadioButton(selected = isSelected, onClick = null) },
-                ) {
-                    Text(label(option))
-                }
-            }
-        }
-    }
 }
