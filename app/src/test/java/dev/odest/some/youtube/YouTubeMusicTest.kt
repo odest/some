@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,6 +88,89 @@ class YouTubeMusicTest {
         assertTrue("No songs", MusicSearchSection.Kind.SONGS in kinds)
         val keys = sections.flatMap { section -> section.items.map { it.key } }
         assertEquals("A result shows twice", keys.size, keys.toSet().size)
+    }
+
+    @Test
+    fun albumSongsNameTheirAlbumAndShowItsCover() = runBlocking {
+        val albums = YouTubeMusic.explore().filterIsInstance<MusicShelf.Collections>()
+            .flatMap { it.collections }
+            .filter { it.playlistId.startsWith("OLAK5uy_") }
+            .take(5)
+        assertTrue("No albums", albums.isNotEmpty())
+        for (album in albums) {
+            val tracks = YouTubeMusic.playlist(album.playlistId, album.title, album.thumbnailUrl).tracks
+            assertTrue("${album.title} is empty", tracks.isNotEmpty())
+            tracks.forEach {
+                assertEquals("${it.title} names another album", album.title, it.album)
+                // Not a frame of the song's music video.
+                assertFalse("${it.title} shows a video frame", it.artworkUrl.orEmpty().contains("i.ytimg.com"))
+            }
+        }
+    }
+
+    @Test
+    fun aSongLookedUpByIdNamesItsAlbum() = runBlocking {
+        // Results of every kind leave the album out; a download looks it up by the song's id.
+        val songs = YouTubeMusic.search(trendingSong().title).tracks.filter { it.album != null }.take(3)
+        assertTrue("No songs with an album", songs.isNotEmpty())
+        songs.forEach { assertEquals("${it.title} names another album", it.album, YouTubeMusic.track(it.videoId).album) }
+    }
+
+    @Test
+    fun aResultReadsTheSameInItsSectionAndUnderItsChip() = runBlocking {
+        val query = checkNotNull(trendingSong().artists) { "The trending song has no artist" }
+        // The length, which a video's line has only under its chip, shows on the cover instead.
+        fun line(item: MusicSearchItem): String? = when (item) {
+            is MusicSearchItem.Video -> item.subtitle?.split(" • ")?.filterNot { Regex("\\d+(:\\d{2})+").matches(it) }
+                ?.joinToString(" • ")
+            is MusicSearchItem.Collection -> item.collection.subtitle
+            is MusicSearchItem.Artist -> item.artist.subtitle
+            is MusicSearchItem.Podcast -> item.subtitle
+            is MusicSearchItem.Song -> item.track.artists
+        }
+        val sections = YouTubeMusic.searchAll(query).filter { it.kind != MusicSearchSection.Kind.TOP_RESULT }
+        var compared = 0
+        for (section in sections) {
+            val underChip = YouTubeMusic.search(query, section.kind).items.associateBy { it.key }
+            for (item in section.items) {
+                val same = underChip[item.key] ?: continue
+                assertEquals("${section.kind} ${item.key} reads differently", line(same), line(item))
+                compared++
+            }
+        }
+        assertTrue("Nothing shows in both", compared > 0)
+    }
+
+    @Test
+    fun songsOfTheSongsChipNameTheirArtist() = runBlocking {
+        val song = trendingSong()
+        val artist = checkNotNull(song.artistLinks.firstOrNull()) { "The trending song has no artist" }
+        val songs = YouTubeMusic.search(artist.name, MusicSearchSection.Kind.SONGS).items
+            .filterIsInstance<MusicSearchItem.Song>()
+        assertTrue("No songs", songs.isNotEmpty())
+        // Not their album, which follows the artists in a list of one kind.
+        songs.forEach { assertTrue("${it.track.title} names no artist", it.track.artistLinks.isNotEmpty()) }
+        songs.forEach {
+            val names = it.track.artistLinks.map { link -> link.name }
+            assertEquals("${it.track.title} names others as its artists", names.joinToString(", "), it.track.artists)
+        }
+    }
+
+    @Test
+    fun songsBelowAnArtistsBestMatchNameTheArtist() = runBlocking {
+        val artist = checkNotNull(trendingSong().artists) { "The trending song has no artist" }
+        val top = YouTubeMusic.searchAll(artist).first().items
+        val card = top.firstOrNull() as? MusicSearchItem.Artist ?: return@runBlocking println("Best match isn't an artist")
+        val songs = top.filterIsInstance<MusicSearchItem.Song>()
+        songs.forEach { println("${it.track.title}: artists=${it.track.artists} album=${it.track.album}") }
+        assertTrue("No songs below the best match", songs.isNotEmpty())
+        // Not the kind of result, which YouTube Music writes first in a mixed list.
+        songs.forEach { song ->
+            assertTrue(
+                "${song.track.title} names ${song.track.artists} as its artist",
+                song.track.artists.orEmpty().contains(card.artist.name, ignoreCase = true),
+            )
+        }
     }
 
     @Test

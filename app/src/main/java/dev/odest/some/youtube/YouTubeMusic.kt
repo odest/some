@@ -245,9 +245,14 @@ class RadioPage internal constructor(
     val tracks: List<MusicTrack>,
     internal val playlistId: String,
     internal val continuation: String?,
+    /** The album the queue plays, given to its songs that leave it out. */
+    internal val album: QueueAlbum? = null,
 ) {
     val hasNext: Boolean get() = continuation != null
 }
+
+/** An album's name and cover, for the songs of its queue that don't name it. */
+internal class QueueAlbum(val title: String, val coverUrl: String?)
 
 /** Fetches YouTube Music content anonymously through InnerTubeX. */
 object YouTubeMusic {
@@ -332,12 +337,16 @@ object YouTubeMusic {
 
     /**
      * The first page of the album or playlist with [playlistId], as YouTube Music queues it when
-     * it is played.
+     * it is played. Some albums list a song's music video in its place, which names no album and
+     * shows a frame of the video, so when the playlist is an album, such songs are given its
+     * [title] and its [coverUrl].
      */
-    suspend fun playlist(playlistId: String): RadioPage = withContext(Dispatchers.IO) {
-        val root = innerTube.next(YouTubeClient.WEB_REMIX, null, playlistId, null, null, null, null).json()
-        root.queuePanel()?.toRadioPage(playlistId) ?: throw IOException("No queue for $playlistId")
-    }
+    suspend fun playlist(playlistId: String, title: String? = null, coverUrl: String? = null): RadioPage =
+        withContext(Dispatchers.IO) {
+            val root = innerTube.next(YouTubeClient.WEB_REMIX, null, playlistId, null, null, null, null).json()
+            val album = title?.takeIf { playlistId.startsWith(ALBUM_PLAYLIST_PREFIX) }?.let { QueueAlbum(it, coverUrl) }
+            root.queuePanel()?.toRadioPage(playlistId, album) ?: throw IOException("No queue for $playlistId")
+        }
 
     /**
      * The page of the artist with [browseId], such as "UC…": the header and the sections that
@@ -396,11 +405,12 @@ object YouTubeMusic {
         // The card itself is left out when it is something this app can't read, such as an album,
         // but the rows it brings along still show.
         val top = sections.firstNotNullOfOrNull { it.path("musicCardShelfRenderer") }?.let { card ->
-            listOfNotNull(card.toSearchCard()) + card.path("contents").array().searchItems()
+            val best = card.toSearchCard()
+            listOfNotNull(best) + card.path("contents").array().searchItems(startsWithKind = true, keepKind = true).map { it.byCardArtist(best) }
         }.orEmpty()
         val rest = sections
             .filter { it.path("musicCardShelfRenderer") == null }
-            .flatMap { (it.path("itemSectionRenderer") ?: it.path("musicShelfRenderer")).path("contents").array().searchItems() }
+            .flatMap { (it.path("itemSectionRenderer") ?: it.path("musicShelfRenderer")).path("contents").array().searchItems(startsWithKind = true) }
         // A result shows once, where it comes first, which keeps the best match on its card.
         val seen = HashSet<String>()
         val topItems = top.filter { seen.add(it.key) }
@@ -446,13 +456,27 @@ object YouTubeMusic {
 
     /** A shelf of results of one kind, or its continuation; anything of another kind is left out. */
     private fun JsonElement.toSearchKindPage(kind: MusicSearchSection.Kind) = MusicSearchKindPage(
-        items = path("contents").array().searchItems().filter { it.kind == kind },
+        // A list of one kind doesn't say what each result is.
+        items = path("contents").array().searchItems(startsWithKind = false).filter { it.kind == kind },
         kind = kind,
         continuation = shelfContinuation(),
     )
 
-    private fun List<JsonElement>.searchItems(): List<MusicSearchItem> =
-        mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem() }
+    /**
+     * A song brought along by an artist's card, whose byline leaves the artist out because the
+     * card names them, with the card's artist in its place.
+     */
+    private fun MusicSearchItem.byCardArtist(card: MusicSearchItem?): MusicSearchItem {
+        if (this !is MusicSearchItem.Song || track.artists != null || card !is MusicSearchItem.Artist) return this
+        val artist = card.artist
+        return MusicSearchItem.Song(
+            track.copy(artists = artist.name, artistLinks = listOf(MusicArtistLink(artist.browseId, artist.name))),
+        )
+    }
+
+    /** See [toSearchItem] for [startsWithKind] and [keepKind]. */
+    private fun List<JsonElement>.searchItems(startsWithKind: Boolean, keepKind: Boolean = false): List<MusicSearchItem> =
+        mapNotNull { it.path("musicResponsiveListItemRenderer")?.toSearchItem(startsWithKind, keepKind) }
 
     /** The group of the results a result goes in. */
     private val MusicSearchItem.kind: MusicSearchSection.Kind
@@ -488,12 +512,16 @@ object YouTubeMusic {
 
     /**
      * The song with [videoId], such as one from a shared link: the first entry of its watch
-     * queue, which is the song itself.
+     * queue, which is the song itself. A music video without an album takes the album and the
+     * cover of the song it is paired with, so it is filed with the rest of that album.
      */
     suspend fun track(videoId: String): MusicTrack = withContext(Dispatchers.IO) {
-        val root = innerTube.next(YouTubeClient.WEB_REMIX, videoId, null, null, null, null, null).json()
-        root.queuePanel()?.toRadioPage(playlistId = "")?.tracks?.firstOrNull { it.videoId == videoId }
+        val versions = queueVersions(videoId)
+        val track = versions.firstOrNull { it.path("videoId").string() == videoId }?.toQueueTrack()
             ?: throw IOException("No song $videoId")
+        if (track.album != null) return@withContext track
+        val song = versions.firstOrNull { it.musicVideoType() == AUDIO_TRACK_VIDEO_TYPE }?.toQueueTrack()
+        if (song?.album == null) track else track.copy(album = song.album, artworkUrl = song.artworkUrl)
     }
 
     /**
@@ -501,23 +529,26 @@ object YouTubeMusic {
      * YouTube Music pairs it with one, or null if it is only audio with a still cover.
      */
     suspend fun musicVideoId(videoId: String): String? = withContext(Dispatchers.IO) {
+        val versions = queueVersions(videoId)
+        val asked = versions.firstOrNull { it.path("videoId").string() == videoId } ?: throw IOException("No song $videoId")
+        if (asked.musicVideoType() != AUDIO_TRACK_VIDEO_TYPE) return@withContext videoId
+        versions.firstOrNull { it.musicVideoType() != AUDIO_TRACK_VIDEO_TYPE }?.path("videoId").string()
+    }
+
+    /** The versions of the queue entry of [videoId] in its own watch queue: the song and its music video. */
+    private suspend fun queueVersions(videoId: String): List<JsonElement> {
         val root = innerTube.next(YouTubeClient.WEB_REMIX, videoId, null, null, null, null, null).json()
-        val item = root.queuePanel()?.path("contents").array()
-            .firstOrNull { it.queueSong()?.path("videoId").string() == videoId }
+        return root.queuePanel()?.path("contents").array().map { it.versions() }
+            .firstOrNull { versions -> versions.any { it.path("videoId").string() == videoId } }
             ?: throw IOException("No song $videoId")
-        if (item.queueSong().musicVideoType() != AUDIO_TRACK_VIDEO_TYPE) return@withContext videoId
-        item.path("playlistPanelVideoWrapperRenderer", "counterpart").array()
-            .firstNotNullOfOrNull { it.path("counterpartRenderer", "playlistPanelVideoRenderer") }
-            ?.takeIf { it.musicVideoType() != AUDIO_TRACK_VIDEO_TYPE }
-            ?.path("videoId").string()
     }
 
     /** The page of the radio that follows [page]. */
     suspend fun radioAfter(page: RadioPage): RadioPage = withContext(Dispatchers.IO) {
         val continuation = checkNotNull(page.continuation) { "No page after the last one" }
         val root = innerTube.next(YouTubeClient.WEB_REMIX, null, page.playlistId, null, null, RADIO_PARAMS, continuation).json()
-        root.path("continuationContents", "playlistPanelContinuation")?.toRadioPage(page.playlistId)
-            ?: RadioPage(emptyList(), page.playlistId, continuation = null)
+        root.path("continuationContents", "playlistPanelContinuation")?.toRadioPage(page.playlistId, page.album)
+            ?: RadioPage(emptyList(), page.playlistId, continuation = null, page.album)
     }
 
     /**
@@ -745,12 +776,21 @@ object YouTubeMusic {
     /**
      * A row of an "All" search, or null for one this app doesn't show, such as a person's profile.
      * What it is, is told by the page it links to, or for a song or a video, by its play button.
+     *
+     * The line below the title names what the result is only where results of every kind mix,
+     * as on the best match ([keepKind]); a section or a chip of one kind already names it. An
+     * album's kind, such as "Single" or "EP", stays everywhere, since "Albums" doesn't tell them apart.
+     *
+     * @param startsWithKind Whether the line starts with what the result is, as on the "All" search.
      */
-    private fun JsonElement.toSearchItem(): MusicSearchItem? {
+    private fun JsonElement.toSearchItem(startsWithKind: Boolean, keepKind: Boolean): MusicSearchItem? {
         val columns = path("flexColumns").array()
             .map { it.path("musicResponsiveListItemFlexColumnRenderer", "text") }
         val title = columns.firstOrNull().text() ?: return null
-        val subtitle = columns.getOrNull(1).text()
+        val byline = columns.getOrNull(1).text()
+        // An artist's line starts with its kind even in a list of artists.
+        val kindFirst = startsWithKind || pageType() == "MUSIC_PAGE_TYPE_ARTIST"
+        val subtitle = if (kindFirst && !keepKind) byline?.withoutFirstPart() else byline
         val thumbnail = path("thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails").array()
             .maxByOrNull { it.path("width").string()?.toIntOrNull() ?: 0 }
             ?.path("url").string()?.replace(COVER_SIZE, "=w544-h544")
@@ -769,7 +809,7 @@ object YouTubeMusic {
                     MusicCollection(
                         playlistId = playlistId,
                         title = title,
-                        subtitle = subtitle,
+                        subtitle = if (pageType == "MUSIC_PAGE_TYPE_ALBUM") byline else subtitle,
                         thumbnailUrl = thumbnail,
                         artistLinks = columns.getOrNull(1).path("runs").array().artistLinks(),
                     ),
@@ -785,7 +825,7 @@ object YouTubeMusic {
                 val videoId = watch.path("videoId").string() ?: return null
                 val type = watch.path("watchEndpointMusicSupportedConfigs", "watchEndpointMusicConfig", "musicVideoType").string()
                 if (type == AUDIO_TRACK_VIDEO_TYPE) {
-                    toTrack()?.let { MusicSearchItem.Song(it) }
+                    toTrack(startsWithKind)?.let { MusicSearchItem.Song(it) }
                 } else {
                     MusicSearchItem.Video(
                         videoId = videoId,
@@ -803,17 +843,38 @@ object YouTubeMusic {
     }
 
     /** A radio's queue panel, or its continuation; both list songs the same way. */
-    private fun JsonElement.toRadioPage(playlistId: String) = RadioPage(
-        tracks = path("contents").array().mapNotNull { it.queueSong()?.toQueueTrack() },
+    private fun JsonElement.toRadioPage(playlistId: String, album: QueueAlbum? = null) = RadioPage(
+        tracks = path("contents").array().mapNotNull { song ->
+            song.queueSong()?.toQueueTrack()?.let { track ->
+                if (album == null || track.album != null) return@let track
+                track.copy(
+                    album = album.title,
+                    thumbnailUrl = album.coverUrl ?: track.thumbnailUrl,
+                    artworkUrl = album.coverUrl?.replace(COVER_SIZE, "=w544-h544") ?: track.artworkUrl,
+                )
+            }
+        },
         playlistId = playlistId,
+        album = album,
         continuation = path("continuations").array().firstNotNullOfOrNull {
             (it.path("nextRadioContinuationData") ?: it.path("nextContinuationData"))?.path("continuation").string()
         },
     )
 
-    /** A queue panel entry's song. Some songs come wrapped, with their music video as the alternative. */
-    private fun JsonElement.queueSong(): JsonElement? = path("playlistPanelVideoRenderer")
-        ?: path("playlistPanelVideoWrapperRenderer", "primaryRenderer", "playlistPanelVideoRenderer")
+    /**
+     * A queue panel entry's song. Some entries come wrapped, pairing the song with its music
+     * video, and either may come first. The song is taken, since only it names its album and
+     * shows the album's cover.
+     */
+    private fun JsonElement.queueSong(): JsonElement? =
+        versions().let { versions -> versions.firstOrNull { it.musicVideoType() == AUDIO_TRACK_VIDEO_TYPE } ?: versions.firstOrNull() }
+
+    /** A queue panel entry's versions: the one shown first, then the one paired with it, if any. */
+    private fun JsonElement.versions(): List<JsonElement> = listOfNotNull(
+        path("playlistPanelVideoRenderer")
+            ?: path("playlistPanelVideoWrapperRenderer", "primaryRenderer", "playlistPanelVideoRenderer"),
+    ) + path("playlistPanelVideoWrapperRenderer", "counterpart").array()
+        .mapNotNull { it.path("counterpartRenderer", "playlistPanelVideoRenderer") }
 
     /** What a queue panel song is, such as [AUDIO_TRACK_VIDEO_TYPE] or a music video. */
     private fun JsonElement?.musicVideoType(): String? = path(
@@ -841,10 +902,17 @@ object YouTubeMusic {
         )
     }
 
-    /** A song row. Its second column reads like "Artist • Album • 3:45" or "Artist • 1.2M views". */
-    private fun JsonElement.toTrack(): MusicTrack? {
+    /**
+     * A song row. Its second column reads like "Artist • Album • 3:45" or "Artist • 1.2M views".
+     *
+     * @param startsWithKind Whether the row is in a list of results of every kind, where the
+     *   second column starts with what the result is, such as "Song • Artist • 3:45". That part
+     *   is left out, so it isn't taken for an artist without a page.
+     */
+    private fun JsonElement.toTrack(startsWithKind: Boolean = false): MusicTrack? {
         val columns = path("flexColumns").array()
             .map { it.path("musicResponsiveListItemFlexColumnRenderer", "text", "runs").array() }
+            .mapIndexed { index, runs -> if (startsWithKind && index == 1) runs.withoutKind() else runs }
         val titleRun = columns.firstOrNull()?.firstOrNull() ?: return null
         val title = titleRun.path("text").string() ?: return null
         val videoId = path("playlistItemData", "videoId").string()
@@ -874,9 +942,23 @@ object YouTubeMusic {
         )
     }
 
+    /** A byline without its first part, the kind of result, and the dot after it. */
+    /** A byline without its first part, such as the kind of result; null if nothing follows it. */
+    private fun String.withoutFirstPart(): String? = substringAfter(BYLINE_DOT, "").takeIf { it.isNotBlank() }
+
+    private fun List<JsonElement>.withoutKind(): List<JsonElement> {
+        val dot = indexOfFirst { it.path("text").string() == BYLINE_DOT }
+        return if (dot < 0) emptyList() else drop(dot + 1)
+    }
+
+    private const val BYLINE_DOT = " • "
+
     private val ARTIST_PAGE_TYPES = setOf("MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL")
 
     private const val ALBUM_PAGE_TYPE = "MUSIC_PAGE_TYPE_ALBUM"
+
+    /** How the playlist of an album or a single starts. */
+    private const val ALBUM_PLAYLIST_PREFIX = "OLAK5uy_"
 
     /** A song uploaded as audio with a still cover, which has no video of its own. */
     private const val AUDIO_TRACK_VIDEO_TYPE = "MUSIC_VIDEO_TYPE_ATV"
@@ -892,7 +974,11 @@ object YouTubeMusic {
     private fun List<JsonElement>.artists(): String? = filter { it.pageType() in ARTIST_PAGE_TYPES }
         .mapNotNull { it.path("text").string() }
         .joinToString(", ")
-        .ifEmpty { joinToString("") { it.path("text").string().orEmpty() }.substringBefore(" • ") }
+        .ifEmpty {
+            // Not a length, which is all some bylines hold besides the kind of result.
+            joinToString("") { it.path("text").string().orEmpty() }.substringBefore(BYLINE_DOT)
+                .takeUnless { DURATION.matches(it) }.orEmpty()
+        }
         .takeIf { it.isNotBlank() }
 
     /** The runs of a byline that link to an artist's page, once each. */
