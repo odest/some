@@ -17,6 +17,8 @@ data class LocalVideo(
     val title: String,
     val durationMs: Long,
     val sizeBytes: Long,
+    /** When the file was added to the device, in seconds since the epoch, or 0 if unknown. */
+    val dateAdded: Long = 0,
 ) {
     val thumbnail: MediaThumbnail get() = MediaThumbnail(uri, MediaThumbnail.Kind.VIDEO, id)
 }
@@ -29,6 +31,8 @@ data class LocalSong(
     val artist: String?,
     val albumId: Long,
     val durationMs: Long,
+    /** When the file was added to the device, in seconds since the epoch, or 0 if unknown. */
+    val dateAdded: Long = 0,
 ) {
     /** The album cover, which may not exist. */
     val thumbnail: MediaThumbnail get() = MediaThumbnail(uri, MediaThumbnail.Kind.SONG, id, albumId)
@@ -62,6 +66,7 @@ object LocalMedia {
             MediaStore.Video.Media.DISPLAY_NAME,
             MediaStore.Video.VideoColumns.DURATION,
             MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DATE_ADDED,
         )
         val sortOrder = "${MediaStore.Video.Media.DATE_ADDED} DESC"
         resolver.query(videoCollection, projection, null, null, sortOrder)?.use { cursor ->
@@ -69,6 +74,7 @@ object LocalMedia {
             val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
             val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.VideoColumns.DURATION)
             val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE)
+            val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_ADDED)
             buildList(cursor.count) {
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
@@ -79,6 +85,7 @@ object LocalMedia {
                             title = cursor.getString(nameColumn)?.substringBeforeLast('.').orEmpty(),
                             durationMs = cursor.getLong(durationColumn),
                             sizeBytes = cursor.getLong(sizeColumn),
+                            dateAdded = cursor.getLong(dateColumn),
                         ),
                     )
                 }
@@ -94,6 +101,7 @@ object LocalMedia {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.AudioColumns.DURATION,
+            MediaStore.Audio.Media.DATE_ADDED,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         val songs = resolver.query(audioCollection, projection, selection, null, null)?.use { cursor ->
@@ -102,6 +110,7 @@ object LocalMedia {
             val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
             val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
             val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.DURATION)
+            val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             buildList(cursor.count) {
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
@@ -113,6 +122,7 @@ object LocalMedia {
                             artist = cursor.getString(artistColumn)?.takeIf { it != MediaStore.UNKNOWN_STRING },
                             albumId = cursor.getLong(albumIdColumn),
                             durationMs = cursor.getLong(durationColumn),
+                            dateAdded = cursor.getLong(dateColumn),
                         ),
                     )
                 }
