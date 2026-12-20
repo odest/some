@@ -2,10 +2,14 @@ package dev.odest.some.ui.library
 
 import android.app.Activity
 import android.app.RecoverableSecurityException
+import android.content.Context
+import android.content.IntentSender
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Log
+import androidx.annotation.RequiresApi
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -35,10 +39,11 @@ import kotlinx.coroutines.withContext
 private class MediaFile(val uri: Uri, val title: String)
 
 /**
- * Deletes a file of the device's media once the user agrees in the app's own dialog. The files
- * the app saved, such as its downloads, go at once. For a file another app saved, Android 10 and
- * later ask once more in the system's dialog; before Android 10 deleting needs the storage
- * permission. The dialog stays in the composition it is called from, so call it from the screen,
+ * Deletes a file of the device's media once the user agrees. The files the app saved, such as its
+ * downloads, are asked about in the app's own dialog. A file it doesn't own, such as one saved by
+ * another app or by the app before it was installed again, is asked about by the system alone
+ * from Android 11 on, since it asks anyway; Android 10 asks once more after the app's dialog, and
+ * before Android 10 deleting needs the storage permission. The dialog stays in the composition it is called from, so call it from the screen,
  * not from the menu that closes.
  *
  * @param onDeleted Called once a file is gone, so the list can load again.
@@ -58,6 +63,7 @@ fun rememberMediaDelete(onDeleted: () -> Unit): (uri: Uri, title: String) -> Uni
         Toast.makeText(context, resources.getString(R.string.library_delete_failed, file.title), Toast.LENGTH_SHORT).show()
     }
     lateinit var delete: (MediaFile) -> Unit
+    lateinit var askSystem: (MediaFile, IntentSender) -> Unit
     val systemDialog = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
         val file = waiting ?: return@rememberLauncherForActivityResult
         waiting = null
@@ -88,14 +94,13 @@ fun rememberMediaDelete(onDeleted: () -> Unit): (uri: Uri, title: String) -> Uni
                         e.userAction.actionIntent
                     else -> null
                 }
-                if (request != null) {
-                    waiting = file
-                    systemDialog.launch(IntentSenderRequest.Builder(request.intentSender).build())
-                } else {
-                    failed(file)
-                }
+                if (request != null) askSystem(file, request.intentSender) else failed(file)
             }
         }
+    }
+    askSystem = { file, sender ->
+        waiting = file
+        systemDialog.launch(IntentSenderRequest.Builder(sender).build())
     }
 
     confirming?.let { file ->
@@ -129,5 +134,36 @@ fun rememberMediaDelete(onDeleted: () -> Unit): (uri: Uri, title: String) -> Uni
         )
     }
 
-    return { uri, title -> confirming = MediaFile(uri, title) }
+    return { uri, title ->
+        val file = MediaFile(uri, title)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            scope.launch {
+                // The system's own dialog is the only one, rather than one after the other.
+                val owned = withContext(Dispatchers.IO) { context.ownsMedia(uri) }
+                if (owned) {
+                    confirming = file
+                } else {
+                    askSystem(file, MediaStore.createDeleteRequest(context.contentResolver, listOf(uri)).intentSender)
+                }
+            }
+        } else {
+            confirming = file
+        }
+    }
 }
+
+/**
+ * Whether the app saved the media file at [uri], so it may delete it without the system asking.
+ * A file it can't read the owner of counts as its own; deleting it falls back on the system's dialog.
+ */
+@RequiresApi(Build.VERSION_CODES.Q)
+private fun Context.ownsMedia(uri: Uri): Boolean = try {
+    contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.OWNER_PACKAGE_NAME), null, null, null)?.use { cursor ->
+        !cursor.moveToFirst() || cursor.getString(0) == packageName
+    } ?: true
+} catch (e: Exception) {
+    Log.w(TAG, "Couldn't read who owns $uri", e)
+    true
+}
+
+private const val TAG = "MediaDelete"
