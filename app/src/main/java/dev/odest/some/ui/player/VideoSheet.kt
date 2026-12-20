@@ -27,7 +27,7 @@ import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import dev.odest.some.ui.components.onImageIconButtonColors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -180,9 +180,10 @@ private fun PlayerPlaceholder(onBack: () -> Unit, modifier: Modifier, content: @
             contentAlignment = Alignment.Center,
         ) {
             content()
-            FilledTonalIconButton(
+            IconButton(
                 onClick = onBack,
                 shapes = IconButtonDefaults.shapes(),
+                colors = onImageIconButtonColors(),
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))

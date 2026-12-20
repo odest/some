@@ -289,7 +289,7 @@ internal fun ChannelScreen(
                 }
             },
             navigationIcon = {
-                FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(),
+                IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.padding(start = IconButtonEdgeInset)) {
                     Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.player_back))
                 }

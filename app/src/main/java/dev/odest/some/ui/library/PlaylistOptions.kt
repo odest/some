@@ -10,7 +10,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
@@ -44,7 +44,7 @@ private enum class PlaylistPanel { MENU, RENAME, DELETE }
 @Composable
 internal fun PlaylistOptionsButton(name: String, onRename: (String) -> Unit, onDelete: () -> Unit) {
     var panel by rememberSaveable { mutableStateOf<PlaylistPanel?>(null) }
-    FilledTonalIconButton(onClick = { panel = PlaylistPanel.MENU }, shapes = IconButtonDefaults.shapes()) {
+    IconButton(onClick = { panel = PlaylistPanel.MENU }, shapes = IconButtonDefaults.shapes()) {
         Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
     }
     when (panel) {
