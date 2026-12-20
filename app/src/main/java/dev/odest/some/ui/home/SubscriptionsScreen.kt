@@ -79,6 +79,13 @@ import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.SupportingGap
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.library.ListOrder
+import dev.odest.some.library.OrderedList
+import dev.odest.some.library.SubscriptionSort
+import dev.odest.some.library.sortSubscriptions
+import dev.odest.some.ui.library.SortButton
+import dev.odest.some.ui.library.rememberListOrder
+import dev.odest.some.ui.library.subscriptionSortLabel
 
 /** Opens the page listing every subscribed channel. */
 val LocalOpenSubscriptions = staticCompositionLocalOf<() -> Unit> { {} }
@@ -166,8 +173,8 @@ private fun ChannelPicture(channel: FeedChannel, size: Dp) {
 }
 
 /**
- * Every subscribed channel in a segmented list, the one that uploaded last first, under a
- * floating search bar that filters them by name. A row opens the channel's page; its button
+ * Every subscribed channel in a segmented list, the one that uploaded last first unless another
+ * order was chosen, under a floating search bar that filters them by name and holds the order. A row opens the channel's page; its button
  * unsubscribes, after asking.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -185,16 +192,24 @@ internal fun SubscriptionsScreen(
     val locale = LocalConfiguration.current.locales[0]
     val timeFormat = remember(locale) { uploadTimeFormatter(locale) }
     var leaving by remember { mutableStateOf<FeedChannel?>(null) }
+    val orderState = rememberListOrder(OrderedList.SUBSCRIPTIONS, SubscriptionSort.entries, ListOrder(SubscriptionSort.LAST_UPLOAD))
+    val order = orderState.order
     // From a medium window up, the rows are wide enough to spell out the unsubscribe button.
     val labeledUnsubscribe = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when (state) {
-            is FeedUiState.Loaded -> {
-                val shown = remember(state.channels, query) {
+            // Waits for the order too, so the list doesn't jump from one order to another.
+            is FeedUiState.Loaded -> if (order == null) {
+                LoadingIndicator(Modifier.align(Alignment.Center))
+            } else {
+                val ordered = remember(state.channels, order, locale) {
+                    sortSubscriptions(state.channels, order, FeedChannel::name, FeedChannel::lastUploadAt)
+                }
+                val shown = remember(ordered, query) {
                     val typed = query.trim()
-                    if (typed.isEmpty()) state.channels else state.channels.filter { it.name.contains(typed, ignoreCase = true) }
+                    if (typed.isEmpty()) ordered else ordered.filter { it.name.contains(typed, ignoreCase = true) }
                 }
                 val now = remember { System.currentTimeMillis() }
                 // The list scrolls under the search bar and the mini player.
@@ -269,12 +284,15 @@ internal fun SubscriptionsScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
                     }
                 },
+                // Clearing what was typed, or while nothing is, the order of the channels.
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = queryState::clearText, shapes = IconButtonDefaults.shapes()) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
                         }
                     }
+                } else if (order != null && (state as? FeedUiState.Loaded)?.channels.orEmpty().size > 1) {
+                    { SortButton(SubscriptionSort.entries, order, { subscriptionSortLabel(it) }, orderState.onOrder) }
                 } else {
                     null
                 },

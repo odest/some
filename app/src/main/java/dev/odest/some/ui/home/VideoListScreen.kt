@@ -84,6 +84,14 @@ import androidx.compose.runtime.LaunchedEffect
 import dev.odest.some.library.VideoPlaylists
 import dev.odest.some.ui.library.PlaylistOptionsButton
 import dev.odest.some.ui.library.videoCover
+import androidx.compose.ui.platform.LocalConfiguration
+import dev.odest.some.library.KeptVideoSort
+import dev.odest.some.library.ListOrder
+import dev.odest.some.library.OrderedList
+import dev.odest.some.library.sortKeptVideos
+import dev.odest.some.ui.library.SortButton
+import dev.odest.some.ui.library.keptVideoSortLabel
+import dev.odest.some.ui.library.rememberListOrder
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -97,6 +105,13 @@ enum class VideoListKind(
     LIKED(R.string.library_liked_videos, R.string.library_liked_videos_empty, Icons.Filled.Favorite, Icons.Outlined.FavoriteBorder),
     WATCH_LATER(R.string.library_watch_later, R.string.library_watch_later_empty, Icons.Filled.WatchLater, Icons.Outlined.WatchLater),
     ;
+
+    /** Where the order chosen for the list is kept. */
+    val orderedList: OrderedList
+        get() = when (this) {
+            LIKED -> OrderedList.LIKED_VIDEOS
+            WATCH_LATER -> OrderedList.WATCH_LATER
+        }
 
     fun store(context: Context): VideoList = when (this) {
         LIKED -> LikedVideos(context)
@@ -120,7 +135,8 @@ sealed interface VideoListRoute {
 
 /**
  * One of the app's lists of videos, as the liked songs' page shows its songs: the list's icon as
- * the cover and its title, play all and shuffle, and the videos, the latest added first. YouTube
+ * the cover and its title, play all and shuffle, and the videos, the latest added first unless
+ * another order was chosen. YouTube
  * videos and the device's own share the liked list. A tap opens one video, as on a playlist's page.
  *
  * @param onOpen Opens the one video.
@@ -137,11 +153,12 @@ internal fun VideoListScreen(
     val context = LocalContext.current
     val store = remember(context, kind) { kind.store(context) }
     val items by store.items.collectAsStateWithLifecycle(initialValue = null)
-    val videos = remember(items) { items?.asReversed() }
     VideoListPage(
         title = stringResource(kind.title),
         cover = { IconCover(kind.coverIcon, it) },
-        videos = videos,
+        videos = items,
+        orderedList = kind.orderedList,
+        defaultOrder = ListOrder(KeptVideoSort.RECENT),
         emptyIcon = kind.emptyIcon,
         emptyMessage = stringResource(kind.emptyMessage),
         bottomPadding = bottomPadding,
@@ -153,8 +170,8 @@ internal fun VideoListScreen(
 
 /**
  * A video playlist made in the app, as the app's own lists show theirs: its first video's
- * thumbnail as the cover, play all and shuffle, and the videos in the order they were added. A
- * video's menu takes it out. Its options rename or delete it; once it is deleted, the page closes.
+ * thumbnail as the cover, play all and shuffle, and the videos, the first added first unless
+ * another order was chosen. A video's menu takes it out. Its options rename or delete it; once it is deleted, the page closes.
  */
 @Composable
 internal fun VideoPlaylistScreen(
@@ -182,6 +199,8 @@ internal fun VideoPlaylistScreen(
             }
         },
         videos = playlist.items,
+        orderedList = OrderedList.VIDEO_PLAYLIST,
+        defaultOrder = ListOrder(KeptVideoSort.RECENT, reversed = true),
         emptyIcon = Icons.AutoMirrored.Filled.PlaylistPlay,
         emptyMessage = stringResource(R.string.playlist_empty),
         bottomPadding = bottomPadding,
@@ -210,10 +229,10 @@ internal fun forgetDeletedVideo(context: Context, video: KeptVideo) {
 
 /**
  * A page of videos kept in the app: the [cover], wide as a playlist's cover of video frames is, and
- * the [title], play all and shuffle, and the videos. While there are none, it says what will show
- * there.
+ * the [title], play all and shuffle, and the videos in the order chosen for [orderedList], which
+ * play all follows. While there are none, it says what will show there.
  *
- * @param videos The videos, or null until they have been read.
+ * @param videos The videos, oldest first, or null until they have been read.
  * @param onRemove Takes a video out of the list from its menu, or null where the menu can't.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -222,6 +241,8 @@ private fun VideoListPage(
     title: String,
     cover: @Composable (Modifier) -> Unit,
     videos: List<KeptVideo>?,
+    orderedList: OrderedList,
+    defaultOrder: ListOrder<KeptVideoSort>,
     emptyIcon: ImageVector,
     emptyMessage: String,
     bottomPadding: Dp,
@@ -232,7 +253,15 @@ private fun VideoListPage(
     toolbarAction: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val shown = videos.orEmpty()
+    // Shown once the order has been read too, so the list doesn't jump from one order to another.
+    val orderState = rememberListOrder(orderedList, KeptVideoSort.entries, defaultOrder)
+    val order = orderState.order
+    val locales = LocalConfiguration.current.locales
+    val ordered = remember(videos, order, locales) {
+        if (videos == null || order == null) null
+        else sortKeptVideos(videos, order, KeptVideo::title, KeptVideo::channelName, KeptVideo::durationSeconds)
+    }
+    val shown = ordered.orEmpty()
     BackHandler(onBack = onBack)
     val onDevice = stringResource(R.string.library_on_device)
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
@@ -305,7 +334,7 @@ private fun VideoListPage(
                         }
                     }
                 }
-                if (shown.isEmpty() && videos != null) {
+                if (shown.isEmpty() && ordered != null) {
                     item {
                         EmptyState(
                             icon = emptyIcon,
@@ -343,7 +372,16 @@ private fun VideoListPage(
                     }
                 }
             }
-            CollectionToolbar(onBack, toolbarAction)
+            CollectionToolbar(onBack) {
+                // Icon buttons side by side, their touch targets meeting.
+                Row {
+                    // Only once there is something to order.
+                    if (order != null && shown.size > 1) {
+                        SortButton(KeptVideoSort.entries, order, { keptVideoSortLabel(it) }, orderState.onOrder)
+                    }
+                    toolbarAction()
+                }
+            }
             menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }, onRemoveFromPlaylist = removeMenuItem) }
             menuFile?.let { file ->
                 LocalVideoMenu(

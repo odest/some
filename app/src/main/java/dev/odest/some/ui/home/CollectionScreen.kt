@@ -230,7 +230,7 @@ internal fun CollectionScreen(
             }
             }
             CollectionToolbar(onBack) {
-            FilledTonalIconButton(
+            IconButton(
                 onClick = {
                     fun showResult(added: Boolean) {
                         val message = if (added) R.string.collection_queued else R.string.collection_queue_failed

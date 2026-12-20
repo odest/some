@@ -44,6 +44,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonDefaults.IconButtonWidthOption
 import androidx.compose.material3.MaterialTheme
@@ -96,6 +97,7 @@ import androidx.media3.ui.compose.state.rememberSeekBackButtonState
 import androidx.media3.ui.compose.state.rememberSeekForwardButtonState
 import dev.odest.some.R
 import dev.odest.some.ui.components.AdaptiveSheet
+import dev.odest.some.ui.components.onImageIconButtonColors
 import dev.odest.some.ui.theme.SomeTheme
 import dev.odest.some.youtube.Chapter
 import dev.odest.some.youtube.SkipSegment
@@ -586,7 +588,7 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+            IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(), colors = onImageIconButtonColors()) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
             }
             Text(
@@ -600,12 +602,13 @@ private fun Controls(
                     .padding(horizontal = 8.dp),
             )
             if (showOptionsButton) {
-                FilledTonalIconButton(
+                IconButton(
                     onClick = {
                         onOpenSheet(TrackSheet.OPTIONS)
                         onInteraction()
                     },
                     shapes = IconButtonDefaults.shapes(),
+                    colors = onImageIconButtonColors(),
                 ) {
                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
                 }

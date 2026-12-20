@@ -23,7 +23,7 @@ internal fun CollectionToolbar(onBack: () -> Unit, action: @Composable () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
         }
         action()

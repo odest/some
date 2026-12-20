@@ -39,7 +39,7 @@ import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.FilterChipDefaults
@@ -387,7 +387,7 @@ internal fun ShelfHeader(title: String, action: (@Composable () -> Unit)? = null
 /** A shelf's or a group's action that opens everything in it, at the end of its [ShelfHeader]. */
 @Composable
 internal fun ShowAllButton(onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+    IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.show_all))
     }
 }
@@ -421,7 +421,7 @@ private fun SongShelf(
     val rows = min(SONG_ROWS, tracks.size)
     Column {
         ShelfHeader(shelf.title) {
-            FilledTonalIconButton(onClick = onPlayAll, shapes = IconButtonDefaults.shapes()) {
+            IconButton(onClick = onPlayAll, shapes = IconButtonDefaults.shapes()) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.home_music_play_all))
             }
         }
@@ -1056,7 +1056,7 @@ internal fun ArtistGridItem(artist: MusicArtistItem, onClick: () -> Unit, modifi
 
 /** The title and the line below it, under a cover. */
 @Composable
-private fun ItemText(title: String, subtitle: String?, centered: Boolean = false) {
+internal fun ItemText(title: String, subtitle: String?, centered: Boolean = false) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
     Column(Modifier.fillMaxWidth().padding(start = ItemTextInset, end = ItemTextInset, top = CollectionTextGap)) {
         Text(

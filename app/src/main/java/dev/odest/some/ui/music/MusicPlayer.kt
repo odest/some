@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
@@ -331,11 +332,11 @@ private fun TopBar(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalIconButton(onClick = onCollapse, shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = onCollapse, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.music_collapse))
         }
         SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
-        FilledTonalIconButton(onClick = onOpenMenu, shapes = IconButtonDefaults.shapes()) {
+        IconButton(onClick = onOpenMenu, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
         }
     }

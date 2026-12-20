@@ -78,6 +78,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import dev.odest.some.library.MusicPlaylists
 import dev.odest.some.ui.library.PlaylistOptionsButton
 import dev.odest.some.ui.library.musicCover
+import androidx.compose.ui.platform.LocalConfiguration
+import dev.odest.some.library.ListOrder
+import dev.odest.some.library.OrderedList
+import dev.odest.some.library.SongSort
+import dev.odest.some.library.sortKeptSongs
+import dev.odest.some.ui.library.SortButton
+import dev.odest.some.ui.library.rememberListOrder
+import dev.odest.some.ui.library.songSortLabel
 
 /**
  * Forgets a song whose file was deleted, which can't be played any more: it leaves the liked songs
@@ -92,8 +100,8 @@ private val CoverSize = 248.dp
 
 /**
  * The liked songs, as an album's page shows its songs: the heart cover and the title, play all and
- * shuffle, and the songs, the latest liked first. YouTube Music songs and the device's own share
- * the list.
+ * shuffle, and the songs, the latest liked first unless another order was chosen. YouTube Music
+ * songs and the device's own share the list.
  *
  * @param currentMusicUri The song playing, to mark its row.
  * @param onPlay Plays the liked songs in the order given, from the one at the index.
@@ -109,11 +117,12 @@ internal fun LikedSongsScreen(
     val context = LocalContext.current
     val likedSongs = remember(context) { LikedSongs(context) }
     val liked by likedSongs.items.collectAsStateWithLifecycle(initialValue = null)
-    val songs = remember(liked) { liked?.asReversed() }
     SongListPage(
         title = stringResource(R.string.library_liked_songs),
         cover = { IconCover(Icons.Filled.Favorite, it) },
-        songs = songs,
+        songs = liked,
+        orderedList = OrderedList.LIKED_SONGS,
+        defaultOrder = ListOrder(SongSort.RECENT),
         emptyIcon = Icons.Outlined.FavoriteBorder,
         emptyMessage = stringResource(R.string.library_liked_empty),
         bottomPadding = bottomPadding,
@@ -126,7 +135,8 @@ internal fun LikedSongsScreen(
 
 /**
  * A music playlist made in the app, as the liked songs' page shows them: its cover, play all and
- * shuffle, and the songs in the order they were added. A song's menu takes it out. Its options
+ * shuffle, and the songs, the first added first unless another order was chosen. A song's menu
+ * takes it out. Its options
  * rename or delete it; once it is deleted, the page closes.
  */
 @Composable
@@ -152,6 +162,8 @@ internal fun MusicPlaylistScreen(
             if (model == null) IconCover(Icons.AutoMirrored.Filled.QueueMusic, modifier) else CoverImage(model, modifier)
         },
         songs = playlist.items,
+        orderedList = OrderedList.SONG_PLAYLIST,
+        defaultOrder = ListOrder(SongSort.RECENT, reversed = true),
         emptyIcon = Icons.AutoMirrored.Filled.QueueMusic,
         emptyMessage = stringResource(R.string.playlist_empty),
         bottomPadding = bottomPadding,
@@ -172,10 +184,11 @@ internal fun MusicPlaylistScreen(
 
 /**
  * A page of songs kept in the app, as an album's page shows its songs: the [cover] and [title],
- * play all and shuffle, and the songs. YouTube Music songs and the device's own share the list.
- * While there are none, it says what will show there.
+ * play all and shuffle, and the songs in the order chosen for [orderedList], which play all
+ * follows. YouTube Music songs and the device's own share the list. While there are none, it says
+ * what will show there.
  *
- * @param songs The songs, or null until they have been read.
+ * @param songs The songs, oldest first, or null until they have been read.
  * @param onRemove Takes a song out of the list from its menu, or null where the menu can't.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -184,6 +197,8 @@ private fun SongListPage(
     title: String,
     cover: @Composable (Modifier) -> Unit,
     songs: List<LikedSong>?,
+    orderedList: OrderedList,
+    defaultOrder: ListOrder<SongSort>,
     emptyIcon: ImageVector,
     emptyMessage: String,
     bottomPadding: Dp,
@@ -207,7 +222,15 @@ private fun SongListPage(
     val deleteSong = rememberMediaDelete(onDeleted = {
         deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
     })
-    val shown = songs.orEmpty()
+    // Shown once the order has been read too, so the list doesn't jump from one order to another.
+    val orderState = rememberListOrder(orderedList, SongSort.entries, defaultOrder)
+    val order = orderState.order
+    val locales = LocalConfiguration.current.locales
+    val ordered = remember(songs, order, locales) {
+        if (songs == null || order == null) null
+        else sortKeptSongs(songs, order, LikedSong::title, LikedSong::artist, LikedSong::durationMs)
+    }
+    val shown = ordered.orEmpty()
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             LazyColumn(
@@ -268,7 +291,7 @@ private fun SongListPage(
                         }
                     }
                 }
-                if (shown.isEmpty() && songs != null) {
+                if (shown.isEmpty() && ordered != null) {
                     item {
                         EmptyState(
                             icon = emptyIcon,
@@ -314,7 +337,16 @@ private fun SongListPage(
                     }
                 }
             }
-            CollectionToolbar(onBack, toolbarAction)
+            CollectionToolbar(onBack) {
+                // Icon buttons side by side, their touch targets meeting.
+                Row {
+                    // Only once there is something to order.
+                    if (order != null && shown.size > 1) {
+                        SortButton(SongSort.entries, order, { songSortLabel(it) }, orderState.onOrder)
+                    }
+                    toolbarAction()
+                }
+            }
             menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }, onRemoveFromPlaylist = removeMenuItem) }
             menuSong?.let { song ->
                 LocalSongMenu(

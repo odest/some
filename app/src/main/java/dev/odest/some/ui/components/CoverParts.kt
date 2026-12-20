@@ -13,6 +13,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +43,10 @@ import dev.odest.some.player.formatTime
 
 /** Text and icons over a picture or video, which stays white whatever the theme. */
 val OnImage = Color.White
+
+/** An icon button over a picture or video: no container, as everywhere, and its icon [OnImage]. */
+@Composable
+fun onImageIconButtonColors(): IconButtonColors = IconButtonDefaults.iconButtonColors(contentColor = OnImage)
 
 /** How dark a picture gets under something drawn over all of it, such as download progress. */
 const val ImageScrimAlpha = 0.6f
