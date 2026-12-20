@@ -37,6 +37,9 @@ enum class KeptVideoSort(override val startsHigh: Boolean) : SortKey { RECENT(tr
 /** The orders a page of playlists or saved collections can be in. */
 enum class CollectionSort(override val startsHigh: Boolean) : SortKey { RECENT(true), TITLE(false) }
 
+/** The orders the albums, artists, or folders of the music on the device can be in. */
+enum class GroupSort(override val startsHigh: Boolean) : SortKey { RECENT(true), NAME(false) }
+
 /** The orders the subscribed channels can be in. */
 enum class SubscriptionSort(override val startsHigh: Boolean) : SortKey { LAST_UPLOAD(true), NAME(false) }
 
@@ -51,6 +54,10 @@ data class ListOrder<T : SortKey>(val sort: T, val reversed: Boolean = false) {
 /** Each list whose order is kept, with the order it starts in. */
 enum class OrderedList {
     DEVICE_SONGS,
+    DEVICE_ALBUMS,
+    DEVICE_ARTISTS,
+    DEVICE_FOLDERS,
+    DEVICE_GROUP_SONGS,
     DEVICE_VIDEOS,
     MUSIC_PLAYLISTS,
     VIDEO_PLAYLISTS,
@@ -77,6 +84,13 @@ class ListOptions(context: Context) {
 
     suspend fun setSongLayout(layout: ListLayout) = store.edit { it[SONG_LAYOUT] = layout.name }
     suspend fun setVideoLayout(layout: ListLayout) = store.edit { it[VIDEO_LAYOUT] = layout.name }
+
+    /** The layout kept for [list], or [default] until one is chosen. */
+    fun layout(list: OrderedList, default: ListLayout): Flow<ListLayout> = store.data.map { layoutOf(it[layoutKey(list)], default) }
+
+    suspend fun setLayout(list: OrderedList, layout: ListLayout) = store.edit { it[layoutKey(list)] = layout.name }
+
+    private fun layoutKey(list: OrderedList) = stringPreferencesKey("${list.name.lowercase()}_layout")
 
     /** The order kept for [list], or [default] until one is chosen. */
     fun <T> order(list: OrderedList, sorts: List<T>, default: ListOrder<T>): Flow<ListOrder<T>> where T : Enum<T>, T : SortKey =
@@ -187,6 +201,15 @@ fun <T> sortCollections(items: List<T>, order: ListOrder<CollectionSort>, title:
         CollectionSort.TITLE -> rest.sortedBy(order, textOrder(title))
     }
     return first + sorted
+}
+
+/**
+ * The albums, artists, or folders of the music on the device in [order]: by the latest song added
+ * to each, or by name. Those without a name go last.
+ */
+fun sortGroups(groups: List<DeviceGroup>, order: ListOrder<GroupSort>): List<DeviceGroup> = when (order.sort) {
+    GroupSort.RECENT -> groups.sortedBy(order, compareBy { it.latestAdded })
+    GroupSort.NAME -> groups.sortedByText(order, { it.name }, compareByDescending { it.latestAdded })
 }
 
 /**

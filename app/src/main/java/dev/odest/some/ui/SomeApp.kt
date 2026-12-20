@@ -782,6 +782,7 @@ private fun TabsScaffold(
                         onPlayCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                         onOpenLiked = { onOpenMusicPage(MusicRoute.Liked) },
                         onOpenMusicPlaylist = { onOpenMusicPage(MusicRoute.Playlist(it)) },
+                        onOpenDeviceGroup = { kind, id -> onOpenMusicPage(MusicRoute.DeviceGroup(kind, id)) },
                         onOpenVideoList = { videoListJson = Json.encodeToString<VideoListRoute>(it) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
@@ -826,6 +827,15 @@ private fun TabsScaffold(
                                     onPlay = onPlayLiked,
                                 )
                                 is MusicRoute.Playlist -> dev.odest.some.ui.home.MusicPlaylistScreen(
+                                    id = route.id,
+                                    bottomPadding = miniPlayerHeight,
+                                    currentMusicUri = currentMusicUri?.toString(),
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onPlay = onPlayLiked,
+                                )
+                                is MusicRoute.DeviceGroup -> dev.odest.some.ui.home.DeviceGroupScreen(
+                                    kind = route.kind,
                                     id = route.id,
                                     bottomPadding = miniPlayerHeight,
                                     currentMusicUri = currentMusicUri?.toString(),
@@ -911,6 +921,7 @@ private fun TabContent(
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
     onOpenMusicPlaylist: (String) -> Unit,
+    onOpenDeviceGroup: (dev.odest.some.library.DeviceGroupKind, String) -> Unit,
     onOpenVideoList: (VideoListRoute) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
@@ -964,6 +975,7 @@ private fun TabContent(
             onOpenCollection = onPlayCollection,
             onOpenLiked = onOpenLiked,
             onOpenMusicPlaylist = onOpenMusicPlaylist,
+            onOpenDeviceGroup = onOpenDeviceGroup,
             onOpenVideoList = onOpenVideoList,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)

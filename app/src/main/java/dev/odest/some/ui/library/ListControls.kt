@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odest.some.R
 import dev.odest.some.library.CollectionSort
+import dev.odest.some.library.DeviceGroupKind
+import dev.odest.some.library.GroupSort
 import dev.odest.some.library.KeptVideoSort
 import dev.odest.some.library.ListLayout
 import dev.odest.some.library.ListOptions
@@ -201,6 +203,15 @@ internal fun keptVideoSortLabel(sort: KeptVideoSort): String = stringResource(
         KeptVideoSort.TITLE -> R.string.list_sort_title
         KeptVideoSort.CHANNEL -> R.string.list_sort_channel
         KeptVideoSort.LENGTH -> R.string.list_sort_length
+    },
+)
+
+/** An album's name is its title; an artist's or a folder's is its name. */
+@Composable
+internal fun groupSortLabel(kind: DeviceGroupKind, sort: GroupSort): String = stringResource(
+    when (sort) {
+        GroupSort.RECENT -> R.string.list_sort_recent
+        GroupSort.NAME -> if (kind == DeviceGroupKind.ALBUM) R.string.list_sort_title else R.string.list_sort_name
     },
 )
 

@@ -1034,6 +1034,26 @@ private const val IconCoverFraction = 0.4f
 /** An artist in a grid: the picture in the artist's own shape, with the name centred below it. */
 @Composable
 internal fun ArtistGridItem(artist: MusicArtistItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    ArtistGridItem(
+        name = artist.name,
+        subtitle = artist.subtitle,
+        picture = artist.thumbnailUrl,
+        shape = avatarShape(artist.name, artist.browseId),
+        onClick = onClick,
+        modifier = modifier,
+    )
+}
+
+/** An artist in a grid from its [picture], cut to the artist's own [shape]. */
+@Composable
+internal fun ArtistGridItem(
+    name: String,
+    subtitle: String?,
+    picture: Any?,
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier
             .clip(RoundedCornerShape(CoverCorner))
@@ -1041,16 +1061,16 @@ internal fun ArtistGridItem(artist: MusicArtistItem, onClick: () -> Unit, modifi
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         AsyncImage(
-            model = artist.thumbnailUrl,
+            model = picture,
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(avatarShape(artist.name, artist.browseId))
+                .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
-        ItemText(artist.name, artist.subtitle, centered = true)
+        ItemText(name, subtitle, centered = true)
     }
 }
 

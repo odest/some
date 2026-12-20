@@ -129,6 +129,18 @@ import dev.odest.some.library.MusicPlaylists
 import dev.odest.some.library.VideoPlaylists
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import dev.odest.some.ui.home.ShelfHeader
+import dev.odest.some.ui.home.FilterChipRow
+import dev.odest.some.ui.home.ArtistGridItem
+import dev.odest.some.ui.search.MusicResultRow
+import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.library.DeviceGroup
+import dev.odest.some.library.DeviceGroupKind
+import dev.odest.some.library.GroupSort
+import dev.odest.some.library.groupSongs
+import dev.odest.some.library.sortGroups
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Person
 import dev.odest.some.ui.home.VideoShelf
 import dev.odest.some.ui.home.fullBleed
 import dev.odest.some.youtube.MusicCollection
@@ -171,6 +183,22 @@ import dev.odest.some.library.sortSongs
 import dev.odest.some.library.sortVideos
 import kotlinx.coroutines.launch
 
+/**
+ * The ways the music on the device can be browsed, in chip order: the songs themselves, or grouped
+ * by [kind], with the order kept in [list].
+ */
+private enum class DeviceMusicView(val label: Int, val kind: DeviceGroupKind?, val list: OrderedList) {
+    SONGS(R.string.search_music_songs, null, OrderedList.DEVICE_SONGS),
+    ALBUMS(R.string.search_music_albums, DeviceGroupKind.ALBUM, OrderedList.DEVICE_ALBUMS),
+    ARTISTS(R.string.search_music_artists, DeviceGroupKind.ARTIST, OrderedList.DEVICE_ARTISTS),
+    FOLDERS(R.string.library_folders, DeviceGroupKind.FOLDER, OrderedList.DEVICE_FOLDERS),
+}
+
+private const val CONTENT_TYPE_GROUP = "group"
+
+/** From the chips' touch target to the first song, as below the filter chips in Search. */
+private val ChipsToListGap = 8.dp
+
 /** The kinds of media the Library tab shows, in switcher order. */
 private enum class LibrarySection(override val label: Int, override val icon: ImageVector) : PagerSection {
     VIDEOS(R.string.library_videos, Icons.Outlined.SmartDisplay),
@@ -179,8 +207,7 @@ private enum class LibrarySection(override val label: Int, override val icon: Im
 
 /**
  * The Library tab: the videos and music on the device, each behind its own read permission, side
- * by side in a [SectionPager]. The lists reload whenever the screen resumes, so new files and newly
- * granted access show up. A long press on a file opens its menu: sharing and deleting it, and for
+ * by side in a [SectionPager]. The lists track MediaStore while visible and reload on resume. A long press on a file opens its menu: sharing and deleting it, and for
  * a song, queueing it.
  *
  * @param onOpenVideo Called when a video is tapped.
@@ -195,6 +222,7 @@ fun LibraryScreen(
     onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
     onOpenMusicPlaylist: (String) -> Unit,
+    onOpenDeviceGroup: (DeviceGroupKind, String) -> Unit,
     onOpenVideoList: (VideoListRoute) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
@@ -367,11 +395,11 @@ fun LibraryScreen(
     var videoGranted by remember { mutableStateOf(context.isGranted(LocalMedia.videoPermission)) }
     var musicGranted by remember { mutableStateOf(context.isGranted(LocalMedia.musicPermission)) }
 
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(viewModel, videoGranted, musicGranted) {
         videoGranted = context.isGranted(LocalMedia.videoPermission)
         musicGranted = context.isGranted(LocalMedia.musicPermission)
-        viewModel.refresh(videos = videoGranted, music = musicGranted)
-        onPauseOrDispose { }
+        val stopObserving = viewModel.observeMedia(videos = videoGranted, music = musicGranted)
+        onPauseOrDispose { stopObserving() }
     }
 
     // The padding goes inside the lists, so they scroll under what floats over them: the section
@@ -442,7 +470,6 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_video_permission),
                         onGranted = {
                             videoGranted = true
-                            viewModel.refresh(videos = true, music = false)
                         },
                         modifier = modifier,
                     )
@@ -509,7 +536,6 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_music_permission),
                         onGranted = {
                             musicGranted = true
-                            viewModel.refresh(videos = false, music = true)
                         },
                         modifier = modifier,
                     )
@@ -538,6 +564,7 @@ fun LibraryScreen(
                         savedShelf = musicShelf,
                         currentMusicUri = currentMusicUri,
                         onPlayMusic = onPlayMusic,
+                        onOpenGroup = { onOpenDeviceGroup(it.kind, it.key) },
                         onLongClick = { menuSong = it },
                     )
                 }
@@ -748,14 +775,25 @@ private class CollectionOrder(val order: ListOrder<CollectionSort>, val onOrder:
 
 /**
  * The saved shelf at the top of a list, then a title for the files on the phone below it, so the
- * two don't run together, with the list's [controls] at its end.
+ * two don't run together, with the list's [controls] at its end. [chips], when given, sit below
+ * the title, [listGap] being the list's own gap below this header.
  */
 @Composable
-private fun SavedHeader(shelf: @Composable () -> Unit, modifier: Modifier, controls: @Composable () -> Unit) {
+private fun SavedHeader(
+    shelf: @Composable () -> Unit,
+    modifier: Modifier,
+    chips: (@Composable () -> Unit)? = null,
+    listGap: Dp = 0.dp,
+    controls: @Composable () -> Unit,
+) {
     Column(modifier) {
         shelf()
         Spacer(Modifier.height(GroupGap))
         ShelfHeader(stringResource(R.string.library_on_device), action = controls)
+        if (chips != null) {
+            chips()
+            Spacer(Modifier.height(ChipsToListGap - listGap))
+        }
     }
 }
 
@@ -999,30 +1037,96 @@ private fun MusicList(
     savedShelf: @Composable () -> Unit,
     currentMusicUri: Uri?,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onOpenGroup: (DeviceGroup) -> Unit,
     onLongClick: (LocalSong) -> Unit,
 ) {
     val locales = LocalConfiguration.current.locales
+    var view by rememberSaveable { mutableStateOf(DeviceMusicView.SONGS) }
+    // Each grouping keeps its own order, as each list does.
+    val groupOrders = mapOf(
+        DeviceMusicView.ALBUMS to rememberListOrder(OrderedList.DEVICE_ALBUMS, GroupSort.entries, ListOrder(GroupSort.NAME)),
+        DeviceMusicView.ARTISTS to rememberListOrder(OrderedList.DEVICE_ARTISTS, GroupSort.entries, ListOrder(GroupSort.NAME)),
+        DeviceMusicView.FOLDERS to rememberListOrder(OrderedList.DEVICE_FOLDERS, GroupSort.entries, ListOrder(GroupSort.NAME)),
+    )
+    val groupOrder = groupOrders[view]
+    // And its own layout: albums, artists, and folders are known by their covers, so they start
+    // as a grid, as the saved collections do; the songs keep theirs.
+    val context = LocalContext.current
+    val listOptions = remember(context) { ListOptions(context) }
+    val scope = rememberCoroutineScope()
+    val groupLayouts = DeviceMusicView.entries.filter { it.kind != null }.associateWith { groupView ->
+        val flow = remember(listOptions, groupView) { listOptions.layout(groupView.list, ListLayout.GRID) }
+        flow.collectAsStateWithLifecycle(initialValue = null).value
+    }
+    val kind = view.kind
+    val shownLayout = if (kind == null) layout else groupLayouts[view]
+    val onShownLayout: (ListLayout) -> Unit =
+        if (kind == null) onLayout else { chosen -> scope.launch { listOptions.setLayout(view.list, chosen) } }
     val sorted = remember(music, order, locales) { sortSongs(music, order) }
+    // Empty while the songs show, or until the grouping's order and layout have been read, so
+    // they don't show one way and then jump to another.
+    val groups = remember(music, kind, groupOrder?.order, shownLayout == null, locales) {
+        val groupBy = groupOrder?.order
+        if (kind == null || groupBy == null || shownLayout == null) emptyList() else sortGroups(groupSongs(music, kind), groupBy)
+    }
     // One grid for both layouts, one column for rows, so a switch keeps each song's item and
     // animateItem moves it to its new place instead of the page jumping.
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
-    val isGrid = layout == ListLayout.GRID
+    val isGrid = shownLayout == ListLayout.GRID
+    val listGap = if (isGrid) ItemGap else SegmentGap
     LazyVerticalGrid(
         // As wide as an album's cover in a grid, as many columns as fit.
         columns = if (isGrid) GridCells.Adaptive(CollectionGridMinWidth) else GridCells.Fixed(1),
         state = gridState,
         contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding, top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(ItemGap),
-        verticalArrangement = Arrangement.spacedBy(if (isGrid) ItemGap else SegmentGap),
+        verticalArrangement = Arrangement.spacedBy(listGap),
         // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
         // Across every column and out to the screen's edges, with a title for the songs below.
         item(key = KEY_SAVED, span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_SAVED) {
-            SavedHeader(savedShelf, Modifier.fullBleed(EdgePadding).animateItem()) {
-                ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout)
+            SavedHeader(
+                shelf = savedShelf,
+                modifier = Modifier.fullBleed(EdgePadding).animateItem(),
+                chips = {
+                    FilterChipRow(
+                        items = DeviceMusicView.entries,
+                        selected = view,
+                        key = { it.name },
+                        label = { stringResource(it.label) },
+                        onSelect = { view = it },
+                    )
+                },
+                listGap = listGap,
+            ) {
+                if (kind == null || groupOrder == null) {
+                    ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout)
+                } else {
+                    val groupBy = groupOrder.order
+                    if (groupBy != null && shownLayout != null) {
+                        ListControls(GroupSort.entries, groupBy, { groupSortLabel(kind, it) }, groupOrder.onOrder, shownLayout, onShownLayout)
+                    }
+                }
             }
+        }
+        if (kind != null) {
+            gridItemsIndexed(groups, key = { _, group -> "${group.kind}:${group.key}" }, contentType = { _, _ -> CONTENT_TYPE_GROUP }) { index, group ->
+                if (isGrid) {
+                    GroupGridItem(group, onClick = { onOpenGroup(group) }, modifier = Modifier.animateItem())
+                } else {
+                    Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.TopCenter) {
+                        GroupRow(
+                            group = group,
+                            shape = segmentedShape(index, groups.size),
+                            onClick = { onOpenGroup(group) },
+                            modifier = Modifier.widthIn(max = ListMaxWidth),
+                        )
+                    }
+                }
+            }
+            return@LazyVerticalGrid
         }
         gridItemsIndexed(sorted, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
             if (isGrid) {
@@ -1048,6 +1152,85 @@ private fun MusicList(
             }
         }
     }
+}
+
+/** What an album, artist, or folder of the device's music is called, or says it isn't known. */
+@Composable
+internal fun groupTitle(group: DeviceGroup): String = group.name ?: stringResource(
+    when (group.kind) {
+        DeviceGroupKind.ALBUM -> R.string.library_unknown_album
+        DeviceGroupKind.ARTIST -> R.string.music_unknown_artist
+        DeviceGroupKind.FOLDER -> R.string.library_unknown_folder
+    },
+)
+
+/**
+ * The line below a group's title: an album's artist, as an album shows on a shelf, and how many
+ * songs an artist or a folder has.
+ */
+@Composable
+private fun groupSubtitle(group: DeviceGroup): String = when (group.kind) {
+    DeviceGroupKind.ALBUM -> group.mainArtist ?: stringResource(R.string.music_unknown_artist)
+    else -> pluralStringResource(R.plurals.collection_count, group.songs.size, group.songs.size)
+}
+
+/** A group's picture: one of its songs' covers, or nothing for a folder, which shows its icon. */
+private val DeviceGroup.picture: Any?
+    get() = if (kind == DeviceGroupKind.FOLDER) null else coverSong.thumbnail
+
+private val DeviceGroupKind.icon: ImageVector
+    get() = when (this) {
+        DeviceGroupKind.ALBUM -> Icons.Outlined.Album
+        DeviceGroupKind.ARTIST -> Icons.Outlined.Person
+        DeviceGroupKind.FOLDER -> Icons.Outlined.Folder
+    }
+
+/**
+ * An album, artist, or folder in a grid, as YouTube Music's show in one: an album's cover, an
+ * artist's picture in the artist's own shape, a folder's icon.
+ */
+@Composable
+private fun GroupGridItem(group: DeviceGroup, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val title = groupTitle(group)
+    val subtitle = groupSubtitle(group)
+    when (group.kind) {
+        DeviceGroupKind.ARTIST -> ArtistGridItem(
+            name = title,
+            subtitle = subtitle,
+            picture = group.picture,
+            shape = avatarShape(title),
+            onClick = onClick,
+            modifier = modifier,
+        )
+        DeviceGroupKind.ALBUM, DeviceGroupKind.FOLDER -> CollectionGridItem(
+            thumbnailUrl = group.picture,
+            title = title,
+            subtitle = subtitle,
+            menu = null,
+            onClick = onClick,
+            modifier = modifier,
+            icon = if (group.kind == DeviceGroupKind.FOLDER) group.kind.icon else null,
+        )
+    }
+}
+
+/**
+ * An album, artist, or folder as a row of a segmented group, as music results are in Search: the
+ * 52 dp picture in the songs' shapes beside it, an artist's in the artist's own.
+ */
+@Composable
+private fun GroupRow(group: DeviceGroup, shape: Shape, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val title = groupTitle(group)
+    MusicResultRow(
+        title = title,
+        subtitle = groupSubtitle(group),
+        thumbnailUrl = group.picture,
+        coverShape = if (group.kind == DeviceGroupKind.ARTIST) avatarShape(title) else coverShape(group.key.hashCode().toLong()),
+        icon = group.kind.icon,
+        shape = shape,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 /**

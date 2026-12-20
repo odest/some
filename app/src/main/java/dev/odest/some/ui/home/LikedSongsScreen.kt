@@ -86,6 +86,18 @@ import dev.odest.some.library.sortKeptSongs
 import dev.odest.some.ui.library.SortButton
 import dev.odest.some.ui.library.rememberListOrder
 import dev.odest.some.ui.library.songSortLabel
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.ui.graphics.Shape
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.odest.some.library.DeviceGroupKind
+import dev.odest.some.library.groupSongs
+import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.ui.library.LibraryViewModel
+import dev.odest.some.ui.library.groupTitle
 
 /**
  * Forgets a song whose file was deleted, which can't be played any more: it leaves the liked songs
@@ -183,6 +195,64 @@ internal fun MusicPlaylistScreen(
 }
 
 /**
+ * An album, artist, or folder of the music on the device, as a playlist's page shows its songs:
+ * its cover, play all and shuffle, and the songs. It reads the songs from the Library's own list,
+ * so it follows files added or deleted, and closes once none of its songs is left.
+ */
+@Composable
+internal fun DeviceGroupScreen(
+    kind: DeviceGroupKind,
+    id: String,
+    bottomPadding: Dp,
+    currentMusicUri: String?,
+    onBack: () -> Unit,
+    onPlay: (List<LikedSong>, Int) -> Unit,
+    isOnTop: Boolean = true,
+) {
+    val viewModel: LibraryViewModel = viewModel()
+    val music by viewModel.music.collectAsStateWithLifecycle()
+    // Opened again after the app was away, before the Library has read the device.
+    LaunchedEffect(Unit) { if (viewModel.music.value == null) viewModel.refresh(videos = false, music = true) }
+    val group = remember(music, kind, id) { music?.let { songs -> groupSongs(songs, kind).firstOrNull { it.key == id } } }
+    val gone = music != null && group == null
+    LaunchedEffect(gone) { if (gone) onBack() }
+    if (group == null) return
+    val songs = remember(group) { group.songs.mapNotNull { it.toLikedSong() } }
+    val title = groupTitle(group)
+    SongListPage(
+        title = title,
+        cover = { modifier ->
+            if (kind == DeviceGroupKind.FOLDER) {
+                IconCover(Icons.Outlined.Folder, modifier)
+            } else {
+                // The note or the person stays behind a cover that doesn't load.
+                Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (kind == DeviceGroupKind.ARTIST) Icons.Outlined.Person else Icons.Outlined.Album,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    CoverImage(group.coverSong.thumbnail, Modifier.fillMaxSize())
+                }
+            }
+        },
+        coverShape = if (kind == DeviceGroupKind.ARTIST) avatarShape(title) else RoundedCornerShape(HeroCoverCorner),
+        songs = songs,
+        orderedList = OrderedList.DEVICE_GROUP_SONGS,
+        defaultOrder = ListOrder(SongSort.TITLE),
+        emptyIcon = Icons.Outlined.LibraryMusic,
+        emptyMessage = stringResource(R.string.library_no_music),
+        bottomPadding = bottomPadding,
+        currentMusicUri = currentMusicUri,
+        isOnTop = isOnTop,
+        onBack = onBack,
+        onPlay = onPlay,
+        // The songs come from the Library's list, which reads the device again without the file.
+        onDeleted = { viewModel.refresh(videos = false, music = true) },
+    )
+}
+
+/**
  * A page of songs kept in the app, as an album's page shows its songs: the [cover] and [title],
  * play all and shuffle, and the songs in the order chosen for [orderedList], which play all
  * follows. YouTube Music songs and the device's own share the list. While there are none, it says
@@ -190,6 +260,7 @@ internal fun MusicPlaylistScreen(
  *
  * @param songs The songs, oldest first, or null until they have been read.
  * @param onRemove Takes a song out of the list from its menu, or null where the menu can't.
+ * @param onDeleted Called once a song's file is gone, for a page whose [songs] don't follow it on their own.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -197,6 +268,7 @@ private fun SongListPage(
     title: String,
     cover: @Composable (Modifier) -> Unit,
     songs: List<LikedSong>?,
+    coverShape: Shape = RoundedCornerShape(HeroCoverCorner),
     orderedList: OrderedList,
     defaultOrder: ListOrder<SongSort>,
     emptyIcon: ImageVector,
@@ -207,6 +279,7 @@ private fun SongListPage(
     onBack: () -> Unit,
     onPlay: (List<LikedSong>, Int) -> Unit,
     onRemove: ((LikedSong) -> Unit)? = null,
+    onDeleted: () -> Unit = {},
     toolbarAction: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -221,6 +294,7 @@ private fun SongListPage(
     var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
     val deleteSong = rememberMediaDelete(onDeleted = {
         deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
+        onDeleted()
     })
     // Shown once the order has been read too, so the list doesn't jump from one order to another.
     val orderState = rememberListOrder(orderedList, SongSort.entries, defaultOrder)
@@ -249,7 +323,7 @@ private fun SongListPage(
                         Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - SegmentGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        cover(Modifier.size(CoverSize).clip(RoundedCornerShape(HeroCoverCorner)))
+                        cover(Modifier.size(CoverSize).clip(coverShape))
                         Text(
                             title,
                             style = MaterialTheme.typography.headlineLargeEmphasized,
