@@ -46,6 +46,7 @@ val MusicTrack.coverSeed: Long get() = videoId.hashCode().toLong()
  *
  * @param shape The row's place in the group, from [segmentedShape].
  * @param onLongClick Opens what else can be done with the song.
+ * @param supportingText The line below the title: the artists, unless a list says more.
  */
 @Composable
 fun TrackRow(
@@ -55,6 +56,7 @@ fun TrackRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false,
+    supportingText: String = track.artists.orEmpty(),
 ) {
     Surface(
         shape = shape,
@@ -90,7 +92,7 @@ fun TrackRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = track.artists.orEmpty(),
+                    text = supportingText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = musicRowSupportingColor(isCurrent),
                     maxLines = 1,

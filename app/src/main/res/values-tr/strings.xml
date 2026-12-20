@@ -62,6 +62,7 @@
     <string name="search_youtube_playlists">Oynatma listeleri</string>
     <string name="search_music_top_result">En iyi sonuç</string>
     <string name="search_music_songs">Şarkılar</string>
+    <string name="search_kind_song">Şarkı</string>
     <string name="search_music_videos">Videolar</string>
     <string name="search_music_albums">Albümler</string>
     <string name="search_music_playlists">Oynatma listeleri</string>
@@ -207,6 +208,9 @@
     <string name="video_watch_later_remove">Sonra izle\'den çıkar</string>
     <string name="collection_open_channel">Kanala git</string>
     <string name="library_on_device">Bu cihazda</string>
+    <string name="library_folders">Klasörler</string>
+    <string name="library_unknown_album">Bilinmeyen albüm</string>
+    <string name="library_unknown_folder">Bilinmeyen klasör</string>
     <string name="list_sort">Sırala</string>
     <string name="list_sort_recent">Eklenme tarihi</string>
     <string name="list_sort_title">Başlık</string>

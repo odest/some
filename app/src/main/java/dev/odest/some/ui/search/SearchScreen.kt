@@ -1144,7 +1144,10 @@ private fun MusicResultRows(
                 if (isTopResult && index == 0) {
                     TopResult(item, shape, isCurrent(item), onClick = { onOpen(item) }, onLongClick = { onLongClick(item) })
                 } else {
-                    MusicResultItemRow(item, shape, isCurrent(item), onClick = { onOpen(item) }, onLongClick = { onLongClick(item) })
+                    MusicResultItemRow(
+                        item, shape, isCurrent(item), showKind = isTopResult,
+                        onClick = { onOpen(item) }, onLongClick = { onLongClick(item) },
+                    )
                 }
             }
         }
@@ -1157,7 +1160,8 @@ private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, o
     when (item) {
         is MusicSearchItem.Song -> TopResultRow(
             title = item.track.title,
-            subtitle = listOfNotNull(item.track.artists, item.track.album).joinToString(" • ").ifEmpty { null },
+            subtitle = listOfNotNull(stringResource(R.string.search_kind_song), item.track.artists, item.track.album)
+                .joinToString(" • "),
             thumbnailUrl = item.track.thumbnailUrl,
             coverShape = coverShape(item.track.videoId.hashCode().toLong()),
             icon = Icons.Outlined.MusicNote,
@@ -1207,12 +1211,18 @@ private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, o
     }
 }
 
-/** A result as a row of a segmented group; a song's or a video's row opens its menu on a long press. */
+/**
+ * A result as a row of a segmented group; a song's or a video's row opens its menu on a long press.
+ *
+ * @param showKind Whether a song's line starts with "Song", as among the best match's results of
+ *   every kind, whose other lines come from YouTube Music starting with their kind.
+ */
 @Composable
 private fun MusicResultItemRow(
     item: MusicSearchItem,
     shape: Shape,
     isCurrent: Boolean,
+    showKind: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1223,6 +1233,11 @@ private fun MusicResultItemRow(
             onClick = onClick,
             onLongClick = onLongClick,
             isCurrent = isCurrent,
+            supportingText = if (showKind) {
+                listOfNotNull(stringResource(R.string.search_kind_song), item.track.artists).joinToString(" • ")
+            } else {
+                item.track.artists.orEmpty()
+            },
         )
         is MusicSearchItem.Video -> MusicResultRow(
             title = item.title,
