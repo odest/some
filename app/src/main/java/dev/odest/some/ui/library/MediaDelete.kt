@@ -27,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import dev.odest.some.R
@@ -36,78 +37,116 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A file of the device's media, by its MediaStore URI, and the name it is shown by. */
-private class MediaFile(val uri: Uri, val title: String)
+internal class MediaFile(val uri: Uri, val title: String)
 
 /**
- * Deletes a file of the device's media once the user agrees. The files the app saved, such as its
- * downloads, are asked about in the app's own dialog. A file it doesn't own, such as one saved by
- * another app or by the app before it was installed again, is asked about by the system alone
- * from Android 11 on, since it asks anyway; Android 10 asks once more after the app's dialog, and
- * before Android 10 deleting needs the storage permission. The dialog stays in the composition it is called from, so call it from the screen,
- * not from the menu that closes.
+ * Deletes a file of the device's media once the user agrees, as [rememberMediaFilesDelete] does
+ * for several.
  *
- * @param onDeleted Called once a file is gone, so the list can load again.
+ * @param onDeleted Called once the file is gone, so the list can load again.
  */
 @Composable
 fun rememberMediaDelete(onDeleted: () -> Unit): (uri: Uri, title: String) -> Unit {
+    val currentOnDeleted by rememberUpdatedState(onDeleted)
+    val delete = rememberMediaFilesDelete(onDeleted = { currentOnDeleted() })
+    return { uri, title -> delete(listOf(MediaFile(uri, title))) }
+}
+
+/**
+ * Deletes files of the device's media once the user agrees, all of them with one question. The
+ * files the app saved, such as its downloads, are asked about in the app's own dialog. Once any
+ * file is one it doesn't own, such as one saved by another app or by the app before it was
+ * installed again, the system alone asks about them all from Android 11 on, since it asks anyway;
+ * Android 10 asks once more for each such file after the app's dialog, and before Android 10
+ * deleting needs the storage permission. The dialog stays in the composition it is called from,
+ * so call it from the screen, not from the menu or toolbar that closes.
+ *
+ * @param onDeleted Called with the files that are gone, so the list can load again and forget them.
+ */
+@Composable
+internal fun rememberMediaFilesDelete(onDeleted: (List<Uri>) -> Unit): (List<MediaFile>) -> Unit {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val currentOnDeleted by rememberUpdatedState(onDeleted)
     // Asked about in the app's own dialog.
-    var confirming by remember { mutableStateOf<MediaFile?>(null) }
-    // Waiting on the system's dialog or the storage permission.
-    var waiting by remember { mutableStateOf<MediaFile?>(null) }
+    var confirming by remember { mutableStateOf<List<MediaFile>?>(null) }
+    // Waiting on the system's dialog or the storage permission: the files still to delete.
+    var waiting by remember { mutableStateOf<List<MediaFile>?>(null) }
 
-    val failed = { file: MediaFile ->
-        Toast.makeText(context, resources.getString(R.string.library_delete_failed, file.title), Toast.LENGTH_SHORT).show()
+    val failed = { files: List<MediaFile> ->
+        val message = files.singleOrNull()?.let { resources.getString(R.string.library_delete_failed, it.title) }
+            ?: resources.getQuantityString(R.plurals.library_delete_files_failed, files.size, files.size)
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
-    lateinit var delete: (MediaFile) -> Unit
-    lateinit var askSystem: (MediaFile, IntentSender) -> Unit
+    lateinit var delete: (List<MediaFile>) -> Unit
+    lateinit var askSystem: (List<MediaFile>, IntentSender) -> Unit
     val systemDialog = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
-        val file = waiting ?: return@rememberLauncherForActivityResult
+        val files = waiting ?: return@rememberLauncherForActivityResult
         waiting = null
         when {
             result.resultCode != Activity.RESULT_OK -> Unit
-            // The system deleted it.
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> currentOnDeleted()
-            // Android 10 let the app at another app's file.
-            else -> delete(file)
+            // The system deleted them.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> currentOnDeleted(files.map { it.uri })
+            // Android 10 let the app at another app's file, the first of the rest.
+            else -> delete(files)
         }
     }
     val storagePermission = rememberLauncherForActivityResult(RequestPermission()) { granted ->
-        val file = waiting ?: return@rememberLauncherForActivityResult
+        val files = waiting ?: return@rememberLauncherForActivityResult
         waiting = null
-        if (granted) delete(file) else failed(file)
+        if (granted) delete(files) else failed(files)
     }
-    delete = { file ->
+    delete = { files ->
         scope.launch {
-            try {
-                val rows = withContext(Dispatchers.IO) { context.contentResolver.delete(file.uri, null, null) }
-                if (rows > 0) currentOnDeleted() else failed(file)
-            } catch (e: SecurityException) {
-                // Another app's file: the system asks before letting the app at it.
-                val request = when {
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                        MediaStore.createDeleteRequest(context.contentResolver, listOf(file.uri))
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e is RecoverableSecurityException ->
-                        e.userAction.actionIntent
-                    else -> null
+            val gone = mutableListOf<Uri>()
+            val notDeleted = mutableListOf<MediaFile>()
+            for ((index, file) in files.withIndex()) {
+                try {
+                    val rows = withContext(Dispatchers.IO) { context.contentResolver.delete(file.uri, null, null) }
+                    if (rows > 0) gone += file.uri else notDeleted += file
+                } catch (e: SecurityException) {
+                    // Another app's file: the system asks before letting the app at it, and at the
+                    // rest of the files too from Android 11 on.
+                    val rest = files.drop(index)
+                    val request = when {
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                            MediaStore.createDeleteRequest(context.contentResolver, rest.map { it.uri })
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && e is RecoverableSecurityException ->
+                            e.userAction.actionIntent
+                        else -> null
+                    }
+                    if (request != null) {
+                        if (gone.isNotEmpty()) currentOnDeleted(gone.toList())
+                        if (notDeleted.isNotEmpty()) failed(notDeleted)
+                        askSystem(rest, request.intentSender)
+                        return@launch
+                    }
+                    notDeleted += file
                 }
-                if (request != null) askSystem(file, request.intentSender) else failed(file)
             }
+            if (gone.isNotEmpty()) currentOnDeleted(gone.toList())
+            if (notDeleted.isNotEmpty()) failed(notDeleted)
         }
     }
-    askSystem = { file, sender ->
-        waiting = file
+    askSystem = { files, sender ->
+        waiting = files
         systemDialog.launch(IntentSenderRequest.Builder(sender).build())
     }
 
-    confirming?.let { file ->
+    confirming?.let { files ->
+        val single = files.singleOrNull()
         AlertDialog(
             onDismissRequest = { confirming = null },
-            title = { Text(stringResource(R.string.library_delete_title, file.title)) },
-            text = { Text(stringResource(R.string.library_delete_message)) },
+            title = {
+                Text(
+                    if (single != null) stringResource(R.string.library_delete_title, single.title)
+                    else pluralStringResource(R.plurals.library_delete_files_title, files.size, files.size),
+                )
+            },
+            text = {
+                Text(stringResource(if (single != null) R.string.library_delete_message else R.string.library_delete_files_message))
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -116,10 +155,10 @@ fun rememberMediaDelete(onDeleted: () -> Unit): (uri: Uri, title: String) -> Uni
                         if (permission != null &&
                             ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
                         ) {
-                            waiting = file
+                            waiting = files
                             storagePermission.launch(permission)
                         } else {
-                            delete(file)
+                            delete(files)
                         }
                     },
                 ) {
@@ -134,20 +173,20 @@ fun rememberMediaDelete(onDeleted: () -> Unit): (uri: Uri, title: String) -> Uni
         )
     }
 
-    return { uri, title ->
-        val file = MediaFile(uri, title)
+    return request@{ files ->
+        if (files.isEmpty()) return@request
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             scope.launch {
                 // The system's own dialog is the only one, rather than one after the other.
-                val owned = withContext(Dispatchers.IO) { context.ownsMedia(uri) }
+                val owned = withContext(Dispatchers.IO) { files.all { context.ownsMedia(it.uri) } }
                 if (owned) {
-                    confirming = file
+                    confirming = files
                 } else {
-                    askSystem(file, MediaStore.createDeleteRequest(context.contentResolver, listOf(uri)).intentSender)
+                    askSystem(files, MediaStore.createDeleteRequest(context.contentResolver, files.map { it.uri }).intentSender)
                 }
             }
         } else {
-            confirming = file
+            confirming = files
         }
     }
 }

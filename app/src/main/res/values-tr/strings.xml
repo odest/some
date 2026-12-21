@@ -191,6 +191,9 @@
     <string name="library_delete_message">Dosya bu cihazdan kalıcı olarak silinir.</string>
     <string name="library_delete_cancel">İptal</string>
     <string name="library_delete_failed">%1$s silinemedi</string>
+    <plurals name="library_delete_files_title"><item quantity="one">%1$d dosya silinsin mi?</item><item quantity="other">%1$d dosya silinsin mi?</item></plurals>
+    <string name="library_delete_files_message">Dosyalar bu cihazdan kalıcı olarak silinir.</string>
+    <plurals name="library_delete_files_failed"><item quantity="one">%1$d dosya silinemedi</item><item quantity="other">%1$d dosya silinemedi</item></plurals>
 
     <string name="music_now_playing">Şimdi çalıyor</string>
     <string name="music_collapse">Oynatıcıyı küçült</string>
