@@ -123,3 +123,11 @@ internal fun Context.shareFiles(files: List<MediaFile>, fallbackType: String) {
     }
     startActivity(Intent.createChooser(send, null))
 }
+
+/** Shares [links] as one text, a link on each line, through the system's share sheet. */
+internal fun Context.shareLinks(links: List<String>) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, links.joinToString("\n"))
+    startActivity(Intent.createChooser(send, null))
+}

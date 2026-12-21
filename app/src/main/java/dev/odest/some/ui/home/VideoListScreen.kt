@@ -76,6 +76,15 @@ import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.VideoMenu
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.library.LocalVideoMenu
+import dev.odest.some.ui.library.KeptSelection
+import dev.odest.some.ui.library.KeptVideoSelectionToolbar
+import dev.odest.some.ui.library.ListRemoval
+import dev.odest.some.ui.library.action
+import dev.odest.some.ui.library.rememberKeptSelection
+import dev.odest.some.ui.components.SectionSwitcherAreaHeight
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import dev.odest.some.ui.library.rememberMediaDelete
 import dev.odest.some.youtube.YouTubeVideo
 import androidx.compose.foundation.background
@@ -117,6 +126,14 @@ enum class VideoListKind(
         LIKED -> LikedVideos(context)
         WATCH_LATER -> WatchLater(context)
     }
+
+    /** What taking selected videos out of the list is called. */
+    @get:StringRes
+    val removeLabel: Int
+        get() = when (this) {
+            LIKED -> R.string.music_unlike
+            WATCH_LATER -> R.string.video_watch_later_remove
+        }
 }
 
 /** A list of videos with a page of its own, opened over the tabs. */
@@ -165,6 +182,10 @@ internal fun VideoListScreen(
         onBack = onBack,
         onOpen = onOpen,
         onPlayAll = onPlayAll,
+        selection = rememberKeptSelection(kind),
+        removal = ListRemoval(kind.removeLabel) { videos -> store.set(videos, false) },
+        showLike = kind != VideoListKind.LIKED,
+        showWatchLater = kind != VideoListKind.WATCH_LATER,
     )
 }
 
@@ -207,6 +228,8 @@ internal fun VideoPlaylistScreen(
         onBack = onBack,
         onOpen = onOpen,
         onPlayAll = onPlayAll,
+        selection = rememberKeptSelection(id),
+        removal = ListRemoval(R.string.playlist_remove) { videos -> store.set(id, videos, false) },
         onRemove = { video -> store.set(id, video, false) },
         toolbarAction = {
             PlaylistOptionsButton(
@@ -237,6 +260,10 @@ internal fun forgetDeletedVideos(context: Context, videos: List<KeptVideo>) {
  * play all follows. While there are none, it says what will show there.
  *
  * @param videos The videos, oldest first, or null until they have been read.
+ * @param removal Takes selected videos out of the list.
+ * @param showLike Whether the selection can be liked, which the liked videos' page leaves to [removal].
+ * @param showWatchLater Whether the selection can be saved to watch later, which that list's page
+ *   leaves to [removal].
  * @param onRemove Takes a video out of the list from its menu, or null where the menu can't.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -253,6 +280,10 @@ private fun VideoListPage(
     onBack: () -> Unit,
     onOpen: (KeptVideo) -> Unit,
     onPlayAll: (List<KeptVideo>) -> Unit,
+    selection: KeptSelection,
+    removal: ListRemoval<KeptVideo>,
+    showLike: Boolean = true,
+    showWatchLater: Boolean = true,
     onRemove: ((KeptVideo) -> Unit)? = null,
     toolbarAction: @Composable () -> Unit = {},
 ) {
@@ -266,7 +297,10 @@ private fun VideoListPage(
         else sortKeptVideos(videos, order, KeptVideo::title, KeptVideo::channelName, KeptVideo::durationSeconds)
     }
     val shown = ordered.orEmpty()
-    BackHandler(onBack = onBack)
+    val selecting = selection.active
+    BackHandler {
+        if (selecting) selection.clear() else onBack()
+    }
     val onDevice = stringResource(R.string.library_on_device)
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
     var menuFile by remember { mutableStateOf<LocalVideo?>(null) }
@@ -283,7 +317,8 @@ private fun VideoListPage(
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = EdgePadding, end = EdgePadding,
-                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
+                    top = if (selecting) SectionSwitcherAreaHeight else CollectionContentTop,
+                    bottom = EdgePadding + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
@@ -319,7 +354,7 @@ private fun VideoListPage(
                         ) {
                             Button(
                                 onClick = { onPlayAll(shown) },
-                                enabled = shown.isNotEmpty(),
+                                enabled = !selecting && shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
@@ -329,7 +364,7 @@ private fun VideoListPage(
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlayAll(shown.shuffled()) },
-                                enabled = shown.isNotEmpty(),
+                                enabled = !selecting && shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
@@ -350,22 +385,30 @@ private fun VideoListPage(
                     }
                 }
                 itemsIndexed(shown, key = { _, video -> video.id }) { index, video ->
+                    val checked = video.id in selection.ids
+                    val toggle = { selection.toggle(video.id) }
+                    val container by animateColorAsState(
+                        if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "video selection",
+                    )
                     Surface(
                         shape = segmentedShape(index, shown.size),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = container,
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                     ) {
                         Box(
-                            Modifier.combinedClickable(
-                                onClick = { onOpen(video) },
-                                onLongClick = {
+                            Modifier.semantics { selected = checked }.combinedClickable(
+                                onClick = if (selecting) toggle else ({ onOpen(video) }),
+                                onLongClick = if (selecting) toggle else ({
                                     menuItem = video
                                     menuVideo = video.toYouTubeVideo()
                                     menuFile = video.toLocalVideo()
-                                },
+                                }),
                             ),
                         ) {
                             MediaRow(
+                                checked = checked,
                                 image = video.thumbnail,
                                 title = video.title,
                                 details = if (video.isLocal) onDevice else video.channelName.orEmpty(),
@@ -376,7 +419,17 @@ private fun VideoListPage(
                     }
                 }
             }
-            CollectionToolbar(onBack) {
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+                    KeptVideoSelectionToolbar(
+                        selection = selection,
+                        videos = ordered,
+                        primary = removal::action,
+                        showLike = showLike,
+                        showWatchLater = showWatchLater,
+                    )
+                }
+            } else CollectionToolbar(onBack) {
                 // Icon buttons side by side, their touch targets meeting.
                 Row {
                     // Only once there is something to order.
@@ -386,7 +439,10 @@ private fun VideoListPage(
                     toolbarAction()
                 }
             }
-            menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }, onRemoveFromPlaylist = removeMenuItem) }
+            val selectMenuItem = { menuItem?.let { selection.toggle(it.id) }; Unit }
+            menuVideo?.let {
+                VideoMenu(it, onDismiss = { menuVideo = null }, onRemoveFromPlaylist = removeMenuItem, onSelect = selectMenuItem)
+            }
             menuFile?.let { file ->
                 LocalVideoMenu(
                     video = file,
@@ -396,6 +452,7 @@ private fun VideoListPage(
                     },
                     onDismiss = { menuFile = null },
                     onRemoveFromPlaylist = removeMenuItem,
+                    onSelect = selectMenuItem,
                 )
             }
         }

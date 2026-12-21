@@ -26,6 +26,7 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -60,26 +61,41 @@ import dev.odest.some.ui.components.SheetTitle
 import dev.odest.some.ui.components.SupportingGap
 import dev.odest.some.ui.music.MusicViewModel
 
-/** MediaStore IDs scoped to a single device list. */
-internal class DeviceSelection(initial: Set<Long> = emptySet()) {
+/** The IDs of the items selected in a single list. */
+internal class Selection<K>(initial: Set<K> = emptySet()) {
     var ids by mutableStateOf(initial)
         private set
     val active get() = ids.isNotEmpty()
 
     fun clear() { ids = emptySet() }
-    fun toggle(id: Long) { ids = if (id in ids) ids - id else ids + id }
-    fun selectAll(available: Set<Long>) { ids = available }
-    fun retain(available: Set<Long>) { ids = ids.intersect(available) }
+    fun toggle(id: K) { ids = if (id in ids) ids - id else ids + id }
+    fun selectAll(available: Set<K>) { ids = available }
+    fun retain(available: Set<K>) { ids = ids.intersect(available) }
 }
 
-private val SelectionSaver = Saver<DeviceSelection, LongArray>(
+/** Files on the device selected by their MediaStore IDs. */
+internal typealias DeviceSelection = Selection<Long>
+
+/** Songs or videos kept in the app, selected by the IDs the lists keep them by. */
+internal typealias KeptSelection = Selection<String>
+
+private val DeviceSelectionSaver = Saver<DeviceSelection, LongArray>(
     save = { it.ids.toLongArray() },
-    restore = { DeviceSelection(it.toSet()) },
+    restore = { Selection(it.toSet()) },
+)
+
+private val KeptSelectionSaver = Saver<KeptSelection, ArrayList<String>>(
+    save = { ArrayList(it.ids) },
+    restore = { Selection(it.toSet()) },
 )
 
 @Composable
-internal fun rememberDeviceSelection(key: Any) =
-    rememberSaveable(key, saver = SelectionSaver) { DeviceSelection() }
+internal fun rememberDeviceSelection(key: Any): DeviceSelection =
+    rememberSaveable(key, saver = DeviceSelectionSaver) { Selection() }
+
+@Composable
+internal fun rememberKeptSelection(key: Any): KeptSelection =
+    rememberSaveable(key, saver = KeptSelectionSaver) { Selection() }
 
 /**
  * The toolbar for the selected songs of [songs], or null until they have been read: liking them,
@@ -129,7 +145,8 @@ internal fun SongSelectionToolbar(
                 context.shareFiles(selected.map { MediaFile(it.uri, it.title) }, "audio/*")
             },
         ),
-        onDelete = { onDelete(selected) },
+        primary = deleteAction { onDelete(selected) },
+        destructive = true,
     )
 }
 
@@ -175,27 +192,37 @@ internal fun VideoSelectionToolbar(
                 context.shareFiles(selected.map { MediaFile(it.uri, it.title) }, "video/*")
             },
         ),
-        onDelete = { onDelete(selected) },
+        primary = deleteAction { onDelete(selected) },
+        destructive = true,
     )
 }
 
+/** Deleting the selected files, which the screen asks about first. */
+internal fun deleteAction(onDelete: () -> Unit) =
+    LibraryAction(Icons.Outlined.Delete, R.string.library_delete_selected, opensPanel = true, onClick = onDelete)
+
 /** The like action's icon and label: taking the like back once every selected item is liked. */
-private fun likeAction(allLiked: Boolean): Pair<ImageVector, Int> =
+internal fun likeAction(allLiked: Boolean): Pair<ImageVector, Int> =
     if (allLiked) Icons.Filled.Favorite to R.string.music_unlike else Icons.Outlined.FavoriteBorder to R.string.music_like
 
 /**
  * The bar that replaces a list's top control while its items are selected: closing, the count,
- * selecting all or none, and the [actions] besides deleting, which stay in a menu on a narrow
- * window and join the bar from a medium one up. An action ends the selection once it is done; one
- * that opens a panel leaves that to the panel.
+ * selecting all or none, the [primary] action, such as deleting or taking the items out of the
+ * list, and the other [actions], which stay in a menu on a narrow window and join the bar from a
+ * medium one up. An action ends the selection once it is done; one that opens a panel or asks
+ * first leaves that to what it opens.
+ *
+ * @param available The IDs the list holds, or null until it has been read.
+ * @param destructive Whether [primary] can't be undone, which its colour warns of.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SelectionToolbar(
-    selection: DeviceSelection,
-    available: Set<Long>?,
+internal fun <K> SelectionToolbar(
+    selection: Selection<K>,
+    available: Set<K>?,
     actions: List<LibraryAction>,
-    onDelete: () -> Unit,
+    primary: LibraryAction,
+    destructive: Boolean = false,
 ) {
     LaunchedEffect(available) { available?.let(selection::retain) }
     val count = selection.ids.size
@@ -273,8 +300,18 @@ private fun SelectionToolbar(
                 }
             }
         }
-        IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
-            Icon(Icons.Outlined.Delete, stringResource(R.string.library_delete_selected), tint = MaterialTheme.colorScheme.error)
+        IconButton(
+            onClick = {
+                primary.onClick()
+                if (!primary.opensPanel) selection.clear()
+            },
+            shapes = IconButtonDefaults.shapes(),
+        ) {
+            Icon(
+                imageVector = primary.icon,
+                contentDescription = stringResource(primary.label),
+                tint = if (destructive) MaterialTheme.colorScheme.error else LocalContentColor.current,
+            )
         }
         AnimatedVisibility(
             visible = !wide,
