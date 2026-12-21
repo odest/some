@@ -33,6 +33,9 @@ import dev.odest.some.player.canWatchLater
 import dev.odest.some.player.isLocal
 import dev.odest.some.share.parseYouTubeLink
 import dev.odest.some.ui.components.rememberDownloadRequest
+import dev.odest.some.ui.home.MenuCollection
+import dev.odest.some.ui.home.link
+import dev.odest.some.youtube.SavedCollection
 import dev.odest.some.ui.music.MusicViewModel
 
 /**
@@ -191,6 +194,31 @@ internal fun KeptVideoSelectionToolbar(
             },
         ),
         primary = primary(selected),
+    )
+}
+
+/**
+ * The toolbar for the selected collections of the saved [items] shown all at once: taking them out
+ * of the saved ones through [onRemove], and sharing their links.
+ */
+@Composable
+internal fun SavedSelectionToolbar(
+    selection: KeptSelection,
+    items: List<SavedCollection>,
+    onRemove: (List<SavedCollection>) -> Unit,
+) {
+    val context = LocalContext.current
+    val available = remember(items) { items.mapTo(HashSet()) { it.id } }
+    val selected = remember(items, selection.ids) { items.filter { it.id in selection.ids } }
+    SelectionToolbar(
+        selection = selection,
+        available = available,
+        actions = listOf(
+            LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+                context.shareLinks(selected.map { MenuCollection.of(it).link })
+            },
+        ),
+        primary = ListRemoval(R.string.collection_unsave, onRemove).action(selected),
     )
 }
 

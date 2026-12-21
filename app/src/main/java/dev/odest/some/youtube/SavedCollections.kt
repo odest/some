@@ -65,8 +65,11 @@ class SavedCollections(context: Context) {
     }
 
     /** Removes the collection of [kind] with [id]. */
-    suspend fun remove(kind: SavedKind, id: String) = update { current ->
-        current.filterNot { it.kind == kind && it.id == id }
+    suspend fun remove(kind: SavedKind, id: String) = remove(kind, setOf(id))
+
+    /** Removes the collections of [kind] with [ids] at once. */
+    suspend fun remove(kind: SavedKind, ids: Set<String>) = update { current ->
+        current.filterNot { it.kind == kind && it.id in ids }
     }
 
     private suspend fun update(transform: (List<SavedCollection>) -> List<SavedCollection>) {

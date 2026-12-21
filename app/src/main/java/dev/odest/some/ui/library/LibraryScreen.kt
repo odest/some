@@ -277,6 +277,14 @@ internal fun LibraryScreen(
         allSaved = null
         allPlaylists = null
     }
+    // The saved collections selected while they show all at once, in the order shown.
+    val savedSelection = rememberKeptSelection(KEY_SAVED)
+    val allSavedItems = when (allSaved) {
+        SavedKind.MUSIC -> sortCollections(saved.filter { it.kind == SavedKind.MUSIC }.asReversed(), savedMusicOrder.order, SavedCollection::title) { false }
+        SavedKind.VIDEO -> sortCollections(savedVideos, savedVideoOrder.order, SavedCollection::title) { false }
+        null -> emptyList()
+    }
+    LaunchedEffect(allSaved) { if (allSaved == null) savedSelection.clear() }
     val openMusic: (MusicCollection) -> Unit = {
         if (it.playlistId == LIKED_ID) onOpenLiked() else scope.launch { onOpenCollection(it) }
     }
@@ -448,15 +456,27 @@ internal fun LibraryScreen(
         if (!granted || allSaved != null || allPlaylists != null) selection.clear()
     }
     BackHandler(enabled = selection.active, onBack = selection::clear)
+    BackHandler(enabled = savedSelection.active, onBack = savedSelection::clear)
+    val savedKind = allSaved
 
     SectionPager(
         sections = LibrarySection.entries,
         state = pager,
-        contextualToolbar = if (!selection.active) null else {
-            {
-                if (musicPage) SongSelectionToolbar(selection, music, onDelete = deleteSongs)
-                else VideoSelectionToolbar(selection, videos, onDelete = deleteVideos)
+        contextualToolbar = when {
+            savedKind != null && savedSelection.active -> {
+                {
+                    SavedSelectionToolbar(savedSelection, allSavedItems) { removed ->
+                        scope.launch { savedStore.remove(savedKind, removed.mapTo(HashSet()) { it.id }) }
+                    }
+                }
             }
+            selection.active -> {
+                {
+                    if (musicPage) SongSelectionToolbar(selection, music, onDelete = deleteSongs)
+                    else VideoSelectionToolbar(selection, videos, onDelete = deleteVideos)
+                }
+            }
+            else -> null
         },
         modifier = Modifier
             .fillMaxSize()
@@ -489,12 +509,13 @@ internal fun LibraryScreen(
                 AllSaved(
                     title = savedTitle,
                     isVideo = true,
-                    items = sortCollections(savedVideos, savedVideoOrder.order, SavedCollection::title) { false },
+                    items = allSavedItems,
                     order = savedVideoOrder.order,
                     onOrder = savedVideoOrder.onOrder,
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openVideoPlaylist(it.id) },
+                    selection = savedSelection,
                 )
             } else if (!videoGranted) {
                 AboveSaved(videoShelf, bottomPadding) { modifier ->
@@ -555,12 +576,13 @@ internal fun LibraryScreen(
                 AllSaved(
                     title = savedTitle,
                     isVideo = false,
-                    items = sortCollections(saved.filter { it.kind == SavedKind.MUSIC }.asReversed(), savedMusicOrder.order, SavedCollection::title) { false },
+                    items = allSavedItems,
                     order = savedMusicOrder.order,
                     onOrder = savedMusicOrder.onOrder,
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openMusic(MusicCollection(it.id, it.title, it.subtitle, it.thumbnailUrl)) },
+                    selection = savedSelection,
                 )
             } else if (!musicGranted) {
                 AboveSaved(musicShelf, bottomPadding) { modifier ->
@@ -866,6 +888,8 @@ private fun AboveSaved(shelf: @Composable () -> Unit, bottomPadding: Dp, content
  * Every saved collection of one side at once, as a section's arrow in Search shows all its
  * results: covers for music, playlist cards for video, as many columns as fit. A back button
  * beside the title returns to the shelves.
+ *
+ * @param selection The collections selected, or null where they can't be selected.
  */
 @Composable
 private fun AllSaved(
@@ -880,10 +904,13 @@ private fun AllSaved(
     iconFor: (SavedCollection) -> ImageVector? = { null },
     coverFor: (SavedCollection) -> Any? = { it.thumbnailUrl },
     menuFor: (SavedCollection) -> MenuCollection? = { MenuCollection.of(it) },
+    selection: KeptSelection? = null,
 ) {
     val gap = if (isVideo) VideoCardGap else ItemGap
     val playlistLabel = stringResource(R.string.search_playlist)
-    var menu by remember { mutableStateOf<MenuCollection?>(null) }
+    // The collection whose menu is open, with the menu.
+    var menu by remember { mutableStateOf<Pair<String, MenuCollection>?>(null) }
+    val selecting = selection?.active == true
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
     val titleLines = rememberGridTitleLines(gridState)
@@ -918,6 +945,10 @@ private fun AllSaved(
         gridItemsIndexed(items, key = { _, item -> item.id }) { _, item ->
             val icon = iconFor(item)
             val itemMenu = menuFor(item)
+            val checked = selection != null && item.id in selection.ids
+            val toggle = { selection?.toggle(item.id); Unit }
+            val click = if (selecting) toggle else ({ onOpen(item) })
+            val longClick = if (selecting) toggle else itemMenu?.let { { menu = item.id to it } }
             if (isVideo && icon != null) {
                 // A list of the app's own, drawn rather than loaded, as on its shelf.
                 VideoCard(
@@ -929,8 +960,9 @@ private fun AllSaved(
                     durationSeconds = null,
                     details = item.subtitle.orEmpty(),
                     downloadKeys = emptyList(),
-                    onClick = { onOpen(item) },
-                    onLongClick = itemMenu?.let { { menu = it } },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     titleMinLines = titleLines,
                     iconCover = icon,
                     videoCount = item.videoCount,
@@ -948,8 +980,9 @@ private fun AllSaved(
                     // videos on the cover.
                     details = listOfNotNull(playlistLabel, item.subtitle).joinToString(" · "),
                     downloadKeys = emptyList(),
-                    onClick = { onOpen(item) },
-                    onLongClick = itemMenu?.let { { menu = it } },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     titleMinLines = titleLines,
                     videoCount = item.videoCount,
                     stacked = true,
@@ -961,13 +994,18 @@ private fun AllSaved(
                     title = item.title,
                     subtitle = item.subtitle,
                     menu = itemMenu,
-                    onClick = { onOpen(item) },
+                    onClick = click,
                     icon = icon,
+                    checked = checked,
+                    onLongClick = if (selecting) toggle else null,
+                    onSelect = selection?.let { toggle },
                 )
             }
         }
     }
-    menu?.let { CollectionMenu(it, onDismiss = { menu = null }) }
+    menu?.let { (id, collection) ->
+        CollectionMenu(collection, onDismiss = { menu = null }, onSelect = selection?.let { { it.toggle(id) } })
+    }
 }
 
 /**
