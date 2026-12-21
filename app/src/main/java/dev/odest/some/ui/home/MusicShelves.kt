@@ -99,6 +99,9 @@ import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeaderHeight
 import dev.odest.some.ui.components.ImageScrim
+import dev.odest.some.ui.components.SelectionOverlay
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import dev.odest.some.ui.components.ItemGap
 import dev.odest.some.ui.components.PlaylistStack
 import dev.odest.some.ui.components.addPlaylistStack
@@ -935,6 +938,10 @@ internal val ArtistGridMinWidth = ArtistWidth
  * An album, playlist, or podcast in a grid: its square cover, filling the cell's width, with the
  * title and subtitle below it, as on a shelf. The cover's corners round further while pressed. A
  * long press opens [menu], the collection's menu.
+ *
+ * @param checked Whether the collection is selected, which a check over the cover marks.
+ * @param onLongClick Takes the long press in the menu's place, such as while selecting.
+ * @param onSelect Starts selecting from the menu, or null where the page can't.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -946,9 +953,12 @@ internal fun CollectionGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    checked: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    if (menuOpen && menu != null) CollectionMenu(menu, onDismiss = { menuOpen = false })
+    if (menuOpen && menu != null) CollectionMenu(menu, onDismiss = { menuOpen = false }, onSelect = onSelect)
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val cornerSpec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
@@ -956,21 +966,26 @@ internal fun CollectionGridItem(
     Column(
         modifier
             .clip(RoundedCornerShape(CoverCorner))
+            .semantics { if (checked) selected = true }
             .combinedClickable(
                 interactionSource = interactions,
                 indication = ripple(),
                 onClick = onClick,
-                onLongClick = menu?.let { { menuOpen = true } },
+                onLongClick = onLongClick ?: menu?.let { { menuOpen = true } },
             ),
     ) {
+        val shape = RoundedCornerShape(corner)
         val cover = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(corner))
-        if (icon != null) {
-            IconCover(icon, cover)
-        } else {
-            CoverImage(thumbnailUrl, cover.background(MaterialTheme.colorScheme.surfaceContainerHighest))
+            .clip(shape)
+        Box {
+            if (icon != null) {
+                IconCover(icon, cover)
+            } else {
+                CoverImage(thumbnailUrl, cover.background(MaterialTheme.colorScheme.surfaceContainerHighest))
+            }
+            if (checked) SelectionOverlay(Modifier.clip(shape))
         }
         ItemText(title, subtitle)
     }
