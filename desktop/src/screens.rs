@@ -1,7 +1,6 @@
 //! The app's pages, one module each. They draw what the mobile app shows, with example content.
 
 pub mod artist;
-pub mod assistant;
 pub mod channel;
 pub mod collection;
 pub mod dialogs;

@@ -81,8 +81,6 @@ pub enum Dialog {
     AddToPlaylist,
     RemoveSubscriptions,
     ClearHistory,
-    AssistantKey,
-    AssistantOff,
     Recognition,
 }
 
@@ -95,7 +93,6 @@ pub struct SomeApp {
     pub player_open: bool,
     pub playing: bool,
     pub dialog: Option<Dialog>,
-    pub assistant_open: bool,
     /// Whether the rail shows labels beside its icons; unset until the user says, and then the
     /// window's width decides.
     rail_expanded: Option<bool>,
@@ -141,11 +138,10 @@ impl SomeApp {
             player_open: false,
             playing: true,
             dialog: None,
-            assistant_open: false,
             rail_expanded: None,
             mode: Mode::default(),
             picks: HashMap::new(),
-            switches: HashSet::from(["sponsorblock", "assistant"]),
+            switches: HashSet::from(["sponsorblock"]),
             open_menu: None,
             message: None,
             message_timer: None,
@@ -253,11 +249,6 @@ impl SomeApp {
                     },
                 )
                 .on_click(toggle),
-            )
-            .fab(
-                ExtendedFab::new("assistant", filled("auto_awesome"), "Assistant")
-                    .expanded(expanded)
-                    .on_click(ui.act(|app, _, _| app.assistant_open = !app.assistant_open)),
             )
             .on_change(ui.on(move |app, key: &SharedString, _, _| {
                 app.go(key);
@@ -394,7 +385,7 @@ fn pane_corners() -> impl IntoElement {
     .h(px(CONTAINER_CORNER))
 }
 
-/// A rounded part of the window that a page or the assistant fills.
+/// A rounded part of the window that a page fills.
 fn pane(content: impl IntoElement, rounded: bool) -> Div {
     div()
         .relative()
@@ -408,7 +399,6 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
 
 impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        const ASSISTANT_WIDTH: f32 = 360.;
         const PANE_GAP: f32 = 16.;
         theme::apply(self.mode, window, cx);
 
@@ -416,23 +406,13 @@ impl Render for SomeApp {
         let height = f32::from(window.viewport_size().height);
         let compact = width < MEDIUM;
         let ui = self.ui.clone();
-        // Beside the page where both fit, over it otherwise.
-        let docked = self.assistant_open && width >= LARGE;
         let rail_width = match self.rail_expanded.unwrap_or(width >= LARGE) {
             _ if compact => 0.,
             true if width >= EXPANDED => 220.,
             _ => 96.,
         };
         let edge = if compact { 0. } else { PANE_GAP };
-        let assistant_width = if docked {
-            ASSISTANT_WIDTH + PANE_GAP
-        } else {
-            0.
-        };
-        let ui = ui.sized(
-            width - rail_width - edge - assistant_width,
-            height - TITLE_BAR,
-        );
+        let ui = ui.sized(width - rail_width - edge, height - TITLE_BAR);
 
         let page = self.page(&ui, window, cx);
         let mini = (!self.player_open).then(|| screens::music_player::mini(self, &ui));
@@ -473,36 +453,9 @@ impl Render for SomeApp {
                                         ),
                                 )
                             }),
-                    )
-                    .when(docked, |body| {
-                        body.child(
-                            div()
-                                .w(rem(assistant_width))
-                                .flex_shrink_0()
-                                .h_full()
-                                .pt(rem(TITLE_BAR))
-                                .pr(rem(PANE_GAP))
-                                .child(pane(screens::assistant::panel(&ui), true)),
-                        )
-                    }),
+                    ),
             )
             .children(player)
-            .when(!docked, |root| {
-                let close = ui.on(|app, _: &(), _, _| app.assistant_open = false);
-                root.child(
-                    MaterialSideSheet::new("assistant-sheet")
-                        .open(self.assistant_open)
-                        .modal(true)
-                        .label("Assistant")
-                        .on_dismiss(move |window, cx| close(&(), window, cx))
-                        .child(
-                            div()
-                                .size_full()
-                                .pt(rem(TITLE_BAR))
-                                .child(screens::assistant::panel(&ui)),
-                        ),
-                )
-            })
             .child(screens::dialogs::dialog(self, &ui))
             .children(self.message.clone().map(|message| {
                 row()

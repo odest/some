@@ -108,7 +108,6 @@ fn show(app: &mut SomeApp, state: &str) {
         "music-player" => app.play(Player::Music),
         "video-player" => app.play(Player::Video),
         "shorts-player" => app.play(Player::Shorts),
-        "assistant" => app.assistant_open = true,
         "recognition" => app.ask(Dialog::Recognition),
         "quality" => app.ask(Dialog::Quality),
         "new-playlist" => app.ask(Dialog::NewPlaylist),

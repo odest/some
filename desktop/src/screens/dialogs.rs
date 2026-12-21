@@ -44,40 +44,20 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
             .action(button("cancel", "Cancel")),
         Some(Dialog::NewPlaylist) => base
             .headline("New playlist")
-            .content(body(TextField::new("playlist-name", &app.name_input).label("Name").w_full()))
+            .content(body(
+                TextField::new("playlist-name", &app.name_input)
+                    .label("Name")
+                    .w_full(),
+            ))
             .action(button("cancel", "Cancel"))
             .action(button("create", "Create")),
-        Some(Dialog::AssistantKey) => base
-            .icon(icon("auto_awesome"))
-            .headline("Gemini API key")
-            .content(body(TextField::new("api-key", &app.name_input).label("API key").w_full()))
-            .action(button("cancel", "Cancel"))
-            .action(
-                material_button("turn-on", ButtonVariant::Text).child("Turn on").on_click(ui.act(
-                    |app, _, _| {
-                        app.toggle("assistant");
-                        app.dialog = None;
-                    },
-                )),
-            ),
-        Some(Dialog::AssistantOff) => base
-            .icon(icon("auto_awesome"))
-            .headline("Turn off the assistant?")
-            .supporting_text(
-                "Your API key is removed from this device. To turn the assistant on again, you'll need to enter it again.",
-            )
-            .action(button("cancel", "Cancel"))
-            .action(
-                material_button("turn-off", ButtonVariant::Text).child("Turn off").on_click(ui.act(
-                    |app, _, _| {
-                        app.toggle("assistant");
-                        app.dialog = None;
-                    },
-                )),
-            ),
-        Some(Dialog::RemoveSubscriptions) => {
-            confirm(base, "delete", "Remove subscriptions?", "Home shows live streams again.", "Remove")
-        }
+        Some(Dialog::RemoveSubscriptions) => confirm(
+            base,
+            "delete",
+            "Remove subscriptions?",
+            "Home shows live streams again.",
+            "Remove",
+        ),
         Some(Dialog::ClearHistory) => confirm(
             base,
             "history",
@@ -85,10 +65,14 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
             "Your past searches are removed from this device.",
             "Clear",
         ),
-        Some(Dialog::AddToPlaylist) => {
-            base.headline("Add to playlist").content(body(playlists(app, ui))).action(button("done", "Close"))
-        }
-        Some(Dialog::Recognition) => base.label("Identify music").content(body(recognition())).action(button("cancel", "Cancel")),
+        Some(Dialog::AddToPlaylist) => base
+            .headline("Add to playlist")
+            .content(body(playlists(app, ui)))
+            .action(button("done", "Close")),
+        Some(Dialog::Recognition) => base
+            .label("Identify music")
+            .content(body(recognition()))
+            .action(button("cancel", "Cancel")),
     }
 }
 

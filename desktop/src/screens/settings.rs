@@ -82,15 +82,6 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     .details("6 past searches"),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
-        ))
-        .child(group(
-            "Assistant",
-            vec![Entry::Opens(
-                icon_row("use-assistant", "auto_awesome", "Use the assistant")
-                    .details("Find, play and download by voice")
-                    .trailing(switch(app, ui, "assistant", "Use the assistant")),
-                Box::new(ui.act(|app, _, _| ask_assistant(app))),
-            )],
         ));
     scroll_page(ui, "settings", LIST_MAX_WIDTH, 16., content)
 }
@@ -119,24 +110,13 @@ fn group(title: &'static str, entries: Vec<Entry>) -> Div {
     )
 }
 
-fn ask_assistant(app: &mut SomeApp) {
-    app.ask(if app.is_on("assistant") {
-        Dialog::AssistantOff
-    } else {
-        Dialog::AssistantKey
-    });
-}
-
 fn switch(app: &SomeApp, ui: &Ui, key: &'static str, label: &'static str) -> impl IntoElement {
     div().pr(rem(8.)).child(
         MaterialSwitch::new((key, 0usize), label)
             .show_label(false)
             .checked(app.is_on(key))
             .icons(SwitchIcons::Selected)
-            .on_change(ui.on(move |app, _: &bool, _, _| match key {
-                "assistant" => ask_assistant(app),
-                _ => app.toggle(key),
-            })),
+            .on_change(ui.on(move |app, _: &bool, _, _| app.toggle(key))),
     )
 }
 
