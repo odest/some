@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.26.0](https://github.com/odest/some/compare/v0.25.0...v0.26.0) (2026-12-21)
+
+
+### Features
+
+* add multi-selection with bulk actions across lists ([f089d0f](https://github.com/odest/some/commit/f089d0f41fd180267acf1a6e9d9d5cce96cad6f5))
+* **channel:** select videos, Shorts and finished streams ([8320e19](https://github.com/odest/some/commit/8320e19b41587b9675eba09aaa33966b019cdf38))
+* **library:** add list sorting and grid/list layouts ([331147f](https://github.com/odest/some/commit/331147f2454fff0b80ac278d2052106f4eff2dfd))
+* **library:** add multi-selection inside albums, artists and folders ([fc4890d](https://github.com/odest/some/commit/fc4890d37ad0d9f5cda8b81e742344c4c401cdae))
+* **library:** add multi-selection to device songs and videos ([281ce1e](https://github.com/odest/some/commit/281ce1e5fcfbfbd02738a7dfd1dd3a5c3fbd8110))
+* **library:** add several items to a playlist at once ([6e451ad](https://github.com/odest/some/commit/6e451adf780ebe16076e2d6d8802dfc87f706468))
+* **library:** add sort and grid/list controls to lists ([7e7995e](https://github.com/odest/some/commit/7e7995e68a29af5b04aa1300f4087af2fc83e939))
+* **library:** delete several media files with one confirmation ([e130323](https://github.com/odest/some/commit/e130323723936a0693b06e25084c3ad54bce1bcf))
+* **library:** edit liked lists and playlists in batches ([35c5c8e](https://github.com/odest/some/commit/35c5c8e7c92992b730762530e283570e10a63c5f))
+* **library:** group local music and refresh lists on media changes ([8f96b4a](https://github.com/odest/some/commit/8f96b4a98b9dbe931855fe4fe7c2b7eef511fc75))
+* **library:** keep a lone selection action on the toolbar ([72add7a](https://github.com/odest/some/commit/72add7a51ec3aeb32d5780f58e37ae2ead4331c8))
+* **library:** reuse the online selection toolbars outside collections ([a37c2a1](https://github.com/odest/some/commit/a37c2a11d2d63e852f0ae609c0990ec44b01d348))
+* **library:** run bulk actions from the selection toolbar ([8a8ef6f](https://github.com/odest/some/commit/8a8ef6f6a8b388ab97a68cbfbe63e4f1a868f0b3))
+* **library:** say when select all takes only the loaded items ([da53a54](https://github.com/odest/some/commit/da53a54e680b9ae49a5384cfee17934d09372cf3))
+* **library:** select saved collections to remove or share them ([823a079](https://github.com/odest/some/commit/823a079858236619a0865357ae7d526737060579))
+* **library:** select songs and videos in liked lists, Watch later and playlists ([5455fb4](https://github.com/odest/some/commit/5455fb4355a8f98d4b7f9a4ecfbfc7686b2edb12))
+* **library:** select songs and videos on online collection pages ([ef89abd](https://github.com/odest/some/commit/ef89abdb70e33398cfee876675537715feb9d20d))
+* **music:** queue several device songs at once ([3260bc2](https://github.com/odest/some/commit/3260bc2cf41a20a2f4bcbbdb294b4ee916893fc3))
+* **music:** queue several kept songs at once ([277c664](https://github.com/odest/some/commit/277c6644e3f537f846ff8be51e33c6e1eccdca66))
+* **player:** add swipe-to-unlock player lock ([8cf53e1](https://github.com/odest/some/commit/8cf53e15d66a9f28f064b2a94db000601575cec2))
+* **search:** select filtered videos and songs ([765df19](https://github.com/odest/some/commit/765df19aa05ca9efdeb8cedf955535f6d9298aca))
+* **subscriptions:** select channels to unsubscribe from together ([8fc49fe](https://github.com/odest/some/commit/8fc49fe685ef745c3e200b418e62bc35bb457a6f))
+* **subscriptions:** unsubscribe from several channels at once ([159a0c5](https://github.com/odest/some/commit/159a0c577270dd93b3454b4a579b1fd861fa8f0b))
+* **ui:** add selected states to video cards, media rows and section pager ([c4f415e](https://github.com/odest/some/commit/c4f415e33d9cca51d4ac539c18912b54f0fc167b))
+* **ui:** show a selected video card built from a video ([f5c36b4](https://github.com/odest/some/commit/f5c36b42471357794c6b4cd4a105a461c911f02e))
+* **ui:** show selected collections and start selecting from their menu ([3616939](https://github.com/odest/some/commit/36169391441d23ea8ee0bd712d0278e145701351))
+* **ui:** show selected online songs and start selecting from menus ([257b4f7](https://github.com/odest/some/commit/257b4f7909f9c934c6a4561f15e1fd8e8f24a4cc))
+
+
+### Bug Fixes
+
+* **download:** preserve album names and artwork for downloaded tracks ([4de3142](https://github.com/odest/some/commit/4de3142fb32e4f694b2f17b779e6d5c4920d2242))
+* **library:** avoid duplicate delete prompts on Android 11 and later ([dd406d6](https://github.com/odest/some/commit/dd406d666c0a88e699ad648eb7bff0963f960e20))
+* **search:** show song labels only in mixed top results ([17acde0](https://github.com/odest/some/commit/17acde0e1601440362872ec0c313bcd7bff2a5df))
+* **shorts:** lower the swipe threshold for slow releases ([4b5f7ef](https://github.com/odest/some/commit/4b5f7efbe322a69ab456f19181740e3144c7cab3))
+* **youtube:** correct music search metadata and album matching ([5f45b41](https://github.com/odest/some/commit/5f45b4160e1f180d56cb12daca8b6bbe328e6b11))
+
+
+### Refactoring
+
+* **settings:** move ChoiceSheet to shared components ([24ef7fe](https://github.com/odest/some/commit/24ef7fe668f1b0d4ce4c52692c96621a1606d58f))
+
 ## [0.25.0](https://github.com/odest/some/compare/v0.24.0...v0.25.0) (2026-12-19)
 
 
