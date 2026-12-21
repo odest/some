@@ -48,7 +48,8 @@ fn videos(ui: &Ui) -> Div {
 fn live_streams(ui: &Ui) -> Div {
     const COUNT: usize = 18;
     column().child(card_grid(
-        ui.content(),
+        ui,
+        "live",
         VIDEO_CARD_MIN,
         COUNT,
         |index, columns| {

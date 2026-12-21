@@ -34,7 +34,7 @@ pub fn rail(
     };
     let items = Tab::ALL.into_iter().map(|(tab, key, label, symbol)| {
         let selected = tab == selected;
-        let press = ui.act(move |app, _, _| app.go(tab));
+        let press = ui.act(move |app, window, cx| app.press_tab(tab, window, cx));
         if open {
             wide_item(key, label, symbol, selected, press).into_any_element()
         } else {

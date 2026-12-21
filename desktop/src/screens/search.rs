@@ -27,11 +27,13 @@ const PAST: [&str; 5] = [
     "song title",
 ];
 
-/// Where the results' scroll position is kept.
+/// The keys of the results' scroll positions: of videos, and of music.
+pub const RESULTS: [&str; 2] = ["search-video", "search-music"];
+
 pub fn results_key(app: &SomeApp) -> &'static str {
     match app.section {
-        Section::Video => "search-video",
-        Section::Music => "search-music",
+        Section::Video => RESULTS[0],
+        Section::Music => RESULTS[1],
     }
 }
 
@@ -165,6 +167,7 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let escape = ui.on(move |app, event: &KeyDownEvent, window, cx| {
         if event.keystroke.key == "escape" {
             close(app, window, cx);
+            cx.stop_propagation();
         }
     });
     column()
@@ -209,8 +212,8 @@ fn video_results(app: &SomeApp, ui: &Ui) -> Div {
             Page::VideoPlaylist(index),
         )
     };
-    let grid = |count: usize, draw: &dyn Fn(usize, usize) -> Div| {
-        card_grid(ui.content(), VIDEO_CARD_MIN, count, draw)
+    let grid = |list: &'static str, count: usize, draw: &dyn Fn(usize, usize) -> Div| {
+        card_grid(ui, list, VIDEO_CARD_MIN, count, draw)
     };
     column()
         .w_full()
@@ -218,10 +221,10 @@ fn video_results(app: &SomeApp, ui: &Ui) -> Div {
         .child(chips(ui, "video-results", Some(filter), &VIDEO_FILTERS))
         .child(match filter {
             1 => video_grid(ui, "found-videos", 18),
-            2 => grid(12, &|index, _| channel(index)),
-            3 => grid(12, &playlist),
+            2 => grid("found-channel", 12, &|index, _| channel(index)),
+            3 => grid("found-playlist", 12, &playlist),
             // Every kind in one grid, in the order YouTube finds them.
-            _ => grid(18, &|index, columns| match index {
+            _ => grid("found", 18, &|index, columns| match index {
                 0 => channel(index),
                 4 | 9 | 14 => playlist(index, columns),
                 _ => video_card(ui, Item::new("found", index, Kind::Video), columns, false),
@@ -311,7 +314,7 @@ fn music_results(app: &SomeApp, page: &Ui) -> Div {
         show_all(id, ui.act(move |app, _, _| app.pick(GROUP, filter)))
     };
     let collections = |list: &'static str, seed: usize| {
-        card_grid(ui.content(), COLLECTION_GRID_MIN, 24, |index, _| {
+        card_grid(ui, list, COLLECTION_GRID_MIN, 24, |index, _| {
             collection_tile(ui, list, index, seed)
         })
     };
@@ -323,7 +326,7 @@ fn music_results(app: &SomeApp, page: &Ui) -> Div {
         5 => {
             let columns = card_columns(ui.content(), 128.) as f32;
             let side = ((ui.content() + ITEM_GAP) / columns - ITEM_GAP).min(160.);
-            card_grid(ui.content(), 128., 24, |index, _| {
+            card_grid(ui, "found-artist", 128., 24, |index, _| {
                 row().justify_center().child(artist_tile(
                     ui,
                     "found-artist",

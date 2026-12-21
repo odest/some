@@ -99,7 +99,8 @@ fn all_page(
         .child(header_action(sort_button(app, ui, sort)))
         .when(ui.selection.is_some(), |bar| bar.invisible());
     let content = column().gap(rem(16.)).child(bar).child(card_grid(
-        ui.content(),
+        ui,
+        title,
         min,
         COUNT,
         |index, columns| match app.section {
@@ -291,21 +292,27 @@ fn device_videos(ui: &Ui, grid: bool) -> Div {
     let item =
         |index| Item::new("device-video", index, Kind::LocalVideo).of(Select::DeviceVideos, COUNT);
     if !grid {
-        return centred(segments(COUNT, |index, corners| {
+        return centred(long_list(ui, "device-video", COUNT, |index, corners| {
             video_row(ui, item(index), corners, sample::file_size(index))
         }));
     }
-    card_grid(ui.content(), VIDEO_CARD_MIN, COUNT, |index, columns| {
-        cover_card(
-            ui,
-            item(index),
-            columns,
-            Cover::wide(Face::Art),
-            length_badge(index),
-            CardText::new(sample::video(index), sample::file_size(index)),
-            |app, cx| app.play(Player::Video, cx),
-        )
-    })
+    card_grid(
+        ui,
+        "device-video",
+        VIDEO_CARD_MIN,
+        COUNT,
+        |index, columns| {
+            cover_card(
+                ui,
+                item(index),
+                columns,
+                Cover::wide(Face::Art),
+                length_badge(index),
+                CardText::new(sample::video(index), sample::file_size(index)),
+                |app, cx| app.play(Player::Video, cx),
+            )
+        },
+    )
 }
 
 fn device_songs(ui: &Ui, grid: bool) -> Div {
@@ -318,7 +325,7 @@ fn device_songs(ui: &Ui, grid: bool) -> Div {
             Select::DeviceSongs,
         ));
     }
-    card_grid(ui.content(), COLLECTION_GRID_MIN, COUNT, |index, _| {
+    card_grid(ui, "device-song", COLLECTION_GRID_MIN, COUNT, |index, _| {
         cover_tile(
             ui,
             Item::new("device-song", index, Kind::LocalSong).of(Select::DeviceSongs, COUNT),
@@ -346,7 +353,7 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
     let count = if kind == 3 { 3 } else { COUNT };
     let list = ["", "device-album", "device-artist", "device-folder"][kind];
     if grid {
-        return card_grid(ui.content(), COLLECTION_GRID_MIN, count, |index, _| {
+        return card_grid(ui, list, COLLECTION_GRID_MIN, count, |index, _| {
             let (title, details, kept) = group(index);
             let cover = Cover::square(if kind == 3 {
                 Face::Icon("folder")
@@ -386,7 +393,7 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
                 ))
         });
     }
-    centred(segments(count, |index, corners| {
+    centred(long_list(ui, list, count, |index, corners| {
         let (title, details, kept) = group(index);
         let leading = match kind {
             2 => avatar(index, ROW_COVER),

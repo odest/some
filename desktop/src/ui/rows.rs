@@ -173,6 +173,19 @@ pub fn segments(count: usize, build: impl Fn(usize, Corners<Pixels>) -> Div) -> 
         .children((0..count).map(|index| build(index, segment(index, count))))
 }
 
+/// The `count` rows of `list` in one segmented group, where there can be many.
+pub fn long_list(
+    ui: &Ui,
+    list: &'static str,
+    count: usize,
+    build: impl Fn(usize, Corners<Pixels>) -> Div,
+) -> Div {
+    column().w_full().gap(rem(SEGMENT_GAP)).children(
+        (0..count)
+            .map(|index| ui.lazy(list, 0, index, None, || build(index, segment(index, count)))),
+    )
+}
+
 /// What a row ends with: a check once selected, a mark while its song plays, or a length.
 pub fn ending(checked: bool, playing: bool, length: Option<&'static str>) -> Option<AnyElement> {
     let mark = |symbol| glyph(symbol, 24., ColorRole::ON_SECONDARY_CONTAINER).into_any_element();
@@ -204,7 +217,7 @@ pub fn song_row(ui: &Ui, item: Item, corners: Corners<Pixels>) -> Div {
 
 /// `count` songs in one group.
 pub fn song_rows(ui: &Ui, list: &'static str, count: usize, kind: Kind, select: Select) -> Div {
-    segments(count, |index, corners| {
+    long_list(ui, list, count, |index, corners| {
         song_row(ui, Item::new(list, index, kind).of(select, count), corners)
     })
 }

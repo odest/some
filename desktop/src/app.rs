@@ -148,6 +148,8 @@ pub struct SomeApp {
     pub name_input: Entity<InputState>,
     pub music_position: Entity<SliderState>,
     pub video_position: Entity<SliderState>,
+    /// Has the keyboard while nothing else does.
+    focus: FocusHandle,
     ui: Ui,
 }
 
@@ -185,6 +187,11 @@ impl SomeApp {
             },
         )
         .detach();
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        // What had the focus is gone, such as with its page.
+        cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
+            .detach();
         Self {
             tab: Tab::default(),
             section: Section::default(),
@@ -212,6 +219,7 @@ impl SomeApp {
             name_input,
             music_position: position(38., cx),
             video_position: position(24., cx),
+            focus,
             ui: Ui::new(cx.weak_entity()),
         }
     }
@@ -226,12 +234,45 @@ impl SomeApp {
         self.selection = None;
         if self.pages.last() != Some(&page) {
             self.pages.push(page);
+            self.ui.forget_scroll(self.pages.len());
         }
     }
 
     pub fn back(&mut self) {
         self.selection = None;
         self.pages.pop();
+    }
+
+    /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
+    /// themselves.
+    pub fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open_menu.is_some() {
+            self.open_menu = None;
+        } else if self.dialog.is_some() {
+            self.dialog = None;
+        } else if self.panel.is_some() {
+            self.panel = None;
+        } else if self.player_open && self.queue_open {
+            self.queue_open = false;
+        } else if self.player_open {
+            self.player_open = false;
+        } else if self.selection.is_some() {
+            self.selection = None;
+        } else if self.searching {
+            self.search_for(self.query.clone().unwrap_or_default(), window, cx);
+        } else {
+            self.back();
+        }
+        cx.notify();
+    }
+
+    /// Opens `tab`, or goes back to its top when it is open.
+    pub fn press_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tab == tab && self.pages.is_empty() && !self.searching {
+            self.ui.to_top(cx.entity_id(), window, cx);
+        } else {
+            self.go(tab);
+        }
     }
 
     pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
@@ -277,9 +318,14 @@ impl SomeApp {
         let query = query.into();
         self.search
             .update(cx, |search, cx| search.set_value(query.clone(), window, cx));
-        self.query = Some(query).filter(|query| !query.trim().is_empty());
+        let query = Some(query).filter(|query| !query.trim().is_empty());
+        if query != self.query {
+            // Other results start at their top.
+            self.ui.forget_lists(&screens::search::RESULTS);
+        }
+        self.query = query;
         self.searching = false;
-        window.blur(cx);
+        window.focus(&self.focus, cx);
         cx.notify();
     }
 
@@ -415,8 +461,8 @@ impl SomeApp {
             match self.tab {
                 Tab::Home | Tab::Library => Some(16.),
                 Tab::Search if self.query.is_some() && !self.searching => {
-                    let scrolled = ui.scroll(screens::search::results_key(self)).offset().y;
-                    Some((16. + 56. + 12. + f32::from(scrolled)).max(16.))
+                    let scrolled = ui.scroll(screens::search::results_key(self)).offset();
+                    Some((16. + 56. + 12. + scrolled).max(16.))
                 }
                 _ => None,
             }
@@ -437,7 +483,8 @@ impl SomeApp {
             }))
     }
 
-    /// The full-window player, sliding up as it opens and down as it closes.
+    /// The full-window player, sliding up as it opens and down as it closes, and whether it hides
+    /// all that is under it.
     fn player_layer(
         &mut self,
         width: f32,
@@ -445,7 +492,7 @@ impl SomeApp {
         ui: &Ui,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> Option<Div> {
+    ) -> (Option<Div>, bool) {
         let shown = if self.player_open { 1. } else { 0. };
         let shown = motion::token_value(
             "player-shown",
@@ -454,23 +501,25 @@ impl SomeApp {
             window,
             cx,
         );
-        let player = self.player.filter(|_| self.player_open || shown > 0.01)?;
+        let covers = self.player_open && shown > 0.999;
+        let Some(player) = self.player.filter(|_| self.player_open || shown > 0.01) else {
+            return (None, false);
+        };
         let ui = ui.sized(width, height);
         let content = match player {
             Player::Music => screens::music_player::player(self, &ui, window, cx),
             Player::Video => screens::video_player::player(self, &ui, cx),
             Player::Shorts => screens::video_player::shorts(self, &ui),
         };
-        Some(
-            div()
-                .absolute()
-                .left_0()
-                .w_full()
-                .h_full()
-                .top(rem((1. - shown) * height))
-                .occlude()
-                .child(content),
-        )
+        let layer = div()
+            .absolute()
+            .left_0()
+            .w_full()
+            .h_full()
+            .top(rem((1. - shown) * height))
+            .occlude()
+            .child(content);
+        (Some(layer), covers)
     }
 }
 
@@ -533,21 +582,47 @@ impl Render for SomeApp {
         let edge = if compact { 0. } else { PANE_GAP };
         let mut ui = ui.sized(width - rail_width - edge, height - TITLE_BAR);
         ui.selection = self.selection.clone().map(Rc::new);
+        ui.depth = self.pages.len();
+        ui.window = window.viewport_size();
 
-        let page = self.page(&ui, window, cx);
-        let rail = (!compact).then(|| self.rail(width, &ui, window, cx));
+        let (player, covers) = self.player_layer(width, height, &ui, window, cx);
+        let page = (!covers).then(|| self.page(&ui, window, cx));
+        let rail = (!compact && !covers).then(|| self.rail(width, &ui, window, cx));
         let mini = (!self.player_open).then(|| screens::music_player::mini(self, &ui));
-        let player = self.player_layer(width, height, &ui, window, cx);
         // Over the video player's black the window's own colours don't read.
         let over_video =
             self.player_open && matches!(self.player, Some(Player::Video | Player::Shorts));
+
+        // For the whole window, whatever the pointer is over.
+        let app = cx.weak_entity();
+        let mouse_back = canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                    if phase == DispatchPhase::Capture
+                        && event.button == MouseButton::Navigate(NavigationDirection::Back)
+                    {
+                        let _ = app.update(cx, |app, cx| app.step_back(window, cx));
+                    }
+                });
+            },
+        )
+        .absolute();
 
         type_role(div(), TypeRole::BodyMedium)
             .relative()
             .size_full()
             .overflow_hidden()
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
+                let stroke = &event.keystroke;
+                if stroke.key == "escape" || (stroke.key == "left" && stroke.modifiers.alt) {
+                    app.step_back(window, cx);
+                }
+            }))
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
+            .child(mouse_back)
             .child(
                 div().size_full().flex().children(rail).child(
                     column()
@@ -556,23 +631,21 @@ impl Render for SomeApp {
                         .h_full()
                         .pt(rem(TITLE_BAR))
                         .pr(rem(edge))
-                        .child(
-                            div().flex_1().min_h_0().child(pane(
-                                div().size_full().child(page).children(mini),
-                                !compact,
-                            )),
-                        )
+                        .child(div().flex_1().min_h_0().child(pane(
+                            div().size_full().children(page).children(mini),
+                            !compact,
+                        )))
                         .when(compact, |body| {
                             body.child(
                                 NavigationBar::new("bar", "Navigation")
                                     .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
                                     .selected(nav_item(self.tab).value().clone())
-                                    .on_change(ui.on(|app, key: &SharedString, _, _| {
+                                    .on_change(ui.on(|app, key: &SharedString, window, cx| {
                                         if let Some((tab, ..)) = Tab::ALL
                                             .into_iter()
                                             .find(|(_, tab, ..)| *tab == key.as_ref())
                                         {
-                                            app.go(tab);
+                                            app.press_tab(tab, window, cx);
                                         }
                                     })),
                             )
@@ -736,6 +809,202 @@ mod tests {
             app.read_with(cx, |app, _| app.selection.is_none()),
             "nothing is left"
         );
+    }
+
+    fn scroll(cx: &mut VisualTestContext, at: Point<Pixels>, delta: ScrollDelta) {
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta,
+            ..Default::default()
+        });
+        cx.run_until_parked();
+    }
+
+    fn drag(cx: &mut VisualTestContext, from: Point<Pixels>, by: Pixels) {
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+        for step in 1..=4 {
+            cx.simulate_mouse_move(
+                from + point(by * step as f32 / 4., px(0.)),
+                MouseButton::Left,
+                Modifiers::default(),
+            );
+        }
+        // Held still first, so it isn't flung.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        cx.simulate_mouse_up(
+            from + point(by, px(0.)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        cx.run_until_parked();
+    }
+
+    fn middle(cx: &mut VisualTestContext, id: &'static str) -> Point<Pixels> {
+        cx.debug_bounds(id).expect("it is on screen").center()
+    }
+
+    #[gpui_kit::test]
+    fn scrolling_past_the_top_leaves_the_switcher(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, cx| {
+            app.update(cx, |app, cx| {
+                app.go(Tab::Search);
+                app.search_for("example", window, cx);
+            })
+        });
+        cx.run_until_parked();
+        let before = middle(cx, "music_note");
+        for delta in [
+            ScrollDelta::Lines(point(0., 3.)),
+            ScrollDelta::Pixels(point(px(0.), px(60.))),
+        ] {
+            scroll(cx, point(px(600.), px(500.)), delta);
+            assert_eq!(middle(cx, "music_note"), before);
+        }
+        scroll(
+            cx,
+            point(px(600.), px(500.)),
+            ScrollDelta::Lines(point(0., -1.)),
+        );
+        assert!(
+            middle(cx, "music_note").y < before.y,
+            "it goes up with the page"
+        );
+    }
+
+    #[gpui_kit::test]
+    fn the_wheel_over_a_shelf_scrolls_the_page(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let over = middle(cx, "strip-2");
+        let offsets = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                (
+                    app.ui.scroll("home-video").offset(),
+                    app.ui.shelf_scroll("subscriptions-strip").offset(),
+                )
+            })
+        };
+        scroll(cx, over, ScrollDelta::Lines(point(0., -1.)));
+        let (page, shelf) = offsets(cx);
+        assert!(page < 0. && shelf == 0.);
+        // A sideways swipe moves only the shelf.
+        cx.simulate_resize(size(px(700.), px(840.)));
+        let over = middle(cx, "strip-2");
+        scroll(cx, over, ScrollDelta::Pixels(point(px(-40.), px(0.))));
+        assert_eq!(offsets(cx), (page, -40.));
+    }
+
+    #[gpui_kit::test]
+    fn dragging_a_shelf_opens_nothing(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(700.), px(840.)));
+        cx.run_until_parked();
+        let from = middle(cx, "strip-3");
+        drag(cx, from, px(-100.));
+        app.read_with(cx, |app, _| {
+            assert!(app.pages.is_empty());
+            let offset = app.ui.shelf_scroll("subscriptions-strip").offset();
+            assert!(offset < 0.);
+            assert_eq!(offset, -80., "it stops at a channel");
+        });
+        click(cx, "strip-3");
+        assert_eq!(app.read_with(cx, |app, _| app.pages.len()), 1);
+    }
+
+    #[gpui_kit::test]
+    fn quick_clicks_on_a_shelfs_button_open_nothing(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(700.), px(840.)));
+        cx.run_until_parked();
+        // The button at the shelf's right end.
+        let button = point(px(656.), middle(cx, "strip-2").y);
+        for _ in 0..4 {
+            cx.simulate_click(button, Modifiers::default());
+            cx.run_until_parked();
+        }
+        app.read_with(cx, |app, _| {
+            assert!(app.pages.is_empty());
+            assert!(app.ui.shelf_scroll("subscriptions-strip").offset() < -300.);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn the_wheel_glides_and_notches_add_up(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|_, cx| cx.set_reduce_motion(false));
+        let offset = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| app.ui.scroll("home-video").offset())
+        };
+        let over = point(px(700.), px(500.));
+        scroll(cx, over, ScrollDelta::Lines(point(0., -3.)));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+        let first = offset(cx);
+        assert!(first < 0. && first > -99., "it is on its way: {first}");
+        scroll(cx, over, ScrollDelta::Lines(point(0., -3.)));
+        for _ in 0..200 {
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_until_parked();
+        }
+        assert_eq!(offset(cx), -198.);
+    }
+
+    #[gpui_kit::test]
+    fn a_page_opens_at_its_top_and_the_one_under_it_stays(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let over = point(px(700.), px(500.));
+        let down = ScrollDelta::Lines(point(0., -3.));
+        let show = |page: Page, cx: &mut VisualTestContext| {
+            app.update(cx, |app, cx| {
+                app.open(page);
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+        scroll(cx, over, down);
+        show(Page::Channel(0), cx);
+        scroll(cx, over, down);
+        show(Page::Channel(1), cx);
+        let channel = |app: &SomeApp| {
+            let mut ui = app.ui.clone();
+            ui.depth = app.pages.len();
+            ui.scroll("channel").offset()
+        };
+        app.read_with(cx, |app, _| {
+            assert_eq!(channel(app), 0.);
+        });
+        cx.simulate_keystrokes("escape");
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages, [Page::Channel(0)]);
+            assert_eq!(channel(app), -99.);
+        });
+        cx.simulate_keystrokes("escape");
+        app.read_with(cx, |app, _| {
+            assert!(app.pages.is_empty());
+            assert_eq!(app.ui.scroll("home-video").offset(), -99.);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn what_scrolls_into_the_window_is_drawn(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        assert!(cx.debug_bounds("home-videos-17").is_some());
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+        assert!(
+            cx.debug_bounds("home-videos-17").is_none(),
+            "far away, it is left out"
+        );
+        app.update(cx, |app, cx| {
+            let page = app.ui.scroll("home-video").handle;
+            page.set_offset(point(px(0.), -page.max_offset().y));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("home-videos-17").is_some());
     }
 
     #[gpui_kit::test]

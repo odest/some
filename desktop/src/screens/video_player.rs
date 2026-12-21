@@ -339,18 +339,11 @@ pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
             IconButton::new("panel-close", icon("close"), "Close")
                 .on_click(ui.act(|app, _, _| app.panel = None)),
         );
-    sheet.child(
-        column().size_full().child(bar).child(
-            div()
-                .id("panel")
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .px(rem(16.))
-                .pb(rem(24.))
-                .child(content),
-        ),
-    )
+    sheet.child(column().size_full().child(bar).child(scroll_area(
+        ui,
+        title,
+        div().px(rem(16.)).pb(rem(24.)).child(content),
+    )))
 }
 
 fn options(app: &SomeApp, ui: &Ui) -> Div {

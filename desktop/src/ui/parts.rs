@@ -113,6 +113,12 @@ pub fn tap(
                 .accessibility_label(label)
                 .size_full()
                 .cursor_pointer()
+                .rounded_tl(corners.top_left)
+                .rounded_tr(corners.top_right)
+                .rounded_br(corners.bottom_right)
+                .rounded_bl(corners.bottom_left)
+                // Only while the keyboard moves the focus.
+                .focus_visible(|style| style.border_3().border_color(color(ColorRole::SECONDARY)))
                 .child(
                     Ripple::new(
                         ElementId::NamedChild(id, "ripple".into()),
@@ -127,7 +133,7 @@ pub fn tap(
 
 /// Buttons on top of a [`tap`], which don't press it too.
 pub fn actions() -> Div {
-    row().flex_shrink_0().occlude()
+    row().flex_shrink_0().block_mouse_except_scroll()
 }
 
 pub fn all(corner: f32) -> Corners<Pixels> {
@@ -196,7 +202,7 @@ pub fn dashed_outline(corner: f32) -> impl IntoElement {
 /// A page that scrolls, its content between the page's margins and at most `max` dp wide.
 pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, content: Div) -> Div {
     let key = key.into();
-    let handle = ui.scroll(key.clone());
+    let scroller = ui.page_scroll(key.clone());
     div()
         .relative()
         .size_full()
@@ -205,7 +211,9 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                 .id(key.clone())
                 .size_full()
                 .overflow_y_scroll()
-                .track_scroll(&handle)
+                // Or a sideways swipe over a shelf moves the page too.
+                .restrict_scroll_to_axis()
+                .track_scroll(&scroller.handle)
                 .child(
                     row().w_full().items_start().justify_center().child(
                         content
@@ -217,6 +225,7 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                     ),
                 ),
         )
+        .child(scroller.wheel())
         .child(
             div()
                 .absolute()
@@ -224,8 +233,31 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                 .bottom_0()
                 .right_0()
                 .w(px(12.))
-                .child(gpui_base::Scrollbar::vertical(&handle).id((ElementId::from(key), "bar"))),
+                .child(
+                    gpui_base::Scrollbar::vertical(&scroller.handle)
+                        .viewport_from_layout()
+                        .id((ElementId::from(key), "bar")),
+                ),
         )
+}
+
+/// A list that scrolls on its own beside or over a page, in the room its parent gives it.
+pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
+    let scroller = ui.scroll(key);
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(
+            div()
+                .id(key)
+                .size_full()
+                .overflow_y_scroll()
+                .restrict_scroll_to_axis()
+                .track_scroll(&scroller.handle)
+                .child(content),
+        )
+        .child(scroller.wheel())
 }
 
 /// A page about one thing, such as an album: a column of the width of a list, under a back button
@@ -253,9 +285,9 @@ pub fn detail_page(
     // Beside the column the buttons stay; over it they scroll away with it.
     let beside = ui.width >= LIST_MAX_WIDTH + 2. * BAR;
     let scrolled = if beside {
-        px(0.)
+        0.
     } else {
-        ui.scroll(key.clone()).offset().y
+        ui.scroll(key.clone()).offset()
     };
     div()
         .relative()
@@ -263,7 +295,9 @@ pub fn detail_page(
         .when(behind, |page| page.child(backdrop(ui.height)))
         .child(scroll_page(ui, key, LIST_MAX_WIDTH, BAR, content))
         // The selection's toolbar takes the bar's place.
-        .when(ui.selection.is_none(), |page| page.child(bar.mt(scrolled)))
+        .when(ui.selection.is_none(), |page| {
+            page.child(bar.mt(px(scrolled)))
+        })
 }
 
 /// The blurred cover behind a page, fading into the page's colour.
@@ -331,21 +365,29 @@ pub fn chips(
     selected: Option<usize>,
     labels: &[&'static str],
 ) -> impl IntoElement {
-    div()
+    let scroller = ui.shelf_scroll(group);
+    let chips = div()
         .id(group)
         .w_full()
         .flex()
         .gap(rem(ITEM_GAP))
-        .flex_shrink_0()
         .overflow_x_scroll()
         .restrict_scroll_to_axis()
+        .track_scroll(&scroller.handle)
         .children(labels.iter().enumerate().map(|(index, label)| {
             div().flex_shrink_0().child(
                 FilterChip::new((group, index), *label)
                     .selected(selected == Some(index))
                     .on_toggle(ui.on(move |app, _: &bool, _, _| app.pick(group, index))),
             )
-        }))
+        }));
+    div()
+        .relative()
+        .w_full()
+        .flex_shrink_0()
+        .child(chips)
+        // Chips aren't as wide as each other, so it stops anywhere.
+        .child(scroller.drag(1.))
 }
 
 /// Switches a page between Video and Music.
@@ -385,7 +427,7 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
     div()
         .relative()
         .flex_shrink_0()
-        .occlude()
+        .block_mouse_except_scroll()
         .h(rem(56.))
         .p(rem(4.))
         .rounded_full()

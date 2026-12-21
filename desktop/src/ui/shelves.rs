@@ -4,21 +4,31 @@ use gpui_kit_material::prelude::*;
 use super::*;
 use crate::{app::Player, sample};
 
-/// Tiles side by side, from one edge of the page to the other. They scroll sideways; for a mouse
-/// without a sideways wheel, buttons show at the ends while it is over them.
-pub fn shelf(ui: &Ui, key: &'static str, items: impl IntoIterator<Item = AnyElement>) -> Div {
-    let handle = ui.scroll(key);
+/// `count` tiles `width` dp wide side by side, from one edge of the page to the other. They can be
+/// dragged sideways, and buttons show at the ends while the pointer is over them.
+pub fn tile_shelf(
+    ui: &Ui,
+    key: &'static str,
+    width: f32,
+    count: usize,
+    draw: impl Fn(usize) -> Div,
+) -> Div {
+    let scroller = ui.shelf_scroll(key);
     let edge = ui.inset();
-    let step = |id: &'static str, symbol: &'static str, label: &'static str, direction: f32| {
-        let handle = handle.clone();
-        // At either end the button that leads nowhere stays away.
-        let offset = -handle.offset().x;
+    let stride = width + ITEM_GAP;
+    // From the sizes rather than the handle, which knows nothing before the first frame.
+    let hidden = (count as f32 * stride - ITEM_GAP - ui.content()).max(0.);
+    let offset = scroller.offset();
+    let turn = |id: &'static str, symbol: &'static str, label: &'static str, direction: f32| {
         let more = if direction > 0. {
-            offset > px(1.)
+            offset < -1.
         } else {
-            offset < handle.max_offset().x - px(1.)
+            offset > 1. - hidden
         };
-        more.then(|| {
+        // At either end the button that leads nowhere stays away. The one that led there stays, or
+        // the next of a few quick clicks would open the item under it.
+        (more || scroller.was_turned(direction)).then(|| {
+            let scroller = scroller.clone();
             row()
                 .absolute()
                 .top_0()
@@ -33,11 +43,17 @@ pub fn shelf(ui: &Ui, key: &'static str, items: impl IntoIterator<Item = AnyElem
                 .opacity(0.)
                 .group_hover(key, |side| side.opacity(1.))
                 .child(
-                    div().occlude().rounded_full().shadow_md().child(
-                        IconButton::new((ElementId::from(key), id), icon(symbol), label)
-                            .variant(IconButtonVariant::Tonal)
-                            .on_click(move |_, window, cx| slide(&handle, direction, window, cx)),
-                    ),
+                    div()
+                        .block_mouse_except_scroll()
+                        .rounded_full()
+                        .shadow_md()
+                        .bg(color(ColorRole::SURFACE_CONTAINER))
+                        .child(
+                            IconButton::new((ElementId::from(key), id), icon(symbol), label)
+                                .variant(IconButtonVariant::Tonal)
+                                .disabled(!more)
+                                .on_click(ui.turn(scroller, direction, stride)),
+                        ),
                 )
         })
     };
@@ -47,18 +63,27 @@ pub fn shelf(ui: &Ui, key: &'static str, items: impl IntoIterator<Item = AnyElem
         .w_full()
         .child(
             div()
-                .id(key)
-                .flex()
-                .gap(rem(ITEM_GAP))
+                .relative()
                 .mx(rem(-edge))
-                .px(rem(edge))
-                .overflow_x_scroll()
-                .restrict_scroll_to_axis()
-                .track_scroll(&handle)
-                .children(items),
+                .child(
+                    div()
+                        .id(key)
+                        .flex()
+                        .gap(rem(ITEM_GAP))
+                        .px(rem(edge))
+                        .overflow_x_scroll()
+                        .restrict_scroll_to_axis()
+                        .track_scroll(&scroller.handle)
+                        .children((0..count).map(|index| {
+                            ui.lazy(key, 0, index, Some(width), || {
+                                draw(index).w(rem(width)).flex_shrink_0()
+                            })
+                        })),
+                )
+                .child(scroller.drag(stride)),
         )
-        .children(step("back", "chevron_left", "Previous", 1.))
-        .children(step("forward", "chevron_right", "Next", -1.))
+        .children(turn("back", "chevron_left", "Previous", 1.))
+        .children(turn("forward", "chevron_right", "Next", -1.))
 }
 
 /// A shelf under its title, with a button at the title's end.
@@ -67,48 +92,6 @@ pub fn titled(title: &'static str, action: Option<IconButton>, body: Div) -> Div
         .w_full()
         .child(header(title).children(action.map(header_action)))
         .child(body)
-}
-
-/// Moves a shelf most of its width, in a few frames rather than at once.
-fn slide(handle: &ScrollHandle, direction: f32, window: &mut Window, cx: &mut App) {
-    const FRAMES: i32 = 16;
-    let from = handle.offset().x;
-    let to =
-        (from + handle.bounds().size.width * 0.8 * direction).clamp(-handle.max_offset().x, px(0.));
-    let handle = handle.clone();
-    window
-        .spawn(cx, async move |cx| {
-            for frame in 1..=FRAMES {
-                let left = 1. - frame as f32 / FRAMES as f32;
-                let eased = 1. - left * left * left;
-                let drawn = cx.update(|window, _| {
-                    handle.set_offset(point(from + (to - from) * eased, handle.offset().y));
-                    window.refresh();
-                });
-                if drawn.is_err() {
-                    break;
-                }
-                cx.background_executor()
-                    .timer(std::time::Duration::from_millis(16))
-                    .await;
-            }
-        })
-        .detach();
-}
-
-/// `count` tiles `width` dp wide.
-pub fn tile_shelf(
-    ui: &Ui,
-    key: &'static str,
-    width: f32,
-    count: usize,
-    draw: impl Fn(usize) -> Div,
-) -> Div {
-    shelf(
-        ui,
-        key,
-        (0..count).map(|index| draw(index).w(rem(width)).flex_shrink_0().into_any_element()),
-    )
 }
 
 /// An album or a playlist of songs.

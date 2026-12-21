@@ -89,7 +89,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
         format!("{COUNT} songs")
     };
     let rows = if videos {
-        segments(COUNT, |index, corners| {
+        long_list(ui, "kept-video", COUNT, |index, corners| {
             let item = Item::new("kept-video", index, kind).of(select, COUNT);
             let details = format!(
                 "{} · {}",

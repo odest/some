@@ -49,16 +49,26 @@ pub fn card_columns(width: f32, min: f32) -> usize {
     (((width + ITEM_GAP) / (min + ITEM_GAP)) as usize).max(1)
 }
 
-/// Cards at least `min` dp wide, in as many columns as fit in `width` dp. `draw` gets the number
-/// of columns.
-pub fn card_grid(width: f32, min: f32, count: usize, draw: impl Fn(usize, usize) -> Div) -> Div {
-    let columns = card_columns(width, min);
+/// The `count` cards of `list` at least `min` dp wide, in as many columns as fit. `draw` gets the
+/// number of columns.
+pub fn card_grid(
+    ui: &Ui,
+    list: &'static str,
+    min: f32,
+    count: usize,
+    draw: impl Fn(usize, usize) -> Div,
+) -> Div {
+    let columns = card_columns(ui.content(), min);
     div()
         .w_full()
         .grid()
         .grid_cols(columns as u16)
         .gap(rem(ITEM_GAP))
-        .children((0..count).map(|index| draw(index, columns).min_w_0()))
+        .children((0..count).map(|index| {
+            ui.lazy(list, columns, index, None, || {
+                draw(index, columns).min_w_0()
+            })
+        }))
 }
 
 /// What a cover shows.
@@ -320,7 +330,7 @@ fn channel_line(ui: &Ui, item: Item, channel: usize) -> Div {
                 .relative()
                 .flex_shrink_0()
                 .p(rem(RING))
-                .occlude()
+                .block_mouse_except_scroll()
                 .child(
                     div().absolute().inset_0().child(
                         MaterialShape::new((item.id(), "ring"), shape(channel))
@@ -377,7 +387,7 @@ pub fn video_card(ui: &Ui, item: Item, columns: usize, live: bool) -> Div {
 
 /// `count` videos in as many columns as fit.
 pub fn video_grid(ui: &Ui, list: &'static str, count: usize) -> Div {
-    card_grid(ui.content(), VIDEO_CARD_MIN, count, |index, columns| {
+    card_grid(ui, list, VIDEO_CARD_MIN, count, |index, columns| {
         let item = Item::new(list, index, Kind::Video).of(Select::Videos, count);
         video_card(ui, item, columns, false)
     })

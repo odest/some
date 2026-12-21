@@ -50,7 +50,7 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
         .child(
             row()
                 .relative()
-                .occlude()
+                .block_mouse_except_scroll()
                 .w_full()
                 .max_w(rem(LIST_MAX_WIDTH))
                 .h(rem(64.))
@@ -448,7 +448,7 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             ui.act(|app, _, _| app.queue_open = !app.queue_open),
         ));
     let playing = app.picked("queue").unwrap_or(0);
-    let rows = segments(COUNT, |index, corners| {
+    let rows = long_list(ui, "queued", COUNT, |index, corners| {
         let current = index == playing;
         let row = Row::new(
             ("queued", index),
@@ -486,16 +486,7 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
                 .when(shown > 0.01, |sheet| {
                     sheet
                         .child(div().px(rem(24.)).child(header("Up next")))
-                        .child(
-                            div()
-                                .id("queue")
-                                .flex_1()
-                                .min_h_0()
-                                .mx(rem(16.))
-                                .mb(rem(16.))
-                                .overflow_y_scroll()
-                                .child(rows),
-                        )
+                        .child(scroll_area(ui, "queue", rows).mx(rem(16.)).mb(rem(16.)))
                 }),
         )
 }

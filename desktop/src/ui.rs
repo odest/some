@@ -1,18 +1,22 @@
 //! The pieces every screen is put together from.
 
 mod cards;
+mod lazy;
 mod menus;
 mod parts;
 mod rail;
 mod rows;
+mod scroll;
 mod selection;
 mod shelves;
 
 pub use cards::*;
+pub use lazy::*;
 pub use menus::*;
 pub use parts::*;
 pub use rail::*;
 pub use rows::*;
+pub use scroll::*;
 pub use selection::*;
 pub use shelves::*;
 
@@ -29,7 +33,16 @@ use crate::{
 #[derive(Clone)]
 pub struct Ui {
     app: WeakEntity<SomeApp>,
-    scrolls: Rc<RefCell<HashMap<SharedString, ScrollHandle>>>,
+    /// The scroll position of every list, by how many pages were open over the tab and its key.
+    scrolls: Rc<RefCell<HashMap<(usize, SharedString), Scroller>>>,
+    /// The page that was drawn last.
+    page: Rc<RefCell<Option<Scroller>>>,
+    /// How many pages are open over the tab.
+    pub depth: usize,
+    /// Where the lists' items are.
+    places: Places,
+    /// The whole window's size.
+    pub window: Size<Pixels>,
     /// What is selected on the page, while something is.
     pub selection: Option<Rc<Selection>>,
     /// The page's width, in dp.
@@ -43,6 +56,10 @@ impl Ui {
         Self {
             app,
             scrolls: Rc::default(),
+            page: Rc::default(),
+            depth: 0,
+            places: Places::default(),
+            window: Size::default(),
             selection: None,
             width: 0.,
             height: 0.,
@@ -127,19 +144,69 @@ impl Ui {
             .is_some_and(|selection| selection.holds(item))
     }
 
-    /// The scroll position kept under `key`.
-    pub fn scroll(&self, key: impl Into<SharedString>) -> ScrollHandle {
+    /// The scroll position of the page or the list `key`.
+    pub fn scroll(&self, key: impl Into<SharedString>) -> Scroller {
+        self.scroller(key.into(), Axis::Vertical)
+    }
+
+    /// The scroll position of the shelf `key`.
+    pub fn shelf_scroll(&self, key: impl Into<SharedString>) -> Scroller {
+        self.scroller(key.into(), Axis::Horizontal)
+    }
+
+    fn scroller(&self, key: SharedString, axis: Axis) -> Scroller {
         self.scrolls
             .borrow_mut()
-            .entry(key.into())
-            .or_default()
+            .entry((self.depth, key))
+            .or_insert_with(|| Scroller::new(axis))
             .clone()
+    }
+
+    /// Turns a shelf to its next items, or the ones before where `direction` is 1.
+    pub fn turn(
+        &self,
+        shelf: Scroller,
+        direction: f32,
+        stride: f32,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let app = self.app.entity_id();
+        move |_, window, cx| shelf.turn(direction, stride, app, window, cx)
+    }
+
+    /// The scroll position of the page `key`, which is being drawn.
+    pub fn page_scroll(&self, key: impl Into<SharedString>) -> Scroller {
+        let scroller = self.scroll(key);
+        *self.page.borrow_mut() = Some(scroller.clone());
+        scroller
+    }
+
+    /// Scrolls the page back to its top.
+    pub fn to_top(&self, view: EntityId, window: &mut Window, cx: &mut App) {
+        let page = self.page.borrow().clone();
+        if let Some(page) = page {
+            page.glide(0., view, window, cx);
+        }
+    }
+
+    /// Forgets the positions in page `depth` and those over it, so that the next one opened
+    /// there starts at its top.
+    pub fn forget_scroll(&self, depth: usize) {
+        self.scrolls.borrow_mut().retain(|(at, _), _| *at < depth);
+        self.places.borrow_mut().retain(|(at, ..), _| *at < depth);
+    }
+
+    /// Forgets the positions of these lists of a tab.
+    pub fn forget_lists(&self, keys: &[&str]) {
+        self.scrolls
+            .borrow_mut()
+            .retain(|(depth, key), _| *depth > 0 || !keys.contains(&key.as_ref()));
     }
 
     /// Scrolls every page down by `distance`.
     #[cfg(feature = "capture")]
     pub fn scroll_all(&self, distance: Pixels) {
-        for handle in self.scrolls.borrow().values() {
+        for scroller in self.scrolls.borrow().values() {
+            let handle = &scroller.handle;
             if handle.max_offset().y > px(0.) {
                 handle.set_offset(point(
                     handle.offset().x,

@@ -101,7 +101,7 @@ pub fn videos(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
                 )),
         )
         .child(play_actions(ui, Player::Video, [save_button(app, ui)]));
-    let rows = segments(VIDEOS, |index, corners| {
+    let rows = long_list(ui, "playlist-video", VIDEOS, |index, corners| {
         let item = Item::new("playlist-video", index, Kind::Video).of(Select::Videos, VIDEOS);
         video_row(
             ui,

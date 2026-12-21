@@ -177,7 +177,7 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
     let (symbol, label) = selection.select.primary();
     let danger = symbol == "delete";
     let bar = row()
-        .occlude()
+        .block_mouse_except_scroll()
         .h(rem(56.))
         .p(rem(4.))
         .gap(rem(4.))

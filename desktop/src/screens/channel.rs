@@ -83,12 +83,12 @@ pub fn page(app: &SomeApp, page: &Ui, seed: usize) -> Div {
 
 fn videos(ui: &Ui, live: bool) -> Div {
     const COUNT: usize = 16;
-    segments(COUNT, |index, corners| {
-        let list = if live {
-            "channel-live"
-        } else {
-            "channel-video"
-        };
+    let list = if live {
+        "channel-live"
+    } else {
+        "channel-video"
+    };
+    long_list(ui, list, COUNT, |index, corners| {
         let item = Item::new(list, index, Kind::Video).of(Select::Videos, COUNT);
         video_row(ui, item, corners, sample::video_details(index))
     })
@@ -98,14 +98,13 @@ fn shorts(ui: &Ui) -> Div {
     let width = ui.content();
     let columns = card_columns(width, 160.) as f32;
     let height = ((width + ITEM_GAP) / columns - ITEM_GAP) * 16. / 9.;
-    card_grid(width, 160., 18, |index, _| {
+    card_grid(ui, "channel-short", 160., 18, |index, _| {
         short_card(ui, "channel-short", index, false).h(rem(height))
     })
 }
 
 fn playlists(ui: &Ui, tab: usize) -> Div {
-    let width = ui.content();
-    card_grid(width, 160., 12, |index, _| {
+    card_grid(ui, "channel-playlist", 160., 12, |index, _| {
         cover_tile(
             ui,
             Item::new("channel-playlist", index, Kind::Videos).of(Select::Saved, 12),
