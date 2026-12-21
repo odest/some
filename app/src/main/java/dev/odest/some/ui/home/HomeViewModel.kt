@@ -163,8 +163,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun retryFeed() = loadFeed()
 
     /** Unsubscribes from [channel]; its videos leave the feed. */
-    fun unsubscribe(channel: FeedChannel) {
-        viewModelScope.launch { subscriptions.remove(channel.id) }
+    fun unsubscribe(channel: FeedChannel) = unsubscribe(listOf(channel))
+
+    /** Unsubscribes from [channels] at once. */
+    fun unsubscribe(channels: List<FeedChannel>) {
+        viewModelScope.launch { subscriptions.remove(channels.mapTo(HashSet()) { it.id }) }
     }
 
     /**
