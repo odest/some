@@ -162,6 +162,37 @@ pub fn cover(art: Art, corner: f32) -> Div {
         )
 }
 
+/// A dashed outline around the element it is put in.
+pub fn dashed_outline(corner: f32) -> impl IntoElement {
+    let ink = color(ColorRole::OUTLINE);
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            const WIDTH: Pixels = px(1.);
+            let radius = px(corner);
+            let curve = point(radius, radius);
+            let bounds = bounds.inset(WIDTH / 2.);
+            let (left, top) = (bounds.left(), bounds.top());
+            let (right, bottom) = (bounds.right(), bounds.bottom());
+            let mut path = PathBuilder::stroke(WIDTH).dash_array(&[px(6.), px(5.)]);
+            path.move_to(point(left + radius, top));
+            path.line_to(point(right - radius, top));
+            path.arc_to(curve, px(0.), false, true, point(right, top + radius));
+            path.line_to(point(right, bottom - radius));
+            path.arc_to(curve, px(0.), false, true, point(right - radius, bottom));
+            path.line_to(point(left + radius, bottom));
+            path.arc_to(curve, px(0.), false, true, point(left, bottom - radius));
+            path.line_to(point(left, top + radius));
+            path.arc_to(curve, px(0.), false, true, point(left + radius, top));
+            if let Ok(path) = path.build() {
+                window.paint_path(path, ink);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
 /// A page that scrolls, its content between the page's margins and at most `max` dp wide.
 pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, content: Div) -> Div {
     let key = key.into();
@@ -197,29 +228,96 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
         )
 }
 
-/// A group's title, with room at its end for the group's actions.
-pub fn header(title: impl Into<SharedString>) -> Div {
-    row()
-        .w_full()
-        .h(rem(HEADER_HEIGHT))
-        .flex_shrink_0()
-        .gap(rem(4.))
-        .child(text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title).truncate())
+/// A page about one thing, such as an album: a column of the width of a list, under a back button
+/// and `actions` at the page's top corners. `backdrop` puts a blurred cover behind it.
+pub fn detail_page(
+    ui: &Ui,
+    key: impl Into<SharedString>,
+    behind: bool,
+    actions: Vec<AnyElement>,
+    content: Div,
+) -> Div {
+    /// The buttons' room above the content.
+    const BAR: f32 = 64.;
+    let bar = row()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .h(rem(BAR))
+        .px(rem(ui.inset() - 8.))
+        .child(back_button(ui))
+        .child(div().flex_1())
+        .children(actions);
+    let key = key.into();
+    // Beside the column the buttons stay; over it they scroll away with it.
+    let beside = ui.width >= LIST_MAX_WIDTH + 2. * BAR;
+    let scrolled = if beside {
+        px(0.)
+    } else {
+        ui.scroll(key.clone()).offset().y
+    };
+    div()
+        .relative()
+        .size_full()
+        .when(behind, |page| page.child(backdrop(ui.height)))
+        .child(scroll_page(ui, key, LIST_MAX_WIDTH, BAR, content))
+        // The selection's toolbar takes the bar's place.
+        .when(ui.selection.is_none(), |page| page.child(bar.mt(scrolled)))
 }
 
-/// A page's back button and title.
-pub fn page_header(ui: &Ui, title: impl Into<SharedString>) -> Div {
-    row()
+/// The blurred cover behind a page, fading into the page's colour.
+pub fn backdrop(height: f32) -> Div {
+    let ground = color(ColorRole::SURFACE);
+    let clear = |alpha: f32| Rgba { a: alpha, ..ground };
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
         .w_full()
-        .h(rem(64.))
-        .flex_shrink_0()
-        .gap(rem(8.))
-        .child(back_button(ui))
+        .h(rem(height))
+        .overflow_hidden()
+        .child(picture(Art::Backdrop).absolute().inset_0().size_full())
         .child(
-            text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title)
-                .flex_1()
-                .truncate(),
+            div()
+                .absolute()
+                .inset_0()
+                .bottom(px(-4.))
+                .bg(linear_gradient(
+                    180.,
+                    linear_color_stop(clear(0.65), 0.),
+                    linear_color_stop(clear(1.), 0.95),
+                )),
         )
+}
+
+/// A group's title, with room at its end for the group's actions.
+pub fn header(title: impl Into<SharedString>) -> Div {
+    row().w_full().h(rem(HEADER_HEIGHT)).flex_shrink_0().child(
+        text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title)
+            .flex_1()
+            .truncate(),
+    )
+}
+
+/// The name of what a detail page is about.
+pub fn page_title(title: impl Into<SharedString>) -> Div {
+    text(TypeRole::HeadlineLarge, ColorRole::ON_SURFACE, title)
+        .w_full()
+        .line_clamp(2)
+        .text_ellipsis()
+}
+
+/// A button at a header's end, its icon in line with the content below.
+pub fn header_action(button: impl IntoElement) -> Div {
+    div().flex_shrink_0().mr(rem(-8.)).child(button)
+}
+
+pub fn show_all(
+    id: &'static str,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> IconButton {
+    IconButton::new(id, icon("arrow_forward"), "Show all").on_click(on_click)
 }
 
 pub fn back_button(ui: &Ui) -> IconButton {
@@ -252,7 +350,7 @@ pub fn chips(
 
 /// Switches a page between Video and Music.
 pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut App) -> Div {
-    const BUTTON_WIDTH: f32 = 112.;
+    const BUTTON_WIDTH: f32 = 108.;
     let target = if section == Section::Video { 0. } else { 1. };
     let at = motion::token_value(
         "section-at",
@@ -292,7 +390,7 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
         .p(rem(4.))
         .rounded_full()
         .shadow_lg()
-        .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
         .child(
             div()
                 .absolute()
@@ -312,28 +410,87 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
 }
 
 /// What a page shows while it has nothing: an icon in a shape, a title, and a line of help.
-pub fn empty_state(symbol: &'static str, title: &'static str, message: &'static str) -> Div {
+pub fn empty_state(
+    shape: ShapeKind,
+    symbol: &'static str,
+    title: &'static str,
+    message: &'static str,
+) -> Div {
     column()
         .w_full()
         .items_center()
         .gap(rem(8.))
         .py(rem(48.))
+        .child(shaped_icon("empty-shape", shape, symbol, 128.).mb(rem(16.)))
+        .child(text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title).text_center())
+        .child(text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, message).text_center())
+}
+
+/// An icon on a shape `side` dp large.
+pub fn shaped_icon(id: &'static str, shape: ShapeKind, symbol: &'static str, side: f32) -> Div {
+    div()
+        .relative()
+        .size(rem(side))
+        .flex_shrink_0()
         .child(
-            div()
-                .relative()
-                .size(rem(128.))
-                .mb(rem(16.))
-                .child(
-                    MaterialShape::new("empty-shape", ShapeKind::Cookie9Sided)
-                        .size(128.)
-                        .color(ColorRole::PRIMARY_CONTAINER),
-                )
-                .child(row().absolute().inset_0().justify_center().child(glyph(
-                    filled(symbol),
-                    56.,
-                    ColorRole::ON_PRIMARY_CONTAINER,
-                ))),
+            MaterialShape::new(id, shape)
+                .size(side)
+                .color(ColorRole::PRIMARY_CONTAINER),
         )
-        .child(text(TypeRole::HeadlineSmall, ColorRole::ON_SURFACE, title))
-        .child(text(TypeRole::BodyLarge, ColorRole::ON_SURFACE_VARIANT, message).text_center())
+        .child(row().absolute().inset_0().justify_center().child(glyph(
+            icon(symbol),
+            side * 0.375,
+            ColorRole::ON_PRIMARY_CONTAINER,
+        )))
+}
+
+/// Play all, 64 dp high, with `others` beside it.
+pub fn play_actions(
+    ui: &Ui,
+    player: crate::app::Player,
+    others: impl IntoIterator<Item = IconButton>,
+) -> Div {
+    row()
+        .w_full()
+        .gap(rem(ITEM_GAP))
+        .child(
+            div().flex_1().min_w_0().child(
+                primary_button("play-all", ButtonVariant::Filled)
+                    .icon(filled("play_arrow"))
+                    .child("Play all")
+                    .on_click(ui.play(player)),
+            ),
+        )
+        .child(big_icon_button("shuffle", icon("shuffle"), "Shuffle").on_click(ui.play(player)))
+        .children(others)
+}
+
+/// A detail page's main button, as wide as its parent.
+pub fn primary_button(id: &'static str, variant: ButtonVariant) -> MaterialButton {
+    material_button(id, variant)
+        .button_size(ButtonSize::Medium)
+        .w_full()
+        .h(rem(PRIMARY_ACTION_HEIGHT))
+}
+
+/// A round button as high as a [`primary_button`].
+pub fn big_icon_button(id: &'static str, symbol: Icon, label: &'static str) -> IconButton {
+    IconButton::new(id, symbol, label)
+        .variant(IconButtonVariant::Tonal)
+        .button_size(ButtonSize::Medium)
+        .size(rem(PRIMARY_ACTION_HEIGHT))
+}
+
+/// Keeps a collection in the library, or takes it out.
+pub fn save_button(app: &crate::app::SomeApp, ui: &Ui) -> IconButton {
+    let saved = app.is_on("collection-saved");
+    let (symbol, label) = if saved {
+        (filled("bookmark"), "Remove from saved")
+    } else {
+        (icon("bookmark"), "Save")
+    };
+    big_icon_button("save", symbol, label)
+        .toggle(true)
+        .selected(saved)
+        .on_click(ui.act(|app, _, _| app.toggle("collection-saved")))
 }

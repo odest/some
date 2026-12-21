@@ -2,235 +2,273 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Page, Player, Section, SomeApp},
+    app::{Dialog, Kept, Page, Player, Section, SomeApp},
     dimens::*,
     sample,
     ui::*,
 };
 
 const MUSIC_KINDS: [&str; 4] = ["Songs", "Albums", "Artists", "Folders"];
-const VIDEO_SORTS: [&str; 4] = ["Date added", "Title", "Length", "Size"];
-const MUSIC_SORTS: [&str; 4] = ["Date added", "Title", "Artist", "Length"];
-const SIZES: [&str; 5] = ["124 MB", "1.2 GB", "86 MB", "640 MB", "2.4 GB"];
+const COUNT: usize = 18;
+const VIDEO_SORT: Sort = Sort {
+    key: "device-video-sort",
+    turned: "device-video-turned",
+    options: &["Date added", "Title", "Size", "Length"],
+};
+const SONG_SORT: Sort = Sort {
+    key: "device-song-sort",
+    turned: "device-song-turned",
+    options: &["Date added", "Title", "Artist", "Length"],
+};
+const GROUP_SORT: Sort = Sort {
+    key: "device-group-sort",
+    turned: "device-group-turned",
+    options: &["Date added", "Name"],
+};
+const PLAYLIST_SORT: Sort = Sort {
+    key: "playlist-sort",
+    turned: "playlist-turned",
+    options: &["Date added", "Title"],
+};
+const SAVED_SORT: Sort = Sort {
+    key: "saved-sort",
+    turned: "saved-turned",
+    options: &["Date added", "Title"],
+};
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
+    let width = match app.section {
+        Section::Video => VIDEO_WIDTH,
+        Section::Music => COLLECTION_WIDTH,
+    };
+    let collections = |key, count, build: fn(Section, &Ui, usize) -> Entry| {
+        tile_shelf(ui, key, width, count, |index| {
+            build(app.section, ui, index).tile(app.section, ui)
+        })
+    };
     let content = column()
         .gap(rem(GROUP_GAP))
-        .child(playlist_shelf(
-            ui,
-            "library-playlists",
-            header("Playlists").child(show_all(ui, "all-playlists", Page::Playlists)),
-            playlists(app.section, ui, 8),
-            shelf_width(app.section),
+        .child(titled(
+            "Playlists",
+            Some(show_all("all-playlists", ui.open(Page::Playlists))),
+            collections("library-playlists", 10, playlist),
         ))
-        .child(playlist_shelf(
-            ui,
-            "library-saved",
-            header("Saved").child(show_all(ui, "all-saved", Page::Saved)),
-            saved(app.section, ui, 8),
-            shelf_width(app.section),
+        .child(titled(
+            "Saved",
+            Some(show_all("all-saved", ui.open(Page::Saved))),
+            collections("library-saved", 8, saved),
         ))
         .child(on_device(app, ui));
-    let key = if app.section == Section::Video {
-        "library-video"
-    } else {
-        "library-music"
+    let key = match app.section {
+        Section::Video => "library-video",
+        Section::Music => "library-music",
     };
-    scroll_page(ui, key, f32::MAX / 4., SWITCHER_AREA, content)
+    scroll_page(ui, key, FULL_WIDTH, SWITCHER_AREA, content)
 }
 
 pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
-    all_page(app.section, ui, "Playlists", playlists(app.section, ui, 16))
+    all_page(app, ui, "Playlists", &PLAYLIST_SORT, playlist)
 }
 
 pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
-    all_page(app.section, ui, "Saved", saved(app.section, ui, 16))
+    all_page(app, ui, "Saved", &SAVED_SORT, saved)
 }
 
-fn all_page(section: Section, ui: &Ui, title: &'static str, tiles: Vec<Div>) -> Div {
-    let columns = card_columns(
-        ui.content(),
-        if section == Section::Video {
-            220.
-        } else {
-            COLLECTION_GRID_MIN
-        },
-    );
-    let content = column()
-        .child(page_header(ui, title))
-        .child(card_grid(columns).children(tiles));
-    scroll_page(ui, title, f32::MAX / 4., 8., content)
-}
-
-fn show_all(ui: &Ui, id: &'static str, page: Page) -> IconButton {
-    IconButton::new(id, icon("arrow_forward"), "Show all").on_click(ui.open(page))
-}
-
-/// Videos have wide covers and music square ones.
-fn aspect(section: Section) -> f32 {
-    if section == Section::Video {
-        16. / 9.
-    } else {
-        1.
-    }
-}
-
-fn shelf_width(section: Section) -> f32 {
-    if section == Section::Video {
-        256.
-    } else {
-        152.
-    }
-}
-
-fn page_of(section: Section, seed: usize) -> Page {
-    match section {
-        Section::Video => Page::VideoPlaylist(seed),
-        Section::Music => Page::Collection(seed),
-    }
-}
-
-/// The tile that makes a playlist, the app's own playlists, and `count` of the user's.
-fn playlists(section: Section, ui: &Ui, count: usize) -> Vec<Div> {
-    let aspect = aspect(section);
-    let own: &[(&str, &str, &str)] = match section {
-        Section::Video => &[
-            ("favorite", "Liked videos", "12 videos"),
-            ("schedule", "Watch later", "8 videos"),
-        ],
-        Section::Music => &[("favorite", "Liked songs", "48 songs")],
+fn all_page(
+    app: &SomeApp,
+    ui: &Ui,
+    title: &'static str,
+    sort: &'static Sort,
+    build: fn(Section, &Ui, usize) -> Entry,
+) -> Div {
+    let min = match app.section {
+        Section::Video => VIDEO_CARD_MIN,
+        Section::Music => COLLECTION_GRID_MIN,
     };
-    let mut tiles = vec![collection_tile(
-        "create-playlist",
-        CoverKind::Create,
-        aspect,
-        "Create playlist",
-        "",
-        ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
-    )];
-    tiles.extend(
-        own.iter()
-            .enumerate()
-            .map(|(index, (symbol, title, details))| {
-                collection_tile(
-                    ("own-playlist", index),
-                    CoverKind::Icon(symbol),
-                    aspect,
-                    *title,
-                    *details,
-                    ui.open(page_of(section, index)),
-                )
-            }),
-    );
-    tiles.extend((0..count).map(|index| tile(section, ui, "playlist", index, "Playlist")));
-    tiles
-}
-
-fn saved(section: Section, ui: &Ui, count: usize) -> Vec<Div> {
-    (0..count)
-        .map(|index| tile(section, ui, "saved", index + 2, sample::channel(index)))
-        .collect()
-}
-
-fn tile(section: Section, ui: &Ui, id: &'static str, index: usize, details: &'static str) -> Div {
-    let kind = match section {
-        Section::Video => CoverKind::Stack("16"),
-        Section::Music => CoverKind::Album,
-    };
-    collection_tile(
-        (id, index),
-        kind,
-        aspect(section),
-        sample::collection(index),
-        details,
-        ui.open(page_of(section, index)),
-    )
-    .child(media_menu(ui, (id, index), Kind::Collection))
-}
-
-/// What is on the computer, sorted and laid out the way the user likes.
-fn on_device(app: &SomeApp, ui: &Ui) -> Div {
-    let grid = app.is_on("library-layout");
-    let kind = app.picked("library-kind").unwrap_or(0);
-    let title = header("On this device")
-        .child(div().flex_1())
-        .child(sort_menu(app, ui))
+    let bar = row()
+        .w_full()
+        .h(rem(HEADER_HEIGHT))
+        .flex_shrink_0()
+        .gap(rem(ITEM_GAP))
+        .child(div().ml(rem(-8.)).child(back_button(ui)))
         .child(
-            IconButton::new(
-                "layout",
-                icon(if grid { "view_list" } else { "grid_view" }),
-                if grid { "Show as list" } else { "Show as grid" },
+            text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title)
+                .flex_1()
+                .truncate(),
+        )
+        .child(header_action(sort_button(app, ui, sort)))
+        .when(ui.selection.is_some(), |bar| bar.invisible());
+    let content = column().gap(rem(16.)).child(bar).child(card_grid(
+        ui.content(),
+        min,
+        COUNT,
+        |index, columns| match app.section {
+            Section::Video => build(Section::Video, ui, index).card(ui, columns),
+            Section::Music => build(Section::Music, ui, index).tile(Section::Music, ui),
+        },
+    ));
+    scroll_page(ui, title, FULL_WIDTH, 8., content)
+}
+
+/// A playlist or something saved, for a shelf or a page of them.
+struct Entry {
+    item: Item,
+    face: Face,
+    title: &'static str,
+    /// How many songs or videos it has; the tile that makes a playlist has none.
+    count: Option<usize>,
+    details: Option<SharedString>,
+    /// What it opens, or the dialog that makes a playlist.
+    page: Option<Page>,
+}
+
+impl Entry {
+    fn press(page: Option<Page>) -> impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static {
+        move |app, _| match page {
+            Some(page) => app.open(page),
+            None => app.ask(Dialog::NewPlaylist),
+        }
+    }
+
+    fn tile(self, section: Section, ui: &Ui) -> Div {
+        let video = section == Section::Video;
+        let cover = match (video, self.count) {
+            (true, Some(_)) => Cover::stack(self.face),
+            (true, None) => Cover {
+                below_stack: true,
+                ..Cover::wide(self.face)
+            },
+            (false, _) => Cover::square(self.face),
+        };
+        let badge = self.count.filter(|_| video).map(count_badge);
+        cover_tile(
+            ui,
+            self.item,
+            cover,
+            badge,
+            self.title,
+            self.details,
+            Self::press(self.page),
+        )
+    }
+
+    fn card(self, ui: &Ui, columns: usize) -> Div {
+        if let (Some(videos), Some(page)) = (self.count, self.page) {
+            let words = CardText::new(self.title, self.details.unwrap_or_default());
+            return playlist_card(ui, self.item, columns, self.face, videos, words, page);
+        }
+        // As high as the cards beside it.
+        row()
+            .relative()
+            .h_full()
+            .min_h(rem(200.))
+            .justify_center()
+            .child(dashed_outline(CONTAINER_CORNER))
+            .child(
+                column()
+                    .items_center()
+                    .gap(rem(8.))
+                    .child(glyph(icon("add"), 24., ColorRole::ON_SURFACE_VARIANT))
+                    .child(text(
+                        TypeRole::TitleMedium,
+                        ColorRole::ON_SURFACE,
+                        self.title,
+                    )),
             )
-            .on_click(ui.act(|app, _, _| app.toggle("library-layout"))),
-        );
-    let columns = row_columns(ui.content());
-    let squares = |id: &'static str, details: &'static str| {
-        card_grid(card_columns(ui.content(), COLLECTION_GRID_MIN)).children((0..18).map(|index| {
-            collection_tile(
-                (id, index),
-                CoverKind::Album,
-                1.,
-                sample::collection(index),
-                details,
-                ui.open(Page::Collection(index)),
-            )
-        }))
+            .child(tap(
+                self.item.id(),
+                self.title,
+                all(CONTAINER_CORNER),
+                ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
+            ))
+    }
+}
+
+/// The tile that makes a playlist, the app's own lists, and then the user's playlists.
+fn playlist(section: Section, _: &Ui, index: usize) -> Entry {
+    let video = section == Section::Video;
+    let kind = if video { Kind::Videos } else { Kind::Music };
+    let item = Item::new("playlist", index, kind);
+    if index == 0 {
+        return Entry {
+            item,
+            face: Face::Create,
+            title: "Create playlist",
+            count: None,
+            details: None,
+            page: None,
+        };
+    }
+    let (face, title, kept) = match (section, index) {
+        (Section::Video, 1) => (Face::Icon("favorite"), "Liked videos", Kept::LikedVideos),
+        (Section::Video, 2) => (Face::Icon("schedule"), "Watch later", Kept::WatchLater),
+        (Section::Music, 1) => (Face::Icon("favorite"), "Liked songs", Kept::LikedSongs),
+        (Section::Video, _) => (Face::Art, sample::collection(index), Kept::Videos(index)),
+        (Section::Music, _) => (Face::Art, sample::collection(index), Kept::Songs(index)),
     };
-    let items = match (app.section, kind) {
-        (Section::Video, _) if grid => {
-            card_grid(card_columns(ui.content(), 220.)).children((0..15).map(|index| {
-                collection_tile(
-                    ("device-video", index),
-                    CoverKind::Album,
-                    16. / 9.,
-                    sample::video(index),
-                    SIZES[index % SIZES.len()],
-                    ui.play(Player::Video),
+    let count = 4 + 7 * index;
+    Entry {
+        item,
+        face,
+        title,
+        count: Some(count),
+        details: (!video).then(|| format!("{count} songs").into()),
+        page: Some(Page::Kept(kept)),
+    }
+}
+
+fn saved(section: Section, _: &Ui, index: usize) -> Entry {
+    let at = index + 1;
+    let (kind, details, page) = match section {
+        Section::Video => (Kind::Videos, sample::channel(at), Page::VideoPlaylist(at)),
+        Section::Music => (Kind::Music, sample::artist(at), Page::Collection(at)),
+    };
+    Entry {
+        item: Item::new("saved", index, kind).of(Select::Saved, COUNT),
+        face: Face::Art,
+        title: sample::collection(at),
+        count: Some(6 + 5 * index),
+        details: Some(details.into()),
+        page: Some(page),
+    }
+}
+
+/// What is on the computer, in the order and the layout picked for it.
+fn on_device(app: &SomeApp, ui: &Ui) -> Div {
+    let kind = app.picked("library-kind").unwrap_or(0);
+    // Songs and videos start as a list, and groups of songs as a grid.
+    let (sort, switch, starts_as_grid) = match (app.section, kind) {
+        (Section::Video, _) => (&VIDEO_SORT, "device-video-layout", false),
+        (Section::Music, 0) => (&SONG_SORT, "device-song-layout", false),
+        (Section::Music, _) => (&GROUP_SORT, "device-group-layout", true),
+    };
+    let grid = app.is_on(switch) != starts_as_grid;
+    let title = header("On this device").child(header_action(
+        row()
+            .gap(rem(ITEM_GAP))
+            .child(sort_button(app, ui, sort))
+            .child(
+                IconButton::new(
+                    "layout",
+                    icon(if grid { "view_list" } else { "grid_view" }),
+                    if grid { "Show as list" } else { "Show as grid" },
                 )
-                .child(media_menu(ui, ("device-video", index), Kind::Video))
-            }))
-        }
-        (Section::Video, _) => segments(12, columns.min(2), |index, corners| {
-            video_row(
-                ui,
-                "device-video",
-                index,
-                corners,
-                SIZES[index % SIZES.len()].into(),
-            )
-        }),
-        (Section::Music, 1) => squares("device-album", "Example Artist"),
-        (Section::Music, 2) => {
-            div()
-                .w_full()
-                .flex()
-                .flex_wrap()
-                .gap(rem(ITEM_GAP))
-                .children((0..18).map(|index| {
-                    artist_tile(ui, "device-artist", index, 128., Page::Artist(index))
-                }))
-        }
-        (Section::Music, 3) => segments(6, columns, |index, corners| {
-            icon_row(
-                ("folder", index),
-                "folder",
-                ["Downloads", "Music", "Example folder"][index % 3],
-            )
-            .details("24 songs")
-            .corners(corners)
-            .on_click(ui.open(Page::Collection(index)))
-        }),
-        (Section::Music, _) if grid => squares("device-song", "Example Artist"),
-        (Section::Music, _) => segments(24, columns, |index, corners| {
-            song_row(ui, "device-song", index, corners)
-        }),
+                .on_click(ui.act(move |app, _, _| {
+                    app.selection = None;
+                    app.toggle(switch);
+                })),
+            ),
+    ));
+    let items = match app.section {
+        Section::Video => device_videos(ui, grid),
+        Section::Music if kind == 0 => device_songs(ui, grid),
+        Section::Music => device_groups(ui, kind, grid),
     };
     column()
         .w_full()
-        .gap(rem(8.))
         .child(title)
         .when(app.section == Section::Music, |group| {
-            group.child(div().w_full().pb(rem(8.)).child(chips(
+            group.child(div().w_full().pb(rem(16.)).child(chips(
                 ui,
                 "library-kind",
                 Some(kind),
@@ -240,50 +278,130 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         .child(items)
 }
 
-fn sort_menu(app: &SomeApp, ui: &Ui) -> impl IntoElement + use<> {
-    let picked = app.picked("sort").unwrap_or(0);
-    let descending = !app.is_on("sort-ascending");
-    let options = if app.section == Section::Video {
-        VIDEO_SORTS
-    } else {
-        MUSIC_SORTS
+/// A list's column in the middle of the page.
+fn centred(list: Div) -> Div {
+    row()
+        .w_full()
+        .justify_center()
+        .items_start()
+        .child(list.max_w(rem(LIST_MAX_WIDTH)))
+}
+
+fn device_videos(ui: &Ui, grid: bool) -> Div {
+    let item =
+        |index| Item::new("device-video", index, Kind::LocalVideo).of(Select::DeviceVideos, COUNT);
+    if !grid {
+        return centred(segments(COUNT, |index, corners| {
+            video_row(ui, item(index), corners, sample::file_size(index))
+        }));
+    }
+    card_grid(ui.content(), VIDEO_CARD_MIN, COUNT, |index, columns| {
+        cover_card(
+            ui,
+            item(index),
+            columns,
+            Cover::wide(Face::Art),
+            length_badge(index),
+            CardText::new(sample::video(index), sample::file_size(index)),
+            |app, cx| app.play(Player::Video, cx),
+        )
+    })
+}
+
+fn device_songs(ui: &Ui, grid: bool) -> Div {
+    if !grid {
+        return centred(song_rows(
+            ui,
+            "device-song",
+            COUNT,
+            Kind::LocalSong,
+            Select::DeviceSongs,
+        ));
+    }
+    card_grid(ui.content(), COLLECTION_GRID_MIN, COUNT, |index, _| {
+        cover_tile(
+            ui,
+            Item::new("device-song", index, Kind::LocalSong).of(Select::DeviceSongs, COUNT),
+            Cover::square(Face::Art),
+            [],
+            sample::song(index),
+            Some(sample::artist(index).into()),
+            |app, cx| app.play(Player::Music, cx),
+        )
+    })
+}
+
+/// Albums, artists, or folders, by their place among the chips.
+fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
+    let songs = |index: usize| SharedString::from(format!("{} songs", 3 + 4 * index));
+    let group = move |index: usize| match kind {
+        1 => (
+            sample::collection(index),
+            SharedString::from(sample::artist(index)),
+            Kept::Album(index),
+        ),
+        2 => (sample::artist(index), songs(index), Kept::Artist(index)),
+        _ => (sample::folder(index), songs(index), Kept::Folder(index)),
     };
-    let arrow = if descending {
-        "arrow_downward"
-    } else {
-        "arrow_upward"
-    };
-    MenuPopup::new(
-        "sort-popup",
-        IconButton::new("sort", icon("sort"), "Sort by").on_click(ui.act(|app, _, _| {
-            app.open_menu = if app.open_menu.is_some() {
-                None
+    let count = if kind == 3 { 3 } else { COUNT };
+    let list = ["", "device-album", "device-artist", "device-folder"][kind];
+    if grid {
+        return card_grid(ui.content(), COLLECTION_GRID_MIN, count, |index, _| {
+            let (title, details, kept) = group(index);
+            let cover = Cover::square(if kind == 3 {
+                Face::Icon("folder")
             } else {
-                Some("sort")
+                Face::Art
+            });
+            let open =
+                move |app: &mut SomeApp, _: &mut Context<SomeApp>| app.open(Page::Kept(kept));
+            if kind != 2 {
+                let item = Item::new(list, index, Kind::Music);
+                return cover_tile(ui, item, cover, [], title, Some(details), open);
             }
-        })),
-        MaterialMenu::new("sort-menu").items(options.into_iter().enumerate().map(
-            |(index, label)| {
-                let selected = index == picked;
-                let item = MaterialMenuItem::new(label)
-                    .selected(selected)
-                    .on_click(ui.act(move |app, _, _| {
-                        // The picked order again turns it around.
-                        if app.picked("sort").unwrap_or(0) == index {
-                            app.toggle("sort-ascending");
-                        }
-                        app.pick("sort", index);
-                        app.open_menu = None;
-                    }));
-                if selected {
-                    item.trailing(menu_icon(icon(arrow)))
-                } else {
-                    item
-                }
-            },
-        )),
-    )
-    .anchor(Anchor::TopRight)
-    .open(app.open_menu == Some("sort"))
-    .on_open_change(ui.on(|app, open: &bool, _, _| app.open_menu = open.then_some("sort")))
+            let columns = card_columns(ui.content(), COLLECTION_GRID_MIN) as f32;
+            let side = (ui.content() + ITEM_GAP) / columns - ITEM_GAP;
+            column()
+                .relative()
+                .items_center()
+                .gap(rem(8.))
+                .pb(rem(4.))
+                .child(avatar(index, side))
+                .child(
+                    column()
+                        .w_full()
+                        .child(
+                            line(TypeRole::TitleSmall, ColorRole::ON_SURFACE, title).text_center(),
+                        )
+                        .child(
+                            line(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, details)
+                                .text_center(),
+                        ),
+                )
+                .child(tap(
+                    (list, index),
+                    title,
+                    all(COVER_CORNER),
+                    ui.open(Page::Kept(kept)),
+                ))
+        });
+    }
+    centred(segments(count, |index, corners| {
+        let (title, details, kept) = group(index);
+        let leading = match kind {
+            2 => avatar(index, ROW_COVER),
+            1 => cover(crate::art::Art::Square, 12.).size(rem(ROW_COVER)),
+            _ => row()
+                .size(rem(ROW_COVER))
+                .flex_shrink_0()
+                .justify_center()
+                .rounded(rem(12.))
+                .bg(color(ColorRole::PRIMARY_CONTAINER))
+                .child(glyph(icon("folder"), 24., ColorRole::ON_PRIMARY_CONTAINER)),
+        };
+        Row::new((list, index), title, leading)
+            .details(details)
+            .corners(corners)
+            .on_click(ui.open(Page::Kept(kept)))
+    }))
 }

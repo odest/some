@@ -49,6 +49,14 @@ pub fn video_details(index: usize) -> &'static str {
     )
 }
 
+pub fn watching(index: usize) -> &'static str {
+    pick(&["1.2K watching", "340 watching", "56K watching"], index)
+}
+
+pub fn file_size(index: usize) -> &'static str {
+    pick(&["124 MB", "1.2 GB", "86 MB", "640 MB", "2.4 GB"], index)
+}
+
 pub fn duration(index: usize) -> &'static str {
     pick(
         &["12:57", "5:04", "1:20:46", "8:31", "24:10", "3:45"],
@@ -112,3 +120,9 @@ pub fn collection(index: usize) -> &'static str {
         index,
     )
 }
+
+pub fn folder(index: usize) -> &'static str {
+    pick(&["Music", "Downloads", "Example folder"], index)
+}
+
+pub const BIOGRAPHY: &str = "An example biography. It says where the artist comes from, when they started, and what they are known for. It goes on for a while, with the names of a few albums and the people they worked with along the way. The whole text shows once it is pressed, and until then it is cut off after four lines, so the page stays easy to look through. This sentence is only here to make it longer than that.";

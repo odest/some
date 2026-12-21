@@ -1,11 +1,11 @@
 use gpui_kit::{prelude::*, *};
-use gpui_kit_material::{icons::Icon, prelude::*};
+use gpui_kit_material::prelude::*;
 
 use super::*;
 use crate::{app::Player, art::Art, sample};
 
-/// The corners of row `index` of a segmented group of `count` rows in `columns` columns.
-pub fn segment(index: usize, count: usize, columns: usize) -> Corners<Pixels> {
+/// The corners of row `index` of a segmented group of `count` rows.
+pub fn segment(index: usize, count: usize) -> Corners<Pixels> {
     let corner = |outer: bool| {
         px(if outer {
             CONTAINER_CORNER
@@ -13,14 +13,12 @@ pub fn segment(index: usize, count: usize, columns: usize) -> Corners<Pixels> {
             SEGMENT_INNER_CORNER
         })
     };
-    let last_row = (count - 1) / columns;
-    let (line, at) = (index / columns, index % columns);
-    let ends_line = at == columns - 1 || index == count - 1;
+    let (top, bottom) = (corner(index == 0), corner(index == count - 1));
     Corners {
-        top_left: corner(line == 0 && at == 0),
-        top_right: corner(line == 0 && ends_line),
-        bottom_right: corner(line == last_row && ends_line),
-        bottom_left: corner(line == last_row && at == 0),
+        top_left: top,
+        top_right: top,
+        bottom_right: bottom,
+        bottom_left: bottom,
     }
 }
 
@@ -34,6 +32,9 @@ pub struct Row {
     corners: Corners<Pixels>,
     title_lines: usize,
     selected: bool,
+    /// Whether it starts with a cover rather than an icon, which takes less room.
+    has_cover: bool,
+    title_role: TypeRole,
 }
 
 impl Row {
@@ -51,6 +52,8 @@ impl Row {
             corners: all(CONTAINER_CORNER),
             title_lines: 1,
             selected: false,
+            has_cover: true,
+            title_role: TypeRole::TitleMedium,
         }
     }
 
@@ -59,8 +62,15 @@ impl Row {
         self
     }
 
+    /// Buttons at the row's end.
     pub fn trailing(mut self, trailing: impl IntoElement) -> Self {
-        self.trailing = Some(trailing.into_any_element());
+        self.trailing = Some(actions().child(trailing).into_any_element());
+        self
+    }
+
+    /// Something at the row's end that isn't pressed on its own.
+    pub fn ending(mut self, ending: impl IntoElement) -> Self {
+        self.trailing = Some(div().flex_shrink_0().child(ending).into_any_element());
         self
     }
 
@@ -74,6 +84,11 @@ impl Row {
         self
     }
 
+    pub fn title_role(mut self, role: TypeRole) -> Self {
+        self.title_role = role;
+        self
+    }
+
     pub fn selected(mut self, selected: bool) -> Self {
         self.selected = selected;
         self
@@ -81,15 +96,10 @@ impl Row {
 
     pub fn on_click(self, on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Div {
         let cover = tap(self.id.clone(), self.title.clone(), self.corners, on_click);
-        self.build(Some(cover.into_any_element()))
+        self.build(cover)
     }
 
-    /// The row on its own, where only its trailing control does something.
-    pub fn still(self) -> Div {
-        self.build(None)
-    }
-
-    fn build(self, cover: Option<AnyElement>) -> Div {
+    fn build(self, cover: impl IntoElement) -> Div {
         let (container, ink, details_ink) = if self.selected {
             (
                 ColorRole::SECONDARY_CONTAINER,
@@ -106,37 +116,39 @@ impl Row {
         row()
             .relative()
             .w_full()
-            .min_h(rem(72.))
-            .pl(rem(12.))
-            .pr(rem(if self.trailing.is_some() { 8. } else { 16. }))
-            .py(rem(10.))
+            .map(|row| {
+                if self.has_cover {
+                    row.px(rem(12.)).py(rem(10.))
+                } else {
+                    row.min_h(rem(56.)).px(rem(16.)).py(rem(12.))
+                }
+            })
             .gap(rem(ROW_LEADING_GAP))
             .rounded_tl(self.corners.top_left)
             .rounded_tr(self.corners.top_right)
             .rounded_br(self.corners.bottom_right)
             .rounded_bl(self.corners.bottom_left)
             .bg(color(container))
-            .children(cover)
+            .child(cover)
             .child(self.leading)
             .child(
                 column()
                     .flex_1()
                     .min_w_0()
-                    .gap(rem(2.))
                     .child(
-                        text(TypeRole::TitleMedium, ink, self.title).w_full().map(
-                            |title| match self.title_lines {
+                        text(self.title_role, ink, self.title)
+                            .w_full()
+                            .map(|title| match self.title_lines {
                                 1 => title.truncate(),
                                 lines => title.line_clamp(lines).text_ellipsis(),
-                            },
-                        ),
+                            }),
                     )
                     .children(
                         self.details
                             .map(|details| line(TypeRole::BodyMedium, details_ink, details)),
                     ),
             )
-            .children(self.trailing.map(|trailing| actions().child(trailing)))
+            .children(self.trailing)
     }
 }
 
@@ -146,111 +158,82 @@ pub fn icon_row(
     symbol: &'static str,
     title: impl Into<SharedString>,
 ) -> Row {
-    let slot = row().w(rem(32.)).justify_center().flex_shrink_0();
-    Row::new(
-        id,
-        title,
-        slot.child(glyph(icon(symbol), 24., ColorRole::ON_SURFACE_VARIANT)),
-    )
+    let symbol = glyph(icon(symbol), 24., ColorRole::ON_SURFACE_VARIANT);
+    Row {
+        has_cover: false,
+        ..Row::new(id, title, div().flex_shrink_0().child(symbol))
+    }
 }
 
-/// `count` rows in one segmented group, side by side when `columns` allows it.
-pub fn segments(
-    count: usize,
-    columns: usize,
-    build: impl Fn(usize, Corners<Pixels>) -> Div,
-) -> Div {
-    div()
+/// `count` rows in one segmented group.
+pub fn segments(count: usize, build: impl Fn(usize, Corners<Pixels>) -> Div) -> Div {
+    column()
         .w_full()
-        .grid()
-        .grid_cols(columns as u16)
         .gap(rem(SEGMENT_GAP))
-        .children((0..count).map(|index| build(index, segment(index, count, columns)).min_w_0()))
+        .children((0..count).map(|index| build(index, segment(index, count))))
 }
 
-/// How many columns of rows fit in `width` dp.
-pub fn row_columns(width: f32) -> usize {
-    ((width / 400.) as usize).clamp(1, 3)
+/// What a row ends with: a check once selected, a mark while its song plays, or a length.
+pub fn ending(checked: bool, playing: bool, length: Option<&'static str>) -> Option<AnyElement> {
+    let mark = |symbol| glyph(symbol, 24., ColorRole::ON_SECONDARY_CONTAINER).into_any_element();
+    if checked {
+        Some(mark(filled("check_circle")))
+    } else if playing {
+        Some(mark(icon("graphic_eq")))
+    } else {
+        length.map(|length| {
+            text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, length).into_any_element()
+        })
+    }
 }
 
-/// A song: its shaped cover, title, and artist. A right click opens its menu.
-pub fn song_row(ui: &Ui, id: &'static str, index: usize, corners: Corners<Pixels>) -> Div {
-    Row::new((id, index), sample::song(index), avatar(index, ROW_COVER))
+/// A song: its shaped cover, title, artist, and length. The first of the examples is playing.
+pub fn song_row(ui: &Ui, item: Item, corners: Corners<Pixels>) -> Div {
+    let index = item.index;
+    let (checked, playing) = (ui.is_checked(item), index == 0);
+    let mut row = Row::new(item.id(), sample::song(index), avatar(index, ROW_COVER))
         .details(sample::artist(index))
         .corners(corners)
-        .trailing(div().pr(rem(8.)).child(text(
-            TypeRole::BodyMedium,
-            ColorRole::ON_SURFACE_VARIANT,
-            sample::song_length(index),
-        )))
-        .on_click(ui.play(Player::Music))
-        .child(media_menu(ui, (id, index), Kind::Song))
+        .selected(checked || playing);
+    if let Some(ending) = ending(checked, playing, Some(sample::song_length(index))) {
+        row = row.ending(ending);
+    }
+    row.on_click(ui.press(item, |app, cx| app.play(Player::Music, cx)))
+        .child(item_menu(ui, item))
 }
 
-/// A video in a list: its thumbnail, title, and details.
+/// `count` songs in one group.
+pub fn song_rows(ui: &Ui, list: &'static str, count: usize, kind: Kind, select: Select) -> Div {
+    segments(count, |index, corners| {
+        song_row(ui, Item::new(list, index, kind).of(select, count), corners)
+    })
+}
+
+/// A video in a list: its cover, title, and `details`.
 pub fn video_row(
     ui: &Ui,
-    id: &'static str,
-    index: usize,
+    item: Item,
     corners: Corners<Pixels>,
-    details: SharedString,
+    details: impl Into<SharedString>,
 ) -> Div {
-    let width = if ui.width < MEDIUM { 128. } else { 160. };
-    Row::new(
-        (id, index),
+    const WIDTH: f32 = 140.;
+    let index = item.index;
+    let checked = ui.is_checked(item);
+    let mut row = Row::new(
+        item.id(),
         sample::video(index),
         cover(Art::WideSmall, COVER_CORNER)
-            .w(rem(width))
-            .h(rem(width * 9. / 16.))
-            .child(tag(sample::duration(index))),
+            .w(rem(WIDTH))
+            .h(rem(WIDTH * 9. / 16.))
+            .child(length_badge(index)),
     )
     .details(details)
     .title_lines(2)
     .corners(corners)
-    .on_click(ui.play(Player::Video))
-    .child(media_menu(ui, (id, index), Kind::Video))
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Song,
-    Video,
-    Collection,
-}
-
-/// The menu a right click on its relative parent opens; on the phone a long press does.
-pub fn media_menu(ui: &Ui, id: (&'static str, usize), kind: Kind) -> impl IntoElement + use<> {
-    let ui = ui.clone();
-    let id = ElementId::from(id);
-    MaterialContextMenu::new((id.clone(), "menu"), move |_, _| {
-        let item = |symbol: &'static str, label: &'static str| {
-            MaterialMenuItem::new(label).leading(menu_icon(icon(symbol)))
-        };
-        let note = |symbol, label, message: &'static str| {
-            item(symbol, label).on_click(ui.act(move |app, _, cx| app.say(message, cx)))
-        };
-        let menu = MaterialMenu::new((id.clone(), "items"))
-            .item(note("playlist_play", "Play next", "Playing next"))
-            .item(note("queue_music", "Add to queue", "Added to queue"));
-        let menu = match kind {
-            Kind::Collection => menu.item(note("bookmark", "Save", "Saved")),
-            _ => menu.item(
-                item("playlist_add", "Add to playlist")
-                    .on_click(ui.act(|app, _, _| app.ask(crate::app::Dialog::AddToPlaylist))),
-            ),
-        };
-        let menu = menu
-            .item(note("music_note", "Download as music", "Downloading"))
-            .item(note("movie", "Download as video", "Downloading"));
-        let menu = match kind {
-            Kind::Video => menu
-                .item(item("smart_display", "Go to channel").on_click(ui.open(Page::Channel(1)))),
-            _ => menu.item(item("artist", "Go to artist").on_click(ui.open(Page::Artist(1)))),
-        };
-        menu.item(note("share", "Share", "Link copied"))
-    })
-}
-
-pub fn menu_icon(icon: Icon) -> Icon {
-    glyph(icon, 20., ColorRole::ON_SURFACE_VARIANT)
+    .selected(checked);
+    if let Some(ending) = ending(checked, false, None) {
+        row = row.ending(ending);
+    }
+    row.on_click(ui.press(item, |app, cx| app.play(Player::Video, cx)))
+        .child(item_menu(ui, item))
 }

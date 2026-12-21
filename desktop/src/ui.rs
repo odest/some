@@ -1,15 +1,19 @@
 //! The pieces every screen is put together from.
 
 mod cards;
+mod menus;
 mod parts;
 mod rail;
 mod rows;
+mod selection;
 mod shelves;
 
 pub use cards::*;
+pub use menus::*;
 pub use parts::*;
 pub use rail::*;
 pub use rows::*;
+pub use selection::*;
 pub use shelves::*;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
@@ -26,6 +30,8 @@ use crate::{
 pub struct Ui {
     app: WeakEntity<SomeApp>,
     scrolls: Rc<RefCell<HashMap<SharedString, ScrollHandle>>>,
+    /// What is selected on the page, while something is.
+    pub selection: Option<Rc<Selection>>,
     /// The page's width, in dp.
     pub width: f32,
     /// The page's height, in dp.
@@ -37,6 +43,7 @@ impl Ui {
         Self {
             app,
             scrolls: Rc::default(),
+            selection: None,
             width: 0.,
             height: 0.,
         }
@@ -50,9 +57,12 @@ impl Ui {
         }
     }
 
-    /// Whether the page has room for two panes, and shows its actions on hover.
-    pub fn is_expanded(&self) -> bool {
-        self.width >= EXPANDED
+    /// For what lies in a list's column in the middle of the page, such as its shelves.
+    pub fn column(&self) -> Self {
+        self.sized(
+            self.width.min(LIST_MAX_WIDTH + 2. * self.inset()),
+            self.height,
+        )
     }
 
     /// The margin at the page's sides.
@@ -93,7 +103,28 @@ impl Ui {
     }
 
     pub fn play(&self, player: Player) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        self.act(move |app, _, _| app.play(player))
+        self.act(move |app, _, cx| app.play(player, cx))
+    }
+
+    /// Presses `item`: selects it while its list is being selected from, and runs `action`
+    /// otherwise.
+    pub fn press(
+        &self,
+        item: Item,
+        action: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        self.act(move |app, _, cx| {
+            if !app.select(item) {
+                action(app, cx);
+            }
+        })
+    }
+
+    /// Whether `item` is selected.
+    pub fn is_checked(&self, item: Item) -> bool {
+        self.selection
+            .as_ref()
+            .is_some_and(|selection| selection.holds(item))
     }
 
     /// The scroll position kept under `key`.

@@ -25,14 +25,18 @@ pub const HERO_CORNER: f32 = 32.;
 
 /// The widest a page of rows gets.
 pub const LIST_MAX_WIDTH: f32 = 640.;
-pub const VIDEO_CARD_MIN: f32 = 280.;
-pub const COLLECTION_WIDTH: f32 = 168.;
+/// For pages that use all the room there is.
+pub const FULL_WIDTH: f32 = 100_000.;
+pub const VIDEO_CARD_MIN: f32 = 320.;
+pub const COLLECTION_WIDTH: f32 = 152.;
+/// A video or a playlist of videos in a shelf.
+pub const VIDEO_WIDTH: f32 = 256.;
 pub const COLLECTION_GRID_MIN: f32 = 152.;
 
 /// The room the floating section switcher takes, with its margins.
 pub const SWITCHER_AREA: f32 = 88.;
 /// The room the mini player takes at the bottom of the pane, with its margins.
-pub const MINI_PLAYER_AREA: f32 = 64. + 2. * 16.;
+pub const MINI_PLAYER_AREA: f32 = 64. + 2. * ITEM_GAP;
 pub const TITLE_BAR: f32 = 40.;
 
 /// Material's window width classes.

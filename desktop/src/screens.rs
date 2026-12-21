@@ -5,6 +5,7 @@ pub mod channel;
 pub mod collection;
 pub mod dialogs;
 pub mod home;
+pub mod kept;
 pub mod library;
 pub mod music_player;
 pub mod search;

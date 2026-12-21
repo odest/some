@@ -28,7 +28,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         .child(group(
             "Appearance",
             vec![
-                Entry::Still(icon_row("theme", "contrast", "Theme").trailing(themes(app, ui))),
+                Entry::Theme(themes(app, ui).into_any_element()),
                 Entry::Opens(
                     icon_row("language", "language", "Language").details(language),
                     Box::new(ask(Dialog::Language)),
@@ -54,9 +54,18 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             "Subscriptions",
             vec![
                 Entry::Opens(
-                    icon_row("import", "subscriptions", "Import YouTube subscriptions")
-                        .details("Choose subscriptions.csv or a Google Takeout zip"),
-                    Box::new(ui.act(|app, _, cx| app.say("Subscriptions imported", cx))),
+                    icon_row("import", "subscriptions", "Import YouTube subscriptions").details(
+                        if app.is_on("no-subscriptions") {
+                            "Choose subscriptions.csv or a Google Takeout zip"
+                        } else {
+                            "24 channels"
+                        },
+                    ),
+                    Box::new(ui.act(|app, _, _| {
+                        if app.is_on("no-subscriptions") {
+                            app.toggle("no-subscriptions");
+                        }
+                    })),
                 ),
                 Entry::Opens(
                     icon_row("export", "file_upload", "Export subscriptions")
@@ -79,7 +88,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             "Search",
             vec![Entry::Opens(
                 icon_row("clear-history", "history", "Clear search history")
-                    .details("6 past searches"),
+                    .details("5 past searches"),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
         ));
@@ -90,28 +99,48 @@ type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 enum Entry {
     Opens(Row, OnClick),
-    /// Only the control at its end does something.
-    Still(Row),
+    /// The choice of a theme, across the width of its row.
+    Theme(AnyElement),
 }
 
 fn group(title: &'static str, entries: Vec<Entry>) -> Div {
     let count = entries.len();
-    column().w_full().gap(rem(4.)).child(header(title)).child(
-        column()
-            .w_full()
-            .gap(rem(SEGMENT_GAP))
-            .children(entries.into_iter().enumerate().map(move |(index, entry)| {
-                let corners = segment(index, count, 1);
+    column()
+        .w_full()
+        .child(header(title))
+        .child(column().w_full().gap(rem(SEGMENT_GAP)).children(
+            entries.into_iter().enumerate().map(move |(index, entry)| {
+                let corners = segment(index, count);
                 match entry {
                     Entry::Opens(row, on_click) => row.corners(corners).on_click(on_click),
-                    Entry::Still(row) => row.corners(corners).still(),
+                    Entry::Theme(themes) => theme_row(themes, corners),
                 }
-            })),
-    )
+            }),
+        ))
+}
+
+fn theme_row(themes: AnyElement, corners: Corners<Pixels>) -> Div {
+    column()
+        .w_full()
+        .px(rem(16.))
+        .py(rem(12.))
+        .gap(rem(12.))
+        .rounded_tl(corners.top_left)
+        .rounded_tr(corners.top_right)
+        .rounded_br(corners.bottom_right)
+        .rounded_bl(corners.bottom_left)
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .child(
+            row()
+                .gap(rem(ROW_LEADING_GAP))
+                .child(glyph(icon("contrast"), 24., ColorRole::ON_SURFACE_VARIANT))
+                .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Theme")),
+        )
+        .child(themes)
 }
 
 fn switch(app: &SomeApp, ui: &Ui, key: &'static str, label: &'static str) -> impl IntoElement {
-    div().pr(rem(8.)).child(
+    div().child(
         MaterialSwitch::new((key, 0usize), label)
             .show_label(false)
             .checked(app.is_on(key))
@@ -124,6 +153,8 @@ fn themes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
     ConnectedButtonGroup::new("themes", "Theme")
         .options(Mode::ALL.map(|(_, key, label)| (key, label)))
         .selected(app.mode.key())
+        .variant(ButtonVariant::Filled)
+        .full_width()
         .on_change(ui.on(|app, key: &SharedString, _, _| {
             if let Some((mode, ..)) = Mode::ALL
                 .into_iter()

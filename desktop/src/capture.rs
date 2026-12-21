@@ -9,8 +9,9 @@ use std::{path::PathBuf, time::Duration};
 use gpui_kit::*;
 
 use crate::{
-    app::{Dialog, Page, Player, Section, SomeApp, Tab},
+    app::{Dialog, Kept, Page, Panel, Player, Section, SomeApp, Tab},
     theme::Mode,
+    ui::{Item, Kind, Select, Selection},
 };
 
 struct Shot {
@@ -61,7 +62,7 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         *app = SomeApp::new(window, cx);
                         app.mode = shot.mode;
                         for state in shot.show.split('+') {
-                            show(app, state);
+                            show(app, state, window, cx);
                         }
                     });
                 });
@@ -90,35 +91,64 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-fn show(app: &mut SomeApp, state: &str) {
+fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<SomeApp>) {
+    let select = |select, list, kind| Selection::start(Item::new(list, 1, kind).of(select, 18));
     match state {
         "home" => app.tab = Tab::Home,
         "search" => app.tab = Tab::Search,
         "library" => app.tab = Tab::Library,
         "settings" => app.tab = Tab::Settings,
+        "music" => app.section = Section::Music,
         "rail" => app.open_rail(true),
         "no-rail" => app.open_rail(false),
-        "music" => app.section = Section::Music,
+        "live" => app.toggle("no-subscriptions"),
+        "results" => app.search_for("example", window, cx),
+        "searching" => app.searching = true,
         "subscriptions" => app.open(Page::Subscriptions),
         "channel" => app.open(Page::Channel(1)),
         "channel-shorts" => app.pick("channel-tab", 1),
-        "channel-playlists" => app.pick("channel-tab", 4),
+        "channel-playlists" => app.pick("channel-tab", 6),
         "collection" => app.open(Page::Collection(1)),
         "video-playlist" => app.open(Page::VideoPlaylist(1)),
         "artist" => app.open(Page::Artist(1)),
         "playlists" => app.open(Page::Playlists),
-        "music-player" => app.play(Player::Music),
-        "video-player" => app.play(Player::Video),
-        "shorts-player" => app.play(Player::Shorts),
+        "saved" => app.open(Page::Saved),
+        "liked-songs" => app.open(Page::Kept(Kept::LikedSongs)),
+        "watch-later" => app.open(Page::Kept(Kept::WatchLater)),
+        "own-playlist" => app.open(Page::Kept(Kept::Videos(3))),
+        "albums" => app.pick("library-kind", 1),
+        "artists" => app.pick("library-kind", 2),
+        "folders" => app.pick("library-kind", 3),
+        "video-grid" => app.toggle("device-video-layout"),
+        "select-songs" => {
+            app.selection = select(Select::DeviceSongs, "device-song", Kind::LocalSong)
+        }
+        "select-videos" => {
+            app.selection = select(Select::DeviceVideos, "device-video", Kind::LocalVideo)
+        }
+        "music-player" => app.play(Player::Music, cx),
+        "video-player" => app.play(Player::Video, cx),
+        "shorts-player" => app.play(Player::Shorts, cx),
+        "paused" => app.playing = false,
+        "queue" => app.queue_open = true,
+        "options" => app.panel = Some(Panel::Options),
+        "speed" => app.panel = Some(Panel::Speed),
+        "chapters" => app.panel = Some(Panel::Chapters),
         "recognition" => app.ask(Dialog::Recognition),
+        "found" => app.pick("recognition", 2),
         "quality" => app.ask(Dialog::Quality),
         "new-playlist" => app.ask(Dialog::NewPlaylist),
         "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
-        "clear-history" => app.ask(Dialog::ClearHistory),
-        "sort" => app.open_menu = Some("sort"),
-        "grid" => app.toggle("library-layout"),
-        "results" => app.toggle("search-results"),
-        _ => panic!("unknown screen {state}"),
+        "unsubscribe" => app.ask(Dialog::Unsubscribe),
+        _ => match (state.strip_prefix("menu:"), state.strip_prefix("filter:")) {
+            (Some(menu), _) => app.open_menu = Some(menu.to_owned().leak()),
+            (_, Some(filter)) => {
+                let filter = filter.parse().expect("a filter's number");
+                app.pick("video-results", filter);
+                app.pick("music-results", filter);
+            }
+            _ => panic!("unknown screen {state}"),
+        },
     }
 }
 

@@ -19,46 +19,37 @@ const MUSIC_FILTERS: [&str; 7] = [
     "Artists",
     "Podcasts",
 ];
-const PAST: [&str; 6] = [
+const PAST: [&str; 5] = [
     "example search",
     "another search",
     "example artist",
-    "sample channel",
     "a longer example search",
     "song title",
 ];
 
-pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
-    let typed = !app.search.read(cx).value().is_empty() || app.is_on("search-results");
-    let max = if typed { f32::MAX / 4. } else { LIST_MAX_WIDTH };
-    let content = column()
-        .gap(rem(GROUP_GAP))
-        .child(bar(
-            app,
-            ui,
-            typed,
-            section_switcher(ui, app.section, window, cx),
-        ))
-        .child(if typed { results(app, ui) } else { history(ui) });
-    let key = match app.section {
+/// Where the results' scroll position is kept.
+pub fn results_key(app: &SomeApp) -> &'static str {
+    match app.section {
         Section::Video => "search-video",
         Section::Music => "search-music",
-    };
-    scroll_page(ui, key, max, 16., content)
+    }
 }
 
-/// The search field with the song recognition button, over the choice of what to search.
-fn bar(app: &SomeApp, ui: &Ui, typed: bool, switcher: Div) -> Div {
-    let field = row()
-        .flex_1()
-        .min_w_0()
-        .max_w(rem(LIST_MAX_WIDTH))
+pub fn page(app: &SomeApp, ui: &Ui, _: &mut Window, cx: &mut App) -> Div {
+    if app.searching {
+        return search_view(app, ui, cx);
+    }
+    let bar = row()
+        .w_full()
         .gap(rem(ITEM_GAP))
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(search_field(ui, &app.search, None, typed)),
+            div().flex_1().min_w_0().child(search_field(
+                &app.search,
+                search_icon(),
+                app.query
+                    .is_some()
+                    .then(|| clear_button(ui).into_any_element()),
+            )),
         )
         .child(
             IconButton::new("recognize", icon("graphic_eq"), "Identify music")
@@ -66,127 +57,192 @@ fn bar(app: &SomeApp, ui: &Ui, typed: bool, switcher: Div) -> Div {
                 .button_size(ButtonSize::Medium)
                 .on_click(ui.act(|app, _, _| app.ask(Dialog::Recognition))),
         );
-    // One line where both fit, as on a desktop toolbar.
-    if ui.width >= EXPANDED && typed {
-        row()
-            .w_full()
-            .justify_between()
-            .gap(rem(16.))
-            .child(field)
-            .child(switcher)
-    } else {
-        column()
-            .w_full()
-            .items_center()
-            .gap(rem(16.))
-            .child(row().w_full().justify_center().child(field))
-            .child(switcher)
+    if app.query.is_none() {
+        return column()
+            .size_full()
+            .p(rem(ui.inset()))
+            .pt(rem(16.))
+            .child(bar)
+            .child(row().flex_1().w_full().pb(rem(SWITCHER_AREA)).child(empty_state(
+                ShapeKind::SoftBurst,
+                "search",
+                "Nothing here yet",
+                "Search for videos, channels, and playlists on YouTube, and for songs on YouTube Music.",
+            )));
     }
+    let content = column()
+        .gap(rem(16.))
+        .child(bar)
+        // The section switcher's place, which floats over the page.
+        .child(div().h(rem(52.)).flex_shrink_0())
+        .child(match app.section {
+            Section::Video => video_results(app, ui),
+            Section::Music => music_results(app, ui),
+        });
+    scroll_page(ui, results_key(app), FULL_WIDTH, 16., content)
 }
 
-/// A search bar, with `leading` in place of the search icon.
+fn search_icon() -> impl IntoElement {
+    glyph(icon("search"), 24., ColorRole::ON_SURFACE_VARIANT)
+}
+
+fn clear_button(ui: &Ui) -> IconButton {
+    IconButton::new("clear-search", icon("close"), "Clear")
+        .on_click(ui.act(|app, window, cx| app.search_for("", window, cx)))
+}
+
 pub fn search_field(
-    ui: &Ui,
     state: &Entity<InputState>,
-    leading: Option<AnyElement>,
-    typed: bool,
+    leading: impl IntoElement,
+    trailing: Option<AnyElement>,
 ) -> SearchField {
-    let field = SearchField::new(state).leading(leading.unwrap_or_else(|| {
-        glyph(icon("search"), 24., ColorRole::ON_SURFACE_VARIANT).into_any_element()
-    }));
-    if !typed {
-        return field;
+    let field = SearchField::new(state).leading(leading);
+    match trailing {
+        Some(trailing) => field.trailing(trailing),
+        None => field,
     }
-    let state = state.clone();
-    field.trailing(
-        IconButton::new("clear-search", icon("close"), "Clear").on_click(ui.act(
-            move |app, window, cx| {
-                state.update(cx, |state, cx| state.set_value("", window, cx));
-                if app.is_on("search-results") {
-                    app.toggle("search-results");
-                }
-            },
-        )),
-    )
 }
 
-fn history(ui: &Ui) -> Div {
-    segments(PAST.len(), 1, |index, corners| {
-        let search = PAST[index];
-        icon_row(("past", index), "history", search)
-            .corners(corners)
-            .trailing(
-                row()
-                    .child(
-                        IconButton::new(("forget", index), icon("close"), "Remove from history")
-                            .on_click(ui.act(|app, _, cx| app.say("Removed from history", cx))),
-                    )
-                    .child(
-                        IconButton::new(("fill", index), icon("north_west"), "Edit search")
-                            .on_click(ui.act(move |app, window, cx| {
-                                app.search
-                                    .update(cx, |state, cx| state.set_value(search, window, cx))
-                            })),
-                    ),
-            )
-            .on_click(ui.act(move |app, window, cx| {
+/// The open search: the past searches, and suggestions for what is typed.
+fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+    let typed = app.search.read(cx).value();
+    let past: Vec<SharedString> = PAST
+        .iter()
+        .filter(|past| past.starts_with(&typed.to_lowercase()))
+        .map(|past| SharedString::from(*past))
+        .collect();
+    let suggested: Vec<SharedString> = if typed.is_empty() {
+        vec![]
+    } else {
+        ["", " example", " live", " playlist", " remix"]
+            .iter()
+            .map(|end| format!("{typed}{end}").into())
+            .collect()
+    };
+    let old = past.len();
+    let searches: Vec<SharedString> = past.into_iter().chain(suggested).collect();
+    let close = |app: &mut SomeApp, window: &mut Window, cx: &mut Context<SomeApp>| {
+        let query = app.query.clone().unwrap_or_default();
+        app.search_for(query, window, cx);
+    };
+    let back = IconButton::new("close-search", icon("arrow_back"), "Back").on_click(ui.act(close));
+    let end = if typed.is_empty() {
+        IconButton::new("recognize", icon("graphic_eq"), "Identify music")
+            .on_click(ui.act(|app, _, _| app.ask(Dialog::Recognition)))
+    } else {
+        IconButton::new("clear-typed", icon("close"), "Clear").on_click(ui.act(
+            |app, window, cx| {
                 app.search
-                    .update(cx, |state, cx| state.set_value(search, window, cx))
-            }))
-    })
-}
-
-fn results(app: &SomeApp, ui: &Ui) -> Div {
-    match app.section {
-        Section::Video => video_results(app, ui),
-        Section::Music => music_results(app, ui),
-    }
+                    .update(cx, |search, cx| search.set_value("", window, cx))
+            },
+        ))
+    };
+    let rows = segments(searches.len(), |index, corners| {
+        let search = searches[index].clone();
+        let is_past = index < old;
+        let fill = search.clone();
+        let button = if is_past {
+            IconButton::new(("forget", index), icon("close"), "Remove from history")
+                .on_click(ui.act(|app, _, cx| app.say("Removed from history", cx)))
+        } else {
+            IconButton::new(("fill", index), icon("north_west"), "Edit search").on_click(ui.act(
+                move |app, window, cx| {
+                    app.search
+                        .update(cx, |search, cx| search.set_value(fill.clone(), window, cx))
+                },
+            ))
+        };
+        icon_row(
+            ("search", index),
+            if is_past { "history" } else { "search" },
+            search.clone(),
+        )
+        .title_role(TypeRole::BodyLarge)
+        .corners(corners)
+        .trailing(button)
+        .on_click(ui.act(move |app, window, cx| app.search_for(search.clone(), window, cx)))
+    });
+    let escape = ui.on(move |app, event: &KeyDownEvent, window, cx| {
+        if event.keystroke.key == "escape" {
+            close(app, window, cx);
+        }
+    });
+    column()
+        .size_full()
+        .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
+        .capture_key_down(escape)
+        .child(
+            div()
+                .px(rem(ui.inset()))
+                .py(rem(ITEM_GAP))
+                .border_b_1()
+                .border_color(color(ColorRole::OUTLINE))
+                .child(search_field(
+                    &app.search,
+                    back,
+                    Some(end.into_any_element()),
+                )),
+        )
+        .child(div().flex_1().min_h_0().child(scroll_page(
+            ui,
+            "searches",
+            LIST_MAX_WIDTH,
+            16.,
+            column().child(rows),
+        )))
 }
 
 fn video_results(app: &SomeApp, ui: &Ui) -> Div {
     let filter = app.picked("video-results").unwrap_or(0);
-    let channels = |count: usize| {
-        let columns = card_columns(ui.content(), 440.);
-        card_grid(columns).children((0..count).map(|index| channel_card(app, ui, index)))
-    };
-    let playlists = |count: usize| {
-        card_grid(card_columns(ui.content(), 220.)).children((0..count).map(|index| {
-            collection_tile(
-                ("found-playlist", index),
-                CoverKind::Stack("24"),
-                16. / 9.,
+    let channel = |index: usize| channel_card(app, ui, index);
+    let playlist = |index: usize, columns: usize| {
+        playlist_card(
+            ui,
+            Item::new("found-playlist", index, Kind::Videos).of(Select::Saved, 12),
+            columns,
+            Face::Art,
+            12 + 5 * index,
+            CardText::new(
                 sample::collection(index),
-                sample::channel(index),
-                ui.open(Page::VideoPlaylist(index)),
-            )
-        }))
+                format!("Playlist · {}", sample::channel(index)),
+            ),
+            Page::VideoPlaylist(index),
+        )
     };
-    let page = column().w_full().gap(rem(16.)).child(chips(
-        ui,
-        "video-results",
-        Some(filter),
-        &VIDEO_FILTERS,
-    ));
-    match filter {
-        1 => page.child(video_grid(ui, "found-videos", 12)),
-        2 => page.child(channels(8)),
-        3 => page.child(playlists(12)),
-        _ => page
-            .child(channels(2))
-            .child(video_grid(ui, "found-videos", 6))
-            .child(playlists(4)),
-    }
+    let grid = |count: usize, draw: &dyn Fn(usize, usize) -> Div| {
+        card_grid(ui.content(), VIDEO_CARD_MIN, count, draw)
+    };
+    column()
+        .w_full()
+        .gap(rem(16.))
+        .child(chips(ui, "video-results", Some(filter), &VIDEO_FILTERS))
+        .child(match filter {
+            1 => video_grid(ui, "found-videos", 18),
+            2 => grid(12, &|index, _| channel(index)),
+            3 => grid(12, &playlist),
+            // Every kind in one grid, in the order YouTube finds them.
+            _ => grid(18, &|index, columns| match index {
+                0 => channel(index),
+                4 | 9 | 14 => playlist(index, columns),
+                _ => video_card(ui, Item::new("found", index, Kind::Video), columns, false),
+            }),
+        })
 }
 
 fn channel_card(app: &SomeApp, ui: &Ui, index: usize) -> Div {
-    const SUBSCRIBED: [&str; 8] = [
-        "sub-0", "sub-1", "sub-2", "sub-3", "sub-4", "sub-5", "sub-6", "sub-7",
-    ];
+    const SUBSCRIBED: [&str; 4] = ["sub-0", "sub-1", "sub-2", "sub-3"];
     let switch = SUBSCRIBED[index % SUBSCRIBED.len()];
-    let subscribed = app.is_on(switch);
+    let (variant, label) = if app.is_on(switch) {
+        (ButtonVariant::Tonal, "Unsubscribe")
+    } else {
+        (ButtonVariant::Filled, "Subscribe")
+    };
+    let subscribe = material_button(("subscribe", index), variant)
+        .child(label)
+        .w_full()
+        .on_click(ui.act(move |app, _, _| app.toggle(switch)));
     column()
         .relative()
-        .min_w_0()
         .p(rem(16.))
         .gap(rem(12.))
         .rounded(rem(CONTAINER_CORNER))
@@ -209,18 +265,25 @@ fn channel_card(app: &SomeApp, ui: &Ui, index: usize) -> Div {
                             row()
                                 .gap(rem(4.))
                                 .child(
-                                    text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, sample::channel(index))
-                                        .truncate(),
+                                    text(
+                                        TypeRole::TitleMedium,
+                                        ColorRole::ON_SURFACE,
+                                        sample::channel(index),
+                                    )
+                                    .truncate(),
                                 )
-                                .child(glyph(filled("verified"), 16., ColorRole::ON_SURFACE_VARIANT)),
+                                .child(glyph(
+                                    filled("verified"),
+                                    16.,
+                                    ColorRole::ON_SURFACE_VARIANT,
+                                )),
                         )
                         .child(line(
                             TypeRole::BodyMedium,
                             ColorRole::ON_SURFACE_VARIANT,
                             "1.2M subscribers",
                         )),
-                )
-                .child(actions().child(subscribe_button(ui, ("subscribe", index), switch, subscribed, ButtonSize::Small))),
+                ),
         )
         .child(
             text(
@@ -228,154 +291,101 @@ fn channel_card(app: &SomeApp, ui: &Ui, index: usize) -> Div {
                 ColorRole::ON_SURFACE_VARIANT,
                 "An example channel description. It says in a sentence or two what the channel is about, and is cut off after two lines.",
             )
-            .line_clamp(2).text_ellipsis(),
+            .line_clamp(2)
+            .text_ellipsis(),
         )
+        .child(div().flex_1())
+        .child(actions().w_full().child(subscribe))
 }
 
-/// Subscribes, or unsubscribes when `subscribed`.
-pub fn subscribe_button(
-    ui: &Ui,
-    id: impl Into<ElementId>,
-    switch: &'static str,
-    subscribed: bool,
-    size: ButtonSize,
-) -> MaterialButton {
-    let (variant, symbol, label) = if subscribed {
-        (ButtonVariant::Tonal, "person_remove", "Unsubscribe")
+fn music_results(app: &SomeApp, page: &Ui) -> Div {
+    const GROUP: &str = "music-results";
+    let filter = app.picked(GROUP).unwrap_or(0);
+    // All and Songs are lists, and the others grids as wide as the page.
+    let ui = &if filter < 2 {
+        page.column()
     } else {
-        (ButtonVariant::Filled, "person_add", "Subscribe")
+        page.clone()
     };
-    material_button(id, variant)
-        .button_size(size)
-        .icon(icon(symbol))
-        .child(label)
-        .on_click(ui.act(move |app, _, _| app.toggle(switch)))
-}
-
-fn music_results(app: &SomeApp, ui: &Ui) -> Div {
-    let filter = app.picked("music-results").unwrap_or(0);
-    let columns = row_columns(ui.content());
-    let songs = |count| {
-        segments(count, columns, |index, corners| {
-            song_row(ui, "found-song", index, corners)
+    let show = |id: &'static str, filter: usize| {
+        show_all(id, ui.act(move |app, _, _| app.pick(GROUP, filter)))
+    };
+    let collections = |list: &'static str, seed: usize| {
+        card_grid(ui.content(), COLLECTION_GRID_MIN, 24, |index, _| {
+            collection_tile(ui, list, index, seed)
         })
     };
-    let collections = |key: &'static str, count: usize| {
-        card_grid(card_columns(ui.content(), COLLECTION_GRID_MIN)).children((0..count).map(
-            |index| {
-                collection_tile(
-                    (key, index),
-                    CoverKind::Album,
-                    1.,
-                    sample::collection(index),
-                    sample::artist(index),
-                    ui.open(Page::Collection(index)),
-                )
-            },
-        ))
-    };
-    let page = column().w_full().gap(rem(16.)).child(chips(
-        ui,
-        "music-results",
-        Some(filter),
-        &MUSIC_FILTERS,
-    ));
-    match filter {
-        1 => page.child(songs(24)),
-        2 => page.child(video_grid(ui, "found-music-videos", 12)),
-        3 => page.child(collections("found-albums", 24)),
-        4 => page.child(collections("found-playlists", 24)),
-        5 => page.child(
-            div()
-                .w_full()
-                .flex()
-                .flex_wrap()
-                .gap(rem(ITEM_GAP))
-                .children((0..18).map(|index| {
-                    artist_tile(ui, "found-artists", index, 128., Page::Artist(index))
-                })),
-        ),
-        6 => page.child(collections("found-podcasts", 12)),
-        _ => page
-            .child(top_result(ui, columns > 1))
-            .child(collection_shelf(ui, "result-albums", "Albums", 1))
-            .child(video_shelf(ui, "result-videos", "Videos", 1))
-            .child(artist_shelf(ui, "result-artists", "Artists"))
-            .child(collection_shelf(ui, "result-playlists", "Playlists", 3)),
-    }
-}
-
-/// The best match, beside the songs where there is room for both.
-fn top_result(ui: &Ui, wide: bool) -> Div {
-    let best = column()
-        .relative()
-        .w_full()
-        .flex_1()
-        .p(rem(16.))
-        .gap(rem(16.))
-        .rounded(rem(CONTAINER_CORNER))
-        .bg(color(ColorRole::SURFACE_CONTAINER))
-        .child(tap(
-            "top-result",
-            sample::artist(0),
-            all(CONTAINER_CORNER),
-            ui.open(Page::Artist(0)),
-        ))
-        .child(if wide {
-            avatar(0, 128.)
-        } else {
-            avatar(0, 80.)
-        })
-        .child(
-            column()
-                .w_full()
-                .child(line(
-                    TypeRole::HeadlineSmall,
-                    ColorRole::ON_SURFACE,
-                    sample::artist(0),
+    let results = match filter {
+        1 => song_rows(ui, "found-song", 24, Kind::Song, Select::Songs),
+        2 => video_grid(ui, "found-music-video", 18),
+        3 => collections("found-album", 2),
+        4 => collections("found-list", 0),
+        5 => {
+            let columns = card_columns(ui.content(), 128.) as f32;
+            let side = ((ui.content() + ITEM_GAP) / columns - ITEM_GAP).min(160.);
+            card_grid(ui.content(), 128., 24, |index, _| {
+                row().justify_center().child(artist_tile(
+                    ui,
+                    "found-artist",
+                    index,
+                    side,
+                    Page::Artist(index),
                 ))
-                .child(line(
-                    TypeRole::BodyMedium,
-                    ColorRole::ON_SURFACE_VARIANT,
-                    "Artist · 2.4M subscribers",
-                )),
-        )
-        .child(
-            row().gap(rem(ITEM_GAP)).child(
-                actions()
-                    .gap(rem(ITEM_GAP))
-                    .child(
-                        material_button("top-shuffle", ButtonVariant::Filled)
-                            .icon(icon("shuffle"))
-                            .child("Shuffle")
-                            .on_click(ui.play(Player::Music)),
-                    )
-                    .child(
-                        material_button("top-mix", ButtonVariant::Tonal)
-                            .icon(icon("radio"))
-                            .child("Mix")
-                            .on_click(ui.play(Player::Music)),
-                    ),
-            ),
-        );
-    let songs = segments(4, 1, |index, corners| {
-        song_row(ui, "top-songs", index, corners)
-    });
-    let titled = |title: &'static str, body: Div| {
-        column()
-            .flex_1()
-            .min_w_0()
-            .gap(rem(4.))
-            .child(header(title))
-            .child(body)
-    };
-    let both = [titled("Top result", best), titled("Songs", songs)];
-    if wide {
-        div().w_full().flex().gap(rem(16.)).children(both)
-    } else {
-        column()
+            })
+        }
+        6 => collections("found-podcast", 4),
+        _ => column()
             .w_full()
+            .gap(rem(GROUP_GAP))
+            .child(titled("Top result", None, top_result(ui)))
+            .child(titled(
+                "Albums",
+                Some(show("more-albums", 3)),
+                collection_shelf(ui, "result-albums", 2),
+            ))
+            .child(titled(
+                "Songs",
+                Some(show("more-songs", 1)),
+                segments(5, |index, corners| {
+                    song_row(ui, Item::new("result-song", index + 1, Kind::Song), corners)
+                }),
+            ))
+            .child(titled(
+                "Videos",
+                Some(show("more-videos", 2)),
+                video_shelf(ui, "result-videos"),
+            ))
+            .child(titled(
+                "Artists",
+                Some(show("more-artists", 5)),
+                artist_shelf(ui, "result-artists"),
+            ))
+            .child(titled(
+                "Playlists",
+                Some(show("more-playlists", 4)),
+                collection_shelf(ui, "result-playlists", 0),
+            ))
+            .child(titled(
+                "Podcasts",
+                Some(show("more-podcasts", 6)),
+                collection_shelf(ui, "result-podcasts", 4),
+            )),
+    };
+    row().w_full().justify_center().items_start().child(
+        column()
+            .w(rem(ui.content()))
             .gap(rem(16.))
-            .children(both.map(|part| part.flex_none().w_full()))
-    }
+            .child(chips(ui, GROUP, Some(filter), &MUSIC_FILTERS))
+            .child(results),
+    )
+}
+
+/// The best match, larger than the songs under it.
+fn top_result(ui: &Ui) -> Div {
+    let item = Item::new("top-result", 1, Kind::Song);
+    Row::new(item.id(), sample::song(1), avatar(1, 80.))
+        .title_role(TypeRole::TitleLarge)
+        .details(format!("Song • {}", sample::artist(1)))
+        .on_click(ui.press(item, |app, cx| app.play(Player::Music, cx)))
+        .child(item_menu(ui, item))
 }

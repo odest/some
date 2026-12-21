@@ -1,8 +1,14 @@
 //! What the app shows and where: the navigation, the open pages, and the player over them.
 
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
-use gpui_base::{input::InputState, slider::SliderState};
+use gpui_base::{
+    input::{InputEvent, InputState},
+    slider::SliderState,
+};
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::{
     motion::{self, MotionToken},
@@ -58,6 +64,20 @@ pub enum Page {
     Playlists,
     /// Everything saved to the library.
     Saved,
+    Kept(Kept),
+}
+
+/// A list kept in the library or on the computer.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kept {
+    LikedSongs,
+    LikedVideos,
+    WatchLater,
+    Songs(usize),
+    Videos(usize),
+    Album(usize),
+    Artist(usize),
+    Folder(usize),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -67,12 +87,27 @@ pub enum Player {
     Shorts,
 }
 
+/// What is beside the playing video.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Panel {
+    Options,
+    Speed,
+    Quality,
+    Audio,
+    Subtitles,
+    Chapters,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Dialog {
     Language,
     Quality,
     NewPlaylist,
+    RenamePlaylist,
+    DeletePlaylist,
     AddToPlaylist,
+    DeleteFiles,
+    Unsubscribe,
     RemoveSubscriptions,
     ClearHistory,
     Recognition,
@@ -86,6 +121,12 @@ pub struct SomeApp {
     pub player: Option<Player>,
     pub player_open: bool,
     pub playing: bool,
+    pub queue_open: bool,
+    pub panel: Option<Panel>,
+    /// Says that a part of the video was just skipped.
+    pub skipped: bool,
+    skipped_timer: Option<Task<()>>,
+    pub selection: Option<Selection>,
     pub dialog: Option<Dialog>,
     /// Whether the rail shows labels beside its icons. The window's width decides until the user
     /// does.
@@ -98,6 +139,10 @@ pub struct SomeApp {
     pub open_menu: Option<&'static str>,
     message: Option<SharedString>,
     message_timer: Option<Task<()>>,
+    /// The search whose results show.
+    pub query: Option<SharedString>,
+    /// Whether the past searches and suggestions are over the page.
+    pub searching: bool,
     pub search: Entity<InputState>,
     pub channel_search: Entity<InputState>,
     pub name_input: Entity<InputState>,
@@ -124,6 +169,22 @@ impl SomeApp {
             // What is typed decides whether the clear button shows.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
         }
+        cx.subscribe_in(
+            &search,
+            window,
+            |app, search, event, window, cx| match event {
+                InputEvent::PressEnter { .. } => {
+                    let query = search.read(cx).value();
+                    app.search_for(query, window, cx);
+                }
+                InputEvent::Focus => {
+                    app.searching = true;
+                    cx.notify();
+                }
+                _ => {}
+            },
+        )
+        .detach();
         Self {
             tab: Tab::default(),
             section: Section::default(),
@@ -131,6 +192,13 @@ impl SomeApp {
             player: None,
             player_open: false,
             playing: true,
+            queue_open: false,
+            panel: None,
+            skipped: false,
+            skipped_timer: None,
+            selection: None,
+            query: None,
+            searching: false,
             dialog: None,
             rail_open: None,
             mode: Mode::default(),
@@ -155,24 +223,69 @@ impl SomeApp {
 
     pub fn open(&mut self, page: Page) {
         self.player_open = false;
+        self.selection = None;
         if self.pages.last() != Some(&page) {
             self.pages.push(page);
         }
     }
 
     pub fn back(&mut self) {
+        self.selection = None;
         self.pages.pop();
     }
 
-    pub fn play(&mut self, player: Player) {
+    pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
         self.player = Some(player);
         self.player_open = true;
         self.playing = true;
+        self.queue_open = false;
+        self.panel = None;
         self.dialog = None;
+        self.skipped = player == Player::Video && self.is_on("sponsorblock");
+        self.skipped_timer = self.skipped.then(|| {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(6))
+                    .await;
+                let _ = this.update(cx, |app, cx| {
+                    app.skipped = false;
+                    cx.notify();
+                });
+            })
+        });
+    }
+
+    /// Selects or unselects `item` if its list is being selected from, and says whether it is.
+    pub fn select(&mut self, item: Item) -> bool {
+        let Some(selection) = self.selection.as_mut().filter(|list| list.is_from(item)) else {
+            return false;
+        };
+        selection.toggle(item);
+        if selection.is_empty() {
+            self.selection = None;
+        }
+        true
+    }
+
+    /// Shows what `query` finds, or the empty page without one.
+    pub fn search_for(
+        &mut self,
+        query: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let query = query.into();
+        self.search
+            .update(cx, |search, cx| search.set_value(query.clone(), window, cx));
+        self.query = Some(query).filter(|query| !query.trim().is_empty());
+        self.searching = false;
+        window.blur(cx);
+        cx.notify();
     }
 
     pub fn show_section(&mut self, section: Section) {
         self.section = section;
+        self.selection = None;
     }
 
     /// Picks item `index` of `group`, or clears it when it was the picked one.
@@ -222,6 +335,8 @@ impl SomeApp {
     pub fn go(&mut self, tab: Tab) {
         self.tab = tab;
         self.pages.clear();
+        self.selection = None;
+        self.searching = false;
     }
 
     /// The rail, and the room it takes from the page. Opened in a window with no room to push the
@@ -272,47 +387,54 @@ impl SomeApp {
         self.rail_open.unwrap_or(width >= LARGE)
     }
 
-    fn page(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        match self.pages.last().copied() {
-            Some(Page::Subscriptions) => {
-                screens::subscriptions::page(self, ui, cx).into_any_element()
+    fn page(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let page = match self.pages.last().copied() {
+            Some(Page::Subscriptions) => screens::subscriptions::page(self, ui, cx),
+            Some(Page::Channel(seed)) => screens::channel::page(self, ui, seed),
+            Some(Page::Collection(seed)) => screens::collection::music(self, ui, seed),
+            Some(Page::VideoPlaylist(seed)) => screens::collection::videos(self, ui, seed),
+            Some(Page::Artist(seed)) => screens::artist::page(self, ui, seed),
+            Some(Page::Playlists) => screens::library::all_playlists(self, ui),
+            Some(Page::Saved) => screens::library::all_saved(self, ui),
+            Some(Page::Kept(kept)) => screens::kept::page(self, ui, kept),
+            None => match self.tab {
+                Tab::Home => screens::home::page(self, ui),
+                Tab::Search => screens::search::page(self, ui, window, cx),
+                Tab::Library => screens::library::page(self, ui),
+                Tab::Settings => screens::settings::page(self, ui),
+            },
+        };
+        // The control over the page: the toolbar while something is selected, and the switcher on
+        // the tabs that have both sections. In Search it starts under the bar and stops at the top.
+        let control = if let Some(selection) = &self.selection {
+            let more = self.open_menu == Some("selected-more");
+            Some((16., selection_toolbar(ui, selection, more)))
+        } else if !self.pages.is_empty() {
+            None
+        } else {
+            match self.tab {
+                Tab::Home | Tab::Library => Some(16.),
+                Tab::Search if self.query.is_some() && !self.searching => {
+                    let scrolled = ui.scroll(screens::search::results_key(self)).offset().y;
+                    Some((16. + 56. + 12. + f32::from(scrolled)).max(16.))
+                }
+                _ => None,
             }
-            Some(Page::Channel(seed)) => screens::channel::page(self, ui, seed).into_any_element(),
-            Some(Page::Collection(seed)) => {
-                screens::collection::music(self, ui, seed).into_any_element()
-            }
-            Some(Page::VideoPlaylist(seed)) => {
-                screens::collection::videos(self, ui, seed).into_any_element()
-            }
-            Some(Page::Artist(seed)) => screens::artist::page(ui, seed).into_any_element(),
-            Some(Page::Playlists) => screens::library::all_playlists(self, ui).into_any_element(),
-            Some(Page::Saved) => screens::library::all_saved(self, ui).into_any_element(),
-            None => {
-                let page = match self.tab {
-                    Tab::Home => screens::home::page(self, ui),
-                    Tab::Search => screens::search::page(self, ui, window, cx),
-                    Tab::Library => screens::library::page(self, ui),
-                    Tab::Settings => return screens::settings::page(self, ui).into_any_element(),
-                };
-                div()
-                    .size_full()
-                    .relative()
-                    .child(page)
-                    // Search has the switcher under its bar.
-                    .when(self.tab != Tab::Search, |page| {
-                        page.child(
-                            row()
-                                .absolute()
-                                .top(rem(16.))
-                                .left_0()
-                                .right_0()
-                                .justify_center()
-                                .child(section_switcher(ui, self.section, window, cx)),
-                        )
-                    })
-                    .into_any_element()
-            }
-        }
+            .map(|top| (top, section_switcher(ui, self.section, window, cx)))
+        };
+        div()
+            .size_full()
+            .relative()
+            .child(page)
+            .children(control.map(|(top, control)| {
+                row()
+                    .absolute()
+                    .top(rem(top))
+                    .left_0()
+                    .right_0()
+                    .justify_center()
+                    .child(control)
+            }))
     }
 
     /// The full-window player, sliding up as it opens and down as it closes.
@@ -335,8 +457,8 @@ impl SomeApp {
         let player = self.player.filter(|_| self.player_open || shown > 0.01)?;
         let ui = ui.sized(width, height);
         let content = match player {
-            Player::Music => screens::music_player::player(self, &ui),
-            Player::Video => screens::video_player::player(self, &ui),
+            Player::Music => screens::music_player::player(self, &ui, window, cx),
+            Player::Video => screens::video_player::player(self, &ui, cx),
             Player::Shorts => screens::video_player::shorts(self, &ui),
         };
         Some(
@@ -409,7 +531,8 @@ impl Render for SomeApp {
             _ => RAIL_WIDTH,
         };
         let edge = if compact { 0. } else { PANE_GAP };
-        let ui = ui.sized(width - rail_width - edge, height - TITLE_BAR);
+        let mut ui = ui.sized(width - rail_width - edge, height - TITLE_BAR);
+        ui.selection = self.selection.clone().map(Rc::new);
 
         let page = self.page(&ui, window, cx);
         let rail = (!compact).then(|| self.rail(width, &ui, window, cx));
@@ -457,6 +580,7 @@ impl Render for SomeApp {
                 ),
             )
             .children(player)
+            .child(screens::video_player::panel(self, &ui, cx))
             .child(screens::dialogs::dialog(self, &ui))
             .children(self.message.clone().map(|message| {
                 row()
@@ -569,6 +693,52 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_past_search_shows_its_results(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.go(Tab::Search);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        // The middle of the field, at the top of the page.
+        cx.simulate_click(point(px(600.), px(84.)), Modifiers::default());
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.searching));
+        click(cx, "search-0");
+        app.read_with(cx, |app, _| {
+            assert!(app.query.is_some());
+            assert!(!app.searching, "the open search makes way for them");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn pressing_a_row_selects_it_while_selecting(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.open(Page::Kept(Kept::LikedSongs));
+            app.selection =
+                Selection::start(Item::new("kept-song", 1, Kind::Song).of(Select::LikedSongs, 16));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let first = Item::new("kept-song", 0, Kind::Song);
+        let holds = |app: &SomeApp| app.selection.as_ref().is_some_and(|all| all.holds(first));
+        click(cx, "kept-song-0");
+        app.read_with(cx, |app, _| {
+            assert!(holds(app));
+            assert!(!app.player_open, "and it doesn't play");
+        });
+        click(cx, "kept-song-0");
+        assert!(!app.read_with(cx, |app, _| holds(app)));
+        click(cx, "kept-song-1");
+        assert!(
+            app.read_with(cx, |app, _| app.selection.is_none()),
+            "nothing is left"
+        );
+    }
+
+    #[gpui_kit::test]
     fn every_page_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         for (width, height) in [
@@ -589,6 +759,10 @@ mod tests {
                     Some(Page::VideoPlaylist(0)),
                     Some(Page::Playlists),
                     Some(Page::Saved),
+                    Some(Page::Kept(Kept::LikedSongs)),
+                    Some(Page::Kept(Kept::WatchLater)),
+                    Some(Page::Kept(Kept::Videos(0))),
+                    Some(Page::Kept(Kept::Folder(0))),
                 ] {
                     app.update(cx, |app, cx| {
                         app.section = section;
