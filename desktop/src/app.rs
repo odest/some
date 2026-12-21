@@ -30,19 +30,13 @@ pub enum Tab {
 }
 
 impl Tab {
+    /// Each tab with its key, label, and icon.
     pub const ALL: [(Self, &'static str, &'static str, &'static str); 4] = [
         (Self::Home, "home", "Home", "home"),
         (Self::Search, "search", "Search", "search"),
         (Self::Library, "library", "Library", "folder"),
         (Self::Settings, "settings", "Settings", "settings"),
     ];
-
-    fn key(self) -> &'static str {
-        Self::ALL
-            .iter()
-            .find(|(tab, ..)| *tab == self)
-            .map_or("", |(_, key, ..)| key)
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -93,9 +87,9 @@ pub struct SomeApp {
     pub player_open: bool,
     pub playing: bool,
     pub dialog: Option<Dialog>,
-    /// Whether the rail shows labels beside its icons; unset until the user says, and then the
-    /// window's width decides.
-    rail_expanded: Option<bool>,
+    /// Whether the rail shows labels beside its icons. The window's width decides until the user
+    /// does.
+    rail_open: Option<bool>,
     pub mode: Mode,
     /// The picked item of each group of chips, tabs, or choices.
     picks: HashMap<&'static str, usize>,
@@ -138,7 +132,7 @@ impl SomeApp {
             player_open: false,
             playing: true,
             dialog: None,
-            rail_expanded: None,
+            rail_open: None,
             mode: Mode::default(),
             picks: HashMap::new(),
             switches: HashSet::from(["sponsorblock"]),
@@ -152,6 +146,11 @@ impl SomeApp {
             video_position: position(24., cx),
             ui: Ui::new(cx.weak_entity()),
         }
+    }
+
+    #[cfg(feature = "capture")]
+    pub fn open_rail(&mut self, open: bool) {
+        self.rail_open = Some(open);
     }
 
     pub fn open(&mut self, page: Page) {
@@ -220,46 +219,57 @@ impl SomeApp {
         self.ui.scroll_all(distance);
     }
 
-    fn go(&mut self, key: &str) {
-        if let Some((tab, ..)) = Tab::ALL.into_iter().find(|(_, tab, ..)| *tab == key) {
-            self.tab = tab;
-            self.pages.clear();
-        }
+    pub fn go(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.pages.clear();
     }
 
-    fn rail(&self, width: f32, ui: &Ui) -> impl IntoElement {
-        let expanded = self.rail_expanded.unwrap_or(width >= LARGE);
-        // With no room to push the page aside, the open rail goes over it.
-        let modal = expanded && width < EXPANDED;
-        let toggle = ui.act(move |app, _, _| app.rail_expanded = Some(!expanded));
-        NavigationRail::new("rail", "Navigation")
-            .items(nav_items())
-            .selected(self.tab.key())
-            .expanded(expanded)
-            .modal(modal)
-            .container(WINDOW)
-            .menu(
-                IconButton::new(
-                    "menu",
-                    icon(if expanded { "menu_open" } else { "menu" }),
-                    if expanded {
-                        "Collapse navigation"
-                    } else {
-                        "Expand navigation"
-                    },
-                )
-                .on_click(toggle),
+    /// The rail, and the room it takes from the page. Opened in a window with no room to push the
+    /// page aside, it lies over the page.
+    fn rail(&self, width: f32, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
+        let open = self.rail_open(width);
+        let modal = open && width < EXPANDED;
+        let bar = rail(
+            ui,
+            self.tab,
+            open,
+            window,
+            cx,
+            ui.act(move |app, _, _| app.rail_open = Some(!open)),
+        );
+        if !modal {
+            return div().h_full().flex_shrink_0().child(bar);
+        }
+        div().w(rem(RAIL_WIDTH)).h_full().flex_shrink_0().child(
+            deferred(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .w(rem(width))
+                    .h_full()
+                    .occlude()
+                    .child(
+                        div()
+                            .id("rail-scrim")
+                            .absolute()
+                            .inset_0()
+                            .bg(black().opacity(0.32))
+                            .on_click(ui.act(|app, _, _| app.rail_open = None)),
+                    )
+                    .child(
+                        bar.occlude()
+                            .bg(color(WINDOW))
+                            .rounded_r(rem(COVER_CORNER))
+                            .shadow_lg(),
+                    ),
             )
-            .on_change(ui.on(move |app, key: &SharedString, _, _| {
-                app.go(key);
-                if modal {
-                    app.rail_expanded = None;
-                }
-            }))
-            .on_dismiss({
-                let close = ui.on(|app, _: &(), _, _| app.rail_expanded = None);
-                move |window, cx| close(&(), window, cx)
-            })
+            .with_priority(1),
+        )
+    }
+
+    fn rail_open(&self, width: f32) -> bool {
+        self.rail_open.unwrap_or(width >= LARGE)
     }
 
     fn page(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
@@ -342,19 +352,6 @@ impl SomeApp {
     }
 }
 
-fn nav_items() -> Vec<NavItem> {
-    thread_local! {
-        static ITEMS: Vec<NavItem> = Tab::ALL
-            .into_iter()
-            .map(|(_, key, label, symbol)| {
-                let symbol = gpui_kit_material::icons::Symbol::named(symbol).expect("a Material Symbol");
-                NavItem::new(key, label, NavIcon::symbol(symbol))
-            })
-            .collect();
-    }
-    ITEMS.with(Clone::clone)
-}
-
 /// Covers the pane's square top corners with the window's colour. GPUI clips content to
 /// rectangles only, so what scrolls past would show in the corners otherwise.
 fn pane_corners() -> impl IntoElement {
@@ -406,15 +403,16 @@ impl Render for SomeApp {
         let height = f32::from(window.viewport_size().height);
         let compact = width < MEDIUM;
         let ui = self.ui.clone();
-        let rail_width = match self.rail_expanded.unwrap_or(width >= LARGE) {
+        let rail_width = match self.rail_open(width) {
             _ if compact => 0.,
-            true if width >= EXPANDED => 220.,
-            _ => 96.,
+            true if width >= EXPANDED => RAIL_OPEN_WIDTH,
+            _ => RAIL_WIDTH,
         };
         let edge = if compact { 0. } else { PANE_GAP };
         let ui = ui.sized(width - rail_width - edge, height - TITLE_BAR);
 
         let page = self.page(&ui, window, cx);
+        let rail = (!compact).then(|| self.rail(width, &ui, window, cx));
         let mini = (!self.player_open).then(|| screens::music_player::mini(self, &ui));
         let player = self.player_layer(width, height, &ui, window, cx);
         // Over the video player's black the window's own colours don't read.
@@ -428,32 +426,35 @@ impl Render for SomeApp {
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
             .child(
-                div()
-                    .size_full()
-                    .flex()
-                    .when(!compact, |body| body.child(self.rail(width, &ui)))
-                    .child(
-                        column()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .pt(rem(TITLE_BAR))
-                            .pr(rem(edge))
-                            .child(div().flex_1().min_h_0().child(pane(
+                div().size_full().flex().children(rail).child(
+                    column()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .pt(rem(TITLE_BAR))
+                        .pr(rem(edge))
+                        .child(
+                            div().flex_1().min_h_0().child(pane(
                                 div().size_full().child(page).children(mini),
                                 !compact,
-                            )))
-                            .when(compact, |body| {
-                                body.child(
-                                    NavigationBar::new("bar", "Navigation")
-                                        .items(nav_items())
-                                        .selected(self.tab.key())
-                                        .on_change(
-                                            ui.on(|app, key: &SharedString, _, _| app.go(key)),
-                                        ),
-                                )
-                            }),
-                    ),
+                            )),
+                        )
+                        .when(compact, |body| {
+                            body.child(
+                                NavigationBar::new("bar", "Navigation")
+                                    .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
+                                    .selected(nav_item(self.tab).value().clone())
+                                    .on_change(ui.on(|app, key: &SharedString, _, _| {
+                                        if let Some((tab, ..)) = Tab::ALL
+                                            .into_iter()
+                                            .find(|(_, tab, ..)| *tab == key.as_ref())
+                                        {
+                                            app.go(tab);
+                                        }
+                                    })),
+                            )
+                        }),
+                ),
             )
             .children(player)
             .child(screens::dialogs::dialog(self, &ui))

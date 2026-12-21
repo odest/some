@@ -96,6 +96,8 @@ fn show(app: &mut SomeApp, state: &str) {
         "search" => app.tab = Tab::Search,
         "library" => app.tab = Tab::Library,
         "settings" => app.tab = Tab::Settings,
+        "rail" => app.open_rail(true),
+        "no-rail" => app.open_rail(false),
         "music" => app.section = Section::Music,
         "subscriptions" => app.open(Page::Subscriptions),
         "channel" => app.open(Page::Channel(1)),

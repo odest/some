@@ -2,11 +2,13 @@
 
 mod cards;
 mod parts;
+mod rail;
 mod rows;
 mod shelves;
 
 pub use cards::*;
 pub use parts::*;
+pub use rail::*;
 pub use rows::*;
 pub use shelves::*;
 
