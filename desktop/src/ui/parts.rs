@@ -121,8 +121,10 @@ pub fn tap(
                 .focus_visible(|style| style.border_3().border_color(color(ColorRole::SECONDARY)))
                 .child(
                     Ripple::new(
-                        ElementId::NamedChild(id, "ripple".into()),
+                        ElementId::NamedChild(id.clone(), "ripple".into()),
+                        // Without an id it wouldn't be drawn again as the pointer comes and goes.
                         rounded(div().size_full())
+                            .id(ElementId::NamedChild(id, "hover".into()))
                             .hover(|style| style.bg(translucent(ColorRole::ON_SURFACE, 0.08))),
                     )
                     .corners(corners),

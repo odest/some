@@ -1248,6 +1248,36 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_hover_follows_the_pointer_at_once(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Kept(Kept::LikedSongs), cx);
+        cx.update(|window, cx| {
+            app.update(cx, |app, cx| {
+                app.focus_search(window, cx);
+                app.search
+                    .update(cx, |search, cx| search.set_value("example", window, cx));
+            });
+        });
+        cx.run_until_parked();
+        let (first, second) = (middle(cx, "search-0"), middle(cx, "search-1"));
+        let draws = Rc::new(std::cell::Cell::new(0));
+        let _watch = cx.update(|_, cx| {
+            let draws = draws.clone();
+            cx.observe(&app, move |_, _| draws.set(draws.get() + 1))
+        });
+        let mut draws_for = |to| {
+            draws.set(0);
+            cx.simulate_mouse_move(to, None, Modifiers::default());
+            cx.run_until_parked();
+            draws.get()
+        };
+        assert!(draws_for(first) > 0);
+        assert!(draws_for(second) > 0, "the next row lights up");
+        let within = second + point(px(5.), px(0.));
+        assert_eq!(draws_for(within), 0, "nothing changes within a row");
+    }
+
+    #[gpui_kit::test]
     fn keys_play_search_and_leave(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
