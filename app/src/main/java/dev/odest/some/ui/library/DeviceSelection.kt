@@ -208,8 +208,8 @@ internal fun likeAction(allLiked: Boolean): Pair<ImageVector, Int> =
 /**
  * The bar that replaces a list's top control while its items are selected: closing, the count,
  * selecting all or none, the [primary] action, such as deleting or taking the items out of the
- * list, and the other [actions], which stay in a menu on a narrow window and join the bar from a
- * medium one up. An action ends the selection once it is done; one that opens a panel or asks
+ * list, and the other [actions], which stay in a menu on a narrow window, unless there is only one,
+ * and join the bar from a medium one up. An action ends the selection once it is done; one that opens a panel or asks
  * first leaves that to what it opens.
  *
  * @param available The IDs the list holds, or null until it has been read.
@@ -246,7 +246,9 @@ internal fun <K> SelectionToolbar(
             }
         }
     }
-    if (showMore && selection.active && !wide) {
+    // A menu of a single action would only hide it, so it stays on the toolbar at any width.
+    val inline = wide || done.size <= 1
+    if (showMore && selection.active && !inline) {
         LibraryActionSheet(
             done,
             onDismiss = {
@@ -288,7 +290,7 @@ internal fun <K> SelectionToolbar(
         }
         // The menu's actions slide onto the toolbar as the window widens, and back as it narrows.
         AnimatedVisibility(
-            visible = wide,
+            visible = inline,
             enter = fadeIn() + expandHorizontally(),
             exit = fadeOut() + shrinkHorizontally(),
         ) {
@@ -314,7 +316,7 @@ internal fun <K> SelectionToolbar(
             )
         }
         AnimatedVisibility(
-            visible = !wide,
+            visible = !inline,
             enter = fadeIn() + expandHorizontally(),
             exit = fadeOut() + shrinkHorizontally(),
         ) {
