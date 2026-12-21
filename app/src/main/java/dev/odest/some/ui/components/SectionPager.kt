@@ -52,6 +52,7 @@ interface PagerSection {
  * Each page fills the pager and scrolls under the switcher; its content should start
  * [SectionSwitcherAreaHeight] from the top, plus the height of [header] if there is one.
  *
+ * @param contextualToolbar Replaces the switcher and pauses paging during selection.
  * @param header Floats above the switcher, such as a search bar.
  * @param headerOffset How far, in pixels, the header and the switcher are moved up, read while
  *   placing them so it can change every frame without recomposing.
@@ -63,12 +64,14 @@ fun SectionPager(
     state: PagerState = rememberPagerState { sections.size },
     header: (@Composable () -> Unit)? = null,
     headerOffset: () -> Int = { 0 },
+    contextualToolbar: (@Composable () -> Unit)? = null,
     page: @Composable (index: Int) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     Box(modifier) {
         HorizontalPager(
             state = state,
+            userScrollEnabled = contextualToolbar == null,
             key = { index -> sections[index].label },
             modifier = Modifier.fillMaxSize(),
         ) { index ->
@@ -81,16 +84,21 @@ fun SectionPager(
                 .offset { IntOffset(0, -headerOffset()) },
         ) {
             header?.invoke()
-            SectionSwitcher(
-                sections = sections,
-                // The page being settled on, so the switcher changes as soon as a swipe or tap commits.
-                selected = state.targetPage,
-                onSelect = { index -> scope.launch { state.animateScrollToPage(index) } },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    // As far from the status bar, or the header, as from the sides.
-                    .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
-            )
+            Box(
+                Modifier.fillMaxWidth().padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (contextualToolbar != null) {
+                    contextualToolbar()
+                } else {
+                    SectionSwitcher(
+                        sections = sections,
+                        // The page being settled on, so the switcher changes as soon as a swipe or tap commits.
+                        selected = state.targetPage,
+                        onSelect = { index -> scope.launch { state.animateScrollToPage(index) } },
+                    )
+                }
+            }
         }
     }
 }

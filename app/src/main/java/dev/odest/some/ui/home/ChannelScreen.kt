@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import dev.odest.some.ui.components.ListMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -455,7 +456,7 @@ private fun PageStatus(pageModel: ChannelViewModel, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
+internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false, checked: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(RowLeadingGap), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -468,9 +469,10 @@ internal fun MediaRow(image: Any?, title: String, details: String, duration: Lon
                     LiveDot()
                     Spacer(Modifier.width(LiveDotGap))
                 }
-                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = if (checked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (checked) Icon(Icons.Filled.CheckCircle, contentDescription = null)
     }
 }
 
