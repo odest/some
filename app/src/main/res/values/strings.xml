@@ -37,6 +37,14 @@
     <string name="subscriptions_last_upload">Uploaded %1$s</string>
     <string name="subscriptions_unsubscribe_title">Unsubscribe from %1$s?</string>
     <string name="subscriptions_unsubscribe_message">Its videos leave your Home feed.</string>
+    <plurals name="subscriptions_unsubscribe_channels_title">
+        <item quantity="one">Unsubscribe from %1$d channel?</item>
+        <item quantity="other">Unsubscribe from %1$d channels?</item>
+    </plurals>
+    <plurals name="subscriptions_unsubscribe_channels_message">
+        <item quantity="one">Its videos leave your Home feed.</item>
+        <item quantity="other">Their videos leave your Home feed.</item>
+    </plurals>
     <string name="subscriptions_empty">No subscriptions</string>
     <string name="home_refresh_failed">Couldn\'t refresh.</string>
     <string name="home_feed_progress">%1$d%%</string>

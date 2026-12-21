@@ -35,6 +35,14 @@
     <string name="subscriptions_last_upload">%1$s yüklendi</string>
     <string name="subscriptions_unsubscribe_title">%1$s aboneliğinden çıkılsın mı?</string>
     <string name="subscriptions_unsubscribe_message">Videoları ana sayfandan kalkar.</string>
+    <plurals name="subscriptions_unsubscribe_channels_title">
+        <item quantity="one">%1$d kanalın aboneliğinden çıkılsın mı?</item>
+        <item quantity="other">%1$d kanalın aboneliğinden çıkılsın mı?</item>
+    </plurals>
+    <plurals name="subscriptions_unsubscribe_channels_message">
+        <item quantity="one">Videoları ana sayfandan kalkar.</item>
+        <item quantity="other">Videoları ana sayfandan kalkar.</item>
+    </plurals>
     <string name="subscriptions_empty">Abonelik yok</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
     <string name="home_feed_progress">%%%1$d</string>
