@@ -131,8 +131,8 @@ import dev.odest.some.ui.home.EmptyShelf
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
 import dev.odest.some.ui.home.NewShelfItem
 import dev.odest.some.ui.home.VideoListRoute
-import dev.odest.some.ui.home.forgetDeletedSong
-import dev.odest.some.ui.home.forgetDeletedVideo
+import dev.odest.some.ui.home.forgetDeletedSongs
+import dev.odest.some.ui.home.forgetDeletedVideos
 import dev.odest.some.library.MusicPlaylists
 import dev.odest.some.library.VideoPlaylists
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
@@ -418,17 +418,26 @@ internal fun LibraryScreen(
 
     var menuVideo by remember { mutableStateOf<LocalVideo?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
-    // A deleted file can't be played from the liked ones or the playlists any more, so it leaves them.
-    var deletingVideo by remember { mutableStateOf<LocalVideo?>(null) }
-    val deleteVideo = rememberMediaDelete(onDeleted = {
-        deletingVideo?.let { forgetDeletedVideo(context, it.toKeptVideo()) }
+    // A deleted file can't be played from the liked ones or the playlists any more, so it leaves
+    // them. One file from its menu and the selected ones from the toolbar are deleted alike.
+    var deletingVideos by remember { mutableStateOf(emptyList<LocalVideo>()) }
+    val deleteVideoFiles = rememberMediaFilesDelete(onDeleted = { uris ->
+        forgetDeletedVideos(context, deletingVideos.filter { it.uri in uris }.map { it.toKeptVideo() })
         viewModel.refresh(videos = true, music = false)
     })
-    var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
-    val deleteSong = rememberMediaDelete(onDeleted = {
-        deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
+    val deleteVideos = { videos: List<LocalVideo> ->
+        deletingVideos = videos
+        deleteVideoFiles(videos.map { MediaFile(it.uri, it.title) })
+    }
+    var deletingSongs by remember { mutableStateOf(emptyList<LocalSong>()) }
+    val deleteSongFiles = rememberMediaFilesDelete(onDeleted = { uris ->
+        forgetDeletedSongs(context, deletingSongs.filter { it.uri in uris }.mapNotNull { it.toLikedSong() })
         viewModel.refresh(videos = false, music = true)
     })
+    val deleteSongs = { songs: List<LocalSong> ->
+        deletingSongs = songs
+        deleteSongFiles(songs.map { MediaFile(it.uri, it.title) })
+    }
 
     val music by viewModel.music.collectAsStateWithLifecycle()
     val videos by viewModel.videos.collectAsStateWithLifecycle()
@@ -445,11 +454,8 @@ internal fun LibraryScreen(
         state = pager,
         contextualToolbar = if (!selection.active) null else {
             {
-                val available = remember(musicPage, music, videos) {
-                    if (musicPage) music?.mapTo(mutableSetOf()) { it.id }
-                    else videos?.mapTo(mutableSetOf()) { it.id }
-                }
-                DeviceSelectionToolbar(selection, available, isVideo = !musicPage)
+                if (musicPage) SongSelectionToolbar(selection, music, onDelete = deleteSongs)
+                else VideoSelectionToolbar(selection, videos, onDelete = deleteVideos)
             }
         },
         modifier = Modifier
@@ -604,10 +610,7 @@ internal fun LibraryScreen(
     menuVideo?.let { video ->
         LocalVideoMenu(
             video = video,
-            onDelete = {
-                deletingVideo = video
-                deleteVideo(video.uri, video.title)
-            },
+            onDelete = { deleteVideos(listOf(video)) },
             onSelect = { selection.toggle(video.id) },
             onDismiss = { menuVideo = null },
         )
@@ -615,10 +618,7 @@ internal fun LibraryScreen(
     menuSong?.let { song ->
         LocalSongMenu(
             song = song,
-            onDelete = {
-                deletingSong = song
-                deleteSong(song.uri, song.title)
-            },
+            onDelete = { deleteSongs(listOf(song)) },
             onSelect = { selection.toggle(song.id) },
             onDismiss = { menuSong = null },
         )

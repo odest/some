@@ -222,9 +222,13 @@ internal fun VideoPlaylistScreen(
  * Forgets a video whose file was deleted, which can't be played any more: it leaves the liked
  * videos and every playlist.
  */
-internal fun forgetDeletedVideo(context: Context, video: KeptVideo) {
-    LikedVideos(context).set(video, false)
-    VideoPlaylists(context).removeEverywhere(video.id)
+internal fun forgetDeletedVideo(context: Context, video: KeptVideo) = forgetDeletedVideos(context, listOf(video))
+
+/** Forgets videos whose files were deleted, as [forgetDeletedVideo] does one. */
+internal fun forgetDeletedVideos(context: Context, videos: List<KeptVideo>) {
+    if (videos.isEmpty()) return
+    LikedVideos(context).set(videos, false)
+    VideoPlaylists(context).removeEverywhere(videos.map { it.id })
 }
 
 /**

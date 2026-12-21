@@ -63,11 +63,12 @@ import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.library.DeviceSelection
-import dev.odest.some.ui.library.DeviceSelectionToolbar
+import dev.odest.some.ui.library.MediaFile
+import dev.odest.some.ui.library.SongSelectionToolbar
+import dev.odest.some.ui.library.rememberMediaFilesDelete
 import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.library.SongRow
 import dev.odest.some.ui.library.LocalSongMenu
-import dev.odest.some.ui.library.rememberMediaDelete
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.library.LocalSong
 import dev.odest.some.music.toLikedSong
@@ -107,9 +108,13 @@ import dev.odest.some.ui.library.groupTitle
  * Forgets a song whose file was deleted, which can't be played any more: it leaves the liked songs
  * and every playlist.
  */
-internal fun forgetDeletedSong(context: Context, song: LikedSong) {
-    LikedSongs(context).set(song, false)
-    MusicPlaylists(context).removeEverywhere(song.id)
+internal fun forgetDeletedSong(context: Context, song: LikedSong) = forgetDeletedSongs(context, listOf(song))
+
+/** Forgets songs whose files were deleted, as [forgetDeletedSong] does one. */
+internal fun forgetDeletedSongs(context: Context, songs: List<LikedSong>) {
+    if (songs.isEmpty()) return
+    LikedSongs(context).set(songs, false)
+    MusicPlaylists(context).removeEverywhere(songs.map { it.id })
 }
 
 private val CoverSize = 248.dp
@@ -298,13 +303,17 @@ private fun SongListPage(
     // The song as the list keeps it, for taking it out from either menu.
     var menuItem by remember { mutableStateOf<LikedSong?>(null) }
     val removeMenuItem = onRemove?.let { remove -> { menuItem?.let(remove); Unit } }
-    // Asked here rather than in the menu, which closes while the system asks. A deleted song
-    // can't be played any more, so it leaves the liked songs and the playlists.
-    var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
-    val deleteSong = rememberMediaDelete(onDeleted = {
-        deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
+    // Asked here rather than in the menu or the toolbar, which close while the system asks. A
+    // deleted song can't be played any more, so it leaves the liked songs and the playlists.
+    var deletingSongs by remember { mutableStateOf(emptyList<LocalSong>()) }
+    val deleteSongFiles = rememberMediaFilesDelete(onDeleted = { uris ->
+        forgetDeletedSongs(context, deletingSongs.filter { it.uri in uris }.mapNotNull { it.toLikedSong() })
         onDeleted()
     })
+    val deleteSongs = { songs: List<LocalSong> ->
+        deletingSongs = songs
+        deleteSongFiles(songs.map { MediaFile(it.uri, it.title) })
+    }
     // Shown once the order has been read too, so the list doesn't jump from one order to another.
     val orderState = rememberListOrder(orderedList, SongSort.entries, defaultOrder)
     val order = orderState.order
@@ -424,9 +433,10 @@ private fun SongListPage(
                 }
             }
             if (selection != null && selecting) {
-                val available = remember(songs) { songs?.mapNotNullTo(mutableSetOf()) { it.toLocalSong()?.id } }
+                // In the order shown, which the queue keeps.
+                val localSongs = remember(ordered) { ordered?.mapNotNull { it.toLocalSong() } }
                 Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
-                    DeviceSelectionToolbar(selection, available)
+                    SongSelectionToolbar(selection, localSongs, onDelete = deleteSongs)
                 }
             } else CollectionToolbar(onBack) {
                 // Icon buttons side by side, their touch targets meeting.
@@ -442,10 +452,7 @@ private fun SongListPage(
             menuSong?.let { song ->
                 LocalSongMenu(
                     song = song,
-                    onDelete = {
-                        deletingSong = song
-                        deleteSong(song.uri, song.title)
-                    },
+                    onDelete = { deleteSongs(listOf(song)) },
                     onSelect = selection?.let { { it.toggle(song.id) } },
                     onDismiss = { menuSong = null },
                     onRemoveFromPlaylist = removeMenuItem,

@@ -102,3 +102,24 @@ fun Context.shareFile(uri: Uri, title: String, fallbackType: String) {
     send.clipData = ClipData.newUri(contentResolver, title, uri)
     startActivity(Intent.createChooser(send, null))
 }
+
+/**
+ * Shares [files] together, as [shareFile] does one: their type if they all have the same one,
+ * [fallbackType] otherwise, and all of them in the clip for the read access.
+ */
+internal fun Context.shareFiles(files: List<MediaFile>, fallbackType: String) {
+    if (files.size <= 1) {
+        files.singleOrNull()?.let { shareFile(it.uri, it.title, fallbackType) }
+        return
+    }
+    val uris = files.map { it.uri }
+    val type = uris.map { contentResolver.getType(it) }.distinct().singleOrNull() ?: fallbackType
+    val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+        .setType(type)
+        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newUri(contentResolver, files.first().title, uris.first()).apply {
+        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+    }
+    startActivity(Intent.createChooser(send, null))
+}
