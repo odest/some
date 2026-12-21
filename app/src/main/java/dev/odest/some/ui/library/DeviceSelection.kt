@@ -214,6 +214,8 @@ internal fun likeAction(allLiked: Boolean): Pair<ImageVector, Int> =
  *
  * @param available The IDs the list holds, or null until it has been read.
  * @param destructive Whether [primary] can't be undone, which its colour warns of.
+ * @param primaryEnabled Whether [primary] can be done with the items selected.
+ * @param partial Whether more of the list is still to load, so selecting all takes the loaded items.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -223,6 +225,8 @@ internal fun <K> SelectionToolbar(
     actions: List<LibraryAction>,
     primary: LibraryAction,
     destructive: Boolean = false,
+    primaryEnabled: Boolean = true,
+    partial: Boolean = false,
 ) {
     LaunchedEffect(available) { available?.let(selection::retain) }
     val count = selection.ids.size
@@ -285,7 +289,13 @@ internal fun <K> SelectionToolbar(
         ) {
             Icon(
                 imageVector = if (allSelected) Icons.Outlined.Deselect else Icons.Outlined.SelectAll,
-                contentDescription = stringResource(if (allSelected) R.string.library_clear_selection else R.string.library_select_all),
+                contentDescription = stringResource(
+                    when {
+                        allSelected -> R.string.library_clear_selection
+                        partial -> R.string.library_select_loaded
+                        else -> R.string.library_select_all
+                    },
+                ),
             )
         }
         // The menu's actions slide onto the toolbar as the window widens, and back as it narrows.
@@ -303,6 +313,7 @@ internal fun <K> SelectionToolbar(
             }
         }
         IconButton(
+            enabled = primaryEnabled,
             onClick = {
                 primary.onClick()
                 if (!primary.opensPanel) selection.clear()

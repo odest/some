@@ -187,6 +187,7 @@
     <string name="library_no_music">No music on this device.</string>
     <string name="library_select">Select</string>
     <string name="library_select_all">Select all</string>
+    <string name="library_select_loaded">Select all loaded</string>
     <string name="library_clear_selection">Clear selection</string>
     <string name="library_selected_count">%1$d selected</string>
     <string name="library_delete_selected">Delete selected</string>

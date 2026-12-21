@@ -183,6 +183,7 @@
     <string name="library_no_music">Bu cihazda müzik yok.</string>
     <string name="library_select">Seç</string>
     <string name="library_select_all">Tümünü seç</string>
+    <string name="library_select_loaded">Yüklenenlerin tümünü seç</string>
     <string name="library_clear_selection">Seçimi temizle</string>
     <string name="library_selected_count">%1$d seçildi</string>
     <string name="library_delete_selected">Seçilenleri sil</string>
