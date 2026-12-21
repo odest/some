@@ -43,6 +43,9 @@ impl Shot {
 
 /// Takes the pictures the arguments ask for and quits. Does nothing without arguments.
 pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
+    if std::env::args().nth(1).as_deref() == Some("time") {
+        return time(app, window, cx);
+    }
     let shots: Vec<Shot> = std::env::args()
         .skip(1)
         .map(|argument| Shot::parse(&argument).unwrap_or_else(|| panic!("can't read {argument}")))
@@ -87,6 +90,57 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                 }
             }
             std::process::exit(failed as i32);
+        })
+        .detach();
+}
+
+/// Prints how long the first frame of each screen takes, and those while it scrolls: `some time home+music results`.
+fn time(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
+    const FRAMES: usize = 60;
+    let app = app.clone();
+    window
+        .spawn(cx, async move |cx| {
+            for state in std::env::args().skip(2) {
+                let _ = cx.update(|window, cx| {
+                    window.resize(size(px(1536.), px(824.)));
+                    app.update(cx, |app, cx| {
+                        *app = SomeApp::new(window, cx);
+                        for state in state.split('+') {
+                            show(app, state, window, cx);
+                        }
+                    });
+                });
+                let first = cx
+                    .update(|window, cx| {
+                        let start = std::time::Instant::now();
+                        window.draw(cx).clear(cx);
+                        start.elapsed().as_secs_f32() * 1000.
+                    })
+                    .unwrap_or_default();
+                draw(10, cx).await;
+                let mut frames = Vec::new();
+                for frame in 0..FRAMES {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(2))
+                        .await;
+                    let _ = cx.update(|window, cx| {
+                        app.update(cx, |app, cx| {
+                            app.scroll_all(px(20. * frame as f32));
+                            cx.notify();
+                        });
+                        let start = std::time::Instant::now();
+                        window.draw(cx).clear(cx);
+                        frames.push(start.elapsed().as_secs_f32() * 1000.);
+                    });
+                }
+                frames.sort_by(f32::total_cmp);
+                println!(
+                    "{state}: first {first:.0} ms, median {:.1} ms, slowest {:.1} ms",
+                    frames[FRAMES / 2],
+                    frames[FRAMES - 1]
+                );
+            }
+            std::process::exit(0);
         })
         .detach();
 }
