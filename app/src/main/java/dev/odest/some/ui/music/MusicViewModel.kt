@@ -197,6 +197,26 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         controller.addMediaItem(item)
     }
 
+    /** Queues [songs] in order right after the current song, or plays them if nothing is queued. */
+    fun playNext(songs: List<LocalSong>): Boolean {
+        val controller = _controller.value ?: return false
+        val items = songs.map { it.toMediaItem() }
+        if (items.isEmpty()) return false
+        if (controller.mediaItemCount == 0) return playItems(items, 0)
+        controller.addMediaItems(controller.currentMediaItemIndex + 1, items)
+        return true
+    }
+
+    /** Queues [songs] in order at the end, or plays them if nothing is queued. */
+    fun addToQueue(songs: List<LocalSong>): Boolean {
+        val controller = _controller.value ?: return false
+        val items = songs.map { it.toMediaItem() }
+        if (items.isEmpty()) return false
+        if (controller.mediaItemCount == 0) return playItems(items, 0)
+        controller.addMediaItems(items)
+        return true
+    }
+
     /** Appends the collection in order, or starts it if the queue is empty. */
     fun addToQueue(tracks: List<MusicTrack>, collection: MusicCollection): Boolean {
         val controller = _controller.value
