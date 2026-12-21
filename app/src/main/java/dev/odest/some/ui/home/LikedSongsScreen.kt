@@ -53,6 +53,7 @@ import dev.odest.some.music.toLocalSong
 import dev.odest.some.music.toTrack
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeroCoverCorner
 import dev.odest.some.ui.components.ItemGap
@@ -61,6 +62,9 @@ import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.ui.library.DeviceSelection
+import dev.odest.some.ui.library.DeviceSelectionToolbar
+import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.library.SongRow
 import dev.odest.some.ui.library.LocalSongMenu
 import dev.odest.some.ui.library.rememberMediaDelete
@@ -239,6 +243,7 @@ internal fun DeviceGroupScreen(
         coverShape = if (kind == DeviceGroupKind.ARTIST) avatarShape(title) else RoundedCornerShape(HeroCoverCorner),
         songs = songs,
         orderedList = OrderedList.DEVICE_GROUP_SONGS,
+        selection = rememberDeviceSelection(group.key),
         defaultOrder = ListOrder(SongSort.TITLE),
         emptyIcon = Icons.Outlined.LibraryMusic,
         emptyMessage = stringResource(R.string.library_no_music),
@@ -278,12 +283,16 @@ private fun SongListPage(
     isOnTop: Boolean,
     onBack: () -> Unit,
     onPlay: (List<LikedSong>, Int) -> Unit,
+    selection: DeviceSelection? = null,
     onRemove: ((LikedSong) -> Unit)? = null,
     onDeleted: () -> Unit = {},
     toolbarAction: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    BackHandler(enabled = isOnTop, onBack = onBack)
+    val selecting = selection != null && selection.active
+    BackHandler(enabled = isOnTop) {
+        if (selection?.active == true) selection.clear() else onBack()
+    }
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
     // The song as the list keeps it, for taking it out from either menu.
@@ -310,7 +319,8 @@ private fun SongListPage(
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = EdgePadding, end = EdgePadding,
-                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
+                    top = if (selecting) SectionSwitcherAreaHeight else CollectionContentTop,
+                    bottom = EdgePadding + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
@@ -346,7 +356,7 @@ private fun SongListPage(
                         ) {
                             Button(
                                 onClick = { onPlay(shown, 0) },
-                                enabled = shown.isNotEmpty(),
+                                enabled = !selecting && shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
@@ -356,7 +366,7 @@ private fun SongListPage(
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlay(shown.shuffled(), 0) },
-                                enabled = shown.isNotEmpty(),
+                                enabled = !selecting && shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
@@ -395,23 +405,30 @@ private fun SongListPage(
                         )
                     } else {
                         song.toLocalSong()?.let { local ->
+                            val toggle: () -> Unit = { selection?.toggle(local.id) }
                             SongRow(
+                                checked = selection?.ids?.contains(local.id) == true,
                                 song = local,
                                 shape = shape,
                                 artShape = coverShape(local.id),
                                 isCurrent = isCurrent,
-                                onClick = { onPlay(shown, index) },
-                                onLongClick = {
+                                onClick = if (selecting) toggle else ({ onPlay(shown, index) }),
+                                onLongClick = if (selecting) toggle else ({
                                     menuItem = song
                                     menuSong = local
-                                },
+                                }),
                                 modifier = rowModifier,
                             )
                         }
                     }
                 }
             }
-            CollectionToolbar(onBack) {
+            if (selection != null && selecting) {
+                val available = remember(songs) { songs?.mapNotNullTo(mutableSetOf()) { it.toLocalSong()?.id } }
+                Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+                    DeviceSelectionToolbar(selection, available)
+                }
+            } else CollectionToolbar(onBack) {
                 // Icon buttons side by side, their touch targets meeting.
                 Row {
                     // Only once there is something to order.
@@ -429,6 +446,7 @@ private fun SongListPage(
                         deletingSong = song
                         deleteSong(song.uri, song.title)
                     },
+                    onSelect = selection?.let { { it.toggle(song.id) } },
                     onDismiss = { menuSong = null },
                     onRemoveFromPlaylist = removeMenuItem,
                 )
