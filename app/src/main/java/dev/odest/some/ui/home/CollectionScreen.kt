@@ -41,6 +41,9 @@ import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.music.TrackMenu
+import dev.odest.some.ui.components.SectionSwitcherAreaHeight
+import dev.odest.some.ui.library.TrackSelectionToolbar
+import dev.odest.some.ui.library.rememberKeptSelection
 import dev.odest.some.youtube.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -112,7 +115,11 @@ internal fun CollectionScreen(
     LaunchedEffect(collection.playlistId) {
         if (model.tracks.isEmpty()) model.load(collection)
     }
-    BackHandler(enabled = isOnTop, onBack = onBack)
+    val selection = rememberKeptSelection(collection.playlistId)
+    val selecting = selection.active
+    BackHandler(enabled = isOnTop) {
+        if (selecting) selection.clear() else onBack()
+    }
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     val tracks = model.tracks
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -120,7 +127,8 @@ internal fun CollectionScreen(
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = EdgePadding, end = EdgePadding,
-                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
+                    top = if (selecting) SectionSwitcherAreaHeight else CollectionContentTop,
+                    bottom = EdgePadding + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
@@ -174,7 +182,7 @@ internal fun CollectionScreen(
                         ) {
                             Button(
                                 onClick = { onPlay(tracks, 0) },
-                                enabled = tracks.isNotEmpty(),
+                                enabled = !selecting && tracks.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
@@ -184,7 +192,7 @@ internal fun CollectionScreen(
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlay(tracks.shuffled(), 0) },
-                                enabled = tracks.isNotEmpty(),
+                                enabled = !selecting && tracks.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
@@ -195,13 +203,15 @@ internal fun CollectionScreen(
                     }
                 }
                 itemsIndexed(tracks, key = { _, track -> track.videoId }) { index, track ->
+                    val toggle = { selection.toggle(track.videoId) }
                     TrackRow(
                         track = track,
                         shape = segmentedShape(index, tracks.size),
-                        onClick = { onPlay(tracks, index) },
-                        onLongClick = { menuTrack = track },
+                        onClick = if (selecting) toggle else ({ onPlay(tracks, index) }),
+                        onLongClick = if (selecting) toggle else ({ menuTrack = track }),
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                         isCurrent = track.videoId == currentVideoId,
+                        checked = track.videoId in selection.ids,
                     )
                 }
                 if (model.hasNext && !model.loading && !model.failed) {
@@ -229,7 +239,11 @@ internal fun CollectionScreen(
                 }
             }
             }
-            CollectionToolbar(onBack) {
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+                    TrackSelectionToolbar(selection, collection, tracks, partial = model.hasNext)
+                }
+            } else CollectionToolbar(onBack) {
             IconButton(
                 onClick = {
                     fun showResult(added: Boolean) {
@@ -248,7 +262,9 @@ internal fun CollectionScreen(
                 Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.track_add_to_queue))
             }
             }
-            menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
+            menuTrack?.let { track ->
+                TrackMenu(track, onDismiss = { menuTrack = null }, onSelect = { selection.toggle(track.videoId) })
+            }
         }
     }
 }
