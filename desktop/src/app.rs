@@ -916,8 +916,17 @@ mod tests {
         let (app, cx) = open(cx);
         cx.simulate_resize(size(px(700.), px(840.)));
         cx.run_until_parked();
-        // The button at the shelf's right end.
-        let button = point(px(656.), middle(cx, "strip-2").y);
+        let over = middle(cx, "strip-2");
+        cx.simulate_mouse_move(over, None, Modifiers::default());
+        cx.run_until_parked();
+        let button = middle(cx, "subscriptions-strip-forward");
+        cx.simulate_mouse_move(button, None, Modifiers::default());
+        cx.run_until_parked();
+        assert_eq!(
+            middle(cx, "subscriptions-strip-forward"),
+            button,
+            "it stays under the pointer"
+        );
         for _ in 0..4 {
             cx.simulate_click(button, Modifiers::default());
             cx.run_until_parked();
@@ -926,6 +935,35 @@ mod tests {
             assert!(app.pages.is_empty());
             assert!(app.ui.shelf_scroll("subscriptions-strip").offset() < -300.);
         });
+    }
+
+    #[gpui_kit::test]
+    fn a_menu_stays_open_until_something_is_picked(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.open(Page::Playlists);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let open_menu = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.open_menu);
+        let button = middle(cx, "playlist-sort");
+        cx.simulate_click(button, Modifiers::default());
+        cx.run_until_parked();
+        assert_eq!(open_menu(cx), Some("playlist-sort"));
+        // On the way to the menu's items.
+        for step in 1..=5 {
+            let at = button + point(px(-10. * step as f32), px(12. * step as f32));
+            cx.simulate_mouse_move(at, None, Modifiers::default());
+            cx.run_until_parked();
+        }
+        assert_eq!(open_menu(cx), Some("playlist-sort"));
+        cx.simulate_click(button + point(px(-50.), px(100.)), Modifiers::default());
+        cx.run_until_parked();
+        assert_eq!(open_menu(cx), None);
+        assert_eq!(
+            app.read_with(cx, |app, _| app.picked("playlist-sort")),
+            Some(1)
+        );
     }
 
     #[gpui_kit::test]

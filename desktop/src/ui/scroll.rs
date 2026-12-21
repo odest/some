@@ -43,6 +43,7 @@ struct Motion {
     drag: Option<Drag>,
     /// The way a button turned it last, until something else scrolls it.
     turned: Option<f32>,
+    hovered: bool,
 }
 
 struct Drag {
@@ -200,6 +201,11 @@ impl Scroller {
         self.motion.borrow().turned == Some(direction)
     }
 
+    /// Whether the pointer is within the list's bounds, even over a button that lies on it.
+    pub fn is_hovered(&self) -> bool {
+        self.motion.borrow().hovered
+    }
+
     fn press(&self, pointer: f32) {
         self.stop();
         self.motion.borrow_mut().turned = None;
@@ -322,7 +328,12 @@ impl Scroller {
         });
         let scroller = self.clone();
         window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble {
+            if phase == DispatchPhase::Capture {
+                let hovered = hitbox.bounds.contains(&event.position);
+                if hovered != scroller.is_hovered() {
+                    scroller.motion.borrow_mut().hovered = hovered;
+                    cx.notify(view);
+                }
                 return;
             }
             if event.pressed_button != Some(MouseButton::Left) {

@@ -110,7 +110,8 @@ pub fn item_menu(ui: &Ui, item: Item) -> impl IntoElement + use<> {
     })
 }
 
-/// An icon button that opens a menu under it.
+/// An icon button that opens a menu under it. The popup takes the button's presses itself: a click
+/// handler on it too would close the menu again as the mouse button comes up.
 pub fn menu_button(
     ui: &Ui,
     key: &'static str,
@@ -121,9 +122,9 @@ pub fn menu_button(
 ) -> MenuPopup {
     MenuPopup::new(
         (ElementId::from(key), "popup"),
-        IconButton::new(key, symbol, label).on_click(ui.act(move |app, _, _| {
-            app.open_menu = (app.open_menu != Some(key)).then_some(key);
-        })),
+        div()
+            .debug_selector(move || key.into())
+            .child(IconButton::new(key, symbol, label)),
         MaterialMenu::new((ElementId::from(key), "menu")).items(items),
     )
     .anchor(Anchor::TopRight)

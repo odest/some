@@ -27,7 +27,8 @@ pub fn tile_shelf(
         };
         // At either end the button that leads nowhere stays away. The one that led there stays, or
         // the next of a few quick clicks would open the item under it.
-        (more || scroller.was_turned(direction)).then(|| {
+        let shown = scroller.is_hovered() && (more || scroller.was_turned(direction));
+        shown.then(|| {
             let scroller = scroller.clone();
             row()
                 .absolute()
@@ -40,11 +41,10 @@ pub fn tile_shelf(
                         side.right(rem(8. - edge))
                     }
                 })
-                .opacity(0.)
-                .group_hover(key, |side| side.opacity(1.))
                 .child(
                     div()
                         .block_mouse_except_scroll()
+                        .debug_selector(move || format!("{key}-{id}"))
                         .rounded_full()
                         .shadow_md()
                         .bg(color(ColorRole::SURFACE_CONTAINER))
@@ -58,7 +58,6 @@ pub fn tile_shelf(
         })
     };
     div()
-        .group(key)
         .relative()
         .w_full()
         .child(
