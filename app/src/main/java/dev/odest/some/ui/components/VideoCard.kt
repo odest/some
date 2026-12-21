@@ -280,6 +280,7 @@ fun VideoCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     titleMinLines: Int = 1,
+    checked: Boolean = false,
 ) {
     VideoCard(
         title = video.title,
@@ -295,6 +296,7 @@ fun VideoCard(
         onLongClick = onLongClick,
         modifier = modifier,
         titleMinLines = titleMinLines,
+        checked = checked,
     )
 }
 
