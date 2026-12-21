@@ -198,22 +198,24 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Queues [songs] in order right after the current song, or plays them if nothing is queued. */
-    fun playNext(songs: List<LocalSong>): Boolean {
-        val controller = _controller.value ?: return false
-        val items = songs.map { it.toMediaItem() }
-        if (items.isEmpty()) return false
-        if (controller.mediaItemCount == 0) return playItems(items, 0)
-        controller.addMediaItems(controller.currentMediaItemIndex + 1, items)
-        return true
-    }
+    fun playNext(songs: List<LocalSong>) = enqueueAll(songs.map { it.toMediaItem() }, next = true)
 
     /** Queues [songs] in order at the end, or plays them if nothing is queued. */
-    fun addToQueue(songs: List<LocalSong>): Boolean {
+    fun addToQueue(songs: List<LocalSong>) = enqueueAll(songs.map { it.toMediaItem() }, next = false)
+
+    /** Queues the kept [songs] in order right after the current song, or plays them if nothing is queued. */
+    @JvmName("playNextKept")
+    fun playNext(songs: List<LikedSong>) = enqueueAll(songs.mapNotNull { it.toMediaItem() }, next = true)
+
+    /** Queues the kept [songs] in order at the end, or plays them if nothing is queued. */
+    @JvmName("addKeptToQueue")
+    fun addToQueue(songs: List<LikedSong>) = enqueueAll(songs.mapNotNull { it.toMediaItem() }, next = false)
+
+    private fun enqueueAll(items: List<MediaItem>, next: Boolean): Boolean {
         val controller = _controller.value ?: return false
-        val items = songs.map { it.toMediaItem() }
         if (items.isEmpty()) return false
         if (controller.mediaItemCount == 0) return playItems(items, 0)
-        controller.addMediaItems(items)
+        if (next) controller.addMediaItems(controller.currentMediaItemIndex + 1, items) else controller.addMediaItems(items)
         return true
     }
 
