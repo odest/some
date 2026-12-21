@@ -60,6 +60,17 @@ class LikedSongs(context: Context) {
         scope.launch { if (liked) add(song) else remove(song.id) }
     }
 
+    /** Likes [songs], in their order after the others, or takes the like back from them, as [set]. */
+    fun set(songs: List<LikedSong>, liked: Boolean) {
+        val ids = songs.mapTo(HashSet()) { it.id }
+        scope.launch {
+            update { current ->
+                if (liked) current + songs.distinctBy { it.id }.filter { song -> current.none { it.id == song.id } }
+                else current.filterNot { it.id in ids }
+            }
+        }
+    }
+
     private suspend fun update(transform: (List<LikedSong>) -> List<LikedSong>) {
         store.edit { prefs -> prefs[KEY] = json.encodeToString(transform(decode(prefs))) }
     }
