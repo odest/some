@@ -23,6 +23,8 @@ image = { version = "0.25", default-features = false, features = ["png", "webp"]
 gpui-kit = { version = "1.1.0", features = ["test-support"] }
 
 [profile.dev]
+# The example pictures are cut and scaled here, which takes seconds without it.
+opt-level = 1
 debug = "line-tables-only"
 
 [profile.dev.package."*"]

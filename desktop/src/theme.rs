@@ -1,5 +1,7 @@
 //! The app's colours. The phone takes them from the wallpaper; here they come from one seed.
 
+use std::sync::LazyLock;
+
 use gpui_kit::{App, Window};
 use gpui_kit_material::{
     color::{
@@ -10,6 +12,16 @@ use gpui_kit_material::{
 };
 
 const SEED: u32 = 0x5B8C3E;
+
+static LIGHT_SCHEME: LazyLock<Scheme> = LazyLock::new(|| seeded(false));
+static DARK_SCHEME: LazyLock<Scheme> = LazyLock::new(|| seeded(true));
+
+fn seeded(dark: bool) -> Scheme {
+    SeedScheme::new(SEED)
+        .variant(Variant::TonalSpot)
+        .dark(dark)
+        .scheme()
+}
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Mode {
@@ -39,10 +51,9 @@ impl Mode {
             Self::Light => false,
             Self::Dark => true,
         };
-        SeedScheme::new(SEED)
-            .variant(Variant::TonalSpot)
-            .dark(dark)
-            .scheme()
+        // Working out a scheme takes a good part of a frame, and every frame asks for it.
+        let scheme = if dark { &DARK_SCHEME } else { &LIGHT_SCHEME };
+        **scheme
     }
 }
 

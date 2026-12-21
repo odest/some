@@ -2,7 +2,10 @@
 //! and cut to Material shapes. GPUI clips only to rounded rectangles, so a picture in any other
 //! shape has the shape in its own alpha.
 
-use std::{cell::RefCell, collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, Mutex, PoisonError},
+};
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::ShapeKind;
@@ -34,9 +37,36 @@ pub enum Art {
     Logo,
 }
 
-thread_local! {
-    static SOURCE: RgbaImage = decode(PLACEHOLDER);
-    static CACHE: RefCell<HashMap<Art, Arc<RenderImage>>> = RefCell::default();
+static SOURCE: LazyLock<RgbaImage> = LazyLock::new(|| decode(PLACEHOLDER));
+/// The middle of the picture, large and small, for the shapes to be cut from.
+static LARGE: LazyLock<RgbaImage> = LazyLock::new(|| square(&SOURCE, 480));
+static SMALL: LazyLock<RgbaImage> = LazyLock::new(|| square(&LARGE, 160));
+static CACHE: LazyLock<Mutex<HashMap<Art, Arc<RenderImage>>>> = LazyLock::new(Mutex::default);
+
+/// Starts making every form in the background. A page that needed several new ones would keep the
+/// window from drawing until they are done.
+pub fn prepare() {
+    let mut forms = vec![Art::Wide, Art::WideSmall, Art::Square, Art::Backdrop];
+    forms.extend(PICTURE_SHAPES.map(Art::Shape));
+    forms.extend(PICTURE_SHAPES.map(Art::ShapeLarge));
+    for part in forms.chunks(forms.len().div_ceil(3)) {
+        let part = part.to_vec();
+        std::thread::spawn(move || {
+            for art in part {
+                image(art);
+            }
+        });
+    }
+}
+
+fn image(art: Art) -> Arc<RenderImage> {
+    let cache = || CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(image) = cache().get(&art) {
+        return image.clone();
+    }
+    // Not while holding the lock, or the window would wait for the background's pictures.
+    let image = Arc::new(render(art));
+    cache().entry(art).or_insert(image).clone()
 }
 
 fn decode(bytes: &[u8]) -> RgbaImage {
@@ -72,27 +102,18 @@ pub fn shape(seed: usize) -> ShapeKind {
 
 /// `art` filling the element it is placed in or sized to, cropped rather than stretched.
 pub fn picture(art: Art) -> Img {
-    let image = CACHE.with_borrow_mut(|cache| {
-        cache
-            .entry(art)
-            .or_insert_with(|| Arc::new(render(art)))
-            .clone()
-    });
-    img(image).object_fit(ObjectFit::Cover)
+    img(image(art)).object_fit(ObjectFit::Cover)
 }
 
 fn render(art: Art) -> RenderImage {
     let mut pixels = match art {
         Art::Logo => decode(LOGO),
-        _ => SOURCE.with(|source| match art {
-            Art::Wide => source.clone(),
-            Art::WideSmall => imageops::thumbnail(source, 320, 180),
-            Art::Backdrop => imageops::blur(&imageops::thumbnail(source, 160, 90), 9.),
-            Art::Square => square(source, 512),
-            Art::Shape(shape) => cut(square(source, 160), shape),
-            Art::ShapeLarge(shape) => cut(square(source, 480), shape),
-            Art::Logo => unreachable!("handled above"),
-        }),
+        Art::Wide => SOURCE.clone(),
+        Art::WideSmall => imageops::thumbnail(&*SOURCE, 320, 180),
+        Art::Backdrop => imageops::blur(&imageops::thumbnail(&*SOURCE, 160, 90), 9.),
+        Art::Square => square(&SOURCE, 512),
+        Art::Shape(shape) => cut(SMALL.clone(), shape),
+        Art::ShapeLarge(shape) => cut(LARGE.clone(), shape),
     };
     // GPUI takes BGRA.
     for pixel in pixels.pixels_mut() {
@@ -124,7 +145,11 @@ fn cut(mut pixels: RgbaImage, shape: ShapeKind) -> RgbaImage {
                 .collect();
             crossings.sort_by(f32::total_cmp);
             for span in crossings.as_chunks::<2>().0 {
-                for (x, covered) in coverage.iter_mut().enumerate() {
+                let columns =
+                    span[0].max(0.) as usize..(span[1].max(0.).ceil() as usize).min(coverage.len());
+                let first = columns.start;
+                for (x, covered) in coverage[columns].iter_mut().enumerate() {
+                    let x = first + x;
                     let left = span[0].max(x as f32);
                     let right = span[1].min(x as f32 + 1.);
                     *covered += (right - left).max(0.) / EDGE_SAMPLES as f32;

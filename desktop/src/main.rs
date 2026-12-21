@@ -18,6 +18,7 @@ use gpui_kit_material::{components::title_bar_window_options, icons::Assets};
 use crate::{app::SomeApp, theme::Mode};
 
 fn main() {
+    art::prepare();
     gpui_kit::application()
         .with_assets(Assets::new())
         .with_quit_mode(QuitMode::LastWindowClosed)
