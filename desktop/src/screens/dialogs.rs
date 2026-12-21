@@ -1,7 +1,6 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
-use super::settings::{LANGUAGES, QUALITIES};
 use crate::{
     app::{Dialog, Player, SomeApp},
     art::Art,
@@ -64,13 +63,6 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
     };
     match app.dialog {
         None => base,
-        Some(Dialog::Language) => base
-            .headline("Language")
-            .content(body(choices(app, ui, "language", &LANGUAGES))),
-        Some(Dialog::Quality) => base
-            .width(400.)
-            .headline("Default video quality")
-            .content(body(choices(app, ui, "quality", &QUALITIES))),
         Some(Dialog::NewPlaylist) => name("New playlist", "Create"),
         Some(Dialog::RenamePlaylist) => name("Rename playlist", "Save"),
         Some(Dialog::DeletePlaylist) => confirm(
@@ -129,30 +121,6 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
 /// Lines a dialog's content up with its headline.
 fn body(content: impl IntoElement) -> Div {
     div().w_full().px(rem(24.)).child(content)
-}
-
-/// One of `labels`, picked by pressing it.
-fn choices(app: &SomeApp, ui: &Ui, group: &'static str, labels: &'static [&'static str]) -> Div {
-    let picked = app.picked(group).unwrap_or(0);
-    segments(labels.len(), |index, corners| {
-        let selected = index == picked;
-        icon_row(
-            (group, index),
-            if selected {
-                "radio_button_checked"
-            } else {
-                "radio_button_unchecked"
-            },
-            labels[index],
-        )
-        .title_role(TypeRole::BodyLarge)
-        .corners(corners)
-        .selected(selected)
-        .on_click(ui.act(move |app, _, _| {
-            app.pick(group, index);
-            app.dialog = None;
-        }))
-    })
 }
 
 fn playlists(app: &SomeApp, ui: &Ui) -> Div {

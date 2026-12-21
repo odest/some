@@ -8,21 +8,13 @@ use crate::{
     ui::*,
 };
 
-pub const QUALITIES: [&str; 7] = [
-    "Auto, adapts to your connection",
-    "2160p",
-    "1440p",
-    "1080p",
-    "720p",
-    "480p",
-    "360p",
-];
-pub const LANGUAGES: [&str; 3] = ["System default", "English", "Turkish"];
+const QUALITIES: [&str; 7] = ["Auto", "2160p", "1440p", "1080p", "720p", "480p", "360p"];
+const LANGUAGES: [&str; 3] = ["System default", "English", "Turkish"];
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let ask = |dialog: Dialog| ui.act(move |app, _, _| app.ask(dialog));
-    let quality = QUALITIES[app.picked("quality").unwrap_or(0)];
-    let language = LANGUAGES[app.picked("language").unwrap_or(0)];
+    let menu = |key: &'static str| ui.act(move |app, _, _| app.open_menu = Some(key));
+    let group = |title, entries| group(ui, title, entries);
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(group(
@@ -30,8 +22,9 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             vec![
                 Entry::Theme(themes(app, ui).into_any_element()),
                 Entry::Opens(
-                    icon_row("language", "language", "Language").details(language),
-                    Box::new(ask(Dialog::Language)),
+                    icon_row("language-row", "language", "Language")
+                        .trailing(choice_menu(app, ui, "language", &LANGUAGES)),
+                    Box::new(menu("language")),
                 ),
             ],
         ))
@@ -39,8 +32,10 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             "Playback",
             vec![
                 Entry::Opens(
-                    icon_row("quality", "high_quality", "Default video quality").details(quality),
-                    Box::new(ask(Dialog::Quality)),
+                    icon_row("quality-row", "high_quality", "Default video quality")
+                        .details("Auto adapts to your connection")
+                        .trailing(choice_menu(app, ui, "quality", &QUALITIES)),
+                    Box::new(menu("quality")),
                 ),
                 Entry::Opens(
                     icon_row("sponsorblock", "fast_forward", "SponsorBlock")
@@ -92,8 +87,14 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                 Box::new(ask(Dialog::ClearHistory)),
             )],
         ));
-    scroll_page(ui, "settings", LIST_MAX_WIDTH, 16., content)
+    under_bar(
+        page_bar(ui, "Settings", None, None),
+        scroll_page(ui, "settings", FULL_WIDTH, 8., content),
+    )
 }
+
+/// The width from which the groups' titles lie beside them.
+const BESIDE: f32 = 640.;
 
 type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -103,25 +104,44 @@ enum Entry {
     Theme(AnyElement),
 }
 
-fn group(title: &'static str, entries: Vec<Entry>) -> Div {
+/// Settings under their title, or beside it on a wide page.
+fn group(ui: &Ui, title: &'static str, entries: Vec<Entry>) -> Div {
     let count = entries.len();
-    column()
+    let beside = ui.content() >= BESIDE;
+    div()
         .w_full()
-        .child(header(title))
-        .child(column().w_full().gap(rem(SEGMENT_GAP)).children(
+        .max_w(rem(FORM_MAX_WIDTH))
+        .flex()
+        .map(|group| {
+            if beside {
+                group.child(div().w(rem(200.)).flex_shrink_0().child(header(title)))
+            } else {
+                group.flex_col().child(header(title))
+            }
+        })
+        .child(column().flex_1().min_w_0().gap(rem(SEGMENT_GAP)).children(
             entries.into_iter().enumerate().map(move |(index, entry)| {
                 let corners = segment(index, count);
                 match entry {
                     Entry::Opens(row, on_click) => row.corners(corners).on_click(on_click),
-                    Entry::Theme(themes) => theme_row(themes, corners),
+                    Entry::Theme(themes) => theme_row(ui, themes, corners),
                 }
             }),
         ))
 }
 
-fn theme_row(themes: AnyElement, corners: Corners<Pixels>) -> Div {
-    column()
+fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
+    let inline = ui.content() >= BESIDE;
+    div()
+        .flex()
         .w_full()
+        .map(|entry| {
+            if inline {
+                entry.items_center().justify_between()
+            } else {
+                entry.flex_col()
+            }
+        })
         .px(rem(16.))
         .py(rem(12.))
         .gap(rem(12.))
@@ -136,7 +156,11 @@ fn theme_row(themes: AnyElement, corners: Corners<Pixels>) -> Div {
                 .child(glyph(icon("contrast"), 24., ColorRole::ON_SURFACE_VARIANT))
                 .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Theme")),
         )
-        .child(themes)
+        .child(
+            div()
+                .when(inline, |themes| themes.w(rem(300.)))
+                .child(themes),
+        )
 }
 
 fn switch(app: &SomeApp, ui: &Ui, key: &'static str, label: &'static str) -> impl IntoElement {

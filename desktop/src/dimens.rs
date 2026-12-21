@@ -2,42 +2,57 @@
 
 /// The gap between items side by side.
 pub const ITEM_GAP: f32 = 8.;
+/// The gap between the cards of a grid.
+pub const CARD_GAP: f32 = 16.;
 /// The gap between the rows of one segmented group.
 pub const SEGMENT_GAP: f32 = 2.;
 /// The gap between groups and shelves.
 pub const GROUP_GAP: f32 = 24.;
 pub const HEADER_HEIGHT: f32 = 48.;
-/// A detail page's primary action, such as Play all.
-pub const PRIMARY_ACTION_HEIGHT: f32 = 64.;
 pub const ROW_COVER: f32 = 52.;
+/// In a list on a wide window, where the pointer needs less room than a finger.
+pub const DENSE_COVER: f32 = 40.;
 pub const ROW_LEADING_GAP: f32 = 16.;
+pub const DENSE_CORNER: f32 = 20.;
 
 /// Cards and the ends of a segmented group.
 pub const CONTAINER_CORNER: f32 = 28.;
 /// Where the rows of a segmented group meet.
 pub const SEGMENT_INNER_CORNER: f32 = 4.;
-/// A thumbnail inside a card's 8 dp padding.
-pub const CARD_COVER_CORNER: f32 = 20.;
 /// A cover on its own.
 pub const COVER_CORNER: f32 = 16.;
-/// The large cover at the top of a detail page.
-pub const HERO_CORNER: f32 = 32.;
 
-/// The widest a page of rows gets.
+/// The widest a page of rows gets on a phone's layout.
 pub const LIST_MAX_WIDTH: f32 = 640.;
+/// The widest a page of settings gets, with the groups' titles beside them.
+pub const FORM_MAX_WIDTH: f32 = 960.;
 /// For pages that use all the room there is.
 pub const FULL_WIDTH: f32 = 100_000.;
-pub const VIDEO_CARD_MIN: f32 = 320.;
+pub const VIDEO_CARD_MIN: f32 = 256.;
 pub const COLLECTION_WIDTH: f32 = 152.;
 /// A video or a playlist of videos in a shelf.
 pub const VIDEO_WIDTH: f32 = 256.;
 pub const COLLECTION_GRID_MIN: f32 = 152.;
 
-/// The room the floating section switcher takes, with its margins.
-pub const SWITCHER_AREA: f32 = 88.;
-/// The room the mini player takes at the bottom of the pane, with its margins.
+/// The bar at the top of a page, which stays while the page scrolls.
+pub const PAGE_BAR: f32 = 64.;
+/// The cover and buttons beside a list. Material's fixed pane is up to 412 dp.
+pub const ABOUT_WIDTH: f32 = 304.;
+/// A page this wide has them beside its list instead of over it.
+pub const TWO_PANES: f32 = 760.;
+/// The queue at the side of the page.
+pub const SIDE_PANE: f32 = 360.;
+/// A window this wide has the queue beside the page instead of over it.
+pub const SIDE_PANE_FITS: f32 = 960.;
+/// Between the panes, and between them and the window's edge.
+pub const PANE_GAP: f32 = 8.;
+/// The room a phone layout's mini player takes at the bottom of the pane, with its margins.
 pub const MINI_PLAYER_AREA: f32 = 64. + 2. * ITEM_GAP;
+/// The bar with what is playing and its controls, along the window's foot.
+pub const PLAYER_BAR: f32 = 88.;
+/// The window's own bar, on a phone's layout and on a wide window with the search in it.
 pub const TITLE_BAR: f32 = 40.;
+pub const TOP_BAR: f32 = 56.;
 
 /// Material's window width classes.
 pub const MEDIUM: f32 = 600.;

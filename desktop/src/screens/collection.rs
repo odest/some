@@ -10,110 +10,79 @@ use crate::{
     ui::*,
 };
 
+/// A quiet line under a page's title.
+pub fn detail(words: impl Into<SharedString>) -> AnyElement {
+    line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words).into_any_element()
+}
+
 pub fn music(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
     const SONGS: usize = 24;
-    let about = column()
-        .w_full()
-        .items_center()
-        .gap(rem(16.))
-        .child(
-            div()
-                .w(rem(248.))
-                .child(Cover::square(Face::Art).corner(HERO_CORNER).draw(false, [])),
-        )
-        .child(
-            column()
-                .w_full()
-                .items_center()
-                .gap(rem(4.))
-                .child(page_title(sample::collection(seed)).text_center())
-                .child(
-                    line(
-                        TypeRole::BodyLarge,
-                        ColorRole::ON_SURFACE_VARIANT,
-                        sample::artist(seed),
-                    )
-                    .text_center(),
-                )
-                .child(text(
-                    TypeRole::BodyMedium,
-                    ColorRole::ON_SURFACE_VARIANT,
-                    format!("{SONGS} songs"),
-                )),
-        )
-        .child(play_actions(ui, Player::Music, [save_button(app, ui)]));
     let queue = IconButton::new("queue-all", icon("queue_music"), "Add to queue")
         .on_click(ui.act(|app, _, cx| app.say("Added to queue", cx)));
-    let content = column().gap(rem(GROUP_GAP)).child(about).child(song_rows(
-        ui,
-        "track",
-        SONGS,
-        Kind::Song,
-        Select::Songs,
-    ));
     detail_page(
         ui,
         "collection",
-        true,
-        vec![queue.into_any_element()],
-        content,
+        About {
+            title: sample::collection(seed).into(),
+            details: vec![
+                detail(sample::artist(seed)),
+                detail(format!("{SONGS} songs")),
+            ],
+            actions: play_actions(ui, Player::Music, [save_button(app, ui)]),
+            wide_cover: false,
+        },
+        |_| {
+            Cover::square(Face::Art)
+                .corner(CONTAINER_CORNER)
+                .draw(false, [])
+        },
+        vec![tip(queue, "queue-all", "Add to queue").into_any_element()],
+        |ui| song_rows(ui, "track", SONGS, Kind::Song, Select::Songs),
     )
+}
+
+/// Who a playlist is by, which opens the channel.
+fn author(ui: &Ui, seed: usize) -> AnyElement {
+    let name = sample::channel(seed);
+    row()
+        .child(
+            row()
+                .relative()
+                .min_w_0()
+                .gap(rem(8.))
+                .pr(rem(12.))
+                .child(avatar(seed, 32.))
+                .child(text(TypeRole::TitleSmall, ColorRole::ON_SURFACE, name).truncate())
+                .child(tap(
+                    "playlist-channel",
+                    "Go to channel",
+                    all(16.),
+                    ui.open(Page::Channel(seed)),
+                )),
+        )
+        .into_any_element()
 }
 
 pub fn videos(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
     const VIDEOS: usize = 16;
-    let about = column()
-        .w_full()
-        .gap(rem(16.))
-        .child(Cover::wide(Face::Art).corner(HERO_CORNER).draw(false, []))
-        .child(page_title(sample::collection(seed)))
-        .child(
-            row()
-                .w_full()
-                .gap(rem(12.))
-                .child(
-                    row()
-                        .relative()
-                        .min_w_0()
-                        .gap(rem(12.))
-                        .pr(rem(12.))
-                        .child(avatar(seed, 32.))
-                        .child(
-                            text(
-                                TypeRole::TitleSmall,
-                                ColorRole::ON_SURFACE,
-                                format!("by {}", sample::channel(seed)),
-                            )
-                            .truncate(),
-                        )
-                        .child(tap(
-                            "playlist-channel",
-                            "Go to channel",
-                            all(16.),
-                            ui.open(Page::Channel(seed)),
-                        )),
-                )
-                .child(div().flex_1())
-                .child(text(
-                    TypeRole::BodyMedium,
-                    ColorRole::ON_SURFACE_VARIANT,
-                    format!("Videos: {VIDEOS}"),
-                )),
-        )
-        .child(play_actions(ui, Player::Video, [save_button(app, ui)]));
-    let rows = long_list(ui, "playlist-video", VIDEOS, |index, corners| {
-        let item = Item::new("playlist-video", index, Kind::Video).of(Select::Videos, VIDEOS);
-        video_row(
-            ui,
-            item,
-            corners,
-            format!(
-                "{} · {}",
-                sample::channel(index),
-                sample::video_details(index)
-            ),
-        )
-    });
-    let content = column().gap(rem(GROUP_GAP)).child(about).child(rows);
-    detail_page(ui, "video-playlist", true, vec![], content)
+    detail_page(
+        ui,
+        "video-playlist",
+        About {
+            title: sample::collection(seed).into(),
+            details: vec![author(ui, seed), detail(format!("{VIDEOS} videos"))],
+            actions: play_actions(ui, Player::Video, [save_button(app, ui)]),
+            wide_cover: true,
+        },
+        |_| Cover::wide(Face::Art).corner(COVER_CORNER).draw(false, []),
+        vec![],
+        |ui| {
+            long_list(ui, "playlist-video", VIDEOS, |index, corners| {
+                let item =
+                    Item::new("playlist-video", index, Kind::Video).of(Select::Videos, VIDEOS);
+                let details = [sample::channel(index), sample::video_details(index)];
+                video_row(ui, item, corners, details.map(SharedString::from))
+            })
+        },
+    )
 }

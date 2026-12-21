@@ -81,6 +81,7 @@ pub fn kind_items(ui: &Ui, kind: Kind) -> Vec<MaterialMenuItem> {
 
 /// The menu a right click on its relative parent opens; on the phone a long press does.
 pub fn item_menu(ui: &Ui, item: Item) -> impl IntoElement + use<> {
+    let handle = ui.menu_handle(item);
     let ui = ui.clone();
     MaterialContextMenu::new((item.id(), "menu"), move |_, _| {
         let mut items = kind_items(&ui, item.kind);
@@ -108,6 +109,7 @@ pub fn item_menu(ui: &Ui, item: Item) -> impl IntoElement + use<> {
         }
         MaterialMenu::new((item.id(), "items")).items(items)
     })
+    .handle(&handle)
 }
 
 /// An icon button that opens a menu under it. The popup takes the button's presses itself: a click
@@ -129,6 +131,38 @@ pub fn menu_button(
     )
     .anchor(Anchor::TopRight)
     .open(open)
+    .on_open_change(ui.on(move |app, open: &bool, _, _| app.open_menu = open.then_some(key)))
+}
+
+/// A button that names the picked one of `labels` and lets another be picked from a menu.
+pub fn choice_menu(
+    app: &SomeApp,
+    ui: &Ui,
+    key: &'static str,
+    labels: &'static [&'static str],
+) -> MenuPopup {
+    let picked = app.picked(key).unwrap_or(0);
+    MenuPopup::new(
+        (ElementId::from(key), "popup"),
+        div().debug_selector(move || key.into()).child(
+            material_button((ElementId::from(key), "button"), ButtonVariant::Tonal)
+                .icon(icon("arrow_drop_down"))
+                .icon_position(ButtonIconPosition::Trailing)
+                .child(labels[picked]),
+        ),
+        MaterialMenu::new((ElementId::from(key), "menu")).items(labels.iter().enumerate().map(
+            |(index, label)| {
+                MaterialMenuItem::new(*label)
+                    .selected(index == picked)
+                    .on_click(ui.act(move |app, _, _| {
+                        app.pick(key, index);
+                        app.open_menu = None;
+                    }))
+            },
+        )),
+    )
+    .anchor(Anchor::TopRight)
+    .open(app.open_menu == Some(key))
     .on_open_change(ui.on(move |app, open: &bool, _, _| app.open_menu = open.then_some(key)))
 }
 

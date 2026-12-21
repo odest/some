@@ -2,7 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Page, SomeApp},
+    app::{Dialog, Page, Player, SomeApp},
     art::Art,
     dimens::*,
     sample,
@@ -19,8 +19,9 @@ const TABS: [&str; 7] = [
     "Playlists",
 ];
 
-pub fn page(app: &SomeApp, page: &Ui, seed: usize) -> Div {
-    let ui = &page.column();
+pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
+    /// The highest a banner gets, or it would push the videos out of a wide window.
+    const BANNER: f32 = 168.;
     let tab = app.picked("channel-tab").unwrap_or(0);
     let subscribed = app.is_on("channel-subscribed");
     let subscribe = if subscribed {
@@ -32,33 +33,37 @@ pub fn page(app: &SomeApp, page: &Ui, seed: usize) -> Div {
             .child("Subscribe")
             .on_click(ui.act(|app, _, _| app.toggle("channel-subscribed")))
     };
+    let quiet = |words| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words);
+    let beside = ui.width >= MEDIUM;
+    let name = row().w_full().gap(rem(16.)).child(avatar(seed, 80.)).child(
+        column()
+            .flex_1()
+            .min_w_0()
+            .child(line(
+                TypeRole::HeadlineMedium,
+                ColorRole::ON_SURFACE,
+                sample::channel(seed),
+            ))
+            .child(quiet("@examplechannel"))
+            .child(quiet("1,240,000 subscribers")),
+    );
     let about = column()
         .w_full()
-        .gap(rem(GROUP_GAP))
+        .gap(rem(16.))
         .child(
             cover(Art::Wide, CONTAINER_CORNER)
                 .w_full()
-                .h(rem(ui.content() / 3.)),
+                .h(rem((ui.content() / 3.).min(BANNER))),
         )
-        .child(
-            row().w_full().gap(rem(16.)).child(avatar(seed, 80.)).child(
-                column()
-                    .flex_1()
-                    .min_w_0()
-                    .child(page_title(sample::channel(seed)))
-                    .child(line(
-                        TypeRole::BodyMedium,
-                        ColorRole::ON_SURFACE_VARIANT,
-                        "@examplechannel",
-                    ))
-                    .child(line(
-                        TypeRole::BodyMedium,
-                        ColorRole::ON_SURFACE_VARIANT,
-                        "1,240,000 subscribers",
-                    )),
-            ),
-        )
-        .child(subscribe);
+        .child(if beside {
+            name.child(subscribe)
+        } else {
+            column()
+                .w_full()
+                .gap(rem(16.))
+                .child(name)
+                .child(row().child(subscribe))
+        });
     let tabs = MaterialTabs::new("channel-tabs", "Channel")
         .scrollable(true)
         .items(TABS.map(|label| TabItem::new(label, label)))
@@ -78,33 +83,37 @@ pub fn page(app: &SomeApp, page: &Ui, seed: usize) -> Div {
             1 => shorts(ui),
             _ => playlists(ui, tab),
         });
-    detail_page(page, "channel", false, vec![], content)
+    scroll_page(ui, "channel", FULL_WIDTH, 24., content)
 }
 
+/// The channel's name isn't on the cards: it is the page's.
 fn videos(ui: &Ui, live: bool) -> Div {
-    const COUNT: usize = 16;
+    const COUNT: usize = 18;
     let list = if live {
         "channel-live"
     } else {
         "channel-video"
     };
-    long_list(ui, list, COUNT, |index, corners| {
-        let item = Item::new(list, index, Kind::Video).of(Select::Videos, COUNT);
-        video_row(ui, item, corners, sample::video_details(index))
+    card_grid(ui, list, VIDEO_CARD_MIN, COUNT, |index, _| {
+        cover_card(
+            ui,
+            Item::new(list, index, Kind::Video).of(Select::Videos, COUNT),
+            Cover::wide(Face::Art),
+            length_badge(index),
+            CardText::new(sample::video(index), sample::video_details(index)),
+            |app, cx| app.play(Player::Video, cx),
+        )
     })
 }
 
 fn shorts(ui: &Ui) -> Div {
-    let width = ui.content();
-    let columns = card_columns(width, 160.) as f32;
-    let height = ((width + ITEM_GAP) / columns - ITEM_GAP) * 16. / 9.;
-    card_grid(ui, "channel-short", 160., 18, |index, _| {
-        short_card(ui, "channel-short", index, false).h(rem(height))
+    card_grid(ui, "channel-short", 160., 18, |index, width| {
+        short_card(ui, "channel-short", index, false).h(rem(width * 16. / 9.))
     })
 }
 
 fn playlists(ui: &Ui, tab: usize) -> Div {
-    card_grid(ui, "channel-playlist", 160., 12, |index, _| {
+    card_grid(ui, "channel-playlist", 200., 12, |index, _| {
         cover_tile(
             ui,
             Item::new("channel-playlist", index, Kind::Videos).of(Select::Saved, 12),

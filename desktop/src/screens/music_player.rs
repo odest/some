@@ -12,7 +12,12 @@ use crate::{
     ui::*,
 };
 
-/// What is playing, floating over the page. A click opens its player.
+/// How many songs the queue has.
+pub const QUEUE: usize = 20;
+/// The example song's length, in seconds.
+const LENGTH: f32 = 225.;
+
+/// What is playing on a phone's layout, floating over the page. A click opens its player.
 pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
     let ink = ColorRole::ON_PRIMARY_CONTAINER;
     let video = app.player == Some(Player::Video) || app.player == Some(Player::Shorts);
@@ -29,9 +34,9 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
         )
     } else {
         (
-            avatar(0, 48.),
-            sample::song(0),
-            sample::artist(0),
+            avatar(app.song, 48.),
+            sample::song(app.song),
+            sample::artist(app.song),
             Player::Music,
         )
     };
@@ -144,7 +149,250 @@ pub fn play_symbol(app: &SomeApp) -> (&'static str, &'static str) {
 const QUEUE_PEEK: f32 = 56.;
 const TOP_BAR: f32 = 64.;
 
-/// The full-window player over a blurred cover.
+/// What is playing and its controls, along the foot of a wide window.
+pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+    let video = app.player == Some(Player::Video) || app.player == Some(Player::Shorts);
+    // The controls are in the middle, with the time under them, where there is room for it.
+    let roomy = ui.width >= SIDE_PANE_FITS;
+    let ink = ColorRole::ON_SURFACE;
+    let (art, title, details) = if video {
+        (
+            div()
+                .w(rem(100.))
+                .h(rem(56.))
+                .flex_shrink_0()
+                .child(picture(Art::WideSmall).size_full().rounded(rem(12.))),
+            sample::video(1),
+            sample::channel(1),
+        )
+    } else {
+        (
+            avatar(app.song, 56.),
+            sample::song(app.song),
+            sample::artist(app.song),
+        )
+    };
+    let about = row()
+        .relative()
+        .min_w_0()
+        .p(rem(4.))
+        .pr(rem(16.))
+        .gap(rem(12.))
+        .child(art)
+        .child(
+            column()
+                .min_w_0()
+                .child(line(TypeRole::TitleSmall, ink, title))
+                .child(line(
+                    TypeRole::BodySmall,
+                    ColorRole::ON_SURFACE_VARIANT,
+                    details,
+                )),
+        )
+        .child(tap(
+            "mini-player",
+            "Now playing",
+            all(COVER_CORNER),
+            ui.act(|app, _, _| app.toggle_player()),
+        ));
+    let tipped = |id: &'static str, label: &'static str, button: IconButton| tip(button, id, label);
+    let toggle = |id: &'static str, symbol: &'static str, label: &'static str| {
+        let button = IconButton::new(id, icon(symbol), label)
+            .toggle(true)
+            .selected(app.is_on(id))
+            .on_click(ui.act(move |app, _, _| app.toggle(id)));
+        tipped(id, label, button)
+    };
+    let skip = |id: &'static str, symbol: &'static str, label: &'static str| {
+        let button = IconButton::new(id, filled(symbol), label)
+            .on_click(ui.act(move |app, _, _| app.skip(id == "next")));
+        tipped(id, label, button)
+    };
+    // A video goes back and forward by a little, as in its player.
+    let step = |id: &'static str, symbol: &'static str, label: &'static str| {
+        let button = IconButton::new(id, icon(symbol), label).on_click(ui.act(|_, _, _| {}));
+        tipped(id, label, button)
+    };
+    let (before, after) = if video {
+        (
+            step("replay", "replay_10", "Back 10 seconds"),
+            step("forward", "forward_10", "Forward 10 seconds"),
+        )
+    } else {
+        (
+            skip("previous", "skip_previous", "Previous"),
+            skip("next", "skip_next", "Next"),
+        )
+    };
+    let (symbol, label) = play_symbol(app);
+    let play = div().debug_selector(|| "mini-play".into()).child(
+        IconButton::new("play", filled(symbol), label)
+            .variant(IconButtonVariant::Filled)
+            .width(IconButtonWidth::Wide)
+            .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
+    );
+    let controls = row()
+        .flex_shrink_0()
+        .gap(rem(4.))
+        .when(roomy && !video, |controls| {
+            controls.child(toggle("shuffle-queue", "shuffle", "Shuffle"))
+        })
+        .child(before)
+        .child(play)
+        .child(after)
+        .when(roomy && !video, |controls| {
+            controls.child(toggle("repeat", "repeat", "Repeat all"))
+        });
+    let position = if video {
+        &app.video_position
+    } else {
+        &app.music_position
+    };
+    let track = color(ColorRole::OUTLINE_VARIANT).into();
+    let queue = (!video).then(|| {
+        let button = IconButton::new("show-queue", icon("queue_music"), "Up next")
+            .toggle(true)
+            .selected(app.queue_open)
+            .on_click(ui.act(|app, _, _| app.queue_open = !app.queue_open));
+        tipped("show-queue", "Up next", button)
+    });
+    let (symbol, label) = if app.player_open {
+        ("keyboard_arrow_down", "Minimize player")
+    } else {
+        ("keyboard_arrow_up", "Open player")
+    };
+    let open = IconButton::new("open-player", icon(symbol), label)
+        .on_click(ui.act(|app, _, _| app.toggle_player()));
+    let end = row()
+        .flex_shrink_0()
+        .gap(rem(4.))
+        .children(queue)
+        .when(!video, |end| end.child(song_options(app, ui)))
+        .child(tipped("open-player", label, open));
+    let bar = row()
+        .relative()
+        .w_full()
+        .h(rem(PLAYER_BAR))
+        .flex_shrink_0()
+        .px(rem(16.))
+        .gap(rem(16.));
+    if !roomy {
+        return bar
+            .pt(rem(12.))
+            .child(row().flex_1().min_w_0().child(about))
+            .child(controls)
+            .child(end)
+            .child(
+                row()
+                    .absolute()
+                    .top(rem(-4.))
+                    .left(rem(16.))
+                    .right(rem(16.))
+                    .child(seek_bar(position, [0.], None, track, cx)),
+            );
+    }
+    let at = crate::ui::position(position, cx);
+    let length = if video { 777. } else { LENGTH };
+    let time = |time: String| {
+        text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, time)
+            .w(rem(40.))
+            .flex_shrink_0()
+    };
+    bar.child(
+        row()
+            .flex_1()
+            .min_w_0()
+            .gap(rem(4.))
+            .child(about)
+            .when(!video, |start| start.child(like_button(app, ui))),
+    )
+    .child(
+        column()
+            .w(relative(0.4))
+            .max_w(rem(600.))
+            .items_center()
+            .child(controls)
+            .child(
+                row()
+                    .w_full()
+                    .gap(rem(8.))
+                    .child(time(time_at(at, length)).text_right())
+                    .child(seek_bar(position, [0.], None, track, cx))
+                    .child(time(time_at(100., length))),
+            ),
+    )
+    .child(row().flex_1().min_w_0().justify_end().child(end))
+}
+
+/// The playing song large over the page of a wide window. Its controls stay in the bar under it.
+pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
+    let side = (ui.height - PAGE_BAR - 136.)
+        .min(ui.width - 96.)
+        .clamp(120., 560.);
+    let shut = IconButton::new("collapse", icon("keyboard_arrow_down"), "Minimize player")
+        .on_click(ui.act(|app, _, _| app.close_player()));
+    let artist = row().justify_center().child(
+        div()
+            .relative()
+            .px(rem(12.))
+            .py(rem(4.))
+            .child(text(
+                TypeRole::TitleMedium,
+                ColorRole::ON_SURFACE_VARIANT,
+                sample::artist(app.song),
+            ))
+            .child(tap(
+                "playing-artist",
+                "Go to artist",
+                all(16.),
+                ui.open(Page::Artist(app.song)),
+            )),
+    );
+    div()
+        .relative()
+        .size_full()
+        .bg(color(ColorRole::SURFACE))
+        .child(backdrop(ui.width, ui.height))
+        .child(
+            column()
+                .relative()
+                .size_full()
+                .child(
+                    row()
+                        .w_full()
+                        .h(rem(PAGE_BAR))
+                        .flex_shrink_0()
+                        .px(rem(16.))
+                        .child(tip(shut, "collapse", "Minimize player"))
+                        .child(row().flex_1().min_w_0().justify_center().child(source(ui)))
+                        // As wide as the button, which keeps the middle in the middle.
+                        .child(div().w(rem(40.))),
+                )
+                .child(
+                    column()
+                        .flex_1()
+                        .min_h_0()
+                        .w_full()
+                        .items_center()
+                        .justify_center()
+                        .px(rem(24.))
+                        .pb(rem(16.))
+                        .child(song_cover(app, side))
+                        .child(
+                            line(
+                                TypeRole::HeadlineMedium,
+                                ColorRole::ON_SURFACE,
+                                sample::song(app.song),
+                            )
+                            .pt(rem(16.))
+                            .text_center(),
+                        )
+                        .child(artist),
+                ),
+        )
+}
+
+/// The full-window player of a phone's layout, over a blurred cover.
 pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     // A short window has the cover beside the controls instead of above them.
     let stage = if ui.height < 560. && ui.width >= MEDIUM {
@@ -156,7 +404,7 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
         .relative()
         .size_full()
         .bg(color(ColorRole::SURFACE))
-        .child(backdrop(ui.height))
+        .child(backdrop(ui.width, ui.height))
         .child(
             column()
                 .relative()
@@ -169,8 +417,46 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
         .child(queue(app, ui, window, cx))
 }
 
-fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
-    let source = column()
+/// What can be done with the playing song.
+fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
+    let item = |symbol: &'static str, label: &'static str, message: &'static str| {
+        MaterialMenuItem::new(label)
+            .leading(menu_icon(icon(symbol)))
+            .on_click(ui.act(move |app, _, cx| {
+                app.open_menu = None;
+                app.say(message, cx);
+            }))
+    };
+    menu_button(
+        ui,
+        "player-options",
+        icon("more_vert"),
+        "Options",
+        app.open_menu == Some("player-options"),
+        [
+            item("favorite", "Like", "Liked"),
+            MaterialMenuItem::new("Add to playlist")
+                .leading(menu_icon(icon("library_add")))
+                .on_click(ui.act(|app, _, _| {
+                    app.open_menu = None;
+                    app.ask(Dialog::AddToPlaylist);
+                })),
+            item("music_note", "Download as music", "Downloading"),
+            item("smart_display", "Download as video", "Downloading"),
+            MaterialMenuItem::new(format!("Go to {}", sample::artist(app.song)))
+                .leading(menu_icon(icon("person")))
+                .on_click(ui.act(|app, _, _| {
+                    app.open_menu = None;
+                    app.open(Page::Artist(0));
+                })),
+            item("share", "Share", "Link copied"),
+        ],
+    )
+}
+
+/// The list the song is played from, which it opens.
+fn source(ui: &Ui) -> Div {
+    column()
         .relative()
         .items_center()
         .px(rem(16.))
@@ -199,33 +485,10 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
                     18.,
                     ColorRole::ON_SURFACE,
                 )),
-        );
-    let item = |symbol: &'static str, label: &'static str, message: &'static str| {
-        MaterialMenuItem::new(label)
-            .leading(menu_icon(icon(symbol)))
-            .on_click(ui.act(move |app, _, cx| {
-                app.open_menu = None;
-                app.say(message, cx);
-            }))
-    };
-    let options = [
-        item("favorite", "Like", "Liked"),
-        MaterialMenuItem::new("Add to playlist")
-            .leading(menu_icon(icon("library_add")))
-            .on_click(ui.act(|app, _, _| {
-                app.open_menu = None;
-                app.ask(Dialog::AddToPlaylist);
-            })),
-        item("music_note", "Download as music", "Downloading"),
-        item("smart_display", "Download as video", "Downloading"),
-        MaterialMenuItem::new(format!("Go to {}", sample::artist(0)))
-            .leading(menu_icon(icon("person")))
-            .on_click(ui.act(|app, _, _| {
-                app.open_menu = None;
-                app.open(Page::Artist(0));
-            })),
-        item("share", "Share", "Link copied"),
-    ];
+        )
+}
+
+fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
     row()
         .w_full()
         .h(rem(TOP_BAR))
@@ -235,15 +498,8 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
             IconButton::new("collapse", icon("keyboard_arrow_down"), "Minimize player")
                 .on_click(ui.act(|app, _, _| app.player_open = false)),
         )
-        .child(row().flex_1().min_w_0().justify_center().child(source))
-        .child(menu_button(
-            ui,
-            "player-options",
-            icon("more_vert"),
-            "Options",
-            app.open_menu == Some("player-options"),
-            options,
-        ))
+        .child(row().flex_1().min_w_0().justify_center().child(source(ui)))
+        .child(song_options(app, ui))
 }
 
 /// The cover, which draws back while the song is paused.
@@ -286,7 +542,7 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
                             line(
                                 TypeRole::HeadlineSmall,
                                 ColorRole::ON_SURFACE,
-                                sample::song(0),
+                                sample::song(app.song),
                             )
                             .text_center(),
                         )
@@ -294,12 +550,12 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
                             line(
                                 TypeRole::TitleMedium,
                                 ColorRole::ON_SURFACE_VARIANT,
-                                sample::artist(0),
+                                sample::artist(app.song),
                             )
                             .text_center(),
                         ),
                 )
-                .child(seek_bar(app))
+                .child(seek(app))
                 .child(transport(app, ui, false)),
         )
 }
@@ -332,17 +588,17 @@ fn side_by_side(app: &SomeApp, ui: &Ui) -> Div {
                                 .child(line(
                                     TypeRole::HeadlineSmall,
                                     ColorRole::ON_SURFACE,
-                                    sample::song(0),
+                                    sample::song(app.song),
                                 ))
                                 .child(line(
                                     TypeRole::TitleMedium,
                                     ColorRole::ON_SURFACE_VARIANT,
-                                    sample::artist(0),
+                                    sample::artist(app.song),
                                 )),
                         )
                         .child(like_button(app, ui)),
                 )
-                .child(seek_bar(app))
+                .child(seek(app))
                 .child(transport(app, ui, true)),
         )
 }
@@ -360,7 +616,7 @@ fn like_button(app: &SomeApp, ui: &Ui) -> IconButton {
         .on_click(ui.act(|app, _, _| app.toggle("liked")))
 }
 
-fn seek_bar(app: &SomeApp) -> Div {
+fn seek(app: &SomeApp) -> Div {
     let time = |time: &'static str| text(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, time);
     column()
         .w_full()
@@ -389,7 +645,7 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
             } else {
                 ButtonSize::Medium
             })
-            .on_click(ui.act(|_, _, _| {}))
+            .on_click(ui.act(move |app, _, _| app.skip(id == "next")))
     };
     let (symbol, label) = play_symbol(app);
     row()
@@ -415,10 +671,45 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
         .child(side("repeat", "repeat", "Repeat all"))
 }
 
-/// The songs up next: a sheet whose handle shows at the bottom, and which slides up over the
+fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {
+    long_list(ui, "queued", QUEUE, |index, corners| {
+        let item = Item::new("queued", index, Kind::Song);
+        let current = index == app.song;
+        let side = if ui.wide { DENSE_COVER } else { ROW_COVER };
+        let row = Row::new(item.id(), sample::song(index), avatar(index, side))
+            .details(sample::artist(index))
+            .dense(ui.wide)
+            .corners(corners)
+            .selected(current);
+        match ending(false, current, Some(sample::song_length(index))) {
+            Some(end) => row.ending(end),
+            None => row,
+        }
+        .on_click(ui.act(move |app, _, _| app.song = index))
+    })
+}
+
+/// The songs up next, beside the page of a wide window.
+pub fn queue_pane(app: &SomeApp, ui: &Ui) -> Div {
+    let close = IconButton::new("close-queue", icon("close"), "Close")
+        .on_click(ui.act(|app, _, _| app.queue_open = false));
+    column()
+        .size_full()
+        .child(
+            row()
+                .h(rem(PAGE_BAR))
+                .flex_shrink_0()
+                .pl(rem(24.))
+                .pr(rem(12.))
+                .child(header("Up next").flex_1().min_w_0())
+                .child(tip(close, "close-queue", "Close")),
+        )
+        .child(scroll_area(ui, "queue", queue_rows(app, ui).pb(rem(12.))).mx(rem(12.)))
+}
+
+/// The songs up next on a phone's layout: a sheet whose handle shows at the bottom, and which slides up over the
 /// player.
 fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
-    const COUNT: usize = 20;
     let target = if app.queue_open { 1. } else { 0. };
     let shown = motion::token_value(
         "queue-shown",
@@ -447,23 +738,7 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             all(CONTAINER_CORNER),
             ui.act(|app, _, _| app.queue_open = !app.queue_open),
         ));
-    let playing = app.picked("queue").unwrap_or(0);
-    let rows = long_list(ui, "queued", COUNT, |index, corners| {
-        let current = index == playing;
-        let row = Row::new(
-            ("queued", index),
-            sample::song(index),
-            avatar(index, ROW_COVER),
-        )
-        .details(sample::artist(index))
-        .corners(corners)
-        .selected(current);
-        match ending(false, current, Some(sample::song_length(index))) {
-            Some(end) => row.ending(end),
-            None => row,
-        }
-        .on_click(ui.act(move |app, _, _| app.pick("queue", index)))
-    });
+    let rows = queue_rows(app, ui);
     row()
         .absolute()
         .left_0()

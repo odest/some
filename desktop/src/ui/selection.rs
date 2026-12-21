@@ -74,6 +74,8 @@ pub struct Selection {
     select: Select,
     count: usize,
     picked: BTreeSet<usize>,
+    /// Where a range picked with Shift starts.
+    last: usize,
 }
 
 impl Selection {
@@ -85,6 +87,7 @@ impl Selection {
             select,
             count,
             picked: BTreeSet::from([item.index]),
+            last: item.index,
         })
     }
 
@@ -100,7 +103,14 @@ impl Selection {
         self.picked.is_empty()
     }
 
+    /// Picks everything from the item pressed last to `item`.
+    pub fn pick_to(&mut self, item: Item) {
+        let ends = (self.last.min(item.index), self.last.max(item.index));
+        self.picked.extend(ends.0..=ends.1);
+    }
+
     pub fn toggle(&mut self, item: Item) {
+        self.last = item.index;
         if !self.picked.remove(&item.index) {
             self.picked.insert(item.index);
         }

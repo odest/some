@@ -25,7 +25,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         Section::Video => ("home-video", videos(ui)),
         Section::Music => ("home-music", music(app, ui)),
     };
-    scroll_page(ui, key, FULL_WIDTH, SWITCHER_AREA, content)
+    scroll_page(ui, key, FULL_WIDTH, 0., content)
 }
 
 /// The newest videos of the subscriptions.
@@ -47,16 +47,10 @@ fn videos(ui: &Ui) -> Div {
 /// What Home shows while there are no subscriptions.
 fn live_streams(ui: &Ui) -> Div {
     const COUNT: usize = 18;
-    column().child(card_grid(
-        ui,
-        "live",
-        VIDEO_CARD_MIN,
-        COUNT,
-        |index, columns| {
-            let item = Item::new("live", index, Kind::Video).of(Select::Videos, COUNT);
-            video_card(ui, item, columns, true)
-        },
-    ))
+    column().child(card_grid(ui, "live", VIDEO_CARD_MIN, COUNT, |index, _| {
+        let item = Item::new("live", index, Kind::Video).of(Select::Videos, COUNT);
+        video_card(ui, item, true)
+    }))
 }
 
 fn music(app: &SomeApp, ui: &Ui) -> Div {
@@ -69,8 +63,11 @@ fn music(app: &SomeApp, ui: &Ui) -> Div {
         .child(titled(
             "Quick picks",
             Some(
-                IconButton::new("play-picks", filled("play_arrow"), "Play all")
-                    .on_click(ui.play(Player::Music)),
+                material_button("play-picks", ButtonVariant::Text)
+                    .icon(filled("play_arrow"))
+                    .child("Play all")
+                    .on_click(ui.play(Player::Music))
+                    .into_any_element(),
             ),
             song_shelf(ui, "quick-picks"),
         ))

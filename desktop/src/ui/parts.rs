@@ -7,7 +7,7 @@ use gpui_kit_material::{
     prelude::*,
 };
 
-use super::Ui;
+use super::{Ui, tip};
 use crate::{
     app::Section,
     art::{Art, picture, shape},
@@ -221,7 +221,11 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                             .max_w(rem(max + 2. * ui.inset()))
                             .px(rem(ui.inset()))
                             .pt(rem(top))
-                            .pb(rem(MINI_PLAYER_AREA + ITEM_GAP)),
+                            .pb(rem(if ui.wide {
+                                24.
+                            } else {
+                                MINI_PLAYER_AREA + ITEM_GAP
+                            })),
                     ),
                 ),
         )
@@ -260,55 +264,168 @@ pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
         .child(scroller.wheel())
 }
 
-/// A page about one thing, such as an album: a column of the width of a list, under a back button
-/// and `actions` at the page's top corners. `backdrop` puts a blurred cover behind it.
+/// What a page is about, such as an album: its cover, name, and buttons.
+pub struct About {
+    pub title: SharedString,
+    /// Lines under the title.
+    pub details: Vec<AnyElement>,
+    pub actions: Div,
+    /// Whether the cover is as wide as a video rather than square.
+    pub wide_cover: bool,
+}
+
+/// A page about one thing: `about` stays at its side while the list next to it scrolls, or lies
+/// over the list where there is no room for both. `tools` are the list's own buttons. `cover`
+/// draws the cover as wide as it is told.
 pub fn detail_page(
     ui: &Ui,
     key: impl Into<SharedString>,
-    behind: bool,
-    actions: Vec<AnyElement>,
-    content: Div,
+    about: About,
+    cover: impl Fn(f32) -> Div,
+    tools: Vec<AnyElement>,
+    list: impl FnOnce(&Ui) -> Div,
 ) -> Div {
-    /// The buttons' room above the content.
-    const BAR: f32 = 64.;
-    let bar = row()
-        .absolute()
-        .top_0()
-        .left_0()
-        .right_0()
-        .h(rem(BAR))
-        .px(rem(ui.inset() - 8.))
-        .child(back_button(ui))
-        .child(div().flex_1())
-        .children(actions);
-    let key = key.into();
-    // Beside the column the buttons stay; over it they scroll away with it.
-    let beside = ui.width >= LIST_MAX_WIDTH + 2. * BAR;
-    let scrolled = if beside {
-        0.
-    } else {
-        ui.scroll(key.clone()).offset()
-    };
-    div()
+    /// The room of the title and the buttons under a cover.
+    const WORDS: f32 = 260.;
+    let two_panes = ui.width >= TWO_PANES;
+    let ground = div()
         .relative()
         .size_full()
-        .when(behind, |page| page.child(backdrop(ui.height)))
-        .child(scroll_page(ui, key, LIST_MAX_WIDTH, BAR, content))
-        // The selection's toolbar takes the bar's place.
-        .when(ui.selection.is_none(), |page| {
-            page.child(bar.mt(px(scrolled)))
-        })
+        .child(backdrop(ui.width, ui.height));
+    let title = text(
+        if two_panes {
+            TypeRole::HeadlineMedium
+        } else {
+            TypeRole::HeadlineSmall
+        },
+        ColorRole::ON_SURFACE,
+        about.title,
+    )
+    .w_full()
+    .line_clamp(2)
+    .text_ellipsis();
+    let words = column()
+        .w_full()
+        .min_w_0()
+        .gap(rem(4.))
+        .child(title)
+        .children(about.details);
+    let tools = (!tools.is_empty()).then(|| {
+        row()
+            .w_full()
+            .justify_end()
+            .gap(rem(4.))
+            .pb(rem(ITEM_GAP))
+            // The selection's toolbar takes their place.
+            .when(ui.selection.is_some(), |tools| tools.invisible())
+            .children(tools)
+    });
+    let key = key.into();
+    if two_panes {
+        let room = ABOUT_WIDTH - 24.;
+        let width = if about.wide_cover {
+            room
+        } else {
+            (ui.height - WORDS).clamp(120., room)
+        };
+        let beside = &ui.sized(ui.width - ABOUT_WIDTH, ui.height);
+        let content = column().children(tools).child(list(beside));
+        let side = column()
+            .relative()
+            .w(rem(ABOUT_WIDTH))
+            .h_full()
+            .flex_shrink_0()
+            .overflow_hidden()
+            .pt(rem(24.))
+            .pl(rem(24.))
+            .gap(rem(20.))
+            .child(cover(width).w(rem(width)).flex_shrink_0())
+            .child(words)
+            .child(about.actions)
+            // The wheel over it scrolls the list too.
+            .child(ui.scroll(key.clone()).wheel());
+        let list = scroll_page(beside, key, FULL_WIDTH, 24., content);
+        return ground.child(
+            div()
+                .relative()
+                .size_full()
+                .flex()
+                .child(side)
+                .child(div().flex_1().min_w_0().h_full().child(list)),
+        );
+    }
+    let roomy = ui.content() >= 520.;
+    let height: f32 = if roomy { 160. } else { 112. };
+    let width = if about.wide_cover {
+        (height * 16. / 9.).min(ui.content() / 2.)
+    } else {
+        height
+    };
+    let actions = about.actions;
+    let head = column()
+        .w_full()
+        .gap(rem(16.))
+        .child(
+            row()
+                .w_full()
+                .gap(rem(20.))
+                .child(cover(width).w(rem(width)).flex_shrink_0())
+                .child(words.flex_1()),
+        )
+        .child(
+            row()
+                .w_full()
+                .child(actions.flex_1().min_w_0())
+                .children(tools.map(|tools| tools.w_auto().pb(rem(0.)))),
+        );
+    let content = column().gap(rem(16.)).child(head).child(list(ui));
+    ground.child(scroll_page(ui, key, FULL_WIDTH, 24., content))
+}
+
+/// The bar at the top of a page: its title, `middle` beside it, and `end` at its end. The page
+/// scrolls under it.
+pub fn page_bar(
+    ui: &Ui,
+    title: impl Into<SharedString>,
+    middle: Option<Div>,
+    end: Option<AnyElement>,
+) -> Div {
+    let title = text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title)
+        .truncate()
+        .min_w_0();
+    let selecting = ui.selection.is_some();
+    row()
+        .w_full()
+        .h(rem(PAGE_BAR))
+        .flex_shrink_0()
+        .px(rem(ui.inset()))
+        .gap(rem(16.))
+        // The selection's toolbar takes its place.
+        .when(selecting, |bar| bar.invisible())
+        // On a phone's layout the navigation names the page already.
+        .when(ui.wide || middle.is_none(), |bar| bar.child(title))
+        .when(!ui.wide && middle.is_some(), |bar| bar.justify_center())
+        .children(middle)
+        .when_some(end, |bar, end| bar.child(div().flex_1()).child(end))
+}
+
+/// `bar` over `page`, which fills the rest.
+pub fn under_bar(bar: impl IntoElement, page: impl IntoElement) -> Div {
+    column()
+        .size_full()
+        .child(bar)
+        .child(div().flex_1().min_h_0().w_full().child(page))
 }
 
 /// The blurred cover behind a page, fading into the page's colour.
-pub fn backdrop(height: f32) -> Div {
+pub fn backdrop(width: f32, height: f32) -> Div {
     let ground = color(ColorRole::SURFACE);
     let clear = |alpha: f32| Rgba { a: alpha, ..ground };
     div()
         .absolute()
         .top_0()
         .left_0()
-        .w_full()
+        .w(rem(width))
         .h(rem(height))
         .overflow_hidden()
         .child(picture(Art::Backdrop).absolute().inset_0().size_full())
@@ -334,14 +451,6 @@ pub fn header(title: impl Into<SharedString>) -> Div {
     )
 }
 
-/// The name of what a detail page is about.
-pub fn page_title(title: impl Into<SharedString>) -> Div {
-    text(TypeRole::HeadlineLarge, ColorRole::ON_SURFACE, title)
-        .w_full()
-        .line_clamp(2)
-        .text_ellipsis()
-}
-
 /// A button at a header's end, its icon in line with the content below.
 pub fn header_action(button: impl IntoElement) -> Div {
     div().flex_shrink_0().mr(rem(-8.)).child(button)
@@ -350,12 +459,11 @@ pub fn header_action(button: impl IntoElement) -> Div {
 pub fn show_all(
     id: &'static str,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> IconButton {
-    IconButton::new(id, icon("arrow_forward"), "Show all").on_click(on_click)
-}
-
-pub fn back_button(ui: &Ui) -> IconButton {
-    IconButton::new("back", icon("arrow_back"), "Back").on_click(ui.act(|app, _, _| app.back()))
+) -> AnyElement {
+    material_button(id, ButtonVariant::Text)
+        .child("Show all")
+        .on_click(on_click)
+        .into_any_element()
 }
 
 /// A row of filter chips that scrolls sideways when it runs out of room.
@@ -392,7 +500,8 @@ pub fn chips(
 
 /// Switches a page between Video and Music.
 pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut App) -> Div {
-    const BUTTON_WIDTH: f32 = 108.;
+    const BUTTON_WIDTH: f32 = 104.;
+    const HEIGHT: f32 = 40.;
     let target = if section == Section::Video { 0. } else { 1. };
     let at = motion::token_value(
         "section-at",
@@ -418,7 +527,7 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
             .child(tap(
                 name,
                 label,
-                all(24.),
+                all(HEIGHT / 2.),
                 ui.act(move |app, _, _| app.show_section(value)),
             ))
             .child(glyph(symbol, 20., ink))
@@ -428,18 +537,16 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
         .relative()
         .flex_shrink_0()
         .block_mouse_except_scroll()
-        .h(rem(56.))
-        .p(rem(4.))
+        .h(rem(HEIGHT))
         .rounded_full()
-        .shadow_lg()
         .bg(color(ColorRole::SURFACE_CONTAINER))
         .child(
             div()
                 .absolute()
-                .top(rem(4.))
-                .left(rem(4. + at * BUTTON_WIDTH))
+                .top_0()
+                .left(rem(at * BUTTON_WIDTH))
                 .w(rem(BUTTON_WIDTH))
-                .h(rem(48.))
+                .h_full()
                 .rounded_full()
                 .bg(color(ColorRole::SECONDARY_CONTAINER)),
         )
@@ -486,33 +593,33 @@ pub fn shaped_icon(id: &'static str, shape: ShapeKind, symbol: &'static str, sid
         )))
 }
 
-/// Play all, 64 dp high, with `others` beside it.
+/// Play all and Shuffle, with `others` beside them.
 pub fn play_actions(
     ui: &Ui,
     player: crate::app::Player,
     others: impl IntoIterator<Item = IconButton>,
 ) -> Div {
+    let label = |button: IconButton, id: &'static str, label: &'static str| tip(button, id, label);
     row()
-        .w_full()
+        .flex_wrap()
         .gap(rem(ITEM_GAP))
         .child(
-            div().flex_1().min_w_0().child(
-                primary_button("play-all", ButtonVariant::Filled)
-                    .icon(filled("play_arrow"))
-                    .child("Play all")
-                    .on_click(ui.play(player)),
-            ),
+            primary_button("play-all", ButtonVariant::Filled)
+                .icon(filled("play_arrow"))
+                .child("Play all")
+                .on_click(ui.play(player)),
         )
-        .child(big_icon_button("shuffle", icon("shuffle"), "Shuffle").on_click(ui.play(player)))
+        .child(label(
+            big_icon_button("shuffle", icon("shuffle"), "Shuffle").on_click(ui.play(player)),
+            "shuffle",
+            "Shuffle",
+        ))
         .children(others)
 }
 
-/// A detail page's main button, as wide as its parent.
+/// A page's main button, as wide as its label needs.
 pub fn primary_button(id: &'static str, variant: ButtonVariant) -> MaterialButton {
-    material_button(id, variant)
-        .button_size(ButtonSize::Medium)
-        .w_full()
-        .h(rem(PRIMARY_ACTION_HEIGHT))
+    material_button(id, variant).button_size(ButtonSize::Medium)
 }
 
 /// A round button as high as a [`primary_button`].
@@ -520,7 +627,6 @@ pub fn big_icon_button(id: &'static str, symbol: Icon, label: &'static str) -> I
     IconButton::new(id, symbol, label)
         .variant(IconButtonVariant::Tonal)
         .button_size(ButtonSize::Medium)
-        .size(rem(PRIMARY_ACTION_HEIGHT))
 }
 
 /// Keeps a collection in the library, or takes it out.

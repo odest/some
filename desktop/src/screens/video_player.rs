@@ -1,10 +1,9 @@
-use gpui_base::slider::SliderValue;
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::music_player::play_symbol;
 use crate::{
-    app::{Dialog, Panel, SomeApp},
+    app::{Dialog, Page, Panel, SomeApp},
     art::{Art, picture},
     dimens::*,
     sample,
@@ -20,6 +19,8 @@ const CHAPTERS: [(f32, &str, &str); 5] = [
     (61., "7:54", "What comes next"),
     (87., "11:16", "Closing words"),
 ];
+/// The example video's length, in seconds.
+const LENGTH: f32 = 777.;
 /// A part a sponsor paid for, in percent.
 const SPONSOR: (f32, f32) = (46., 55.);
 
@@ -58,6 +59,7 @@ fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> IconButton
         .on_click(ui.act(|app, _, _| app.playing = !app.playing))
 }
 
+/// The full-window player of a phone's layout.
 pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let skip = |id: &'static str, symbol: &'static str, label: &'static str| {
         IconButton::new(id, filled(symbol), label)
@@ -118,9 +120,8 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
 
 /// The chapter's name over the seek bar, with the times at its ends.
 fn timeline(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let at = position(app, cx);
+    let at = position(&app.video_position, cx);
     let chapter = CHAPTERS[chapter_at(at)].2;
-    let seconds = (at / 100. * (12. * 60. + 57.)) as u32;
     let time = |time: String| white_text(TypeRole::LabelLarge, time).flex_shrink_0();
     column()
         .absolute()
@@ -148,9 +149,9 @@ fn timeline(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             row()
                 .w_full()
                 .gap(rem(12.))
-                .child(time(format!("{}:{:02}", seconds / 60, seconds % 60)))
-                .child(seek_bar(app, at))
-                .child(time("12:57".into())),
+                .child(time(time_at(at, LENGTH)))
+                .child(chapters_bar(app, cx))
+                .child(time(time_at(100., LENGTH))),
         )
 }
 
@@ -161,80 +162,22 @@ fn chapter_at(position: f32) -> usize {
         .unwrap_or(0)
 }
 
-fn position(app: &SomeApp, cx: &App) -> f32 {
-    match app.video_position.read(cx).value() {
-        SliderValue::Single(at) => at,
-        SliderValue::Range(at, _) => at,
-    }
-}
-
-/// A thin track cut at the chapters, with the sponsored part marked. The library's slider lies
-/// over it unseen and does the seeking.
-fn seek_bar(app: &SomeApp, at: f32) -> Div {
-    const TRACK: f32 = 4.;
-    const THUMB: f32 = 20.;
-    /// Half the room around the thumb, in percent.
-    const CLEAR: f32 = 0.4;
-    let pill = |from: f32, to: f32, ink: Hsla| {
-        div()
-            .absolute()
-            .left(relative(from / 100.))
-            .w(relative((to - from).max(0.) / 100.))
-            .top(rem((THUMB - TRACK) / 2.))
-            .h(rem(TRACK))
-            .rounded_full()
-            .bg(ink)
-    };
-    let primary: Hsla = color(ColorRole::PRIMARY).into();
-    let ends = CHAPTERS
-        .iter()
-        .skip(1)
-        .map(|(start, ..)| *start)
-        .chain([100.]);
-    let mut bar = div().relative().w_full().h(rem(THUMB));
-    for ((start, ..), end) in CHAPTERS.iter().zip(ends) {
-        // The gap between chapters.
-        let end = if end < 100. { end - 0.2 } else { end };
-        if *start < at - CLEAR {
-            bar = bar.child(pill(*start, end.min(at - CLEAR), primary));
-        }
-        if end > at + CLEAR {
-            bar = bar.child(pill(start.max(at + CLEAR), end, white().opacity(0.3)));
-        }
-    }
-    let (from, to) = SPONSOR;
-    let ahead = if at > to { white() } else { primary };
-    bar = bar.child(pill(from, to, ahead)).child(
-        div()
-            .absolute()
-            .left(relative(at / 100.))
-            .ml(rem(-2.))
-            .top_0()
-            .w(rem(4.))
-            .h_full()
-            .rounded_full()
-            .bg(primary),
-    );
-    div()
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .h(rem(44.))
-        .child(row().absolute().inset_0().child(bar))
-        .child(
-            row()
-                .absolute()
-                .inset_0()
-                .opacity(0.)
-                .child(MaterialSlider::new(&app.video_position, "Position")),
-        )
+/// The seek bar, cut at the chapters and with the sponsored part marked.
+fn chapters_bar(app: &SomeApp, cx: &App) -> Div {
+    seek_bar(
+        &app.video_position,
+        CHAPTERS.map(|(start, ..)| start),
+        Some(SPONSOR),
+        white().opacity(0.3),
+        cx,
+    )
 }
 
 /// Says what was skipped, and offers it back.
 fn skip_notice(ui: &Ui) -> Div {
     row()
         .absolute()
-        .bottom(rem(120.))
+        .bottom(rem(104.))
         .left_0()
         .right_0()
         .justify_center()
@@ -279,18 +222,15 @@ const QUALITIES: [&str; 7] = ["Auto", "2160p", "1440p", "1080p60", "720p", "480p
 const AUDIO: [&str; 2] = ["Original", "English"];
 const SUBTITLES: [&str; 3] = ["Off", "English", "Turkish"];
 
-/// The player's options, or its chapters, at the side of the video.
-pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
-    let shut = ui.on(|app, _: &(), _, _| app.panel = None);
-    let sheet = MaterialSideSheet::new("video-panel")
-        .open(app.player_open && app.panel.is_some())
-        .modal(true)
-        .width(rems(25.))
-        .label("Options")
-        .on_dismiss(move |window, cx| shut(&(), window, cx));
-    let Some(panel) = app.panel else {
-        return sheet;
-    };
+/// The options that are open, or the chapters: their title and what they list. `actions` puts
+/// what can be done with the video under its settings.
+fn panel_content(
+    app: &SomeApp,
+    ui: &Ui,
+    panel: Panel,
+    actions: bool,
+    cx: &App,
+) -> (&'static str, Div) {
     let choices = |group: &'static str, options: &'static [&'static str], first: usize| {
         let picked = app.picked(group).unwrap_or(first);
         segments(options.len(), |index, corners| {
@@ -313,21 +253,21 @@ pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
             }))
         })
     };
-    let (title, content) = match panel {
-        Panel::Options => ("Options", options(app, ui)),
+    match panel {
+        Panel::Options => ("Options", options(app, ui, actions)),
         Panel::Speed => ("Playback speed", choices("speed", &SPEEDS, 3)),
         Panel::Quality => ("Quality", choices("video-quality", &QUALITIES, 0)),
         Panel::Audio => ("Audio", choices("audio", &AUDIO, 0)),
         Panel::Subtitles => ("Subtitles", choices("subtitles", &SUBTITLES, 0)),
         Panel::Chapters => ("Chapters", chapters(app, ui, cx)),
-    };
-    // Under the window's own buttons, which lie over the sheet's top.
-    let bar = row()
+    }
+}
+
+fn panel_bar(ui: &Ui, panel: Panel, title: &'static str) -> Div {
+    row()
         .w_full()
         .flex_shrink_0()
-        .pt(rem(TITLE_BAR))
-        .px(rem(16.))
-        .pb(rem(8.))
+        .px(rem(12.))
         .when(!matches!(panel, Panel::Options | Panel::Chapters), |bar| {
             bar.child(
                 IconButton::new("panel-back", icon("arrow_back"), "Back")
@@ -338,15 +278,357 @@ pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
         .child(
             IconButton::new("panel-close", icon("close"), "Close")
                 .on_click(ui.act(|app, _, _| app.panel = None)),
-        );
-    sheet.child(column().size_full().child(bar).child(scroll_area(
-        ui,
-        title,
-        div().px(rem(16.)).pb(rem(24.)).child(content),
-    )))
+        )
 }
 
-fn options(app: &SomeApp, ui: &Ui) -> Div {
+/// The player's options, or its chapters, over a phone's layout.
+pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
+    let shut = ui.on(|app, _: &(), _, _| app.panel = None);
+    let sheet = MaterialSideSheet::new("video-panel")
+        .open(!ui.wide && app.player_open && app.panel.is_some())
+        .modal(true)
+        .width(rems(25.))
+        .label("Options")
+        .on_dismiss(move |window, cx| shut(&(), window, cx));
+    let Some(panel) = app.panel.filter(|_| !ui.wide) else {
+        return sheet;
+    };
+    let (title, content) = panel_content(app, ui, panel, true, cx);
+    sheet.child(
+        column()
+            .size_full()
+            // Under the window's own buttons, which lie over the sheet's top.
+            .pt(rem(TITLE_BAR))
+            .child(panel_bar(ui, panel, title))
+            .child(scroll_area(
+                ui,
+                title,
+                div().px(rem(16.)).pb(rem(24.)).child(content),
+            )),
+    )
+}
+
+/// The same on a wide window: a card over the player's corner, above the button that opened it.
+fn panel_card(
+    app: &SomeApp,
+    ui: &Ui,
+    room: f32,
+    actions: bool,
+    bottom: f32,
+    cx: &App,
+) -> Option<Div> {
+    let panel = app.panel?;
+    let (title, content) = panel_content(app, ui, panel, actions, cx);
+    let card = column()
+        .id("panel-card")
+        .absolute()
+        .right(rem(16.))
+        .bottom(rem(bottom))
+        .w(rem(320.))
+        .max_h(rem((room - bottom - 16.).max(160.)))
+        .py(rem(8.))
+        .rounded(rem(CONTAINER_CORNER))
+        .shadow_lg()
+        .occlude()
+        .overflow_y_scroll()
+        .bg(color(ColorRole::SURFACE_CONTAINER_LOW))
+        .child(panel_bar(ui, panel, title))
+        .child(div().px(rem(12.)).pb(rem(8.)).child(content));
+    Some(
+        div()
+            .absolute()
+            .inset_0()
+            .child(
+                div()
+                    .id("panel-shut")
+                    .absolute()
+                    .inset_0()
+                    .occlude()
+                    .on_click(ui.act(|app, _, _| app.panel = None)),
+            )
+            .child(card),
+    )
+}
+
+/// The picture with its controls over its foot, which show under the pointer and while it is
+/// paused. `height` is how high it is drawn.
+fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
+    let button =
+        |id: &'static str, symbol: &'static str, label: &'static str, act: fn(&mut SomeApp)| {
+            tip(picture_button(ui, id, symbol, label, act), id, label)
+                .placement(gpui_base::Placement::Top)
+        };
+    let (symbol, label) = play_symbol(app);
+    let at = position(&app.video_position, cx);
+    let full = app.full;
+    let foot = row()
+        .w_full()
+        .gap(rem(4.))
+        .child(button("play-video", symbol, label, |app| {
+            app.playing = !app.playing
+        }))
+        .child(button("replay", "replay_10", "Back 10 seconds", |_| {}))
+        .child(button(
+            "forward",
+            "forward_10",
+            "Forward 10 seconds",
+            |_| {},
+        ))
+        .child(
+            white_text(
+                TypeRole::LabelLarge,
+                format!("{} / {}", time_at(at, LENGTH), time_at(100., LENGTH)),
+            )
+            .flex_shrink_0()
+            .px(rem(8.)),
+        )
+        .child(
+            row()
+                .relative()
+                .min_w_0()
+                .h(rem(40.))
+                .px(rem(12.))
+                .child(white_text(TypeRole::LabelLarge, CHAPTERS[chapter_at(at)].2).truncate())
+                .child(icon("keyboard_arrow_right").size(rem(20.)).color(white()))
+                .child(tap(
+                    "chapters",
+                    "Chapters",
+                    all(20.),
+                    ui.act(|app, _, _| app.panel = Some(Panel::Chapters)),
+                )),
+        )
+        .child(div().flex_1())
+        .child(button("video-options", "settings", "Options", |app| {
+            app.panel = Some(Panel::Options)
+        }))
+        .child(if full {
+            button(
+                "full-window",
+                "fullscreen_exit",
+                "Leave full window",
+                |app| app.full = false,
+            )
+        } else {
+            button("full-window", "fullscreen", "Full window", |app| {
+                app.full = true
+            })
+        });
+    let controls = column().size_full().justify_end().child(
+        column()
+            .w_full()
+            .px(rem(12.))
+            .pt(rem(48.))
+            .pb(rem(4.))
+            .when(!full, |foot| foot.rounded_b(rem(COVER_CORNER)))
+            .bg(image_shade())
+            .child(
+                actions().w_full().child(
+                    div()
+                        .w_full()
+                        .px(rem(4.))
+                        .child(row().child(chapters_bar(app, cx))),
+                ),
+            )
+            .child(actions().w_full().child(foot)),
+    );
+    let shown = !app.playing || app.panel.is_some();
+    div()
+        .relative()
+        .w_full()
+        .h(rem(height))
+        .flex_shrink_0()
+        .when(full, |stage| stage.bg(black()))
+        .child(if full {
+            picture(Art::Wide)
+                .size_full()
+                .object_fit(ObjectFit::Contain)
+        } else {
+            picture(Art::Wide).size_full().rounded(rem(COVER_CORNER))
+        })
+        .child(
+            div()
+                .id("stage")
+                .debug_selector(|| "stage".into())
+                .absolute()
+                .inset_0()
+                .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
+        )
+        .child(reveal(move || controls).always(shown))
+        .when(app.skipped, |stage| stage.child(skip_notice(ui)))
+        .children(panel_card(app, ui, height, full, 72., cx))
+}
+
+/// The video over the whole of a wide window.
+pub fn full(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+    let top = row()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right(rem(150.))
+        .h(rem(TOP_BAR))
+        .px(rem(8.))
+        .gap(rem(4.))
+        .child(title_bar_control(div()).child(picture_button(
+            ui,
+            "leave-full",
+            "arrow_back",
+            "Back",
+            |app| app.full = false,
+        )))
+        .child(
+            white_text(TypeRole::TitleMedium, sample::video(1))
+                .flex_1()
+                .truncate(),
+        );
+    div()
+        .size_full()
+        .bg(black())
+        .child(stage(app, ui, ui.height, cx))
+        .child(top)
+}
+
+/// The page of the playing video on a wide window: the picture, what it is, and what can be done
+/// with it, with the chapters beside them where there is room.
+pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+    /// The width from which the chapters lie beside the video.
+    const BESIDE: f32 = 860.;
+    /// The room of the title and the buttons under the video.
+    const WORDS: f32 = 148.;
+    let two = ui.width >= BESIDE;
+    let gap = 24.;
+    let width = if two {
+        ui.width - SIDE_PANE - 2. * gap
+    } else {
+        ui.width - 2. * gap
+    };
+    let height = (width * 9. / 16.).min(ui.height - gap - WORDS).max(180.);
+    let width = height * 16. / 9.;
+    let act =
+        |id: &'static str, symbol: &'static str, label: &'static str, message: &'static str| {
+            let press = ui.act(move |app, _, cx| {
+                if message.is_empty() {
+                    app.ask(Dialog::AddToPlaylist);
+                } else {
+                    app.say(message, cx);
+                }
+            });
+            (id, symbol, label, press)
+        };
+    let buttons = [
+        act("like-video", "favorite", "Like", "Liked"),
+        act("later", "schedule", "Watch later", "Saved to Watch later"),
+        act("add-video", "library_add", "Add to playlist", ""),
+        act("share-video", "share", "Share", "Link copied"),
+    ];
+    // Only the first keeps its label where they would run out of room.
+    let labels = if width >= 860. { 4 } else { 1 };
+    let buttons = buttons
+        .into_iter()
+        .enumerate()
+        .map(|(index, (id, symbol, label, press))| {
+            if index < labels {
+                material_button(id, ButtonVariant::Tonal)
+                    .icon(icon(symbol))
+                    .child(label)
+                    .on_click(press)
+                    .into_any_element()
+            } else {
+                let button = IconButton::new(id, icon(symbol), label)
+                    .variant(IconButtonVariant::Tonal)
+                    .on_click(press);
+                tip(button, id, label).into_any_element()
+            }
+        });
+    let download = menu_button(
+        ui,
+        "download-video",
+        icon("download"),
+        "Download",
+        app.open_menu == Some("download-video"),
+        [
+            ("smart_display", "Download as video"),
+            ("music_note", "Download as music"),
+        ]
+        .map(|(symbol, label)| {
+            MaterialMenuItem::new(label)
+                .leading(menu_icon(icon(symbol)))
+                .on_click(ui.act(|app, _, cx| app.say("Downloading", cx)))
+        }),
+    );
+    let channel = row()
+        .relative()
+        .min_w_0()
+        .gap(rem(12.))
+        .p(rem(4.))
+        .pr(rem(16.))
+        .child(avatar(1, 40.))
+        .child(
+            column()
+                .min_w_0()
+                .child(line(
+                    TypeRole::TitleMedium,
+                    ColorRole::ON_SURFACE,
+                    sample::channel(1),
+                ))
+                .child(line(
+                    TypeRole::BodySmall,
+                    ColorRole::ON_SURFACE_VARIANT,
+                    sample::video_details(1),
+                )),
+        )
+        .child(tap(
+            "video-channel",
+            "Go to channel",
+            all(COVER_CORNER),
+            ui.open(Page::Channel(1)),
+        ));
+    let words = column()
+        .w_full()
+        .gap(rem(8.))
+        .child(line(
+            TypeRole::HeadlineSmall,
+            ColorRole::ON_SURFACE,
+            sample::video(1),
+        ))
+        .child(
+            row()
+                .w_full()
+                .gap(rem(8.))
+                .child(row().flex_1().min_w_0().ml(rem(-4.)).child(channel))
+                .children(buttons)
+                .child(download),
+        );
+    let main = column()
+        .w(rem(width))
+        .flex_shrink_0()
+        .h_full()
+        .gap(rem(16.))
+        .child(stage(app, ui, height, cx))
+        .child(words);
+    let side = two.then(|| {
+        column()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .child(header("Chapters"))
+            .child(scroll_area(
+                ui,
+                "watch-chapters",
+                chapters(app, ui, cx).pb(rem(gap)),
+            ))
+    });
+    div()
+        .size_full()
+        .flex()
+        .gap(rem(gap))
+        .pl(rem(gap))
+        .pr(rem(if two { 12. } else { gap }))
+        .pt(rem(gap))
+        .child(main)
+        .children(side)
+}
+
+fn options(app: &SomeApp, ui: &Ui, with_actions: bool) -> Div {
     let settings = [
         ("speed", "Playback speed", &SPEEDS[..], 3, Panel::Speed),
         (
@@ -385,24 +667,26 @@ fn options(app: &SomeApp, ui: &Ui) -> Div {
                 .corners(corners)
                 .on_click(ui.act(move |app, _, _| app.panel = Some(panel)))
         }))
-        .child(segments(actions.len(), |index, corners| {
-            let (symbol, title, message) = actions[index];
-            icon_row(("action", index), symbol, title)
-                .title_role(TypeRole::BodyLarge)
-                .corners(corners)
-                .on_click(ui.act(move |app, _, cx| {
-                    app.panel = None;
-                    if message.is_empty() {
-                        app.ask(Dialog::AddToPlaylist);
-                    } else {
-                        app.say(message, cx);
-                    }
-                }))
+        .children(with_actions.then(|| {
+            segments(actions.len(), |index, corners| {
+                let (symbol, title, message) = actions[index];
+                icon_row(("action", index), symbol, title)
+                    .title_role(TypeRole::BodyLarge)
+                    .corners(corners)
+                    .on_click(ui.act(move |app, _, cx| {
+                        app.panel = None;
+                        if message.is_empty() {
+                            app.ask(Dialog::AddToPlaylist);
+                        } else {
+                            app.say(message, cx);
+                        }
+                    }))
+            })
         }))
 }
 
 fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let current = chapter_at(position(app, cx));
+    let current = chapter_at(position(&app.video_position, cx));
     segments(CHAPTERS.len(), |index, corners| {
         let (start, time, title) = CHAPTERS[index];
         let playing = index == current;
@@ -453,15 +737,18 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     })
 }
 
-/// A Short in the middle of the window, as tall as it.
-pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
-    let height = ui.height.min(ui.width * 16. / 9.);
-    let short = div()
+/// The Short, `height` dp high.
+fn short(app: &SomeApp, ui: &Ui, height: f32) -> Div {
+    div()
         .relative()
         .w(rem(height * 9. / 16.))
         .h(rem(height))
         .flex_shrink_0()
-        .child(picture(Art::Wide).size_full())
+        .child(picture(Art::Wide).size_full().rounded(rem(if ui.wide {
+            CONTAINER_CORNER
+        } else {
+            0.
+        })))
         .child(
             column()
                 .absolute()
@@ -470,11 +757,12 @@ pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
                 .right_0()
                 .h(rem(160.))
                 .justify_end()
+                .when(ui.wide, |foot| foot.rounded_b(rem(CONTAINER_CORNER)))
                 .bg(image_shade())
                 .child(
                     column()
                         .w_full()
-                        .px(rem(12.))
+                        .px(rem(if ui.wide { 20. } else { 12. }))
                         .pb(rem(12.))
                         .gap(rem(4.))
                         .child(white_text(TypeRole::TitleSmall, sample::channel(1)).truncate())
@@ -486,10 +774,11 @@ pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
                 )
                 .child(
                     div()
-                        .w_full()
                         .h(rem(4.))
+                        // Clear of the round corners.
+                        .when(ui.wide, |bar| bar.mx(rem(20.)).mb(rem(12.)).rounded_full())
                         .bg(white().opacity(0.3))
-                        .child(div().w(relative(0.4)).h_full().bg(white())),
+                        .child(div().w(relative(0.4)).h_full().rounded_full().bg(white())),
                 ),
         )
         .child(
@@ -507,7 +796,12 @@ pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
                     .justify_center()
                     .child(play_button(app, ui, IconButtonVariant::Tonal)),
             )
-        });
+        })
+}
+
+/// A Short on a phone's layout, as tall as the window.
+pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
+    let short = short(app, ui, ui.height.min(ui.width * 16. / 9.));
     div()
         .relative()
         .size_full()
@@ -536,4 +830,73 @@ pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
                     |app| app.panel = Some(Panel::Options),
                 )),
         )
+}
+
+/// A Short on a wide window: in the middle of the page, with its buttons beside it.
+pub fn shorts_page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+    const MARGIN: f32 = 16.;
+    let height = ui.height - 2. * MARGIN;
+    let button = |id: &'static str,
+                  symbol: &'static str,
+                  label: &'static str,
+                  act: fn(&mut SomeApp, &mut Context<SomeApp>)| {
+        let button = IconButton::new(id, icon(symbol), label)
+            .variant(IconButtonVariant::Tonal)
+            .button_size(ButtonSize::Medium)
+            .on_click(ui.act(move |app, _, cx| act(app, cx)));
+        tip(button, id, label).placement(gpui_base::Placement::Right)
+    };
+    let buttons = column()
+        .h_full()
+        .justify_between()
+        .child(
+            column()
+                .gap(rem(8.))
+                .child(button(
+                    "previous-short",
+                    "keyboard_arrow_up",
+                    "Previous",
+                    |_, _| {},
+                ))
+                .child(button(
+                    "next-short",
+                    "keyboard_arrow_down",
+                    "Next",
+                    |_, _| {},
+                )),
+        )
+        .child(
+            column()
+                .gap(rem(8.))
+                .child(button("like-short", "favorite", "Like", |app, cx| {
+                    app.say("Liked", cx)
+                }))
+                .child(button(
+                    "add-short",
+                    "library_add",
+                    "Add to playlist",
+                    |app, _| app.ask(Dialog::AddToPlaylist),
+                ))
+                .child(button("share-short", "share", "Share", |app, cx| {
+                    app.say("Link copied", cx)
+                }))
+                .child(button("short-options", "more_vert", "Options", |app, _| {
+                    app.panel = Some(Panel::Options)
+                })),
+        );
+    div()
+        .relative()
+        .size_full()
+        .child(
+            row()
+                .size_full()
+                .justify_center()
+                .py(rem(MARGIN))
+                .gap(rem(16.))
+                // The buttons' room, so that the Short is in the middle.
+                .child(div().w(rem(56.)))
+                .child(short(app, ui, height).rounded(rem(CONTAINER_CORNER)))
+                .child(buttons),
+        )
+        .children(panel_card(app, ui, ui.height, true, MARGIN, cx))
 }

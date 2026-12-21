@@ -35,6 +35,12 @@ pub struct Row {
     /// Whether it starts with a cover rather than an icon, which takes less room.
     has_cover: bool,
     title_role: TypeRole,
+    /// Lower, for a wide window.
+    dense: bool,
+    /// Details in columns of their own instead of under the title.
+    columns: Vec<SharedString>,
+    /// Keeps the room of the buttons that show under the pointer.
+    has_buttons: bool,
 }
 
 impl Row {
@@ -54,7 +60,25 @@ impl Row {
             selected: false,
             has_cover: true,
             title_role: TypeRole::TitleMedium,
+            dense: false,
+            columns: Vec::new(),
+            has_buttons: false,
         }
+    }
+
+    pub fn dense(mut self, dense: bool) -> Self {
+        self.dense = dense;
+        self
+    }
+
+    pub fn columns(mut self, columns: impl IntoIterator<Item = SharedString>) -> Self {
+        self.columns = columns.into_iter().collect();
+        self
+    }
+
+    pub fn has_buttons(mut self, has_buttons: bool) -> Self {
+        self.has_buttons = has_buttons;
+        self
     }
 
     pub fn details(mut self, details: impl Into<SharedString>) -> Self {
@@ -118,7 +142,8 @@ impl Row {
             .w_full()
             .map(|row| {
                 if self.has_cover {
-                    row.px(rem(12.)).py(rem(10.))
+                    let (x, y) = if self.dense { (8., 6.) } else { (12., 10.) };
+                    row.px(rem(x)).py(rem(y))
                 } else {
                     row.min_h(rem(56.)).px(rem(16.)).py(rem(12.))
                 }
@@ -148,7 +173,13 @@ impl Row {
                             .map(|details| line(TypeRole::BodyMedium, details_ink, details)),
                     ),
             )
+            .children(self.columns.into_iter().map(|words| {
+                line(TypeRole::BodyMedium, details_ink, words)
+                    .w(relative(0.24))
+                    .flex_shrink_0()
+            }))
             .children(self.trailing)
+            .when(self.has_buttons, |row| row.child(row_of_buttons()))
     }
 }
 
@@ -163,6 +194,14 @@ pub fn icon_row(
         has_cover: false,
         ..Row::new(id, title, div().flex_shrink_0().child(symbol))
     }
+}
+
+/// The room at a row's end for the buttons that show under the pointer.
+fn row_of_buttons() -> Div {
+    row()
+        .w(rem(ROW_BUTTONS - ROW_LEADING_GAP))
+        .flex_shrink_0()
+        .justify_end()
 }
 
 /// `count` rows in one segmented group.
@@ -195,24 +234,42 @@ pub fn ending(checked: bool, playing: bool, length: Option<&'static str>) -> Opt
         Some(mark(icon("graphic_eq")))
     } else {
         length.map(|length| {
-            text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, length).into_any_element()
+            text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, length)
+                .min_w(rem(24.))
+                .into_any_element()
         })
     }
 }
 
-/// A song: its shaped cover, title, artist, and length. The first of the examples is playing.
+/// `row` with its `details` under the title, or in columns where they leave the title enough
+/// room beside a `cover` dp wide cover.
+fn detailed(ui: &Ui, row: Row, cover: f32, details: impl IntoIterator<Item = SharedString>) -> Row {
+    const TITLE: f32 = 340.;
+    const COLUMN: f32 = 180.;
+    let details: Vec<_> = details.into_iter().collect();
+    if ui.wide && ui.content() >= cover + TITLE + COLUMN * details.len() as f32 {
+        return row.columns(details);
+    }
+    row.details(details.join(" · "))
+}
+
+/// A song: its shaped cover, title, artist, and length.
 pub fn song_row(ui: &Ui, item: Item, corners: Corners<Pixels>) -> Div {
     let index = item.index;
-    let (checked, playing) = (ui.is_checked(item), index == 0);
-    let mut row = Row::new(item.id(), sample::song(index), avatar(index, ROW_COVER))
-        .details(sample::artist(index))
+    let (checked, playing) = (ui.is_checked(item), ui.is_playing(item));
+    let side = if ui.wide { DENSE_COVER } else { ROW_COVER };
+    let row = Row::new(item.id(), sample::song(index), avatar(index, side));
+    let mut row = detailed(ui, row, side, [sample::artist(index).into()])
+        .dense(ui.wide)
+        .has_buttons(ui.wide)
         .corners(corners)
         .selected(checked || playing);
     if let Some(ending) = ending(checked, playing, Some(sample::song_length(index))) {
         row = row.ending(ending);
     }
-    row.on_click(ui.press(item, |app, cx| app.play(Player::Music, cx)))
+    row.on_click(ui.press(item, move |app, cx| app.play_song(item, cx)))
         .child(item_menu(ui, item))
+        .children(row_buttons(ui, item))
 }
 
 /// `count` songs in one group.
@@ -222,31 +279,36 @@ pub fn song_rows(ui: &Ui, list: &'static str, count: usize, kind: Kind, select: 
     })
 }
 
-/// A video in a list: its cover, title, and `details`.
+/// A video in a list: its cover, title, and `details`, each in a column where there is room.
 pub fn video_row(
     ui: &Ui,
     item: Item,
     corners: Corners<Pixels>,
-    details: impl Into<SharedString>,
+    details: impl IntoIterator<Item = SharedString>,
 ) -> Div {
-    const WIDTH: f32 = 140.;
+    let width = if ui.wide { 120. } else { 140. };
     let index = item.index;
     let checked = ui.is_checked(item);
-    let mut row = Row::new(
+    let row = Row::new(
         item.id(),
         sample::video(index),
         cover(Art::WideSmall, COVER_CORNER)
-            .w(rem(WIDTH))
-            .h(rem(WIDTH * 9. / 16.))
+            .w(rem(width))
+            .h(rem(width * 9. / 16.))
             .child(length_badge(index)),
     )
-    .details(details)
-    .title_lines(2)
-    .corners(corners)
-    .selected(checked);
+    .title_lines(2);
+    let mut row = detailed(ui, row, width, details)
+        .dense(ui.wide)
+        .has_buttons(ui.wide)
+        .corners(corners)
+        .selected(checked);
     if let Some(ending) = ending(checked, false, None) {
-        row = row.ending(ending);
+        // In the room of the buttons, or the columns would move.
+        let ending = row_of_buttons().children([ending]);
+        row = row.has_buttons(false).ending(ending);
     }
     row.on_click(ui.press(item, |app, cx| app.play(Player::Video, cx)))
         .child(item_menu(ui, item))
+        .children(row_buttons(ui, item))
 }

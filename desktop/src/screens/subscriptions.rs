@@ -22,42 +22,49 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let found: Vec<usize> = (0..COUNT)
         .filter(|index| sample::channel(*index).to_lowercase().contains(&query))
         .collect();
-    let end = if query.is_empty() {
-        sort_button(app, ui, &SORT).into_any_element()
-    } else {
+    let clear = (!query.is_empty()).then(|| {
         let state = app.channel_search.clone();
         IconButton::new("clear-channels", icon("close"), "Clear")
             .on_click(ui.act(move |_, window, cx| {
                 state.update(cx, |state, cx| state.set_value("", window, cx))
             }))
             .into_any_element()
-    };
-    let content = column()
-        .gap(rem(16.))
-        .child(
-            div()
-                .w_full()
-                // The selection's toolbar takes the field's place.
-                .when(ui.selection.is_some(), |field| field.invisible())
-                .child(search_field(
-                    &app.channel_search,
-                    back_button(ui),
-                    Some(end),
-                )),
+    });
+    let field = search_field(
+        &app.channel_search,
+        glyph(icon("search"), 24., ColorRole::ON_SURFACE_VARIANT),
+        clear,
+    )
+    .density(SearchFieldDensity::Dense);
+    let bar = page_bar(
+        ui,
+        "Subscriptions",
+        None,
+        Some(
+            row()
+                .gap(rem(ITEM_GAP))
+                .child(div().w(rem((ui.content() - 230.).min(280.))).child(field))
+                .child(sort_button(app, ui, &SORT))
+                .into_any_element(),
+        ),
+    );
+    let content = column().child(if found.is_empty() {
+        empty_state(
+            ShapeKind::SoftBurst,
+            "search_off",
+            "No results",
+            "Try different words.",
         )
-        .child(if found.is_empty() {
-            empty_state(
-                ShapeKind::SoftBurst,
-                "search_off",
-                "No results",
-                "Try different words.",
-            )
-        } else {
-            segments(found.len(), |at, corners| {
-                channel_row(ui, found[at], corners)
-            })
-        });
-    scroll_page(ui, "subscriptions", LIST_MAX_WIDTH, 16., content)
+    } else {
+        card_grid(ui, "subscription", 340., found.len(), |at, _| {
+            channel_row(ui, found[at], all(DENSE_CORNER))
+        })
+        .gap(rem(ITEM_GAP))
+    });
+    under_bar(
+        bar,
+        scroll_page(ui, "subscriptions", FULL_WIDTH, 0., content),
+    )
 }
 
 fn channel_row(ui: &Ui, index: usize, corners: Corners<Pixels>) -> Div {
@@ -71,19 +78,13 @@ fn channel_row(ui: &Ui, index: usize, corners: Corners<Pixels>) -> Div {
         row.ending(check)
     } else if ui.selection.is_some() {
         row
-    } else if ui.width >= MEDIUM {
-        row.trailing(
-            material_button(("unsubscribe", index), ButtonVariant::Tonal)
-                .icon(icon("person_remove"))
-                .child("Unsubscribe")
-                .on_click(ui.act(|app, _, _| app.ask(Dialog::Unsubscribe))),
-        )
     } else {
-        row.trailing(
+        row.trailing(tip(
             IconButton::new(("unsubscribe", index), icon("person_remove"), "Unsubscribe")
-                .variant(IconButtonVariant::Tonal)
                 .on_click(ui.act(|app, _, _| app.ask(Dialog::Unsubscribe))),
-        )
+            ("unsubscribe", index),
+            "Unsubscribe",
+        ))
     };
     let ui = ui.clone();
     row.on_click(ui.press(item, move |app, _| app.open(Page::Channel(index))))

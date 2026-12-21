@@ -1,33 +1,41 @@
 //! The pieces every screen is put together from.
 
 mod cards;
+mod hover;
 mod lazy;
 mod menus;
 mod parts;
 mod rail;
 mod rows;
 mod scroll;
+mod seek;
 mod selection;
 mod shelves;
 
 pub use cards::*;
+pub use hover::*;
 pub use lazy::*;
 pub use menus::*;
 pub use parts::*;
 pub use rail::*;
 pub use rows::*;
 pub use scroll::*;
+pub use seek::*;
 pub use selection::*;
 pub use shelves::*;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui_kit::{prelude::*, *};
+use gpui_kit_material::prelude::ContextMenuHandle;
 
 use crate::{
     app::{Page, Player, SomeApp},
     dimens::*,
 };
+
+/// By how many pages were open over the tab, the list, and the place in it.
+type Menus = Rc<RefCell<HashMap<(usize, &'static str, usize), ContextMenuHandle>>>;
 
 /// Where a screen is being drawn, and how what it draws reaches the app.
 #[derive(Clone)]
@@ -41,6 +49,14 @@ pub struct Ui {
     pub depth: usize,
     /// Where the lists' items are.
     places: Places,
+    /// The menus of the items that have been drawn, for their buttons to open.
+    menus: Menus,
+    /// Whether the window is wider than a phone, and laid out for a pointer.
+    pub wide: bool,
+    /// Something modal lies over the page, so nothing on it answers the pointer.
+    pub quiet: bool,
+    /// The list and the place in it of the song that plays, once one was picked.
+    pub playing: Option<(&'static str, usize)>,
     /// The whole window's size.
     pub window: Size<Pixels>,
     /// What is selected on the page, while something is.
@@ -59,6 +75,10 @@ impl Ui {
             page: Rc::default(),
             depth: 0,
             places: Places::default(),
+            menus: Rc::default(),
+            wide: false,
+            quiet: false,
+            playing: None,
             window: Size::default(),
             selection: None,
             width: 0.,
@@ -74,12 +94,18 @@ impl Ui {
         }
     }
 
-    /// For what lies in a list's column in the middle of the page, such as its shelves.
-    pub fn column(&self) -> Self {
-        self.sized(
-            self.width.min(LIST_MAX_WIDTH + 2. * self.inset()),
-            self.height,
-        )
+    /// Whether the menu of an item is open.
+    pub fn has_open_menu(&self, cx: &App) -> bool {
+        self.menus.borrow().values().any(|menu| menu.is_open(cx))
+    }
+
+    /// What opens the menu of `item`.
+    pub fn menu_handle(&self, item: Item) -> ContextMenuHandle {
+        self.menus
+            .borrow_mut()
+            .entry((self.depth, item.list, item.index))
+            .or_default()
+            .clone()
     }
 
     /// The margin at the page's sides.
@@ -123,18 +149,23 @@ impl Ui {
         self.act(move |app, _, cx| app.play(player, cx))
     }
 
-    /// Presses `item`: selects it while its list is being selected from, and runs `action`
-    /// otherwise.
+    /// Presses `item`: selects it while its list is being selected from or with Ctrl or Shift
+    /// held, and runs `action` otherwise.
     pub fn press(
         &self,
         item: Item,
         action: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        self.act(move |app, _, cx| {
-            if !app.select(item) {
+        self.on(move |app, event: &ClickEvent, _, cx| {
+            if !app.select(item, event.modifiers(), cx) {
                 action(app, cx);
             }
         })
+    }
+
+    /// Whether `item` is the song that plays.
+    pub fn is_playing(&self, item: Item) -> bool {
+        self.playing == Some((item.list, item.index))
     }
 
     /// Whether `item` is selected.
@@ -193,6 +224,7 @@ impl Ui {
     pub fn forget_scroll(&self, depth: usize) {
         self.scrolls.borrow_mut().retain(|(at, _), _| *at < depth);
         self.places.borrow_mut().retain(|(at, ..), _| *at < depth);
+        self.menus.borrow_mut().retain(|(at, ..), _| *at < depth);
     }
 
     /// Forgets the positions of these lists of a tab.

@@ -25,6 +25,8 @@ use crate::{
 
 /// The window around the panes, which are [`ColorRole::SURFACE`].
 const WINDOW: ColorRole = ColorRole::SURFACE_CONTAINER;
+/// The room for the rail and the page together from which the rail is open by itself.
+const RAIL_FROM: f32 = 1100.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Tab {
@@ -100,8 +102,6 @@ pub enum Panel {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Dialog {
-    Language,
-    Quality,
     NewPlaylist,
     RenamePlaylist,
     DeletePlaylist,
@@ -122,6 +122,16 @@ pub struct SomeApp {
     pub player_open: bool,
     pub playing: bool,
     pub queue_open: bool,
+    /// Whether the queue was open before the player opened, which shows it beside itself.
+    queue_was_open: bool,
+    /// Which of the queue's songs plays.
+    pub song: usize,
+    /// The list and the place in it of the song that was pressed last.
+    now: Option<(&'static str, usize)>,
+    /// Whether the video covers the whole of a wide window.
+    pub full: bool,
+    /// The window's width when it was last drawn.
+    width: f32,
     pub panel: Option<Panel>,
     /// Says that a part of the video was just skipped.
     pub skipped: bool,
@@ -200,6 +210,11 @@ impl SomeApp {
             player_open: false,
             playing: true,
             queue_open: false,
+            queue_was_open: false,
+            song: 0,
+            now: None,
+            full: false,
+            width: design_width(window),
             panel: None,
             skipped: false,
             skipped_timer: None,
@@ -225,17 +240,67 @@ impl SomeApp {
     }
 
     #[cfg(feature = "capture")]
+    pub fn now_playing(&mut self) {
+        self.player = Some(Player::Music);
+        self.open_player();
+    }
+
+    #[cfg(feature = "capture")]
     pub fn open_rail(&mut self, open: bool) {
         self.rail_open = Some(open);
     }
 
+    /// Whether the window is laid out for a pointer rather than as on a phone.
+    fn is_wide(&self) -> bool {
+        self.width >= MEDIUM
+    }
+
     pub fn open(&mut self, page: Page) {
-        self.player_open = false;
+        self.close_player();
         self.selection = None;
         if self.pages.last() != Some(&page) {
             self.pages.push(page);
             self.ui.forget_scroll(self.pages.len());
         }
+    }
+
+    /// Opens `page` straight from the navigation, over `tab`.
+    pub fn go_to(&mut self, tab: Tab, page: Page) {
+        self.go(tab);
+        self.open(page);
+    }
+
+    fn open_player(&mut self) {
+        if self.player_open {
+            return;
+        }
+        self.player_open = true;
+        self.queue_was_open = self.queue_open;
+        self.queue_open = self.width >= SIDE_PANE_FITS && self.player == Some(Player::Music);
+    }
+
+    pub fn close_player(&mut self) {
+        if self.player_open {
+            self.player_open = false;
+            self.full = false;
+            self.panel = None;
+            self.queue_open = self.queue_was_open;
+        }
+    }
+
+    /// Opens the player of what the bar shows, or closes it.
+    pub fn toggle_player(&mut self) {
+        if self.player_open {
+            self.close_player();
+        } else {
+            self.player.get_or_insert(Player::Music);
+            self.open_player();
+        }
+    }
+
+    /// Whether the back button leads anywhere.
+    fn can_go_back(&self) -> bool {
+        self.player_open || !self.pages.is_empty() || self.selection.is_some()
     }
 
     pub fn back(&mut self) {
@@ -252,14 +317,16 @@ impl SomeApp {
             self.dialog = None;
         } else if self.panel.is_some() {
             self.panel = None;
-        } else if self.player_open && self.queue_open {
+        } else if self.searching {
+            self.close_search(window, cx);
+        } else if self.full {
+            self.full = false;
+        } else if self.player_open && self.queue_open && !self.is_wide() {
             self.queue_open = false;
         } else if self.player_open {
-            self.player_open = false;
+            self.close_player();
         } else if self.selection.is_some() {
             self.selection = None;
-        } else if self.searching {
-            self.search_for(self.query.clone().unwrap_or_default(), window, cx);
         } else {
             self.back();
         }
@@ -268,7 +335,7 @@ impl SomeApp {
 
     /// Opens `tab`, or goes back to its top when it is open.
     pub fn press_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tab == tab && self.pages.is_empty() && !self.searching {
+        if self.tab == tab && self.pages.is_empty() && !self.searching && !self.player_open {
             self.ui.to_top(cx.entity_id(), window, cx);
         } else {
             self.go(tab);
@@ -277,10 +344,13 @@ impl SomeApp {
 
     pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
         self.player = Some(player);
-        self.player_open = true;
         self.playing = true;
-        self.queue_open = false;
         self.panel = None;
+        // A wide window plays music in the bar at its foot, and leaves the page as it is.
+        if player != Player::Music || !self.is_wide() {
+            self.close_player();
+            self.open_player();
+        }
         self.dialog = None;
         self.skipped = player == Player::Video && self.is_on("sponsorblock");
         self.skipped_timer = self.skipped.then(|| {
@@ -296,12 +366,35 @@ impl SomeApp {
         });
     }
 
-    /// Selects or unselects `item` if its list is being selected from, and says whether it is.
-    pub fn select(&mut self, item: Item) -> bool {
+    /// Plays the song pressed in a list.
+    pub fn play_song(&mut self, item: Item, cx: &mut Context<Self>) {
+        self.song = item.index % screens::music_player::QUEUE;
+        self.now = Some((item.list, item.index));
+        self.play(Player::Music, cx);
+    }
+
+    /// Goes on to the next song, or back to the one before.
+    pub fn skip(&mut self, next: bool) {
+        const COUNT: usize = screens::music_player::QUEUE;
+        self.song = (self.song + if next { 1 } else { COUNT - 1 }) % COUNT;
+        self.now = None;
+    }
+
+    /// Selects or unselects `item` if its list is being selected from, or if Ctrl or Shift asks
+    /// for it, and says whether it did.
+    pub fn select(&mut self, item: Item, held: Modifiers, cx: &App) -> bool {
         let Some(selection) = self.selection.as_mut().filter(|list| list.is_from(item)) else {
+            if (held.secondary(cx) || held.shift) && item.select.is_some() {
+                self.selection = Selection::start(item);
+                return true;
+            }
             return false;
         };
-        selection.toggle(item);
+        if held.shift {
+            selection.pick_to(item);
+        } else {
+            selection.toggle(item);
+        }
         if selection.is_empty() {
             self.selection = None;
         }
@@ -323,9 +416,65 @@ impl SomeApp {
             // Other results start at their top.
             self.ui.forget_lists(&screens::search::RESULTS);
         }
+        if query.is_some() {
+            // From whatever page it was asked for.
+            self.close_player();
+            self.go(Tab::Search);
+        }
         self.query = query;
         self.searching = false;
         window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Leaves the open search without searching.
+    pub fn close_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let query = self.query.clone().filter(|_| self.tab == Tab::Search);
+        self.search.update(cx, |search, cx| {
+            search.set_value(query.unwrap_or_default(), window, cx)
+        });
+        self.searching = false;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    /// Empties the search field, to type something else.
+    pub fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search
+            .update(cx, |search, cx| search.set_value("", window, cx));
+        self.focus_search(window, cx);
+    }
+
+    fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_wide() {
+            self.go(Tab::Search);
+        }
+        self.searching = true;
+        let field = self.search.read(cx).focus_handle(cx);
+        window.focus(&field, cx);
+        cx.notify();
+    }
+
+    /// The keys that work wherever the focus is, but not while something is typed.
+    fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
+        let held = stroke.modifiers;
+        let video = self.player_open && self.player == Some(Player::Video);
+        match stroke.key.as_str() {
+            "escape" => self.step_back(window, cx),
+            "left" if held.alt => self.step_back(window, cx),
+            "f" if held.secondary(cx) => self.focus_search(window, cx),
+            "a" if held.secondary(cx) => {
+                if let Some(selection) = &mut self.selection {
+                    selection.pick_all();
+                }
+            }
+            _ if held.modified() || !self.focus.is_focused(window) => return,
+            "/" => self.focus_search(window, cx),
+            "space" => self.playing = !self.playing,
+            "f" if video && self.is_wide() => self.full = !self.full,
+            _ => return,
+        }
+        cx.stop_propagation();
         cx.notify();
     }
 
@@ -379,26 +528,34 @@ impl SomeApp {
     }
 
     pub fn go(&mut self, tab: Tab) {
+        self.close_player();
         self.tab = tab;
         self.pages.clear();
         self.selection = None;
         self.searching = false;
     }
 
-    /// The rail, and the room it takes from the page. Opened in a window with no room to push the
-    /// page aside, it lies over the page.
+    /// Whether the rail shows its labels beside its icons. It makes room for the video and for the
+    /// queue unless the user opened it.
+    fn rail_open(&self, width: f32) -> bool {
+        self.rail_open.unwrap_or_else(|| {
+            let queue = if self.queue_open { SIDE_PANE } else { 0. };
+            width >= LARGE && width - queue >= RAIL_FROM && !self.shows_video()
+        })
+    }
+
+    /// Whether a video or a Short is the page.
+    fn shows_video(&self) -> bool {
+        self.player_open && matches!(self.player, Some(Player::Video | Player::Shorts))
+    }
+
+    /// The rail of a wide window, and how much of its width it takes from the page. Opened in a
+    /// window with no room to push the page aside, it lies over the page.
     fn rail(&self, width: f32, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         let open = self.rail_open(width);
-        let modal = open && width < EXPANDED;
-        let bar = rail(
-            ui,
-            self.tab,
-            open,
-            window,
-            cx,
-            ui.act(move |app, _, _| app.rail_open = Some(!open)),
-        );
-        if !modal {
+        let page = self.pages.last().copied();
+        let bar = rail(ui, self.tab, page, open, window, cx);
+        if !open || width >= EXPANDED {
             return div().h_full().flex_shrink_0().child(bar);
         }
         div().w(rem(RAIL_WIDTH)).h_full().flex_shrink_0().child(
@@ -429,10 +586,6 @@ impl SomeApp {
         )
     }
 
-    fn rail_open(&self, width: f32) -> bool {
-        self.rail_open.unwrap_or(width >= LARGE)
-    }
-
     fn page(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let page = match self.pages.last().copied() {
             Some(Page::Subscriptions) => screens::subscriptions::page(self, ui, cx),
@@ -443,48 +596,104 @@ impl SomeApp {
             Some(Page::Playlists) => screens::library::all_playlists(self, ui),
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, kept),
-            None => match self.tab {
-                Tab::Home => screens::home::page(self, ui),
-                Tab::Search => screens::search::page(self, ui, window, cx),
-                Tab::Library => screens::library::page(self, ui),
-                Tab::Settings => screens::settings::page(self, ui),
-            },
-        };
-        // The control over the page: the toolbar while something is selected, and the switcher on
-        // the tabs that have both sections. In Search it starts under the bar and stops at the top.
-        let control = if let Some(selection) = &self.selection {
-            let more = self.open_menu == Some("selected-more");
-            Some((16., selection_toolbar(ui, selection, more)))
-        } else if !self.pages.is_empty() {
-            None
-        } else {
-            match self.tab {
-                Tab::Home | Tab::Library => Some(16.),
-                Tab::Search if self.query.is_some() && !self.searching => {
-                    let scrolled = ui.scroll(screens::search::results_key(self)).offset();
-                    Some((16. + 56. + 12. + scrolled).max(16.))
+            None => {
+                let mut bar = |title: &'static str| {
+                    let switcher = section_switcher(ui, self.section, window, cx);
+                    page_bar(ui, title, Some(switcher), None)
+                };
+                match self.tab {
+                    Tab::Home => under_bar(bar("Home"), screens::home::page(self, ui)),
+                    Tab::Search => screens::search::page(self, ui, window, cx),
+                    Tab::Library => under_bar(bar("Library"), screens::library::page(self, ui)),
+                    Tab::Settings => screens::settings::page(self, ui),
                 }
-                _ => None,
             }
-            .map(|top| (top, section_switcher(ui, self.section, window, cx)))
         };
         div()
             .size_full()
             .relative()
             .child(page)
-            .children(control.map(|(top, control)| {
+            .children(self.selection.as_ref().map(|selection| {
+                let more = self.open_menu == Some("selected-more");
                 row()
                     .absolute()
-                    .top(rem(top))
+                    .top(rem(4.))
                     .left_0()
                     .right_0()
                     .justify_center()
-                    .child(control)
+                    .child(selection_toolbar(ui, selection, more))
             }))
     }
 
-    /// The full-window player, sliding up as it opens and down as it closes, and whether it hides
-    /// all that is under it.
+    /// The page, or the open player in its place, which rises into it.
+    fn main_pane(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        let target = if self.player_open { 1. } else { 0. };
+        let shown =
+            motion::token_value("player-page", target, MotionToken::FastEffects, window, cx)
+                .clamp(0., 1.);
+        let Some(player) = self.player.filter(|_| self.player_open) else {
+            return self.page(ui, window, cx);
+        };
+        let player = match player {
+            Player::Music => screens::music_player::now_playing(self, ui),
+            Player::Video => screens::video_player::watch(self, ui, cx),
+            Player::Shorts => screens::video_player::shorts_page(self, ui, cx),
+        };
+        div().size_full().relative().child(
+            div()
+                .absolute()
+                .left_0()
+                .size_full()
+                .top(rem((1. - shown) * 24.))
+                .opacity(shown)
+                .child(player),
+        )
+    }
+
+    /// The window's own bar on a wide window: the navigation's button and the way back at its
+    /// start, and the search in its middle.
+    fn top_bar(&self, ui: &Ui, width: f32, cx: &App) -> Div {
+        /// The window's own buttons, and the bar's padding before them.
+        const CAPTION: f32 = 162.;
+        let rail_open = self.rail_open(width);
+        let menu = IconButton::new(
+            "menu",
+            icon(if rail_open { "menu_open" } else { "menu" }),
+            if rail_open {
+                "Collapse navigation"
+            } else {
+                "Expand navigation"
+            },
+        )
+        .on_click(ui.act(move |app, _, _| app.rail_open = Some(!rail_open)));
+        let back = IconButton::new("back", icon("arrow_back"), "Back")
+            .disabled(!self.can_go_back())
+            .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
+        let start = row()
+            .flex_1()
+            .min_w_0()
+            // The button over the rail's icons.
+            .pl(rem(12.))
+            .gap(rem(8.))
+            .child(title_bar_control(div()).child(menu))
+            .child(title_bar_control(div()).child(tip(back, "back", "Back")))
+            .when(width >= EXPANDED, |start| {
+                start
+                    .child(picture(Art::Logo).size(rem(24.)).flex_shrink_0())
+                    .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some"))
+            });
+        let field = (width * 0.4).clamp(200., 520.);
+        row()
+            .size_full()
+            .gap(rem(8.))
+            .child(start)
+            .child(screens::search::bar(self, ui, field, cx))
+            // As much as at the start, so that the search is in the window's middle.
+            .child(div().flex_1().mr(rem(-CAPTION)))
+    }
+
+    /// The full-window player of a phone's layout, sliding up as it opens and down as it closes,
+    /// and whether it hides all that is under it. A wide window has only a video as large.
     fn player_layer(
         &mut self,
         width: f32,
@@ -493,6 +702,16 @@ impl SomeApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Option<Div>, bool) {
+        if ui.wide {
+            let ui = ui.sized(width, height);
+            let video = self.full.then(|| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .child(screens::video_player::full(self, &ui, cx))
+            });
+            return (video, self.full);
+        }
         let shown = if self.player_open { 1. } else { 0. };
         let shown = motion::token_value(
             "player-shown",
@@ -523,8 +742,8 @@ impl SomeApp {
     }
 }
 
-/// Covers the pane's square top corners with the window's colour. GPUI clips content to
-/// rectangles only, so what scrolls past would show in the corners otherwise.
+/// Covers the pane's square corners with the window's colour. GPUI clips content to rectangles
+/// only, so what scrolls past would show in the corners otherwise.
 fn pane_corners() -> impl IntoElement {
     let ink = color(WINDOW);
     canvas(
@@ -533,8 +752,14 @@ fn pane_corners() -> impl IntoElement {
             let radius = px(CONTAINER_CORNER);
             // How far a cubic's handles reach to follow a quarter of a circle.
             let handle = radius * 0.447_7;
-            for (corner, side) in [(bounds.origin, 1.), (bounds.top_right(), -1.)] {
-                let at = |x: Pixels, y: Pixels| point(corner.x + x * side, corner.y + y);
+            let corners = [
+                (bounds.origin, 1., 1.),
+                (bounds.top_right(), -1., 1.),
+                (bounds.bottom_left(), 1., -1.),
+                (bounds.bottom_right(), -1., -1.),
+            ];
+            for (corner, side, down) in corners {
+                let at = |x: Pixels, y: Pixels| point(corner.x + x * side, corner.y + y * down);
                 let mut path = PathBuilder::fill();
                 path.move_to(at(px(0.), px(0.)));
                 path.line_to(at(radius, px(0.)));
@@ -547,10 +772,7 @@ fn pane_corners() -> impl IntoElement {
         },
     )
     .absolute()
-    .top_0()
-    .left_0()
-    .w_full()
-    .h(px(CONTAINER_CORNER))
+    .inset_0()
 }
 
 /// A rounded part of the window that a page fills.
@@ -559,7 +781,7 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
         .relative()
         .size_full()
         .overflow_hidden()
-        .when(rounded, |pane| pane.rounded_t(rem(CONTAINER_CORNER)))
+        .when(rounded, |pane| pane.rounded(rem(CONTAINER_CORNER)))
         .bg(color(ColorRole::SURFACE))
         .child(content)
         .when(rounded, |pane| pane.child(pane_corners()))
@@ -567,31 +789,93 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
 
 impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        const PANE_GAP: f32 = 16.;
         theme::apply(self.mode, window, cx);
 
         let width = design_width(window);
         let height = f32::from(window.viewport_size().height);
-        let compact = width < MEDIUM;
-        let ui = self.ui.clone();
+        self.width = width;
+        let wide = self.is_wide();
+        let bar = if wide { TOP_BAR } else { TITLE_BAR };
+        // A video has its controls on it.
+        let foot = if wide && !self.shows_video() {
+            PLAYER_BAR
+        } else if wide {
+            PANE_GAP
+        } else {
+            0.
+        };
         let rail_width = match self.rail_open(width) {
-            _ if compact => 0.,
+            _ if !wide => 0.,
             true if width >= EXPANDED => RAIL_OPEN_WIDTH,
             _ => RAIL_WIDTH,
         };
-        let edge = if compact { 0. } else { PANE_GAP };
-        let mut ui = ui.sized(width - rail_width - edge, height - TITLE_BAR);
+        let edge = if wide { PANE_GAP } else { 0. };
+        let queue = wide && self.queue_open && !self.shows_video();
+        // Beside the page, or over its end.
+        let docked = width >= SIDE_PANE_FITS;
+        let side = if queue && docked {
+            SIDE_PANE + PANE_GAP
+        } else {
+            0.
+        };
+
+        let mut ui = self.ui.sized(width, height);
+        ui.wide = wide;
+        let menu = self.open_menu.is_some() || ui.has_open_menu(cx);
+        ui.quiet = self.dialog.is_some() || menu || self.searching;
+        ui.playing = self.now;
         ui.selection = self.selection.clone().map(Rc::new);
         ui.depth = self.pages.len();
         ui.window = window.viewport_size();
+        let page_ui = ui.sized(width - rail_width - edge - side, height - bar - foot);
 
         let (player, covers) = self.player_layer(width, height, &ui, window, cx);
-        let page = (!covers).then(|| self.page(&ui, window, cx));
-        let rail = (!compact && !covers).then(|| self.rail(width, &ui, window, cx));
-        let mini = (!self.player_open).then(|| screens::music_player::mini(self, &ui));
+        let top = (wide && !covers).then(|| self.top_bar(&ui, width, cx));
+        let panes = (!covers).then(|| {
+            let page = if wide {
+                self.main_pane(&page_ui, window, cx)
+            } else {
+                self.page(&page_ui, window, cx)
+            };
+            let rail = wide.then(|| self.rail(width, &ui, window, cx));
+            let mini = (!wide).then(|| screens::music_player::mini(self, &page_ui));
+            let queue = queue.then(|| {
+                let ui = ui.sized(SIDE_PANE, page_ui.height);
+                let pane = pane(screens::music_player::queue_pane(self, &ui), true);
+                if docked {
+                    div().w(rem(SIDE_PANE)).h_full().flex_shrink_0().child(pane)
+                } else {
+                    div()
+                        .absolute()
+                        .top_0()
+                        .right(rem(PANE_GAP))
+                        .w(rem(SIDE_PANE))
+                        .h_full()
+                        .occlude()
+                        .rounded(rem(CONTAINER_CORNER))
+                        .shadow_lg()
+                        .child(pane)
+                }
+            });
+            div()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .flex()
+                .gap(rem(if docked { PANE_GAP } else { 0. }))
+                .pr(rem(edge))
+                .children(rail)
+                .child(div().flex_1().min_w_0().h_full().child(pane(
+                    div().size_full().children([page]).children(mini),
+                    wide,
+                )))
+                .children(queue)
+        });
+        let player_bar = (wide && !covers && !self.shows_video())
+            .then(|| screens::music_player::bar(self, &ui, cx));
         // Over the video player's black the window's own colours don't read.
-        let over_video =
-            self.player_open && matches!(self.player, Some(Player::Video | Player::Shorts));
+        let over_video = self.shows_video() && (self.full || !wide);
 
         // For the whole window, whatever the pointer is over.
         let app = cx.weak_entity();
@@ -615,50 +899,45 @@ impl Render for SomeApp {
             .overflow_hidden()
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
-                let stroke = &event.keystroke;
-                if stroke.key == "escape" || (stroke.key == "left" && stroke.modifiers.alt) {
-                    app.step_back(window, cx);
-                }
+                app.press_key(&event.keystroke, window, cx);
             }))
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
             .child(mouse_back)
             .child(
-                div().size_full().flex().children(rail).child(
-                    column()
-                        .flex_1()
-                        .min_w_0()
-                        .h_full()
-                        .pt(rem(TITLE_BAR))
-                        .pr(rem(edge))
-                        .child(div().flex_1().min_h_0().child(pane(
-                            div().size_full().children(page).children(mini),
-                            !compact,
-                        )))
-                        .when(compact, |body| {
-                            body.child(
-                                NavigationBar::new("bar", "Navigation")
-                                    .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
-                                    .selected(nav_item(self.tab).value().clone())
-                                    .on_change(ui.on(|app, key: &SharedString, window, cx| {
-                                        if let Some((tab, ..)) = Tab::ALL
-                                            .into_iter()
-                                            .find(|(_, tab, ..)| *tab == key.as_ref())
-                                        {
-                                            app.press_tab(tab, window, cx);
-                                        }
-                                    })),
-                            )
-                        }),
-                ),
+                column()
+                    .size_full()
+                    .pt(rem(bar))
+                    .children(panes)
+                    .children(player_bar)
+                    .when(wide && foot == PANE_GAP, |body| body.pb(rem(PANE_GAP)))
+                    .when(!wide, |body| {
+                        body.child(
+                            NavigationBar::new("bar", "Navigation")
+                                .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
+                                .selected(nav_item(self.tab).value().clone())
+                                .on_change(ui.on(|app, key: &SharedString, window, cx| {
+                                    if let Some((tab, ..)) = Tab::ALL
+                                        .into_iter()
+                                        .find(|(_, tab, ..)| *tab == key.as_ref())
+                                    {
+                                        app.press_tab(tab, window, cx);
+                                    }
+                                })),
+                        )
+                    }),
             )
             .children(player)
             .child(screens::video_player::panel(self, &ui, cx))
             .child(screens::dialogs::dialog(self, &ui))
+            // A press outside an open menu closes it, and shouldn't open what lies there too.
+            .when(menu, |root| {
+                root.child(div().absolute().inset_0().occlude())
+            })
             .children(self.message.clone().map(|message| {
                 row()
                     .absolute()
-                    .bottom(rem(MINI_PLAYER_AREA))
+                    .bottom(rem(if wide { foot + 16. } else { MINI_PLAYER_AREA }))
                     .left_0()
                     .right_0()
                     .justify_center()
@@ -667,7 +946,7 @@ impl Render for SomeApp {
             .child(
                 TitleBar::new(
                     "title-bar",
-                    px(TITLE_BAR),
+                    px(bar),
                     CaptionLabels {
                         minimize: "Minimize".into(),
                         maximize: "Maximize".into(),
@@ -684,19 +963,23 @@ impl Render for SomeApp {
                 } else {
                     color(ColorRole::ON_SURFACE)
                 })
-                .child(
-                    row()
-                        .h_full()
-                        .pl(rem(16.))
-                        .gap(rem(8.))
-                        .when(!self.player_open, |bar| {
-                            bar.child(picture(Art::Logo).size(rem(20.))).child(text(
-                                TypeRole::LabelLarge,
-                                ColorRole::ON_SURFACE,
-                                "Some",
-                            ))
-                        }),
-                ),
+                .children(top)
+                .when(!wide && !self.player_open, |title| {
+                    let back = (!self.pages.is_empty()).then(|| {
+                        title_bar_control(div()).ml(rem(-12.)).child(
+                            IconButton::new("back", icon("arrow_back"), "Back")
+                                .on_click(ui.act(|app, window, cx| app.step_back(window, cx))),
+                        )
+                    });
+                    title.child(
+                        row()
+                            .h_full()
+                            .gap(rem(8.))
+                            .children(back)
+                            .child(picture(Art::Logo).size(rem(20.)))
+                            .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some")),
+                    )
+                }),
             )
     }
 }
@@ -770,18 +1053,19 @@ mod tests {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
         app.update(cx, |app, cx| {
-            app.go(Tab::Search);
+            app.open(Page::Channel(0));
             cx.notify();
         });
         cx.run_until_parked();
-        // The middle of the field, at the top of the page.
-        cx.simulate_click(point(px(600.), px(84.)), Modifiers::default());
+        // The middle of the field, in the window's bar.
+        cx.simulate_click(point(px(600.), px(28.)), Modifiers::default());
         cx.run_until_parked();
         assert!(app.read_with(cx, |app, _| app.searching));
         click(cx, "search-0");
         app.read_with(cx, |app, _| {
             assert!(app.query.is_some());
             assert!(!app.searching, "the open search makes way for them");
+            assert!(app.tab == Tab::Search && app.pages.is_empty());
         });
     }
 
@@ -800,7 +1084,7 @@ mod tests {
         click(cx, "kept-song-0");
         app.read_with(cx, |app, _| {
             assert!(holds(app));
-            assert!(!app.player_open, "and it doesn't play");
+            assert!(app.now.is_none(), "and it doesn't play");
         });
         click(cx, "kept-song-0");
         assert!(!app.read_with(cx, |app, _| holds(app)));
@@ -844,32 +1128,162 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn scrolling_past_the_top_leaves_the_switcher(cx: &mut TestAppContext) {
+    fn the_switcher_stays_while_the_page_scrolls(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, cx| {
-            app.update(cx, |app, cx| {
-                app.go(Tab::Search);
-                app.search_for("example", window, cx);
-            })
+            app.update(cx, |app, cx| app.search_for("example", window, cx));
         });
         cx.run_until_parked();
         let before = middle(cx, "music_note");
-        for delta in [
-            ScrollDelta::Lines(point(0., 3.)),
-            ScrollDelta::Pixels(point(px(0.), px(60.))),
-        ] {
-            scroll(cx, point(px(600.), px(500.)), delta);
+        for lines in [3., -3.] {
+            scroll(
+                cx,
+                point(px(600.), px(500.)),
+                ScrollDelta::Lines(point(0., lines)),
+            );
             assert_eq!(middle(cx, "music_note"), before);
         }
-        scroll(
-            cx,
-            point(px(600.), px(500.)),
-            ScrollDelta::Lines(point(0., -1.)),
+        assert!(app.read_with(cx, |app, _| app.ui.scroll("search-video").offset()) < 0.);
+    }
+
+    fn show(app: &Entity<SomeApp>, page: Page, cx: &mut VisualTestContext) {
+        app.update(cx, |app, cx| {
+            app.open(page);
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn a_song_plays_without_leaving_the_page(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Collection(0), cx);
+        click(cx, "track-2");
+        app.read_with(cx, |app, _| {
+            assert_eq!((app.song, app.now), (2, Some(("track", 2))));
+            assert!(!app.player_open);
+            assert_eq!(app.pages, [Page::Collection(0)]);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_song_opens_the_player_in_a_narrow_window(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(420.), px(840.)));
+        show(&app, Page::Collection(0), cx);
+        click(cx, "track-0");
+        assert!(app.read_with(cx, |app, _| app.player_open));
+    }
+
+    #[gpui_kit::test]
+    fn ctrl_and_shift_select(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Kept(Kept::LikedSongs), cx);
+        for (row, held) in [
+            ("kept-song-1", Modifiers::control()),
+            ("kept-song-4", Modifiers::shift()),
+        ] {
+            let at = middle(cx, row);
+            cx.simulate_click(at, held);
+            cx.run_until_parked();
+        }
+        app.read_with(cx, |app, _| {
+            let selection = app.selection.as_ref().expect("songs are selected");
+            let picked = |index| selection.holds(Item::new("kept-song", index, Kind::Song));
+            assert_eq!(
+                [0, 1, 2, 3, 4, 5].map(picked),
+                [false, true, true, true, true, false]
+            );
+            assert!(app.now.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_rows_buttons_stay_under_the_pointer(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Kept(Kept::LikedSongs), cx);
+        const BUTTONS: &str = "kept-song-1-buttons";
+        assert!(cx.debug_bounds(BUTTONS).is_none());
+        let hover = |at, cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(at, None, Modifiers::default());
+            cx.run_until_parked();
+        };
+        hover(middle(cx, "kept-song-1"), cx);
+        let buttons = cx.debug_bounds(BUTTONS).expect("they show over the row");
+        let select = point(buttons.left() + px(16.), buttons.center().y);
+        hover(select, cx);
+        assert!(cx.debug_bounds(BUTTONS).is_some());
+        cx.simulate_click(select, Modifiers::default());
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert!(app.selection.is_some());
+            assert!(app.now.is_none(), "the row under them isn't pressed");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_press_beside_a_menu_only_closes_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Kept(Kept::LikedSongs), cx);
+        let row = middle(cx, "kept-song-1");
+        cx.simulate_mouse_down(row, MouseButton::Right, Modifiers::default());
+        cx.simulate_mouse_up(row, MouseButton::Right, Modifiers::default());
+        cx.run_until_parked();
+        // The menu is drawn closed for a frame before it opens.
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+        let is_open =
+            |cx: &mut VisualTestContext| app.read_with(cx, |app, cx| app.ui.has_open_menu(cx));
+        assert!(is_open(cx));
+        let beside = cx.debug_bounds("kept-song-0").expect("it is on screen");
+        cx.simulate_click(
+            beside.origin + point(px(40.), px(20.)),
+            Modifiers::default(),
         );
-        assert!(
-            middle(cx, "music_note").y < before.y,
-            "it goes up with the page"
-        );
+        cx.run_until_parked();
+        assert!(!is_open(cx));
+        assert!(app.read_with(cx, |app, _| app.now.is_none()));
+        click(cx, "kept-song-0");
+        assert!(app.read_with(cx, |app, _| app.now.is_some()));
+    }
+
+    #[gpui_kit::test]
+    fn keys_play_search_and_leave(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        cx.simulate_keystrokes("space");
+        assert!(!app.read_with(cx, |app, _| app.playing));
+        cx.simulate_keystrokes("ctrl-f");
+        assert!(app.read_with(cx, |app, _| app.searching));
+        cx.simulate_keystrokes("space f");
+        app.read_with(cx, |app, cx| {
+            assert!(!app.playing, "typing plays nothing");
+            assert_eq!(app.search.read(cx).value().as_ref(), " f");
+        });
+        cx.simulate_keystrokes("escape");
+        assert!(!app.read_with(cx, |app, _| app.searching));
+        app.update(cx, |app, cx| {
+            app.play(Player::Video, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("f");
+        assert!(app.read_with(cx, |app, _| app.full));
+        cx.simulate_keystrokes("escape");
+        assert!(app.read_with(cx, |app, _| !app.full && app.player_open));
+        cx.simulate_keystrokes("escape");
+        assert!(app.read_with(cx, |app, _| !app.player_open));
+    }
+
+    #[gpui_kit::test]
+    fn the_player_brings_the_queue_and_takes_it_away(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        click(cx, "mini-player");
+        assert!(app.read_with(cx, |app, _| app.queue_open));
+        click(cx, "queued-3");
+        assert_eq!(app.read_with(cx, |app, _| app.song), 3);
+        click(cx, "mini-player");
+        assert!(app.read_with(cx, |app, _| !app.player_open && !app.queue_open));
     }
 
     #[gpui_kit::test]
@@ -1079,6 +1493,20 @@ mod tests {
                     cx.run_until_parked();
                 }
             }
+            for player in [Player::Music, Player::Video, Player::Shorts] {
+                for full in [false, true] {
+                    app.update(cx, |app, cx| {
+                        app.close_player();
+                        app.player = Some(player);
+                        app.open_player();
+                        app.full = full && app.is_wide() && player == Player::Video;
+                        app.panel = full.then_some(Panel::Options);
+                        cx.notify();
+                    });
+                    cx.run_until_parked();
+                }
+            }
+            app.update(cx, |app, _| app.close_player());
         }
     }
 }

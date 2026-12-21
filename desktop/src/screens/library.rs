@@ -63,7 +63,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         Section::Video => "library-video",
         Section::Music => "library-music",
     };
-    scroll_page(ui, key, FULL_WIDTH, SWITCHER_AREA, content)
+    scroll_page(ui, key, FULL_WIDTH, 0., content)
 }
 
 pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
@@ -85,30 +85,19 @@ fn all_page(
         Section::Video => VIDEO_CARD_MIN,
         Section::Music => COLLECTION_GRID_MIN,
     };
-    let bar = row()
-        .w_full()
-        .h(rem(HEADER_HEIGHT))
-        .flex_shrink_0()
-        .gap(rem(ITEM_GAP))
-        .child(div().ml(rem(-8.)).child(back_button(ui)))
-        .child(
-            text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title)
-                .flex_1()
-                .truncate(),
-        )
-        .child(header_action(sort_button(app, ui, sort)))
-        .when(ui.selection.is_some(), |bar| bar.invisible());
-    let content = column().gap(rem(16.)).child(bar).child(card_grid(
+    let bar = page_bar(
         ui,
         title,
-        min,
-        COUNT,
-        |index, columns| match app.section {
-            Section::Video => build(Section::Video, ui, index).card(ui, columns),
+        None,
+        Some(sort_button(app, ui, sort).into_any_element()),
+    );
+    let content = column().child(card_grid(ui, title, min, COUNT, |index, _| {
+        match app.section {
+            Section::Video => build(Section::Video, ui, index).card(ui),
             Section::Music => build(Section::Music, ui, index).tile(Section::Music, ui),
-        },
-    ));
-    scroll_page(ui, title, FULL_WIDTH, 8., content)
+        }
+    }));
+    under_bar(bar, scroll_page(ui, title, FULL_WIDTH, 0., content))
 }
 
 /// A playlist or something saved, for a shelf or a page of them.
@@ -153,18 +142,18 @@ impl Entry {
         )
     }
 
-    fn card(self, ui: &Ui, columns: usize) -> Div {
+    fn card(self, ui: &Ui) -> Div {
         if let (Some(videos), Some(page)) = (self.count, self.page) {
             let words = CardText::new(self.title, self.details.unwrap_or_default());
-            return playlist_card(ui, self.item, columns, self.face, videos, words, page);
+            return playlist_card(ui, self.item, self.face, videos, words, page);
         }
-        // As high as the cards beside it.
+        // As high as the covers beside it.
         row()
             .relative()
-            .h_full()
-            .min_h(rem(200.))
+            .aspect_ratio(16. / 9.)
+            .mt(rem(ITEM_GAP))
             .justify_center()
-            .child(dashed_outline(CONTAINER_CORNER))
+            .child(dashed_outline(COVER_CORNER))
             .child(
                 column()
                     .items_center()
@@ -179,7 +168,7 @@ impl Entry {
             .child(tap(
                 self.item.id(),
                 self.title,
-                all(CONTAINER_CORNER),
+                all(COVER_CORNER),
                 ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
             ))
     }
@@ -279,51 +268,35 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         .child(items)
 }
 
-/// A list's column in the middle of the page.
-fn centred(list: Div) -> Div {
-    row()
-        .w_full()
-        .justify_center()
-        .items_start()
-        .child(list.max_w(rem(LIST_MAX_WIDTH)))
-}
-
 fn device_videos(ui: &Ui, grid: bool) -> Div {
     let item =
         |index| Item::new("device-video", index, Kind::LocalVideo).of(Select::DeviceVideos, COUNT);
     if !grid {
-        return centred(long_list(ui, "device-video", COUNT, |index, corners| {
-            video_row(ui, item(index), corners, sample::file_size(index))
-        }));
+        return long_list(ui, "device-video", COUNT, |index, corners| {
+            video_row(ui, item(index), corners, [sample::file_size(index).into()])
+        });
     }
-    card_grid(
-        ui,
-        "device-video",
-        VIDEO_CARD_MIN,
-        COUNT,
-        |index, columns| {
-            cover_card(
-                ui,
-                item(index),
-                columns,
-                Cover::wide(Face::Art),
-                length_badge(index),
-                CardText::new(sample::video(index), sample::file_size(index)),
-                |app, cx| app.play(Player::Video, cx),
-            )
-        },
-    )
+    card_grid(ui, "device-video", VIDEO_CARD_MIN, COUNT, |index, _| {
+        cover_card(
+            ui,
+            item(index),
+            Cover::wide(Face::Art),
+            length_badge(index),
+            CardText::new(sample::video(index), sample::file_size(index)),
+            |app, cx| app.play(Player::Video, cx),
+        )
+    })
 }
 
 fn device_songs(ui: &Ui, grid: bool) -> Div {
     if !grid {
-        return centred(song_rows(
+        return song_rows(
             ui,
             "device-song",
             COUNT,
             Kind::LocalSong,
             Select::DeviceSongs,
-        ));
+        );
     }
     card_grid(ui, "device-song", COLLECTION_GRID_MIN, COUNT, |index, _| {
         cover_tile(
@@ -353,7 +326,7 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
     let count = if kind == 3 { 3 } else { COUNT };
     let list = ["", "device-album", "device-artist", "device-folder"][kind];
     if grid {
-        return card_grid(ui, list, COLLECTION_GRID_MIN, count, |index, _| {
+        return card_grid(ui, list, COLLECTION_GRID_MIN, count, |index, side| {
             let (title, details, kept) = group(index);
             let cover = Cover::square(if kind == 3 {
                 Face::Icon("folder")
@@ -366,8 +339,6 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
                 let item = Item::new(list, index, Kind::Music);
                 return cover_tile(ui, item, cover, [], title, Some(details), open);
             }
-            let columns = card_columns(ui.content(), COLLECTION_GRID_MIN) as f32;
-            let side = (ui.content() + ITEM_GAP) / columns - ITEM_GAP;
             column()
                 .relative()
                 .items_center()
@@ -393,13 +364,13 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
                 ))
         });
     }
-    centred(long_list(ui, list, count, |index, corners| {
+    long_list(ui, list, count, |index, corners| {
         let (title, details, kept) = group(index);
         let leading = match kind {
-            2 => avatar(index, ROW_COVER),
-            1 => cover(crate::art::Art::Square, 12.).size(rem(ROW_COVER)),
+            2 => avatar(index, DENSE_COVER),
+            1 => cover(crate::art::Art::Square, 12.).size(rem(DENSE_COVER)),
             _ => row()
-                .size(rem(ROW_COVER))
+                .size(rem(DENSE_COVER))
                 .flex_shrink_0()
                 .justify_center()
                 .rounded(rem(12.))
@@ -408,7 +379,8 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
         };
         Row::new((list, index), title, leading)
             .details(details)
+            .dense(true)
             .corners(corners)
             .on_click(ui.open(Page::Kept(kept)))
-    }))
+    })
 }

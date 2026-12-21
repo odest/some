@@ -5,37 +5,43 @@ use gpui_kit_material::{
 };
 
 use super::*;
-use crate::app::Tab;
+use crate::{
+    app::{Kept, Page, Tab},
+    sample,
+};
 
 pub const RAIL_WIDTH: f32 = 96.;
-pub const RAIL_OPEN_WIDTH: f32 = 220.;
+pub const RAIL_OPEN_WIDTH: f32 = 240.;
 
 /// The app's tabs down the side of the window: icons over their labels, and beside them once
-/// `open`, where every item is as wide as the rail.
+/// `open`, with the library's lists and the subscriptions under them. The search isn't here: a
+/// wide window has it at the top.
 pub fn rail(
     ui: &Ui,
     selected: Tab,
+    page: Option<Page>,
     open: bool,
     window: &mut Window,
     cx: &mut App,
-    on_toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
     let width = motion::token_value(
         "rail-width",
         if open { RAIL_OPEN_WIDTH } else { RAIL_WIDTH },
-        MotionToken::DefaultSpatial,
+        MotionToken::FastSpatial,
         window,
         cx,
     );
-    let (symbol, label) = if open {
-        ("menu_open", "Collapse navigation")
-    } else {
-        ("menu", "Expand navigation")
-    };
-    let items = Tab::ALL.into_iter().map(|(tab, key, label, symbol)| {
-        let selected = tab == selected;
+    let is_shortcut = open && page.is_some_and(|page| SHORTCUTS.iter().any(|(at, ..)| *at == page));
+    let item = |(tab, key, label, symbol): (Tab, &'static str, &'static str, &'static str)| {
+        let selected = tab == selected && !is_shortcut;
         let press = ui.act(move |app, window, cx| app.press_tab(tab, window, cx));
         if open {
+            let symbol = if selected {
+                filled(symbol)
+            } else {
+                icon(symbol)
+            };
+            let symbol = |ink| glyph(symbol, 24., ink).into_any_element();
             wide_item(key, label, symbol, selected, press).into_any_element()
         } else {
             NavigationItem::new(key, nav_item(tab))
@@ -43,6 +49,38 @@ pub fn rail(
                 .on_click(press)
                 .into_any_element()
         }
+    };
+    let (settings, tabs): (Vec<_>, Vec<_>) = Tab::ALL
+        .into_iter()
+        .filter(|(tab, ..)| *tab != Tab::Search)
+        .partition(|(tab, ..)| *tab == Tab::Settings);
+    let title = |title: &'static str| {
+        text(TypeRole::TitleSmall, ColorRole::ON_SURFACE_VARIANT, title)
+            .px(rem(16.))
+            .pt(rem(20.))
+            .pb(rem(8.))
+    };
+    let lists = open.then(|| {
+        column()
+            .w_full()
+            .child(title("Playlists"))
+            .children(SHORTCUTS.into_iter().map(|(at, key, label, symbol)| {
+                let selected = page == Some(at);
+                let symbol = |ink| glyph(icon(symbol), 24., ink).into_any_element();
+                let press = ui.act(move |app, _, _| app.go_to(Tab::Library, at));
+                wide_item(key, label, symbol, selected, press)
+            }))
+            .child(title("Subscriptions"))
+            .children((0..8).map(|index| {
+                let at = Page::Channel(index);
+                wide_item(
+                    ("rail-channel", index),
+                    sample::channel(index),
+                    |_| avatar(index, 24.).into_any_element(),
+                    page == Some(at),
+                    ui.act(move |app, _, _| app.go_to(Tab::Home, at)),
+                )
+            }))
     });
     column()
         .id("rail")
@@ -53,33 +91,56 @@ pub fn rail(
         .h_full()
         .flex_shrink_0()
         .overflow_hidden()
-        .child(
-            div()
-                .absolute()
-                .top(rem(TITLE_BAR + 8.))
-                // Over the icons of the items, whether the rail is open or not.
-                .left(rem(if open { 20. } else { (RAIL_WIDTH - 40.) / 2. }))
-                .child(IconButton::new("menu", icon(symbol), label).on_click(on_toggle)),
-        )
-        .child(
-            column()
-                .size_full()
-                .justify_center()
-                .gap(rem(4.))
-                .when(open, |items| items.px(rem(12.)))
-                .when(!open, |items| items.items_center())
-                .children(items),
-        )
+        .gap(rem(4.))
+        .pt(rem(4.))
+        .pb(rem(8.))
+        .when(open, |items| items.px(rem(12.)))
+        .when(!open, |items| items.items_center())
+        .children(tabs.into_iter().map(&item))
+        .child(match lists {
+            Some(lists) => scroll_area(ui, "rail-lists", lists).w_full().mb(rem(8.)),
+            None => div().flex_1(),
+        })
+        .children(settings.into_iter().map(&item))
 }
 
+/// The lists of the library that an open rail leads to.
+const SHORTCUTS: [(Page, &str, &str, &str); 5] = [
+    (
+        Page::Kept(Kept::LikedSongs),
+        "rail-songs",
+        "Liked songs",
+        "favorite",
+    ),
+    (
+        Page::Kept(Kept::LikedVideos),
+        "rail-videos",
+        "Liked videos",
+        "thumb_up",
+    ),
+    (
+        Page::Kept(Kept::WatchLater),
+        "rail-later",
+        "Watch later",
+        "schedule",
+    ),
+    (
+        Page::Playlists,
+        "rail-playlists",
+        "All playlists",
+        "queue_music",
+    ),
+    (Page::Saved, "rail-saved", "Saved", "bookmark"),
+];
+
 fn wide_item(
-    key: &'static str,
+    key: impl Into<ElementId>,
     label: &'static str,
-    symbol: &'static str,
+    leading: impl FnOnce(ColorRole) -> AnyElement,
     selected: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
-    const HEIGHT: f32 = 48.;
+    const HEIGHT: f32 = 44.;
     let ink = if selected {
         ColorRole::ON_SECONDARY_CONTAINER
     } else {
@@ -97,16 +158,8 @@ fn wide_item(
             item.bg(color(ColorRole::SECONDARY_CONTAINER))
         })
         .child(tap(key, label, all(HEIGHT / 2.), on_click))
-        .child(glyph(
-            if selected {
-                filled(symbol)
-            } else {
-                icon(symbol)
-            },
-            24.,
-            ink,
-        ))
-        .child(text(TypeRole::LabelLarge, ink, label).whitespace_nowrap())
+        .child(leading(ink))
+        .child(text(TypeRole::LabelLarge, ink, label).truncate())
 }
 
 /// `tab` as the library's navigation components take it.

@@ -86,7 +86,7 @@ pub fn tile_shelf(
 }
 
 /// A shelf under its title, with a button at the title's end.
-pub fn titled(title: &'static str, action: Option<IconButton>, body: Div) -> Div {
+pub fn titled(title: &'static str, action: Option<AnyElement>, body: Div) -> Div {
     column()
         .w_full()
         .child(header(title).children(action.map(header_action)))
@@ -147,11 +147,20 @@ pub fn shorts_shelf(ui: &Ui, key: &'static str) -> Div {
 /// Songs in columns of four rows.
 pub fn song_shelf(ui: &Ui, key: &'static str) -> Div {
     const ROWS: usize = 4;
+    /// The narrowest a column gets.
+    const COLUMN: f32 = 320.;
     // The next column shows a little, so the shelf looks like it goes on.
-    let width = (ui.content() - 32.).min(LIST_MAX_WIDTH);
+    let room = ui.content() - 32.;
+    let columns = (room / COLUMN).floor().max(1.);
+    let width = room / columns - ITEM_GAP;
+    let inner = &ui.sized(width + 2. * ui.inset(), ui.height);
     tile_shelf(ui, key, width, 5, |page| {
         div().child(segments(ROWS, |index, corners| {
-            song_row(ui, Item::new(key, page * ROWS + index, Kind::Song), corners)
+            song_row(
+                inner,
+                Item::new(key, page * ROWS + index, Kind::Song),
+                corners,
+            )
         }))
     })
 }

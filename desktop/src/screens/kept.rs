@@ -8,6 +8,7 @@ use crate::{
     app::{Dialog, Kept, Player, SomeApp},
     dimens::*,
     sample,
+    screens::collection::detail,
     ui::*,
 };
 
@@ -75,61 +76,37 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
         ),
     };
     let videos = kind == Kind::Video;
-    let art = match kept {
-        Kept::Artist(seed) => avatar(seed, 248.),
-        _ if videos => Cover::wide(face).corner(HERO_CORNER).draw(false, []),
-        _ => div()
-            .w(rem(248.))
-            .child(Cover::square(face).corner(HERO_CORNER).draw(false, [])),
-    };
     let player = if videos { Player::Video } else { Player::Music };
-    let count = if videos {
-        format!("{COUNT} videos")
-    } else {
-        format!("{COUNT} songs")
+    let sort = if videos { &VIDEO_SORT } else { &SONG_SORT };
+    let mut tools = vec![sort_button(app, ui, sort).into_any_element()];
+    if matches!(kept, Kept::Songs(_) | Kept::Videos(_)) {
+        tools.push(playlist_options(app, ui).into_any_element());
+    }
+    let about = About {
+        title: title.into(),
+        details: vec![detail(if videos {
+            format!("{COUNT} videos")
+        } else {
+            format!("{COUNT} songs")
+        })],
+        actions: play_actions(ui, player, []),
+        wide_cover: videos,
     };
-    let rows = if videos {
+    let cover = |width: f32| match kept {
+        Kept::Artist(seed) => avatar(seed, width),
+        _ if videos => Cover::wide(face).corner(COVER_CORNER).draw(false, []),
+        _ => Cover::square(face).corner(CONTAINER_CORNER).draw(false, []),
+    };
+    detail_page(ui, title, about, cover, tools, |ui| {
+        if !videos {
+            return song_rows(ui, "kept-song", COUNT, kind, select);
+        }
         long_list(ui, "kept-video", COUNT, |index, corners| {
             let item = Item::new("kept-video", index, kind).of(select, COUNT);
-            let details = format!(
-                "{} · {}",
-                sample::channel(index),
-                sample::video_details(index)
-            );
-            video_row(ui, item, corners, details)
+            let details = [sample::channel(index), sample::video_details(index)];
+            video_row(ui, item, corners, details.map(SharedString::from))
         })
-    } else {
-        song_rows(ui, "kept-song", COUNT, kind, select)
-    };
-    let content = column()
-        .gap(rem(GROUP_GAP))
-        .child(
-            column()
-                .w_full()
-                .items_center()
-                .gap(rem(16.))
-                .child(art)
-                .child(
-                    column()
-                        .w_full()
-                        .items_center()
-                        .gap(rem(4.))
-                        .child(page_title(title).text_center())
-                        .child(text(
-                            TypeRole::BodyMedium,
-                            ColorRole::ON_SURFACE_VARIANT,
-                            count,
-                        )),
-                )
-                .child(play_actions(ui, player, [])),
-        )
-        .child(rows);
-    let sort = if videos { &VIDEO_SORT } else { &SONG_SORT };
-    let mut actions = vec![sort_button(app, ui, sort).into_any_element()];
-    if matches!(kept, Kept::Songs(_) | Kept::Videos(_)) {
-        actions.push(playlist_options(app, ui).into_any_element());
-    }
-    detail_page(ui, title, true, actions, content)
+    })
 }
 
 fn playlist_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
