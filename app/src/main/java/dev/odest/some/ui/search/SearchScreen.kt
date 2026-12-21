@@ -1,6 +1,12 @@
 package dev.odest.some.ui.search
 
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
+import dev.odest.some.ui.library.ClearSelectionOnChange
+import dev.odest.some.ui.library.KeptSelection
+import dev.odest.some.ui.library.TrackSelectionToolbar
+import dev.odest.some.ui.library.YouTubeVideoSelectionToolbar
+import dev.odest.some.ui.library.rememberKeptSelection
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -290,6 +296,28 @@ fun SearchScreen(
         }
     }
 
+    // Results of one kind can be selected: YouTube's videos, and YouTube Music's songs or its
+    // videos, each with its own selection, which a new search or filter ends. A live stream still
+    // on stays out, having no file to download and being gone once it ends.
+    val videoSelection = rememberKeptSelection(KEY_VIDEO_SELECTION)
+    val musicSelection = rememberKeptSelection(KEY_MUSIC_SELECTION)
+    val loadedVideos = (filteredVideos as? SearchResults.Loaded)?.takeIf { videoFilter == SearchKind.VIDEOS }
+    val loadedMusic = (filteredMusic as? SearchResults.Loaded)
+        ?.takeIf { musicFilter == MusicSearchSection.Kind.SONGS || musicFilter == MusicSearchSection.Kind.VIDEOS }
+    ClearSelectionOnChange(videoSelection, "$videoFilter ${(filteredVideos as? SearchResults.Loaded)?.items?.firstOrNull()?.url}")
+    ClearSelectionOnChange(musicSelection, "$musicFilter ${(filteredMusic as? SearchResults.Loaded)?.items?.firstOrNull()?.key}")
+    val selectableVideos = remember(loadedVideos) {
+        loadedVideos?.items.orEmpty().filterIsInstance<SearchItem.Video>().map { it.video }.filter { !it.isLive }
+    }
+    val selectableTracks = remember(loadedMusic) { loadedMusic?.items.orEmpty().filterIsInstance<MusicSearchItem.Song>().map { it.track } }
+    val selectableMusicVideos = remember(loadedMusic) {
+        loadedMusic?.items.orEmpty().filterIsInstance<MusicSearchItem.Video>().map { it.toVideo() }
+    }
+    BackHandler(enabled = videoSelection.active || musicSelection.active) {
+        videoSelection.clear()
+        musicSelection.clear()
+    }
+
     val openRecognition = {
         // The sheet would open under the keyboard of the expanded bar.
         keyboard?.hide()
@@ -409,9 +437,26 @@ fun SearchScreen(
             )
             searchBar(Modifier.align(Alignment.TopCenter))
         } else {
+            val musicPage = SearchSection.entries[pagerState.currentPage] == SearchSection.MUSIC
             SectionPager(
                 sections = SearchSection.entries,
                 state = pagerState,
+                contextualToolbar = when {
+                    !musicPage && videoSelection.active -> {
+                        { YouTubeVideoSelectionToolbar(videoSelection, selectableVideos, partial = loadedVideos?.hasMore == true) }
+                    }
+                    musicPage && musicSelection.active -> {
+                        {
+                            val partial = loadedMusic?.hasMore == true
+                            if (musicFilter == MusicSearchSection.Kind.SONGS) {
+                                TrackSelectionToolbar(musicSelection, collection = null, tracks = selectableTracks, partial = partial)
+                            } else {
+                                YouTubeVideoSelectionToolbar(musicSelection, selectableMusicVideos, partial = partial)
+                            }
+                        }
+                    }
+                    else -> null
+                },
                 // As the bar slides away, it gives up its height, and the switcher moves up with it.
                 header = { searchBar(Modifier.then(barScroll.searchBarScrollBehaviorModifier)) },
                 modifier = Modifier
@@ -451,6 +496,7 @@ fun SearchScreen(
                                     onOpenVideo = onOpenVideo,
                                     onLoadMore = viewModel::loadMoreFilteredVideos,
                                     filtered = true,
+                                    selection = videoSelection.takeIf { videoFilter == SearchKind.VIDEOS },
                                 )
                             } else {
                                 // The chips stay while the results load, fail, or find nothing,
@@ -498,6 +544,7 @@ fun SearchScreen(
                                     isCurrent = isCurrent,
                                     onOpen = open,
                                     onLoadMore = viewModel::loadMoreFilteredMusic,
+                                    selection = musicSelection,
                                 )
                             } else {
                                 // The chips stay while the results load, fail, or find nothing,
@@ -573,6 +620,8 @@ private val BarAreaHeight = BarHeight + EdgePadding
 private val ResultsTop = BarHeight + SectionSwitcherAreaHeight
 
 private const val CONTENT_TYPE_HISTORY = "history"
+private const val KEY_VIDEO_SELECTION = "search-videos"
+private const val KEY_MUSIC_SELECTION = "search-music"
 private const val CONTENT_TYPE_SUGGESTION = "suggestion"
 
 /**
@@ -903,15 +952,27 @@ private fun MusicResultList(
     menuItem?.let { MusicItemMenu(it, onDismiss = { menuItem = null }) }
 }
 
-/** What can be done with a song or a video besides playing it, in the menu its row opens. */
+/**
+ * What can be done with a song or a video besides playing it, in the menu its row opens.
+ *
+ * @param onSelect Starts selecting the results from this one, or null where they can't be selected.
+ */
 @Composable
-private fun MusicItemMenu(item: MusicSearchItem, onDismiss: () -> Unit) {
+private fun MusicItemMenu(item: MusicSearchItem, onDismiss: () -> Unit, onSelect: (() -> Unit)? = null) {
     when (item) {
-        is MusicSearchItem.Song -> TrackMenu(item.track, onDismiss)
-        is MusicSearchItem.Video -> VideoMenu(item.toVideo(), onDismiss)
+        is MusicSearchItem.Song -> TrackMenu(item.track, onDismiss, onSelect = onSelect)
+        is MusicSearchItem.Video -> VideoMenu(item.toVideo(), onDismiss, onSelect = onSelect)
         else -> Unit
     }
 }
+
+/** The ID a song or a video of the music results is selected by, as its toolbar takes it, or null for other kinds. */
+private val MusicSearchItem.selectionId: String?
+    get() = when (this) {
+        is MusicSearchItem.Song -> track.videoId
+        is MusicSearchItem.Video -> toVideo().url
+        else -> null
+    }
 
 /**
  * "All" and a chip for each kind of music result, as YouTube Music's search has them. Picking a
@@ -948,8 +1009,12 @@ private fun FilteredMusicList(
     isCurrent: (MusicSearchItem) -> Boolean,
     onOpen: (MusicSearchItem) -> Unit,
     onLoadMore: () -> Unit,
+    selection: KeptSelection? = null,
 ) {
     var menuItem by remember { mutableStateOf<MusicSearchItem?>(null) }
+    // Songs and videos can be selected; the other kinds open their pages.
+    val canSelect = selection != null && (kind == MusicSearchSection.Kind.SONGS || kind == MusicSearchSection.Kind.VIDEOS)
+    val selecting = canSelect && selection.active
     LoadMoreEffect(gridState, state.items.size, onLoadMore)
     val titleLines = rememberGridTitleLines(gridState)
     val isRows = kind == MusicSearchSection.Kind.SONGS
@@ -989,15 +1054,20 @@ private fun FilteredMusicList(
             }
         }
         itemsIndexed(state.items, key = { _, item -> item.key }, contentType = { _, item -> item::class }) { index, item ->
+            val checked = canSelect && item.selectionId in selection.ids
+            val toggle = { item.selectionId?.let { selection?.toggle(it) }; Unit }
+            val click = if (selecting) toggle else ({ onOpen(item) })
+            val longClick = if (selecting) toggle else ({ menuItem = item })
             when (item) {
                 is MusicSearchItem.Song -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                     TrackRow(
                         track = item.track,
                         shape = segmentedShape(index, state.items.size),
-                        onClick = { onOpen(item) },
-                        onLongClick = { menuItem = item },
+                        onClick = click,
+                        onLongClick = longClick,
                         isCurrent = isCurrent(item),
                         modifier = Modifier.widthIn(max = ListMaxWidth),
+                        checked = checked,
                     )
                 }
                 is MusicSearchItem.Video -> VideoCard(
@@ -1009,9 +1079,10 @@ private fun FilteredMusicList(
                     durationSeconds = item.durationSeconds,
                     details = item.subtitle?.withoutDuration().orEmpty(),
                     downloadKeys = emptyList(),
-                    onClick = { onOpen(item) },
-                    onLongClick = { menuItem = item },
+                    onClick = click,
+                    onLongClick = longClick,
                     titleMinLines = titleLines,
+                    checked = checked,
                 )
                 is MusicSearchItem.Collection -> CollectionGridItem(
                     thumbnailUrl = item.collection.thumbnailUrl,
@@ -1036,7 +1107,14 @@ private fun FilteredMusicList(
             }
         }
     }
-    menuItem?.let { MusicItemMenu(it, onDismiss = { menuItem = null }) }
+    menuItem?.let { item ->
+        val id = item.selectionId
+        MusicItemMenu(
+            item,
+            onDismiss = { menuItem = null },
+            onSelect = if (canSelect && id != null) ({ selection.toggle(id) }) else null,
+        )
+    }
 }
 
 /**
@@ -1326,8 +1404,10 @@ private fun VideoResultList(
     onOpenVideo: (YouTubeVideo) -> Unit,
     onLoadMore: () -> Unit,
     filtered: Boolean = false,
+    selection: KeptSelection? = null,
 ) {
     var menuVideo by remember { mutableStateOf<YouTubeVideo?>(null) }
+    val selecting = selection?.active == true
     LoadMoreEffect(listState, state.items.size, onLoadMore)
     val titleLines = rememberGridTitleLines(listState)
 
@@ -1348,13 +1428,19 @@ private fun VideoResultList(
         }
         items(state.items, key = SearchItem::url, contentType = { it::class }) { item ->
             when (item) {
-                is SearchItem.Video -> VideoCard(
-                    video = item.video,
-                    details = details(item.video),
-                    onClick = { onOpenVideo(item.video) },
-                    onLongClick = { menuVideo = item.video },
-                    titleMinLines = titleLines,
-                )
+                is SearchItem.Video -> {
+                    val video = item.video
+                    // A live stream still on stays out of the selection.
+                    val toggle = { if (!video.isLive) selection?.toggle(video.url); Unit }
+                    VideoCard(
+                        video = video,
+                        details = details(video),
+                        onClick = if (selecting) toggle else ({ onOpenVideo(video) }),
+                        onLongClick = if (selecting) toggle else ({ menuVideo = video }),
+                        titleMinLines = titleLines,
+                        checked = selection != null && video.url in selection.ids,
+                    )
+                }
                 is SearchItem.Channel -> ChannelCard(item)
                 // Under the Playlists chip, only a mix still needs saying what it is.
                 is SearchItem.Playlist -> PlaylistCard(item, titleMinLines = titleLines, showKind = !filtered || item.isMix)
@@ -1366,7 +1452,13 @@ private fun VideoResultList(
             }
         }
     }
-    menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
+    menuVideo?.let { video ->
+        VideoMenu(
+            video,
+            onDismiss = { menuVideo = null },
+            onSelect = if (selection != null && !video.isLive) ({ selection.toggle(video.url) }) else null,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
