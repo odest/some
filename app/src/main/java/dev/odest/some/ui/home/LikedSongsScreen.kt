@@ -53,6 +53,7 @@ import dev.odest.some.music.toLocalSong
 import dev.odest.some.music.toTrack
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.EdgePadding
+import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeroCoverCorner
 import dev.odest.some.ui.components.ItemGap
@@ -61,9 +62,16 @@ import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.coverShape
 import dev.odest.some.ui.components.segmentedShape
+import dev.odest.some.ui.library.KeptSelection
+import dev.odest.some.ui.library.KeptSongSelectionToolbar
+import dev.odest.some.ui.library.ListRemoval
+import dev.odest.some.ui.library.MediaFile
+import dev.odest.some.ui.library.action
+import dev.odest.some.ui.library.deleteAction
+import dev.odest.some.ui.library.rememberKeptSelection
+import dev.odest.some.ui.library.rememberMediaFilesDelete
 import dev.odest.some.ui.library.SongRow
 import dev.odest.some.ui.library.LocalSongMenu
-import dev.odest.some.ui.library.rememberMediaDelete
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.library.LocalSong
 import dev.odest.some.music.toLikedSong
@@ -86,14 +94,30 @@ import dev.odest.some.library.sortKeptSongs
 import dev.odest.some.ui.library.SortButton
 import dev.odest.some.ui.library.rememberListOrder
 import dev.odest.some.ui.library.songSortLabel
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.ui.graphics.Shape
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.odest.some.library.DeviceGroupKind
+import dev.odest.some.library.groupSongs
+import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.ui.library.LibraryViewModel
+import dev.odest.some.ui.library.groupTitle
 
 /**
  * Forgets a song whose file was deleted, which can't be played any more: it leaves the liked songs
  * and every playlist.
  */
-internal fun forgetDeletedSong(context: Context, song: LikedSong) {
-    LikedSongs(context).set(song, false)
-    MusicPlaylists(context).removeEverywhere(song.id)
+internal fun forgetDeletedSong(context: Context, song: LikedSong) = forgetDeletedSongs(context, listOf(song))
+
+/** Forgets songs whose files were deleted, as [forgetDeletedSong] does one. */
+internal fun forgetDeletedSongs(context: Context, songs: List<LikedSong>) {
+    if (songs.isEmpty()) return
+    LikedSongs(context).set(songs, false)
+    MusicPlaylists(context).removeEverywhere(songs.map { it.id })
 }
 
 private val CoverSize = 248.dp
@@ -130,6 +154,9 @@ internal fun LikedSongsScreen(
         isOnTop = isOnTop,
         onBack = onBack,
         onPlay = onPlay,
+        selection = rememberKeptSelection(OrderedList.LIKED_SONGS),
+        removal = ListRemoval(R.string.music_unlike) { songs -> likedSongs.set(songs, false) },
+        showLike = false,
     )
 }
 
@@ -171,6 +198,8 @@ internal fun MusicPlaylistScreen(
         isOnTop = isOnTop,
         onBack = onBack,
         onPlay = onPlay,
+        selection = rememberKeptSelection(id),
+        removal = ListRemoval(R.string.playlist_remove) { songs -> store.set(id, songs, false) },
         onRemove = { song -> store.set(id, song, false) },
         toolbarAction = {
             PlaylistOptionsButton(
@@ -183,13 +212,76 @@ internal fun MusicPlaylistScreen(
 }
 
 /**
+ * An album, artist, or folder of the music on the device, as a playlist's page shows its songs:
+ * its cover, play all and shuffle, and the songs. It reads the songs from the Library's own list,
+ * so it follows files added or deleted, and closes once none of its songs is left.
+ */
+@Composable
+internal fun DeviceGroupScreen(
+    kind: DeviceGroupKind,
+    id: String,
+    bottomPadding: Dp,
+    currentMusicUri: String?,
+    onBack: () -> Unit,
+    onPlay: (List<LikedSong>, Int) -> Unit,
+    isOnTop: Boolean = true,
+) {
+    val viewModel: LibraryViewModel = viewModel()
+    val music by viewModel.music.collectAsStateWithLifecycle()
+    // Opened again after the app was away, before the Library has read the device.
+    LaunchedEffect(Unit) { if (viewModel.music.value == null) viewModel.refresh(videos = false, music = true) }
+    val group = remember(music, kind, id) { music?.let { songs -> groupSongs(songs, kind).firstOrNull { it.key == id } } }
+    val gone = music != null && group == null
+    LaunchedEffect(gone) { if (gone) onBack() }
+    if (group == null) return
+    val songs = remember(group) { group.songs.mapNotNull { it.toLikedSong() } }
+    val title = groupTitle(group)
+    SongListPage(
+        title = title,
+        cover = { modifier ->
+            if (kind == DeviceGroupKind.FOLDER) {
+                IconCover(Icons.Outlined.Folder, modifier)
+            } else {
+                // The note or the person stays behind a cover that doesn't load.
+                Box(modifier.background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (kind == DeviceGroupKind.ARTIST) Icons.Outlined.Person else Icons.Outlined.Album,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                    CoverImage(group.coverSong.thumbnail, Modifier.fillMaxSize())
+                }
+            }
+        },
+        coverShape = if (kind == DeviceGroupKind.ARTIST) avatarShape(title) else RoundedCornerShape(HeroCoverCorner),
+        songs = songs,
+        orderedList = OrderedList.DEVICE_GROUP_SONGS,
+        selection = rememberKeptSelection(group.key),
+        defaultOrder = ListOrder(SongSort.TITLE),
+        emptyIcon = Icons.Outlined.LibraryMusic,
+        emptyMessage = stringResource(R.string.library_no_music),
+        bottomPadding = bottomPadding,
+        currentMusicUri = currentMusicUri,
+        isOnTop = isOnTop,
+        onBack = onBack,
+        onPlay = onPlay,
+        // The songs come from the Library's list, which reads the device again without the file.
+        onDeleted = { viewModel.refresh(videos = false, music = true) },
+    )
+}
+
+/**
  * A page of songs kept in the app, as an album's page shows its songs: the [cover] and [title],
  * play all and shuffle, and the songs in the order chosen for [orderedList], which play all
  * follows. YouTube Music songs and the device's own share the list. While there are none, it says
  * what will show there.
  *
  * @param songs The songs, oldest first, or null until they have been read.
+ * @param removal Takes selected songs out of the list, or null on a page of the device's songs,
+ *   whose selected files are deleted instead.
+ * @param showLike Whether the selection can be liked, which the liked songs' page leaves to [removal].
  * @param onRemove Takes a song out of the list from its menu, or null where the menu can't.
+ * @param onDeleted Called once a song's file is gone, for a page whose [songs] don't follow it on their own.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -197,6 +289,7 @@ private fun SongListPage(
     title: String,
     cover: @Composable (Modifier) -> Unit,
     songs: List<LikedSong>?,
+    coverShape: Shape = RoundedCornerShape(HeroCoverCorner),
     orderedList: OrderedList,
     defaultOrder: ListOrder<SongSort>,
     emptyIcon: ImageVector,
@@ -206,22 +299,34 @@ private fun SongListPage(
     isOnTop: Boolean,
     onBack: () -> Unit,
     onPlay: (List<LikedSong>, Int) -> Unit,
+    selection: KeptSelection,
+    removal: ListRemoval<LikedSong>? = null,
+    showLike: Boolean = true,
     onRemove: ((LikedSong) -> Unit)? = null,
+    onDeleted: () -> Unit = {},
     toolbarAction: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
-    BackHandler(enabled = isOnTop, onBack = onBack)
+    val selecting = selection.active
+    BackHandler(enabled = isOnTop) {
+        if (selection.active) selection.clear() else onBack()
+    }
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
     // The song as the list keeps it, for taking it out from either menu.
     var menuItem by remember { mutableStateOf<LikedSong?>(null) }
     val removeMenuItem = onRemove?.let { remove -> { menuItem?.let(remove); Unit } }
-    // Asked here rather than in the menu, which closes while the system asks. A deleted song
-    // can't be played any more, so it leaves the liked songs and the playlists.
-    var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
-    val deleteSong = rememberMediaDelete(onDeleted = {
-        deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
+    // Asked here rather than in the menu or the toolbar, which close while the system asks. A
+    // deleted song can't be played any more, so it leaves the liked songs and the playlists.
+    var deletingSongs by remember { mutableStateOf(emptyList<LocalSong>()) }
+    val deleteSongFiles = rememberMediaFilesDelete(onDeleted = { uris ->
+        forgetDeletedSongs(context, deletingSongs.filter { it.uri in uris }.mapNotNull { it.toLikedSong() })
+        onDeleted()
     })
+    val deleteSongs = { songs: List<LocalSong> ->
+        deletingSongs = songs
+        deleteSongFiles(songs.map { MediaFile(it.uri, it.title) })
+    }
     // Shown once the order has been read too, so the list doesn't jump from one order to another.
     val orderState = rememberListOrder(orderedList, SongSort.entries, defaultOrder)
     val order = orderState.order
@@ -236,7 +341,8 @@ private fun SongListPage(
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = EdgePadding, end = EdgePadding,
-                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
+                    top = if (selecting) SectionSwitcherAreaHeight else CollectionContentTop,
+                    bottom = EdgePadding + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
@@ -249,7 +355,7 @@ private fun SongListPage(
                         Modifier.widthIn(max = ListMaxWidth).fillMaxWidth().padding(bottom = GroupGap - SegmentGap),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        cover(Modifier.size(CoverSize).clip(RoundedCornerShape(HeroCoverCorner)))
+                        cover(Modifier.size(CoverSize).clip(coverShape))
                         Text(
                             title,
                             style = MaterialTheme.typography.headlineLargeEmphasized,
@@ -272,7 +378,7 @@ private fun SongListPage(
                         ) {
                             Button(
                                 onClick = { onPlay(shown, 0) },
-                                enabled = shown.isNotEmpty(),
+                                enabled = !selecting && shown.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
@@ -282,7 +388,7 @@ private fun SongListPage(
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlay(shown.shuffled(), 0) },
-                                enabled = shown.isNotEmpty(),
+                                enabled = !selecting && shown.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
@@ -306,38 +412,56 @@ private fun SongListPage(
                     val shape = segmentedShape(index, shown.size)
                     val rowModifier = Modifier.widthIn(max = ListMaxWidth)
                     val isCurrent = song.id == currentMusicUri
+                    val checked = song.id in selection.ids
+                    val toggle: () -> Unit = { selection.toggle(song.id) }
                     val track = song.toTrack()
                     if (track != null) {
                         TrackRow(
                             track = track,
                             shape = shape,
-                            onClick = { onPlay(shown, index) },
-                            onLongClick = {
+                            onClick = if (selecting) toggle else ({ onPlay(shown, index) }),
+                            onLongClick = if (selecting) toggle else ({
                                 menuItem = song
                                 menuTrack = track
-                            },
+                            }),
                             modifier = rowModifier,
                             isCurrent = isCurrent,
+                            checked = checked,
                         )
                     } else {
                         song.toLocalSong()?.let { local ->
                             SongRow(
+                                checked = checked,
                                 song = local,
                                 shape = shape,
                                 artShape = coverShape(local.id),
                                 isCurrent = isCurrent,
-                                onClick = { onPlay(shown, index) },
-                                onLongClick = {
+                                onClick = if (selecting) toggle else ({ onPlay(shown, index) }),
+                                onLongClick = if (selecting) toggle else ({
                                     menuItem = song
                                     menuSong = local
-                                },
+                                }),
                                 modifier = rowModifier,
                             )
                         }
                     }
                 }
             }
-            CollectionToolbar(onBack) {
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+                    // In the order shown, which the queue keeps.
+                    KeptSongSelectionToolbar(
+                        selection = selection,
+                        songs = ordered,
+                        primary = { selected ->
+                            removal?.action(selected)
+                                ?: deleteAction { deleteSongs(selected.mapNotNull { it.toLocalSong() }) }
+                        },
+                        destructive = removal == null,
+                        showLike = showLike,
+                    )
+                }
+            } else CollectionToolbar(onBack) {
                 // Icon buttons side by side, their touch targets meeting.
                 Row {
                     // Only once there is something to order.
@@ -347,14 +471,15 @@ private fun SongListPage(
                     toolbarAction()
                 }
             }
-            menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }, onRemoveFromPlaylist = removeMenuItem) }
+            val selectMenuItem = { menuItem?.let { selection.toggle(it.id) }; Unit }
+            menuTrack?.let {
+                TrackMenu(it, onDismiss = { menuTrack = null }, onRemoveFromPlaylist = removeMenuItem, onSelect = selectMenuItem)
+            }
             menuSong?.let { song ->
                 LocalSongMenu(
                     song = song,
-                    onDelete = {
-                        deletingSong = song
-                        deleteSong(song.uri, song.title)
-                    },
+                    onDelete = { deleteSongs(listOf(song)) },
+                    onSelect = selectMenuItem,
                     onDismiss = { menuSong = null },
                     onRemoveFromPlaylist = removeMenuItem,
                 )

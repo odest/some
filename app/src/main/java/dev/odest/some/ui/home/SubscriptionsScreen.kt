@@ -67,6 +67,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.ConfirmDialog
+import dev.odest.some.ui.library.LibraryAction
+import dev.odest.some.ui.library.SelectionToolbar
+import dev.odest.some.ui.library.rememberKeptSelection
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.CoverRowHorizontalPadding
 import dev.odest.some.ui.components.CoverRowVerticalPadding
@@ -175,7 +184,8 @@ private fun ChannelPicture(channel: FeedChannel, size: Dp) {
 /**
  * Every subscribed channel in a segmented list, the one that uploaded last first unless another
  * order was chosen, under a floating search bar that filters them by name and holds the order. A row opens the channel's page; its button
- * unsubscribes, after asking.
+ * unsubscribes, after asking. A long press starts selecting channels, which the toolbar taking the
+ * search bar's place unsubscribes from together, after asking once.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -197,20 +207,28 @@ internal fun SubscriptionsScreen(
     // From a medium window up, the rows are wide enough to spell out the unsubscribe button.
     val labeledUnsubscribe = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+    val selection = rememberKeptSelection(OrderedList.SUBSCRIPTIONS)
+    val selecting = selection.active
+    BackHandler(enabled = selecting, onBack = selection::clear)
+    // The selected channels being asked about, to unsubscribe from together.
+    var leavingSelected by remember { mutableStateOf<List<FeedChannel>?>(null) }
+    val channels = (state as? FeedUiState.Loaded)?.channels
+    // Waits for the order too, so the list doesn't jump from one order to another.
+    val ordered = remember(channels, order, locale) {
+        if (channels == null || order == null) null
+        else sortSubscriptions(channels, order, FeedChannel::name, FeedChannel::lastUploadAt)
+    }
+    val shownChannels = remember(ordered, query) {
+        val typed = query.trim()
+        if (typed.isEmpty()) ordered else ordered?.filter { it.name.contains(typed, ignoreCase = true) }
+    }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when (state) {
-            // Waits for the order too, so the list doesn't jump from one order to another.
-            is FeedUiState.Loaded -> if (order == null) {
+            is FeedUiState.Loaded -> if (shownChannels == null) {
                 LoadingIndicator(Modifier.align(Alignment.Center))
             } else {
-                val ordered = remember(state.channels, order, locale) {
-                    sortSubscriptions(state.channels, order, FeedChannel::name, FeedChannel::lastUploadAt)
-                }
-                val shown = remember(ordered, query) {
-                    val typed = query.trim()
-                    if (typed.isEmpty()) ordered else ordered.filter { it.name.contains(typed, ignoreCase = true) }
-                }
+                val shown = shownChannels
                 val now = remember { System.currentTimeMillis() }
                 // The list scrolls under the search bar and the mini player.
                 LazyColumn(
@@ -226,6 +244,8 @@ internal fun SubscriptionsScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     itemsIndexed(shown, key = { _, channel -> channel.id }) { index, channel ->
+                        val openChannel = LocalOpenChannel.current
+                        val toggle = { selection.toggle(channel.id) }
                         SubscriptionRow(
                             channel = channel,
                             shape = segmentedShape(index, shown.size),
@@ -233,6 +253,11 @@ internal fun SubscriptionsScreen(
                             timeFormat = timeFormat,
                             labeledUnsubscribe = labeledUnsubscribe,
                             onUnsubscribe = { leaving = channel },
+                            onClick = if (selecting) toggle else ({ openChannel(channel.url) }),
+                            // No menu to open, so a long press starts selecting.
+                            onLongClick = toggle,
+                            selecting = selecting,
+                            checked = channel.id in selection.ids,
                             modifier = Modifier.widthIn(max = ListMaxWidth),
                         )
                     }
@@ -256,6 +281,20 @@ internal fun SubscriptionsScreen(
             )
         }
 
+        if (selecting) {
+            Box(Modifier.align(Alignment.TopCenter).padding(start = EdgePadding, top = EdgePadding, end = EdgePadding)) {
+                val shown = shownChannels.orEmpty()
+                SelectionToolbar(
+                    selection = selection,
+                    available = remember(shown) { shown.mapTo(HashSet()) { it.id } },
+                    actions = emptyList(),
+                    // Ends the selection once it is answered.
+                    primary = LibraryAction(Icons.Outlined.PersonRemove, R.string.subscriptions_unsubscribe, opensPanel = true) {
+                        leavingSelected = shown.filter { it.id in selection.ids }
+                    },
+                )
+            }
+        } else
         // As far from the status bar as from the sides, like the search bar on the Search tab.
         // A collapsed SearchBar only opens its full-screen search when tapped and never takes
         // text, so this is a plain text field on a surface that looks like the search bar.
@@ -310,6 +349,19 @@ internal fun SubscriptionsScreen(
             onDismiss = { leaving = null },
         )
     }
+    leavingSelected?.let { selected ->
+        ConfirmDialog(
+            icon = Icons.Outlined.PersonRemove,
+            title = pluralStringResource(R.plurals.subscriptions_unsubscribe_channels_title, selected.size, selected.size),
+            message = pluralStringResource(R.plurals.subscriptions_unsubscribe_channels_message, selected.size),
+            confirmLabel = stringResource(R.string.subscriptions_unsubscribe),
+            onConfirm = {
+                viewModel.unsubscribe(selected)
+                selection.clear()
+            },
+            onDismiss = { leavingSelected = null },
+        )
+    }
 }
 
 /**
@@ -323,19 +375,30 @@ private fun SubscriptionRow(
     timeFormat: android.icu.text.RelativeDateTimeFormatter,
     labeledUnsubscribe: Boolean,
     onUnsubscribe: () -> Unit,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    selecting: Boolean,
+    checked: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val openChannel = LocalOpenChannel.current
+    val container by animateColorAsState(
+        if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "channel selection",
+    )
     Surface(
-        onClick = { openChannel(channel.url) },
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = container,
+        contentColor = if (checked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RowLeadingGap),
-            modifier = Modifier.padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
+            modifier = Modifier
+                .semantics { if (checked) selected = true }
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
         ) {
             ChannelPicture(channel, RowCoverSize)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SupportingGap)) {
@@ -352,13 +415,16 @@ private fun SubscriptionRow(
                             relativeUploadTime(uploaded, now, timeFormat),
                         ),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (checked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            if (labeledUnsubscribe) {
+            // While selecting, the toolbar unsubscribes, and the row only marks the selection.
+            if (selecting) {
+                if (checked) Icon(Icons.Filled.CheckCircle, contentDescription = null)
+            } else if (labeledUnsubscribe) {
                 FilledTonalButton(
                     onClick = onUnsubscribe,
                     shapes = ButtonDefaults.shapes(),

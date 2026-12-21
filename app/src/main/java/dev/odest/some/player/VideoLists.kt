@@ -69,6 +69,17 @@ sealed class VideoList(private val store: DataStore<Preferences>) {
         scope.launch { if (inList) add(video) else remove(video.id) }
     }
 
+    /** Adds [videos], in their order after the others, or takes them out, as [set]. */
+    fun set(videos: List<KeptVideo>, inList: Boolean) {
+        val ids = videos.mapTo(HashSet()) { it.id }
+        scope.launch {
+            update { current ->
+                if (inList) current + videos.distinctBy { it.id }.filter { video -> current.none { it.id == video.id } }
+                else current.filterNot { it.id in ids }
+            }
+        }
+    }
+
     private suspend fun update(transform: (List<KeptVideo>) -> List<KeptVideo>) {
         store.edit { prefs -> prefs[KEY] = json.encodeToString(transform(decode(prefs))) }
     }

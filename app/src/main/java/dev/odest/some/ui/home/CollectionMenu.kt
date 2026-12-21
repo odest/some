@@ -59,6 +59,7 @@ import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.SavedCollection
 import dev.odest.some.youtube.SavedCollections
+import androidx.compose.material.icons.outlined.CheckCircle
 import dev.odest.some.youtube.SavedKind
 import dev.odest.some.youtube.YouTubeVideo
 import dev.odest.some.youtube.savedMusic
@@ -145,10 +146,13 @@ private class CollectionAction(val icon: ImageVector, val label: String, val onC
  * opened by a long press on it anywhere: the collection on top, its choices below as one
  * segmented group. Playing and queueing load the whole collection first, as its page's buttons
  * do, and the sheet closes at once; the music or video starts once it is in.
+ *
+ * @param onSelect Starts selecting the collections of the page the menu opened on, from this one,
+ *   or null where the page can't.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit) {
+fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit, onSelect: (() -> Unit)? = null) {
     val context = LocalContext.current
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
@@ -178,7 +182,7 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit) {
         is MenuCollection.Music -> {
             val model: CollectionViewModel = viewModel(key = collection.collection.playlistId)
             val withTracks = { use: (List<MusicTrack>) -> Unit ->
-                choose { model.load(collection.collection.playlistId, onAllLoaded = use, onFailure = failed) }
+                choose { model.load(collection.collection, onAllLoaded = use, onFailure = failed) }
             }
             listOf(
                 CollectionAction(Icons.Outlined.PlayArrow, stringResource(R.string.home_music_play_all)) {
@@ -226,6 +230,9 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit) {
                 scope.launch { if (isSaved) savedStore.remove(saved.kind, saved.id) else savedStore.add(saved) }
                     .invokeOnCompletion { close() }
             }
+        },
+        onSelect?.let { select ->
+            CollectionAction(Icons.Outlined.CheckCircle, stringResource(R.string.library_select)) { choose(select) }
         },
         CollectionAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
             choose { context.share(collection) }
@@ -275,12 +282,16 @@ private fun Header(collection: MenuCollection) {
     }
 }
 
-/** Shares the collection's link through the system's share sheet: YouTube Music's for music. */
-private fun Context.share(collection: MenuCollection) {
-    val link = when (collection) {
-        is MenuCollection.Music -> "https://music.youtube.com/playlist?list=${collection.collection.playlistId}"
-        is MenuCollection.Video -> collection.url
+/** The collection's link: YouTube Music's for music. */
+internal val MenuCollection.link: String
+    get() = when (this) {
+        is MenuCollection.Music -> "https://music.youtube.com/playlist?list=${collection.playlistId}"
+        is MenuCollection.Video -> url
     }
+
+/** Shares the collection's link through the system's share sheet. */
+private fun Context.share(collection: MenuCollection) {
+    val link = collection.link
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_TEXT, link)

@@ -43,7 +43,7 @@ import dev.odest.some.ui.components.sheetChoices
 import dev.odest.some.ui.components.rememberPanelSheetState
 import kotlinx.coroutines.launch
 
-/** One list the item can be added to: whether it is in it now, and what a tap does. */
+/** One list the items can be added to: whether they are all in it now, and what a tap does. */
 private class PickerRow(
     val icon: ImageVector,
     val name: String,
@@ -52,13 +52,24 @@ private class PickerRow(
     val toggle: () -> Unit,
 )
 
-/** The playlists an item can be added to, and how to make a new one with the item in it. */
+/** The playlists items can be added to, and how to make a new one with the items in it. */
 private class PlaylistChoices(val rows: List<PickerRow>, val create: (String) -> Unit)
 
 /** Adds [song] to one of the music playlists made in the app, or to a new one. */
 @Composable
 internal fun AddSongToPlaylistSheet(song: LikedSong, onDismiss: () -> Unit) {
-    PlaylistPicker(songChoices(song), onDismiss)
+    PlaylistPicker(songChoices(listOf(song)), onDismiss)
+}
+
+/**
+ * Adds [songs] to one of the music playlists made in the app, or to a new one, as
+ * [AddSongToPlaylistSheet] does for one. A list they are all in already takes them out.
+ *
+ * @param onChanged Called once a playlist has changed, before [onDismiss].
+ */
+@Composable
+internal fun AddSongsToPlaylistSheet(songs: List<LikedSong>, onChanged: () -> Unit, onDismiss: () -> Unit) {
+    PlaylistPicker(songChoices(songs).onChange(onChanged), onDismiss)
 }
 
 /**
@@ -67,7 +78,18 @@ internal fun AddSongToPlaylistSheet(song: LikedSong, onDismiss: () -> Unit) {
  */
 @Composable
 internal fun AddVideoToPlaylistSheet(video: KeptVideo, onDismiss: () -> Unit) {
-    PlaylistPicker(videoChoices(video), onDismiss)
+    PlaylistPicker(videoChoices(listOf(video)), onDismiss)
+}
+
+/**
+ * Adds [videos] to one of the video playlists made in the app, or to a new one, as
+ * [AddVideoToPlaylistSheet] does for one. A list they are all in already takes them out.
+ *
+ * @param onChanged Called once a playlist has changed, before [onDismiss].
+ */
+@Composable
+internal fun AddVideosToPlaylistSheet(videos: List<KeptVideo>, onChanged: () -> Unit, onDismiss: () -> Unit) {
+    PlaylistPicker(videoChoices(videos).onChange(onChanged), onDismiss)
 }
 
 /**
@@ -76,7 +98,7 @@ internal fun AddVideoToPlaylistSheet(video: KeptVideo, onDismiss: () -> Unit) {
  */
 @Composable
 internal fun VideoPlaylistPanel(video: KeptVideo, close: () -> Unit) {
-    val choices = videoChoices(video)
+    val choices = videoChoices(listOf(video))
     var naming by rememberSaveable { mutableStateOf(false) }
     if (naming) {
         PlaylistNameForm(
@@ -99,38 +121,54 @@ internal fun VideoPlaylistPanel(video: KeptVideo, close: () -> Unit) {
 }
 
 @Composable
-private fun songChoices(song: LikedSong): PlaylistChoices {
+private fun songChoices(songs: List<LikedSong>): PlaylistChoices {
     val context = LocalContext.current
     val store = remember(context) { MusicPlaylists(context) }
     val playlists by store.playlists.collectAsStateWithLifecycle(initialValue = emptyList())
     val rows = playlists.map { playlist ->
-        val isIn = playlist.items.any { it.id == song.id }
+        val has = playlist.items.mapTo(HashSet()) { it.id }
+        val isIn = songs.all { it.id in has }
         PickerRow(
             icon = Icons.AutoMirrored.Filled.QueueMusic,
             name = playlist.name,
             count = pluralStringResource(R.plurals.collection_count, playlist.items.size, playlist.items.size),
             isIn = isIn,
-        ) { store.set(playlist.id, song, !isIn) }
+        ) { store.set(playlist.id, songs, !isIn) }
     }
-    return PlaylistChoices(rows) { name -> store.create(name, song) }
+    return PlaylistChoices(rows) { name -> store.create(name, songs) }
 }
 
 @Composable
-private fun videoChoices(video: KeptVideo): PlaylistChoices {
+private fun videoChoices(videos: List<KeptVideo>): PlaylistChoices {
     val context = LocalContext.current
     val store = remember(context) { VideoPlaylists(context) }
     val playlists by store.playlists.collectAsStateWithLifecycle(initialValue = emptyList())
     val rows = playlists.map { playlist ->
-        val isIn = playlist.items.any { it.id == video.id }
+        val has = playlist.items.mapTo(HashSet()) { it.id }
+        val isIn = videos.all { it.id in has }
         PickerRow(
             icon = Icons.AutoMirrored.Filled.PlaylistPlay,
             name = playlist.name,
             count = pluralStringResource(R.plurals.search_video_count, playlist.items.size, playlist.items.size),
             isIn = isIn,
-        ) { store.set(playlist.id, video, !isIn) }
+        ) { store.set(playlist.id, videos, !isIn) }
     }
-    return PlaylistChoices(rows) { name -> store.create(name, video) }
+    return PlaylistChoices(rows) { name -> store.create(name, videos) }
 }
+
+/** The same choices, calling [onChanged] too once one of them changes a playlist. */
+private fun PlaylistChoices.onChange(onChanged: () -> Unit) = PlaylistChoices(
+    rows = rows.map { row ->
+        PickerRow(row.icon, row.name, row.count, row.isIn) {
+            row.toggle()
+            onChanged()
+        }
+    },
+    create = { name ->
+        create(name)
+        onChanged()
+    },
+)
 
 /**
  * The lists to add to under a title, as in [PlaylistChoiceList]. A new playlist is named in a

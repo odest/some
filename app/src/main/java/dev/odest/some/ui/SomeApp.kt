@@ -87,7 +87,9 @@ import dev.odest.some.youtube.MusicArtistLink
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.serialization.json.Json
+import dev.odest.some.ui.library.DeviceSelection
 import dev.odest.some.ui.library.LibraryScreen
+import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
 import dev.odest.some.ui.settings.SettingsScreen
 import dev.odest.some.ui.music.MiniPlayer
@@ -766,11 +768,16 @@ private fun TabsScaffold(
             }
             // The navigation component has already taken its side's insets.
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
+                // Selection survives rotation, but not leaving the library for another tab or page.
+                val libraryVisible = current == Destination.LIBRARY && musicRoutes.isEmpty() &&
+                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen
+                val deviceSelection = rememberDeviceSelection(libraryVisible)
                 // Keep the shelf and its scroll position while the collection is open.
                 Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTabReselected provides tabReselected) {
                     TabContent(
+                        deviceSelection = deviceSelection,
                         current = current,
                         currentMusicUri = currentMusicUri,
                         currentVideoUrl = currentVideoUrl,
@@ -782,6 +789,7 @@ private fun TabsScaffold(
                         onPlayCollection = { onOpenMusicPage(MusicRoute.Collection(it)) },
                         onOpenLiked = { onOpenMusicPage(MusicRoute.Liked) },
                         onOpenMusicPlaylist = { onOpenMusicPage(MusicRoute.Playlist(it)) },
+                        onOpenDeviceGroup = { kind, id -> onOpenMusicPage(MusicRoute.DeviceGroup(kind, id)) },
                         onOpenVideoList = { videoListJson = Json.encodeToString<VideoListRoute>(it) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
@@ -826,6 +834,15 @@ private fun TabsScaffold(
                                     onPlay = onPlayLiked,
                                 )
                                 is MusicRoute.Playlist -> dev.odest.some.ui.home.MusicPlaylistScreen(
+                                    id = route.id,
+                                    bottomPadding = miniPlayerHeight,
+                                    currentMusicUri = currentMusicUri?.toString(),
+                                    isOnTop = isOnTop,
+                                    onBack = onCloseMusicPage,
+                                    onPlay = onPlayLiked,
+                                )
+                                is MusicRoute.DeviceGroup -> dev.odest.some.ui.home.DeviceGroupScreen(
+                                    kind = route.kind,
                                     id = route.id,
                                     bottomPadding = miniPlayerHeight,
                                     currentMusicUri = currentMusicUri?.toString(),
@@ -900,6 +917,7 @@ private fun TabsScaffold(
 
 @Composable
 private fun TabContent(
+    deviceSelection: DeviceSelection,
     current: Destination,
     currentMusicUri: Uri?,
     currentVideoUrl: String?,
@@ -911,6 +929,7 @@ private fun TabContent(
     onPlayCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
     onOpenMusicPlaylist: (String) -> Unit,
+    onOpenDeviceGroup: (dev.odest.some.library.DeviceGroupKind, String) -> Unit,
     onOpenVideoList: (VideoListRoute) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
@@ -957,6 +976,7 @@ private fun TabContent(
             reselected = searchReselected,
         )
         Destination.LIBRARY -> LibraryScreen(
+            selection = deviceSelection,
             contentPadding = contentPadding,
             currentMusicUri = currentMusicUri,
             onOpenVideo = { uri -> onOpenVideo(VideoSource.Local(uri)) },
@@ -964,6 +984,7 @@ private fun TabContent(
             onOpenCollection = onPlayCollection,
             onOpenLiked = onOpenLiked,
             onOpenMusicPlaylist = onOpenMusicPlaylist,
+            onOpenDeviceGroup = onOpenDeviceGroup,
             onOpenVideoList = onOpenVideoList,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)

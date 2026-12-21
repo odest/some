@@ -41,7 +41,6 @@ class LibraryAction(
  * long press, as the video and song menus elsewhere: the file on top, with its [art], [title] and
  * [subtitle], and its choices below as one segmented group.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryMenu(
     title: String,
@@ -50,11 +49,22 @@ fun LibraryMenu(
     onDismiss: () -> Unit,
     art: @Composable () -> Unit,
 ) {
+    LibraryActionSheet(actions, onDismiss) { MenuHeader(title, subtitle, art) }
+}
+
+/** A [LibraryMenu] with any [header], such as the count of the files a selection's menu is for. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LibraryActionSheet(
+    actions: List<LibraryAction>,
+    onDismiss: () -> Unit,
+    header: @Composable () -> Unit,
+) {
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        MenuHeader(title, subtitle, art)
+        header()
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             modifier = Modifier.sheetChoices(),
@@ -90,5 +100,34 @@ fun Context.shareFile(uri: Uri, title: String, fallbackType: String) {
         .putExtra(Intent.EXTRA_STREAM, uri)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     send.clipData = ClipData.newUri(contentResolver, title, uri)
+    startActivity(Intent.createChooser(send, null))
+}
+
+/**
+ * Shares [files] together, as [shareFile] does one: their type if they all have the same one,
+ * [fallbackType] otherwise, and all of them in the clip for the read access.
+ */
+internal fun Context.shareFiles(files: List<MediaFile>, fallbackType: String) {
+    if (files.size <= 1) {
+        files.singleOrNull()?.let { shareFile(it.uri, it.title, fallbackType) }
+        return
+    }
+    val uris = files.map { it.uri }
+    val type = uris.map { contentResolver.getType(it) }.distinct().singleOrNull() ?: fallbackType
+    val send = Intent(Intent.ACTION_SEND_MULTIPLE)
+        .setType(type)
+        .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    send.clipData = ClipData.newUri(contentResolver, files.first().title, uris.first()).apply {
+        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+    }
+    startActivity(Intent.createChooser(send, null))
+}
+
+/** Shares [links] as one text, a link on each line, through the system's share sheet. */
+internal fun Context.shareLinks(links: List<String>) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, links.joinToString("\n"))
     startActivity(Intent.createChooser(send, null))
 }

@@ -45,9 +45,12 @@ sealed class Playlists<T>(
     val playlists: Flow<List<Playlist<T>>> = store.data.map(::decode)
 
     /** Makes a playlist named [name], with [first] in it if given, and gives its ID. */
-    fun create(name: String, first: T? = null): String {
+    fun create(name: String, first: T? = null): String = create(name, listOfNotNull(first))
+
+    /** Makes a playlist named [name] with [items] in it, in their order, and gives its ID. */
+    fun create(name: String, items: List<T>): String {
         val id = UUID.randomUUID().toString()
-        launchUpdate { it + Playlist(id, name, listOfNotNull(first)) }
+        launchUpdate { it + Playlist(id, name, items.distinctBy(idOf)) }
         return id
     }
 
@@ -61,20 +64,33 @@ sealed class Playlists<T>(
      * Adds [item] to the playlist with [id], after what is in it, or takes it out. An item already
      * in it keeps its place.
      */
-    fun set(id: String, item: T, inList: Boolean) = launchUpdate { current ->
+    fun set(id: String, item: T, inList: Boolean) = set(id, listOf(item), inList)
+
+    /**
+     * Adds [items] to the playlist with [id], in their order after what is in it, or takes them
+     * out. Items already in it keep their places.
+     */
+    fun set(id: String, items: List<T>, inList: Boolean) = launchUpdate { current ->
+        val ids = items.mapTo(HashSet(), idOf)
         current.map { playlist ->
-            val has = playlist.items.any { idOf(it) == idOf(item) }
             when {
-                playlist.id != id || has == inList -> playlist
-                inList -> playlist.copy(items = playlist.items + item)
-                else -> playlist.copy(items = playlist.items.filterNot { idOf(it) == idOf(item) })
+                playlist.id != id -> playlist
+                inList -> {
+                    val has = playlist.items.mapTo(HashSet(), idOf)
+                    playlist.copy(items = playlist.items + items.distinctBy(idOf).filterNot { idOf(it) in has })
+                }
+                else -> playlist.copy(items = playlist.items.filterNot { idOf(it) in ids })
             }
         }
     }
 
     /** Takes the item with [itemId] out of every playlist, as when its file is deleted. */
-    fun removeEverywhere(itemId: String) = launchUpdate { current ->
-        current.map { playlist -> playlist.copy(items = playlist.items.filterNot { idOf(it) == itemId }) }
+    fun removeEverywhere(itemId: String) = removeEverywhere(listOf(itemId))
+
+    /** Takes the items with [itemIds] out of every playlist, as when their files are deleted. */
+    fun removeEverywhere(itemIds: Collection<String>) = launchUpdate { current ->
+        val ids = itemIds.toHashSet()
+        current.map { playlist -> playlist.copy(items = playlist.items.filterNot { idOf(it) in ids }) }
     }
 
     private fun launchUpdate(transform: (List<Playlist<T>>) -> List<Playlist<T>>) {

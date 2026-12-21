@@ -79,7 +79,7 @@ import kotlinx.coroutines.launch
 internal fun MusicResultRow(
     title: String,
     subtitle: String?,
-    thumbnailUrl: String?,
+    thumbnailUrl: Any?,
     coverShape: Shape,
     icon: ImageVector,
     shape: Shape,

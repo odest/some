@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -171,6 +175,7 @@ fun VideoCard(
     stacked: Boolean = false,
     squareThumbnail: Boolean = false,
     iconCover: ImageVector? = null,
+    checked: Boolean = false,
 ) {
     val openChannel = LocalOpenChannel.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -188,7 +193,7 @@ fun VideoCard(
     val shape = RoundedCornerShape(corner)
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .fillMaxWidth()
             // Read while drawing, so the squeeze doesn't recompose the card every frame.
@@ -200,6 +205,7 @@ fun VideoCard(
         Column(
             Modifier
                 .clip(shape)
+                .semantics { if (checked) selected = true }
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = ripple(),
@@ -213,7 +219,7 @@ fun VideoCard(
                     Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover)
                 }
             } else {
-                Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover)
+                Thumbnail(thumbnail, placeholder, isLive, durationSeconds, videoCount, downloadKeys, squareThumbnail, iconCover, checked)
             }
             if (channelName != null) {
                 Row(
@@ -255,7 +261,7 @@ fun VideoCard(
                     Text(
                         text = details,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (checked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -274,6 +280,7 @@ fun VideoCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     titleMinLines: Int = 1,
+    checked: Boolean = false,
 ) {
     VideoCard(
         title = video.title,
@@ -289,6 +296,7 @@ fun VideoCard(
         onLongClick = onLongClick,
         modifier = modifier,
         titleMinLines = titleMinLines,
+        checked = checked,
     )
 }
 
@@ -303,6 +311,7 @@ private fun Thumbnail(
     downloadKeys: List<String>,
     square: Boolean,
     iconCover: ImageVector?,
+    checked: Boolean = false,
 ) {
     Box(
         modifier = Modifier
@@ -356,6 +365,16 @@ private fun Thumbnail(
                     modifier = Modifier.size(RowCoverSize),
                 )
             }
+        }
+        if (checked) SelectionOverlay()
+    }
+}
+
+@Composable
+internal fun BoxScope.SelectionOverlay(modifier: Modifier = Modifier) {
+    Box(modifier.matchParentSize().background(ImageScrim), contentAlignment = Alignment.Center) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.padding(ItemGap))
         }
     }
 }

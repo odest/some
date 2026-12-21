@@ -7,6 +7,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.graphics.Color
 import dev.odest.some.ui.components.VideoMenu
+import dev.odest.some.ui.components.SelectionOverlay
+import dev.odest.some.ui.library.YouTubeVideoSelectionToolbar
+import dev.odest.some.ui.library.rememberKeptSelection
+import androidx.compose.animation.animateColorAsState
+import dev.odest.some.ui.library.ClearSelectionOnChange
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import dev.odest.some.ui.components.ShortTextPadding
 import dev.odest.some.ui.components.ContainerCorner
 import dev.odest.some.ui.components.CoverBadges
@@ -43,6 +50,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import dev.odest.some.ui.components.ListMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -210,11 +218,25 @@ internal fun ChannelScreen(
     }
     val model: ChannelViewModel = viewModel(key = url)
     LaunchedEffect(url) { if (model.items.isEmpty()) model.load(url, 0, false) }
-    BackHandler(onBack = onBack)
+    // The videos selected in the tab shown; a live stream still on isn't, having no file to
+    // download and being gone once it ends.
+    val selection = rememberKeptSelection(url)
+    val selecting = selection.active
+    BackHandler {
+        if (selecting) selection.clear() else onBack()
+    }
     val channel = model.channel
     val tabs = channel?.tabs.orEmpty().filter { it.contentFilters.firstOrNull() in ShownTabs }
     val details = rememberVideoDetails()
     val pager = rememberPagerState { tabs.size.coerceAtLeast(1) }
+    // A selection stays in its own tab.
+    ClearSelectionOnChange(selection, pager.currentPage.toString())
+    val shownModel: ChannelViewModel = if (pager.currentPage == 0) model else viewModel(key = "$url-tab-${pager.currentPage}")
+    val shownSelectable = if (tabs.getOrNull(pager.currentPage)?.contentFilters?.firstOrNull() in PlaylistTabs) {
+        emptyList()
+    } else {
+        YouTube.videos(shownModel.items).filter { !it.isLive }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val subscriptions = remember(context) { Subscriptions(context) }
@@ -228,6 +250,7 @@ internal fun ChannelScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val density = LocalDensity.current
     var headerHeight by remember { mutableStateOf(Avatar + PrimaryActionHeight + GroupGap * 3) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
         .nestedScroll(scrollBehavior.nestedScrollConnection)) {
         TwoRowsTopAppBar(
@@ -322,7 +345,12 @@ internal fun ChannelScreen(
                         }
                     }
         }
-        HorizontalPager(state = pager, verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().weight(1f)) { tab ->
+        HorizontalPager(
+            state = pager,
+            verticalAlignment = Alignment.Top,
+            userScrollEnabled = !selecting,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) { tab ->
         val pageModel: ChannelViewModel = if (tab == 0) model else viewModel(key = "$url-tab-$tab")
         LaunchedEffect(url, tab) {
             if (tab != 0 && pageModel.items.isEmpty()) {
@@ -346,9 +374,11 @@ internal fun ChannelScreen(
                     verticalArrangement = Arrangement.spacedBy(ItemGap),
                 ) {
                     itemsIndexed(videos, key = { _, video -> video.url }) { index, video ->
+                        val toggle = { if (!video.isLive) selection.toggle(video.url) }
                         ShortTile(video, Modifier,
-                            onClick = { onShort(videos, index) },
-                            onLongClick = { menuVideo = video })
+                            checked = video.url in selection.ids,
+                            onClick = if (selecting) toggle else ({ onShort(videos, index) }),
+                            onLongClick = if (selecting) toggle else ({ menuVideo = video }))
                     }
                     if (pageModel.next != null && !pageModel.loading && !pageModel.failed) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -410,13 +440,26 @@ internal fun ChannelScreen(
         ) {
             items(videos.indices.toList()) { index ->
                 val video = videos[index]
-                Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer,
+                val checked = video.url in selection.ids
+                // A live stream still on stays out of the selection.
+                val toggle = { if (!video.isLive) selection.toggle(video.url) }
+                val container by animateColorAsState(
+                    if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    MaterialTheme.motionScheme.fastEffectsSpec(),
+                    label = "video selection",
+                )
+                Surface(shape = segmentedShape(index, videos.size), color = container,
                     modifier = Modifier.widthIn(max = ListMaxWidth)) {
-                    Box(Modifier.combinedClickable(onClick = { onVideo(video) }, onLongClick = { menuVideo = video })) {
+                    Box(
+                        Modifier.semantics { selected = checked }.combinedClickable(
+                            onClick = if (selecting) toggle else ({ onVideo(video) }),
+                            onLongClick = if (selecting) toggle else ({ menuVideo = video }),
+                        ),
+                    ) {
                         MediaRow(video.thumbnailUrl, video.title,
                             details(if (filter == "livestreams")
                                 video.copy(uploaded = video.uploaded?.removePrefix("Streamed live ")?.removePrefix("Streamed "))
-                            else video), video.durationSeconds, video.isLive)
+                            else video), video.durationSeconds, video.isLive, checked = checked)
                     }
                 }
             }
@@ -431,7 +474,19 @@ internal fun ChannelScreen(
         }
         }
     }
-    menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
+    if (selecting) {
+        Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+            YouTubeVideoSelectionToolbar(selection, shownSelectable, partial = shownModel.next != null)
+        }
+    }
+    }
+    menuVideo?.let { video ->
+        VideoMenu(
+            video,
+            onDismiss = { menuVideo = null },
+            onSelect = if (video.isLive) null else ({ selection.toggle(video.url) }),
+        )
+    }
 }
 
 /** A tab's loading indicator, its error with a retry button, or that it is empty. */
@@ -455,7 +510,7 @@ private fun PageStatus(pageModel: ChannelViewModel, onRetry: () -> Unit) {
 }
 
 @Composable
-internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false) {
+internal fun MediaRow(image: Any?, title: String, details: String, duration: Long? = null, isLive: Boolean = false, checked: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding), horizontalArrangement = Arrangement.spacedBy(RowLeadingGap), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(Cover).aspectRatio(16f / 9f).clip(RoundedCornerShape(CoverCorner)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -468,16 +523,18 @@ internal fun MediaRow(image: Any?, title: String, details: String, duration: Lon
                     LiveDot()
                     Spacer(Modifier.width(LiveDotGap))
                 }
-                Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(details, style = MaterialTheme.typography.bodyMedium, color = if (checked) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (checked) Icon(Icons.Filled.CheckCircle, contentDescription = null)
     }
 }
 
 @Composable
-private fun ShortTile(video: YouTubeVideo, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun ShortTile(video: YouTubeVideo, modifier: Modifier, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     Box(modifier.aspectRatio(9f / 16f).clip(RoundedCornerShape(CoverCorner))
         .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+        .semantics { selected = checked }
         .combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         AsyncImage(video.thumbnailUrl, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -486,6 +543,7 @@ private fun ShortTile(video: YouTubeVideo, modifier: Modifier, onClick: () -> Un
         ) {
             Text(video.title, style = MaterialTheme.typography.titleSmall, color = OnImage, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+        if (checked) SelectionOverlay()
     }
 }
 

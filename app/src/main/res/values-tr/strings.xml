@@ -35,6 +35,14 @@
     <string name="subscriptions_last_upload">%1$s yüklendi</string>
     <string name="subscriptions_unsubscribe_title">%1$s aboneliğinden çıkılsın mı?</string>
     <string name="subscriptions_unsubscribe_message">Videoları ana sayfandan kalkar.</string>
+    <plurals name="subscriptions_unsubscribe_channels_title">
+        <item quantity="one">%1$d kanalın aboneliğinden çıkılsın mı?</item>
+        <item quantity="other">%1$d kanalın aboneliğinden çıkılsın mı?</item>
+    </plurals>
+    <plurals name="subscriptions_unsubscribe_channels_message">
+        <item quantity="one">Videoları ana sayfandan kalkar.</item>
+        <item quantity="other">Videoları ana sayfandan kalkar.</item>
+    </plurals>
     <string name="subscriptions_empty">Abonelik yok</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
     <string name="home_feed_progress">%%%1$d</string>
@@ -62,6 +70,7 @@
     <string name="search_youtube_playlists">Oynatma listeleri</string>
     <string name="search_music_top_result">En iyi sonuç</string>
     <string name="search_music_songs">Şarkılar</string>
+    <string name="search_kind_song">Şarkı</string>
     <string name="search_music_videos">Videolar</string>
     <string name="search_music_albums">Albümler</string>
     <string name="search_music_playlists">Oynatma listeleri</string>
@@ -180,11 +189,20 @@
     <string name="open_settings">Ayarları aç</string>
     <string name="library_no_videos">Bu cihazda video yok.</string>
     <string name="library_no_music">Bu cihazda müzik yok.</string>
+    <string name="library_select">Seç</string>
+    <string name="library_select_all">Tümünü seç</string>
+    <string name="library_select_loaded">Yüklenenlerin tümünü seç</string>
+    <string name="library_clear_selection">Seçimi temizle</string>
+    <string name="library_selected_count">%1$d seçildi</string>
+    <string name="library_delete_selected">Seçilenleri sil</string>
     <string name="library_delete">Sil</string>
     <string name="library_delete_title">%1$s silinsin mi?</string>
     <string name="library_delete_message">Dosya bu cihazdan kalıcı olarak silinir.</string>
     <string name="library_delete_cancel">İptal</string>
     <string name="library_delete_failed">%1$s silinemedi</string>
+    <plurals name="library_delete_files_title"><item quantity="one">%1$d dosya silinsin mi?</item><item quantity="other">%1$d dosya silinsin mi?</item></plurals>
+    <string name="library_delete_files_message">Dosyalar bu cihazdan kalıcı olarak silinir.</string>
+    <plurals name="library_delete_files_failed"><item quantity="one">%1$d dosya silinemedi</item><item quantity="other">%1$d dosya silinemedi</item></plurals>
 
     <string name="music_now_playing">Şimdi çalıyor</string>
     <string name="music_collapse">Oynatıcıyı küçült</string>
@@ -207,6 +225,9 @@
     <string name="video_watch_later_remove">Sonra izle\'den çıkar</string>
     <string name="collection_open_channel">Kanala git</string>
     <string name="library_on_device">Bu cihazda</string>
+    <string name="library_folders">Klasörler</string>
+    <string name="library_unknown_album">Bilinmeyen albüm</string>
+    <string name="library_unknown_folder">Bilinmeyen klasör</string>
     <string name="list_sort">Sırala</string>
     <string name="list_sort_recent">Eklenme tarihi</string>
     <string name="list_sort_title">Başlık</string>

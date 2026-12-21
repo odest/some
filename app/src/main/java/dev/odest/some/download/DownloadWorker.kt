@@ -106,7 +106,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
                 artists = inputData.getString(KEY_ARTISTS),
                 album = inputData.getString(KEY_ALBUM),
                 coverUrl = inputData.getString(KEY_COVER_URL),
-            )
+            ).let { if (it.album == null) withAlbum(it) else it }
         } ?: lookUpSong()
         val name = listOfNotNull(song.artists, song.title).joinToString(" - ")
         retitle(name)
@@ -131,6 +131,23 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
                 FileOutputStream(descriptor.fileDescriptor).buffered().use { writeTagged(audio, it, tags) }
             }
         }
+    }
+
+    /**
+     * [song] with its album, and that album's cover, looked up when the list it was downloaded
+     * from didn't name it, as results of every kind don't. It stays as it is if it has none.
+     */
+    private suspend fun withAlbum(song: SongDetails): SongDetails {
+        val track = try {
+            YouTubeMusic.track(videoId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No album for $videoId", e)
+            return song
+        }
+        val album = track.album ?: return song
+        return SongDetails(song.title, song.artists, album, track.artworkUrl ?: song.coverUrl)
     }
 
     private suspend fun lookUpSong(): SongDetails {

@@ -93,8 +93,11 @@ class Subscriptions(context: Context) {
     }
 
     /** Unsubscribes from the channel with [channelId]. */
-    suspend fun remove(channelId: String) = update { current ->
-        current.filterNot { it.channelId == channelId }
+    suspend fun remove(channelId: String) = remove(setOf(channelId))
+
+    /** Unsubscribes from the channels with [channelIds] at once. */
+    suspend fun remove(channelIds: Set<String>) = update { current ->
+        current.filterNot { it.channelId in channelIds }
     }
 
     /**

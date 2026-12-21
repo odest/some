@@ -72,7 +72,6 @@ private suspend fun saveToMediaStore(
         throw e
     }
 }
-
 /** Writes the file into the shared folder directly, then has the media scanner add it. */
 @Suppress("DEPRECATION")
 private suspend fun saveToFolder(

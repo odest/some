@@ -36,6 +36,12 @@ import dev.odest.some.ui.components.PrimaryActionHeight
 import dev.odest.some.ui.components.SegmentGap
 import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.VideoMenu
+import dev.odest.some.ui.components.SectionSwitcherAreaHeight
+import dev.odest.some.ui.library.YouTubeVideoSelectionToolbar
+import dev.odest.some.ui.library.rememberKeptSelection
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.youtube.SavedCollection
@@ -64,7 +70,11 @@ internal fun VideoPlaylistScreen(
     // A podcast's or an album's own cover is square; other playlists show a video's frame.
     val squareCover = playlist != null && isSquare(playlist.thumbnails)
     LaunchedEffect(cover) { onArtwork(cover) }
-    BackHandler(onBack = onBack)
+    val selection = rememberKeptSelection(url)
+    val selecting = selection.active
+    BackHandler {
+        if (selecting) selection.clear() else onBack()
+    }
     val openChannel = LocalOpenChannel.current
     val videos = YouTube.videos(model.items)
     val details = rememberVideoDetails()
@@ -75,7 +85,7 @@ internal fun VideoPlaylistScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding,
-                    top = CollectionContentTop, bottom = bottomPadding + EdgePadding),
+                    top = if (selecting) SectionSwitcherAreaHeight else CollectionContentTop, bottom = bottomPadding + EdgePadding),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -113,7 +123,7 @@ internal fun VideoPlaylistScreen(
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
                             Button(onClick = { model.playAll(url, onReady = onPlayAll) },
-                                enabled = videos.isNotEmpty() && !model.loading,
+                                enabled = !selecting && videos.isNotEmpty() && !model.loading,
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight)) {
                                 Icon(Icons.Default.PlayArrow, null)
@@ -121,7 +131,7 @@ internal fun VideoPlaylistScreen(
                                 Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(onClick = { model.playAll(url) { onPlayAll(it.shuffled()) } },
-                                enabled = videos.isNotEmpty() && !model.loading,
+                                enabled = !selecting && videos.isNotEmpty() && !model.loading,
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight)) {
                                 Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
@@ -138,10 +148,22 @@ internal fun VideoPlaylistScreen(
                     }
                 }
                 itemsIndexed(videos, key = { _, video -> video.url }) { index, video ->
-                    Surface(shape = segmentedShape(index, videos.size), color = MaterialTheme.colorScheme.surfaceContainer,
+                    val checked = video.url in selection.ids
+                    val toggle = { selection.toggle(video.url) }
+                    val container by animateColorAsState(
+                        if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                        MaterialTheme.motionScheme.fastEffectsSpec(),
+                        label = "video selection",
+                    )
+                    Surface(shape = segmentedShape(index, videos.size), color = container,
                         modifier = Modifier.widthIn(max = ListMaxWidth)) {
-                        Box(Modifier.combinedClickable(onClick = { onVideo(video) }, onLongClick = { menuVideo = video })) {
-                            MediaRow(video.thumbnailUrl, video.title, details(video), video.durationSeconds, video.isLive)
+                        Box(
+                            Modifier.semantics { selected = checked }.combinedClickable(
+                                onClick = if (selecting) toggle else ({ onVideo(video) }),
+                                onLongClick = if (selecting) toggle else ({ menuVideo = video }),
+                            ),
+                        ) {
+                            MediaRow(video.thumbnailUrl, video.title, details(video), video.durationSeconds, video.isLive, checked = checked)
                         }
                     }
                 }
@@ -169,8 +191,16 @@ internal fun VideoPlaylistScreen(
                     }
                 }
             }
-            CollectionToolbar(onBack)
-            menuVideo?.let { VideoMenu(it, onDismiss = { menuVideo = null }) }
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+                    YouTubeVideoSelectionToolbar(selection, videos, partial = model.next != null)
+                }
+            } else {
+                CollectionToolbar(onBack)
+            }
+            menuVideo?.let { video ->
+                VideoMenu(video, onDismiss = { menuVideo = null }, onSelect = { selection.toggle(video.url) })
+            }
         }
     }
 }

@@ -37,6 +37,14 @@
     <string name="subscriptions_last_upload">Uploaded %1$s</string>
     <string name="subscriptions_unsubscribe_title">Unsubscribe from %1$s?</string>
     <string name="subscriptions_unsubscribe_message">Its videos leave your Home feed.</string>
+    <plurals name="subscriptions_unsubscribe_channels_title">
+        <item quantity="one">Unsubscribe from %1$d channel?</item>
+        <item quantity="other">Unsubscribe from %1$d channels?</item>
+    </plurals>
+    <plurals name="subscriptions_unsubscribe_channels_message">
+        <item quantity="one">Its videos leave your Home feed.</item>
+        <item quantity="other">Their videos leave your Home feed.</item>
+    </plurals>
     <string name="subscriptions_empty">No subscriptions</string>
     <string name="home_refresh_failed">Couldn\'t refresh.</string>
     <string name="home_feed_progress">%1$d%%</string>
@@ -64,6 +72,8 @@
     <string name="search_youtube_playlists">Playlists</string>
     <string name="search_music_top_result">Top result</string>
     <string name="search_music_songs">Songs</string>
+    <!-- What a result is, before its artists, among the best match's results of every kind. -->
+    <string name="search_kind_song">Song</string>
     <string name="search_music_videos">Videos</string>
     <string name="search_music_albums">Albums</string>
     <string name="search_music_playlists">Playlists</string>
@@ -183,11 +193,20 @@
     <string name="open_settings">Open settings</string>
     <string name="library_no_videos">No videos on this device.</string>
     <string name="library_no_music">No music on this device.</string>
+    <string name="library_select">Select</string>
+    <string name="library_select_all">Select all</string>
+    <string name="library_select_loaded">Select all loaded</string>
+    <string name="library_clear_selection">Clear selection</string>
+    <string name="library_selected_count">%1$d selected</string>
+    <string name="library_delete_selected">Delete selected</string>
     <string name="library_delete">Delete</string>
     <string name="library_delete_title">Delete %1$s?</string>
     <string name="library_delete_message">The file is permanently deleted from this device.</string>
     <string name="library_delete_cancel">Cancel</string>
     <string name="library_delete_failed">Couldn\'t delete %1$s</string>
+    <plurals name="library_delete_files_title"><item quantity="one">Delete %1$d file?</item><item quantity="other">Delete %1$d files?</item></plurals>
+    <string name="library_delete_files_message">The files are permanently deleted from this device.</string>
+    <plurals name="library_delete_files_failed"><item quantity="one">Couldn\'t delete %1$d file</item><item quantity="other">Couldn\'t delete %1$d files</item></plurals>
 
     <string name="music_now_playing">Now playing</string>
     <string name="music_collapse">Minimize player</string>
@@ -210,6 +229,9 @@
     <string name="video_watch_later_remove">Remove from Watch later</string>
     <string name="collection_open_channel">Go to channel</string>
     <string name="library_on_device">On this device</string>
+    <string name="library_folders">Folders</string>
+    <string name="library_unknown_album">Unknown album</string>
+    <string name="library_unknown_folder">Unknown folder</string>
     <string name="list_sort">Sort by</string>
     <string name="list_sort_recent">Date added</string>
     <string name="list_sort_title">Title</string>

@@ -41,6 +41,9 @@ import dev.odest.some.ui.components.SaveButton
 import dev.odest.some.ui.components.TrackRow
 import dev.odest.some.ui.components.segmentedShape
 import dev.odest.some.ui.music.TrackMenu
+import dev.odest.some.ui.components.SectionSwitcherAreaHeight
+import dev.odest.some.ui.library.TrackSelectionToolbar
+import dev.odest.some.ui.library.rememberKeptSelection
 import dev.odest.some.youtube.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -58,7 +61,7 @@ internal class CollectionViewModel : ViewModel() {
         private set
     private var page by mutableStateOf<RadioPage?>(null)
     val hasNext get() = page?.hasNext == true
-    fun load(id: String, onAllLoaded: ((List<MusicTrack>) -> Unit)? = null, onFailure: (() -> Unit)? = null) {
+    fun load(collection: MusicCollection, onAllLoaded: ((List<MusicTrack>) -> Unit)? = null, onFailure: (() -> Unit)? = null) {
         if (loading) return
         val addingToQueue = onAllLoaded != null
         loading = true
@@ -69,14 +72,14 @@ internal class CollectionViewModel : ViewModel() {
                 while (page == null || hasNext) {
                     val previous = page
                     previous?.continuation?.let { seenContinuations.add(it) }
-                    val next = previous?.let { YouTubeMusic.radioAfter(it) } ?: YouTubeMusic.playlist(id)
+                    val next = previous?.let { YouTubeMusic.radioAfter(it) } ?: YouTubeMusic.playlist(collection.playlistId, collection.title, collection.thumbnailUrl)
                     val merged = (tracks + next.tracks).distinctBy { it.videoId }
                     // Some mixes keep returning pages of songs we've already seen.
                     val stalled = previous != null &&
                         (merged.size == tracks.size || next.continuation in seenContinuations)
                     tracks = merged
                     page = if (stalled) {
-                        RadioPage(next.tracks, next.playlistId, continuation = null)
+                        RadioPage(next.tracks, next.playlistId, continuation = null, next.album)
                     } else {
                         next
                     }
@@ -86,7 +89,7 @@ internal class CollectionViewModel : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(COLLECTION_TAG, "${if (addingToQueue) "Could not queue" else "Could not load"} $id after ${tracks.size} tracks", e)
+                Log.w(COLLECTION_TAG, "${if (addingToQueue) "Could not queue" else "Could not load"} ${collection.playlistId} after ${tracks.size} tracks", e)
                 failed = true
                 onFailure?.invoke()
             } finally {
@@ -110,9 +113,13 @@ internal fun CollectionScreen(
     val context = LocalContext.current
     val model: CollectionViewModel = viewModel(key = collection.playlistId)
     LaunchedEffect(collection.playlistId) {
-        if (model.tracks.isEmpty()) model.load(collection.playlistId)
+        if (model.tracks.isEmpty()) model.load(collection)
     }
-    BackHandler(enabled = isOnTop, onBack = onBack)
+    val selection = rememberKeptSelection(collection.playlistId)
+    val selecting = selection.active
+    BackHandler(enabled = isOnTop) {
+        if (selecting) selection.clear() else onBack()
+    }
     var menuTrack by remember { mutableStateOf<MusicTrack?>(null) }
     val tracks = model.tracks
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface) {
@@ -120,7 +127,8 @@ internal fun CollectionScreen(
             LazyColumn(
                 contentPadding = PaddingValues(
                     start = EdgePadding, end = EdgePadding,
-                    top = CollectionContentTop, bottom = EdgePadding + bottomPadding,
+                    top = if (selecting) SectionSwitcherAreaHeight else CollectionContentTop,
+                    bottom = EdgePadding + bottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SegmentGap),
                 // The whole width scrolls, even beside the column the page keeps to.
@@ -174,7 +182,7 @@ internal fun CollectionScreen(
                         ) {
                             Button(
                                 onClick = { onPlay(tracks, 0) },
-                                enabled = tracks.isNotEmpty(),
+                                enabled = !selecting && tracks.isNotEmpty(),
                                 shapes = ButtonDefaults.shapes(),
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight),
                             ) {
@@ -184,7 +192,7 @@ internal fun CollectionScreen(
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlay(tracks.shuffled(), 0) },
-                                enabled = tracks.isNotEmpty(),
+                                enabled = !selecting && tracks.isNotEmpty(),
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
@@ -195,17 +203,19 @@ internal fun CollectionScreen(
                     }
                 }
                 itemsIndexed(tracks, key = { _, track -> track.videoId }) { index, track ->
+                    val toggle = { selection.toggle(track.videoId) }
                     TrackRow(
                         track = track,
                         shape = segmentedShape(index, tracks.size),
-                        onClick = { onPlay(tracks, index) },
-                        onLongClick = { menuTrack = track },
+                        onClick = if (selecting) toggle else ({ onPlay(tracks, index) }),
+                        onLongClick = if (selecting) toggle else ({ menuTrack = track }),
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                         isCurrent = track.videoId == currentVideoId,
+                        checked = track.videoId in selection.ids,
                     )
                 }
                 if (model.hasNext && !model.loading && !model.failed) {
-                    item { LaunchedEffect(tracks.size) { model.load(collection.playlistId) } }
+                    item { LaunchedEffect(tracks.size) { model.load(collection) } }
                 }
                 if (model.loading || model.failed || tracks.isEmpty()) {
                 item {
@@ -220,7 +230,7 @@ internal fun CollectionScreen(
                                 Text(stringResource(R.string.home_music_error_title), style = MaterialTheme.typography.titleMedium)
                                 Text(stringResource(R.string.load_error_message), style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Button(onClick = { model.load(collection.playlistId) }) { Text(stringResource(R.string.retry)) }
+                                Button(onClick = { model.load(collection) }) { Text(stringResource(R.string.retry)) }
                             }
                             tracks.isEmpty() -> Text(stringResource(R.string.collection_empty), style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -229,7 +239,11 @@ internal fun CollectionScreen(
                 }
             }
             }
-            CollectionToolbar(onBack) {
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopCenter).padding(EdgePadding)) {
+                    TrackSelectionToolbar(selection, collection, tracks, partial = model.hasNext)
+                }
+            } else CollectionToolbar(onBack) {
             IconButton(
                 onClick = {
                     fun showResult(added: Boolean) {
@@ -237,7 +251,7 @@ internal fun CollectionScreen(
                         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                     }
                     model.load(
-                        id = collection.playlistId,
+                        collection = collection,
                         onAllLoaded = { showResult(onAddToQueue(it)) },
                         onFailure = { showResult(false) },
                     )
@@ -248,7 +262,9 @@ internal fun CollectionScreen(
                 Icon(Icons.AutoMirrored.Outlined.QueueMusic, stringResource(R.string.track_add_to_queue))
             }
             }
-            menuTrack?.let { TrackMenu(it, onDismiss = { menuTrack = null }) }
+            menuTrack?.let { track ->
+                TrackMenu(track, onDismiss = { menuTrack = null }, onSelect = { selection.toggle(track.videoId) })
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.odest.some.ui.home
 
+import dev.odest.some.library.DeviceGroupKind
 import dev.odest.some.youtube.MusicArtistLink
 import dev.odest.some.youtube.MusicCollection
 import kotlinx.serialization.SerialName
@@ -35,5 +36,12 @@ sealed interface MusicRoute {
     @SerialName("playlist")
     data class Playlist(val id: String) : MusicRoute {
         override val key get() = "playlist:$id"
+    }
+
+    /** An album, artist, or folder of the music on the device, from the Library. */
+    @Serializable
+    @SerialName("device_group")
+    data class DeviceGroup(val kind: DeviceGroupKind, val id: String) : MusicRoute {
+        override val key get() = "device:${kind.name}:$id"
     }
 }

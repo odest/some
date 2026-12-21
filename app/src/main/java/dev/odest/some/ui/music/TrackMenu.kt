@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.outlined.QueueMusic
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
@@ -78,10 +79,17 @@ private class MenuAction(
  *
  * @param onRemoveFromPlaylist Takes the song out of the playlist whose page the menu opened on, or
  *   null anywhere else.
+ * @param onSelect Starts selecting the songs of the page the menu opened on, from this one, or null
+ *   where the page can't.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit, onRemoveFromPlaylist: (() -> Unit)? = null) {
+fun TrackMenu(
+    track: MusicTrack,
+    onDismiss: () -> Unit,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val music: MusicViewModel = viewModel()
     val sheetState = rememberPanelSheetState()
@@ -139,9 +147,14 @@ fun TrackMenu(track: MusicTrack, onDismiss: () -> Unit, onRemoveFromPlaylist: ((
         MenuAction(Icons.Outlined.Person, stringResource(R.string.artist_open_named, link.name)) {
             choose { openArtist(link) }
         }
-    } + MenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
-        choose { context.share(track) }
-    }
+    } + listOfNotNull(
+        onSelect?.let { select ->
+            MenuAction(Icons.Outlined.CheckCircle, stringResource(R.string.library_select)) { choose(select) }
+        },
+        MenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
+            choose { context.share(track) }
+        },
+    )
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Header(track)

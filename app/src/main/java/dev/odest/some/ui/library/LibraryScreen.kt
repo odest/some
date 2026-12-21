@@ -1,5 +1,13 @@
 package dev.odest.some.ui.library
 
+import dev.odest.some.ui.components.SelectionOverlay
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.pager.rememberPagerState
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.text.format.Formatter
@@ -123,12 +131,24 @@ import dev.odest.some.ui.home.EmptyShelf
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
 import dev.odest.some.ui.home.NewShelfItem
 import dev.odest.some.ui.home.VideoListRoute
-import dev.odest.some.ui.home.forgetDeletedSong
-import dev.odest.some.ui.home.forgetDeletedVideo
+import dev.odest.some.ui.home.forgetDeletedSongs
+import dev.odest.some.ui.home.forgetDeletedVideos
 import dev.odest.some.library.MusicPlaylists
 import dev.odest.some.library.VideoPlaylists
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import dev.odest.some.ui.home.ShelfHeader
+import dev.odest.some.ui.home.FilterChipRow
+import dev.odest.some.ui.home.ArtistGridItem
+import dev.odest.some.ui.search.MusicResultRow
+import dev.odest.some.ui.components.avatarShape
+import dev.odest.some.library.DeviceGroup
+import dev.odest.some.library.DeviceGroupKind
+import dev.odest.some.library.GroupSort
+import dev.odest.some.library.groupSongs
+import dev.odest.some.library.sortGroups
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Person
 import dev.odest.some.ui.home.VideoShelf
 import dev.odest.some.ui.home.fullBleed
 import dev.odest.some.youtube.MusicCollection
@@ -171,6 +191,22 @@ import dev.odest.some.library.sortSongs
 import dev.odest.some.library.sortVideos
 import kotlinx.coroutines.launch
 
+/**
+ * The ways the music on the device can be browsed, in chip order: the songs themselves, or grouped
+ * by [kind], with the order kept in [list].
+ */
+private enum class DeviceMusicView(val label: Int, val kind: DeviceGroupKind?, val list: OrderedList) {
+    SONGS(R.string.search_music_songs, null, OrderedList.DEVICE_SONGS),
+    ALBUMS(R.string.search_music_albums, DeviceGroupKind.ALBUM, OrderedList.DEVICE_ALBUMS),
+    ARTISTS(R.string.search_music_artists, DeviceGroupKind.ARTIST, OrderedList.DEVICE_ARTISTS),
+    FOLDERS(R.string.library_folders, DeviceGroupKind.FOLDER, OrderedList.DEVICE_FOLDERS),
+}
+
+private const val CONTENT_TYPE_GROUP = "group"
+
+/** From the chips' touch target to the first song, as below the filter chips in Search. */
+private val ChipsToListGap = 8.dp
+
 /** The kinds of media the Library tab shows, in switcher order. */
 private enum class LibrarySection(override val label: Int, override val icon: ImageVector) : PagerSection {
     VIDEOS(R.string.library_videos, Icons.Outlined.SmartDisplay),
@@ -179,8 +215,7 @@ private enum class LibrarySection(override val label: Int, override val icon: Im
 
 /**
  * The Library tab: the videos and music on the device, each behind its own read permission, side
- * by side in a [SectionPager]. The lists reload whenever the screen resumes, so new files and newly
- * granted access show up. A long press on a file opens its menu: sharing and deleting it, and for
+ * by side in a [SectionPager]. The lists track MediaStore while visible and reload on resume. A long press on a file opens its menu: sharing and deleting it, and for
  * a song, queueing it.
  *
  * @param onOpenVideo Called when a video is tapped.
@@ -188,13 +223,15 @@ private enum class LibrarySection(override val label: Int, override val icon: Im
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LibraryScreen(
+internal fun LibraryScreen(
+    selection: DeviceSelection,
     contentPadding: PaddingValues,
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
     onOpenCollection: suspend (MusicCollection) -> Unit,
     onOpenLiked: () -> Unit,
     onOpenMusicPlaylist: (String) -> Unit,
+    onOpenDeviceGroup: (DeviceGroupKind, String) -> Unit,
     onOpenVideoList: (VideoListRoute) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
@@ -240,6 +277,14 @@ fun LibraryScreen(
         allSaved = null
         allPlaylists = null
     }
+    // The saved collections selected while they show all at once, in the order shown.
+    val savedSelection = rememberKeptSelection(KEY_SAVED)
+    val allSavedItems = when (allSaved) {
+        SavedKind.MUSIC -> sortCollections(saved.filter { it.kind == SavedKind.MUSIC }.asReversed(), savedMusicOrder.order, SavedCollection::title) { false }
+        SavedKind.VIDEO -> sortCollections(savedVideos, savedVideoOrder.order, SavedCollection::title) { false }
+        null -> emptyList()
+    }
+    LaunchedEffect(allSaved) { if (allSaved == null) savedSelection.clear() }
     val openMusic: (MusicCollection) -> Unit = {
         if (it.playlistId == LIKED_ID) onOpenLiked() else scope.launch { onOpenCollection(it) }
     }
@@ -367,11 +412,11 @@ fun LibraryScreen(
     var videoGranted by remember { mutableStateOf(context.isGranted(LocalMedia.videoPermission)) }
     var musicGranted by remember { mutableStateOf(context.isGranted(LocalMedia.musicPermission)) }
 
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(viewModel, videoGranted, musicGranted) {
         videoGranted = context.isGranted(LocalMedia.videoPermission)
         musicGranted = context.isGranted(LocalMedia.musicPermission)
-        viewModel.refresh(videos = videoGranted, music = musicGranted)
-        onPauseOrDispose { }
+        val stopObserving = viewModel.observeMedia(videos = videoGranted, music = musicGranted)
+        onPauseOrDispose { stopObserving() }
     }
 
     // The padding goes inside the lists, so they scroll under what floats over them: the section
@@ -381,20 +426,58 @@ fun LibraryScreen(
 
     var menuVideo by remember { mutableStateOf<LocalVideo?>(null) }
     var menuSong by remember { mutableStateOf<LocalSong?>(null) }
-    // A deleted file can't be played from the liked ones or the playlists any more, so it leaves them.
-    var deletingVideo by remember { mutableStateOf<LocalVideo?>(null) }
-    val deleteVideo = rememberMediaDelete(onDeleted = {
-        deletingVideo?.let { forgetDeletedVideo(context, it.toKeptVideo()) }
+    // A deleted file can't be played from the liked ones or the playlists any more, so it leaves
+    // them. One file from its menu and the selected ones from the toolbar are deleted alike.
+    var deletingVideos by remember { mutableStateOf(emptyList<LocalVideo>()) }
+    val deleteVideoFiles = rememberMediaFilesDelete(onDeleted = { uris ->
+        forgetDeletedVideos(context, deletingVideos.filter { it.uri in uris }.map { it.toKeptVideo() })
         viewModel.refresh(videos = true, music = false)
     })
-    var deletingSong by remember { mutableStateOf<LocalSong?>(null) }
-    val deleteSong = rememberMediaDelete(onDeleted = {
-        deletingSong?.toLikedSong()?.let { forgetDeletedSong(context, it) }
+    val deleteVideos = { videos: List<LocalVideo> ->
+        deletingVideos = videos
+        deleteVideoFiles(videos.map { MediaFile(it.uri, it.title) })
+    }
+    var deletingSongs by remember { mutableStateOf(emptyList<LocalSong>()) }
+    val deleteSongFiles = rememberMediaFilesDelete(onDeleted = { uris ->
+        forgetDeletedSongs(context, deletingSongs.filter { it.uri in uris }.mapNotNull { it.toLikedSong() })
         viewModel.refresh(videos = false, music = true)
     })
+    val deleteSongs = { songs: List<LocalSong> ->
+        deletingSongs = songs
+        deleteSongFiles(songs.map { MediaFile(it.uri, it.title) })
+    }
+
+    val music by viewModel.music.collectAsStateWithLifecycle()
+    val videos by viewModel.videos.collectAsStateWithLifecycle()
+    val pager = rememberPagerState { LibrarySection.entries.size }
+    val musicPage = pager.currentPage == LibrarySection.MUSIC.ordinal
+    val granted = if (musicPage) musicGranted else videoGranted
+    LaunchedEffect(granted, allSaved, allPlaylists) {
+        if (!granted || allSaved != null || allPlaylists != null) selection.clear()
+    }
+    BackHandler(enabled = selection.active, onBack = selection::clear)
+    BackHandler(enabled = savedSelection.active, onBack = savedSelection::clear)
+    val savedKind = allSaved
 
     SectionPager(
         sections = LibrarySection.entries,
+        state = pager,
+        contextualToolbar = when {
+            savedKind != null && savedSelection.active -> {
+                {
+                    SavedSelectionToolbar(savedSelection, allSavedItems) { removed ->
+                        scope.launch { savedStore.remove(savedKind, removed.mapTo(HashSet()) { it.id }) }
+                    }
+                }
+            }
+            selection.active -> {
+                {
+                    if (musicPage) SongSelectionToolbar(selection, music, onDelete = deleteSongs)
+                    else VideoSelectionToolbar(selection, videos, onDelete = deleteVideos)
+                }
+            }
+            else -> null
+        },
         modifier = Modifier
             .fillMaxSize()
             .padding(
@@ -426,12 +509,13 @@ fun LibraryScreen(
                 AllSaved(
                     title = savedTitle,
                     isVideo = true,
-                    items = sortCollections(savedVideos, savedVideoOrder.order, SavedCollection::title) { false },
+                    items = allSavedItems,
                     order = savedVideoOrder.order,
                     onOrder = savedVideoOrder.onOrder,
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openVideoPlaylist(it.id) },
+                    selection = savedSelection,
                 )
             } else if (!videoGranted) {
                 AboveSaved(videoShelf, bottomPadding) { modifier ->
@@ -442,13 +526,11 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_video_permission),
                         onGranted = {
                             videoGranted = true
-                            viewModel.refresh(videos = true, music = false)
                         },
                         modifier = modifier,
                     )
                 }
             } else {
-                val videos by viewModel.videos.collectAsStateWithLifecycle()
                 val order = videoOrder.order
                 val layout = videoLayout
                 when {
@@ -470,6 +552,7 @@ fun LibraryScreen(
                         bottomPadding = bottomPadding,
                         savedShelf = videoShelf,
                         onOpenVideo = onOpenVideo,
+                        selection = selection,
                         onLongClick = { menuVideo = it },
                     )
                 }
@@ -493,12 +576,13 @@ fun LibraryScreen(
                 AllSaved(
                     title = savedTitle,
                     isVideo = false,
-                    items = sortCollections(saved.filter { it.kind == SavedKind.MUSIC }.asReversed(), savedMusicOrder.order, SavedCollection::title) { false },
+                    items = allSavedItems,
                     order = savedMusicOrder.order,
                     onOrder = savedMusicOrder.onOrder,
                     bottomPadding = bottomPadding,
                     onBack = { allSaved = null },
                     onOpen = { openMusic(MusicCollection(it.id, it.title, it.subtitle, it.thumbnailUrl)) },
+                    selection = savedSelection,
                 )
             } else if (!musicGranted) {
                 AboveSaved(musicShelf, bottomPadding) { modifier ->
@@ -509,13 +593,11 @@ fun LibraryScreen(
                         message = stringResource(R.string.library_music_permission),
                         onGranted = {
                             musicGranted = true
-                            viewModel.refresh(videos = false, music = true)
                         },
                         modifier = modifier,
                     )
                 }
             } else {
-                val music by viewModel.music.collectAsStateWithLifecycle()
                 val order = songOrder.order
                 val layout = songLayout
                 when {
@@ -538,6 +620,8 @@ fun LibraryScreen(
                         savedShelf = musicShelf,
                         currentMusicUri = currentMusicUri,
                         onPlayMusic = onPlayMusic,
+                        onOpenGroup = { onOpenDeviceGroup(it.kind, it.key) },
+                        selection = selection,
                         onLongClick = { menuSong = it },
                     )
                 }
@@ -548,20 +632,16 @@ fun LibraryScreen(
     menuVideo?.let { video ->
         LocalVideoMenu(
             video = video,
-            onDelete = {
-                deletingVideo = video
-                deleteVideo(video.uri, video.title)
-            },
+            onDelete = { deleteVideos(listOf(video)) },
+            onSelect = { selection.toggle(video.id) },
             onDismiss = { menuVideo = null },
         )
     }
     menuSong?.let { song ->
         LocalSongMenu(
             song = song,
-            onDelete = {
-                deletingSong = song
-                deleteSong(song.uri, song.title)
-            },
+            onDelete = { deleteSongs(listOf(song)) },
+            onSelect = { selection.toggle(song.id) },
             onDismiss = { menuSong = null },
         )
     }
@@ -581,6 +661,7 @@ internal fun LocalSongMenu(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // The queue actions go to the same MusicViewModel as the player.
@@ -603,6 +684,7 @@ internal fun LocalSongMenu(
             LibraryAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) { player.addToQueue(song) },
             liked?.let { LibraryAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, opensPanel = true) { adding = true } },
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
+            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.library_select, onClick = it) },
             LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(song.uri, song.title, "audio/*") },
             LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onClick = onDelete),
         ),
@@ -626,6 +708,7 @@ internal fun LocalVideoMenu(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val kept = remember(video) { video.toKeptVideo() }
@@ -644,6 +727,7 @@ internal fun LocalVideoMenu(
             LibraryAction(like.icon, like.label) { like.toggle() },
             LibraryAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, opensPanel = true) { adding = true },
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
+            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.library_select, onClick = it) },
             LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(video.uri, video.title, "video/*") },
             LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onClick = onDelete),
         ),
@@ -748,14 +832,25 @@ private class CollectionOrder(val order: ListOrder<CollectionSort>, val onOrder:
 
 /**
  * The saved shelf at the top of a list, then a title for the files on the phone below it, so the
- * two don't run together, with the list's [controls] at its end.
+ * two don't run together, with the list's [controls] at its end. [chips], when given, sit below
+ * the title, [listGap] being the list's own gap below this header.
  */
 @Composable
-private fun SavedHeader(shelf: @Composable () -> Unit, modifier: Modifier, controls: @Composable () -> Unit) {
+private fun SavedHeader(
+    shelf: @Composable () -> Unit,
+    modifier: Modifier,
+    chips: (@Composable () -> Unit)? = null,
+    listGap: Dp = 0.dp,
+    controls: @Composable () -> Unit,
+) {
     Column(modifier) {
         shelf()
         Spacer(Modifier.height(GroupGap))
         ShelfHeader(stringResource(R.string.library_on_device), action = controls)
+        if (chips != null) {
+            chips()
+            Spacer(Modifier.height(ChipsToListGap - listGap))
+        }
     }
 }
 
@@ -793,6 +888,8 @@ private fun AboveSaved(shelf: @Composable () -> Unit, bottomPadding: Dp, content
  * Every saved collection of one side at once, as a section's arrow in Search shows all its
  * results: covers for music, playlist cards for video, as many columns as fit. A back button
  * beside the title returns to the shelves.
+ *
+ * @param selection The collections selected, or null where they can't be selected.
  */
 @Composable
 private fun AllSaved(
@@ -807,10 +904,13 @@ private fun AllSaved(
     iconFor: (SavedCollection) -> ImageVector? = { null },
     coverFor: (SavedCollection) -> Any? = { it.thumbnailUrl },
     menuFor: (SavedCollection) -> MenuCollection? = { MenuCollection.of(it) },
+    selection: KeptSelection? = null,
 ) {
     val gap = if (isVideo) VideoCardGap else ItemGap
     val playlistLabel = stringResource(R.string.search_playlist)
-    var menu by remember { mutableStateOf<MenuCollection?>(null) }
+    // The collection whose menu is open, with the menu.
+    var menu by remember { mutableStateOf<Pair<String, MenuCollection>?>(null) }
+    val selecting = selection?.active == true
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
     val titleLines = rememberGridTitleLines(gridState)
@@ -845,6 +945,10 @@ private fun AllSaved(
         gridItemsIndexed(items, key = { _, item -> item.id }) { _, item ->
             val icon = iconFor(item)
             val itemMenu = menuFor(item)
+            val checked = selection != null && item.id in selection.ids
+            val toggle = { selection?.toggle(item.id); Unit }
+            val click = if (selecting) toggle else ({ onOpen(item) })
+            val longClick = if (selecting) toggle else itemMenu?.let { { menu = item.id to it } }
             if (isVideo && icon != null) {
                 // A list of the app's own, drawn rather than loaded, as on its shelf.
                 VideoCard(
@@ -856,8 +960,9 @@ private fun AllSaved(
                     durationSeconds = null,
                     details = item.subtitle.orEmpty(),
                     downloadKeys = emptyList(),
-                    onClick = { onOpen(item) },
-                    onLongClick = itemMenu?.let { { menu = it } },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     titleMinLines = titleLines,
                     iconCover = icon,
                     videoCount = item.videoCount,
@@ -875,8 +980,9 @@ private fun AllSaved(
                     // videos on the cover.
                     details = listOfNotNull(playlistLabel, item.subtitle).joinToString(" · "),
                     downloadKeys = emptyList(),
-                    onClick = { onOpen(item) },
-                    onLongClick = itemMenu?.let { { menu = it } },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     titleMinLines = titleLines,
                     videoCount = item.videoCount,
                     stacked = true,
@@ -888,13 +994,18 @@ private fun AllSaved(
                     title = item.title,
                     subtitle = item.subtitle,
                     menu = itemMenu,
-                    onClick = { onOpen(item) },
+                    onClick = click,
                     icon = icon,
+                    checked = checked,
+                    onLongClick = if (selecting) toggle else null,
+                    onSelect = selection?.let { toggle },
                 )
             }
         }
     }
-    menu?.let { CollectionMenu(it, onDismiss = { menu = null }) }
+    menu?.let { (id, collection) ->
+        CollectionMenu(collection, onDismiss = { menu = null }, onSelect = selection?.let { { it.toggle(id) } })
+    }
 }
 
 /**
@@ -911,6 +1022,7 @@ private fun DeviceVideos(
     bottomPadding: Dp,
     savedShelf: @Composable () -> Unit,
     onOpenVideo: (Uri) -> Unit,
+    selection: DeviceSelection,
     onLongClick: (LocalVideo) -> Unit,
 ) {
     // Resolved once here rather than in every cell, and again when the language changes.
@@ -942,6 +1054,10 @@ private fun DeviceVideos(
             }
         }
         gridItemsIndexed(sorted, key = { _, video -> video.id }, contentType = { _, _ -> CONTENT_TYPE_VIDEO }) { index, video ->
+            val checked = video.id in selection.ids
+            val toggle = { selection.toggle(video.id) }
+            val click = if (selection.active) toggle else ({ onOpenVideo(video.uri) })
+            val longClick = if (selection.active) toggle else ({ onLongClick(video) })
             val duration = video.durationMs.takeIf { it > 0 }?.div(1_000)
             if (isGrid) {
                 // The same card as the videos on Home and in Search, with the file size for
@@ -955,8 +1071,9 @@ private fun DeviceVideos(
                     durationSeconds = duration,
                     details = formatSize(video.sizeBytes),
                     downloadKeys = emptyList(),
-                    onClick = { onOpenVideo(video.uri) },
-                    onLongClick = { onLongClick(video) },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     modifier = Modifier.animateItem(),
                     placeholder = Icons.Outlined.Movie,
                     titleMinLines = titleLines,
@@ -965,11 +1082,12 @@ private fun DeviceVideos(
                 Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.TopCenter) {
                     Surface(
                         shape = segmentedShape(index, sorted.size),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                     ) {
-                        Box(Modifier.combinedClickable(onClick = { onOpenVideo(video.uri) }, onLongClick = { onLongClick(video) })) {
+                        Box(Modifier.semantics { selected = checked }.combinedClickable(onClick = click, onLongClick = longClick)) {
                             MediaRow(
+                                checked = checked,
                                 image = video.thumbnail,
                                 title = video.title,
                                 details = formatSize(video.sizeBytes),
@@ -999,38 +1117,113 @@ private fun MusicList(
     savedShelf: @Composable () -> Unit,
     currentMusicUri: Uri?,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
+    onOpenGroup: (DeviceGroup) -> Unit,
+    selection: DeviceSelection,
     onLongClick: (LocalSong) -> Unit,
 ) {
     val locales = LocalConfiguration.current.locales
+    var view by rememberSaveable { mutableStateOf(DeviceMusicView.SONGS) }
+    // Each grouping keeps its own order, as each list does.
+    val groupOrders = mapOf(
+        DeviceMusicView.ALBUMS to rememberListOrder(OrderedList.DEVICE_ALBUMS, GroupSort.entries, ListOrder(GroupSort.NAME)),
+        DeviceMusicView.ARTISTS to rememberListOrder(OrderedList.DEVICE_ARTISTS, GroupSort.entries, ListOrder(GroupSort.NAME)),
+        DeviceMusicView.FOLDERS to rememberListOrder(OrderedList.DEVICE_FOLDERS, GroupSort.entries, ListOrder(GroupSort.NAME)),
+    )
+    val groupOrder = groupOrders[view]
+    // And its own layout: albums, artists, and folders are known by their covers, so they start
+    // as a grid, as the saved collections do; the songs keep theirs.
+    val context = LocalContext.current
+    val listOptions = remember(context) { ListOptions(context) }
+    val scope = rememberCoroutineScope()
+    val groupLayouts = DeviceMusicView.entries.filter { it.kind != null }.associateWith { groupView ->
+        val flow = remember(listOptions, groupView) { listOptions.layout(groupView.list, ListLayout.GRID) }
+        flow.collectAsStateWithLifecycle(initialValue = null).value
+    }
+    val kind = view.kind
+    val shownLayout = if (kind == null) layout else groupLayouts[view]
+    val onShownLayout: (ListLayout) -> Unit =
+        if (kind == null) onLayout else { chosen -> scope.launch { listOptions.setLayout(view.list, chosen) } }
     val sorted = remember(music, order, locales) { sortSongs(music, order) }
+    // Empty while the songs show, or until the grouping's order and layout have been read, so
+    // they don't show one way and then jump to another.
+    val groups = remember(music, kind, groupOrder?.order, shownLayout == null, locales) {
+        val groupBy = groupOrder?.order
+        if (kind == null || groupBy == null || shownLayout == null) emptyList() else sortGroups(groupSongs(music, kind), groupBy)
+    }
     // One grid for both layouts, one column for rows, so a switch keeps each song's item and
     // animateItem moves it to its new place instead of the page jumping.
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(gridState)
-    val isGrid = layout == ListLayout.GRID
+    val isGrid = shownLayout == ListLayout.GRID
+    val listGap = if (isGrid) ItemGap else SegmentGap
     LazyVerticalGrid(
         // As wide as an album's cover in a grid, as many columns as fit.
         columns = if (isGrid) GridCells.Adaptive(CollectionGridMinWidth) else GridCells.Fixed(1),
         state = gridState,
         contentPadding = PaddingValues(start = EdgePadding, end = EdgePadding, top = SectionSwitcherAreaHeight, bottom = EdgePadding + bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(ItemGap),
-        verticalArrangement = Arrangement.spacedBy(if (isGrid) ItemGap else SegmentGap),
+        verticalArrangement = Arrangement.spacedBy(listGap),
         // The whole width scrolls, even beside the rows.
         modifier = Modifier.fillMaxSize(),
     ) {
         // Across every column and out to the screen's edges, with a title for the songs below.
         item(key = KEY_SAVED, span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_SAVED) {
-            SavedHeader(savedShelf, Modifier.fullBleed(EdgePadding).animateItem()) {
-                ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout)
+            SavedHeader(
+                shelf = savedShelf,
+                modifier = Modifier.fullBleed(EdgePadding).animateItem(),
+                chips = {
+                    FilterChipRow(
+                        items = DeviceMusicView.entries,
+                        selected = view,
+                        key = { it.name },
+                        label = { stringResource(it.label) },
+                        onSelect = {
+                            if (it != view) selection.clear()
+                            view = it
+                        },
+                    )
+                },
+                listGap = listGap,
+            ) {
+                if (kind == null || groupOrder == null) {
+                    ListControls(SongSort.entries, order, { songSortLabel(it) }, onOrder, layout, onLayout)
+                } else {
+                    val groupBy = groupOrder.order
+                    if (groupBy != null && shownLayout != null) {
+                        ListControls(GroupSort.entries, groupBy, { groupSortLabel(kind, it) }, groupOrder.onOrder, shownLayout, onShownLayout)
+                    }
+                }
             }
         }
+        if (kind != null) {
+            gridItemsIndexed(groups, key = { _, group -> "${group.kind}:${group.key}" }, contentType = { _, _ -> CONTENT_TYPE_GROUP }) { index, group ->
+                if (isGrid) {
+                    GroupGridItem(group, onClick = { onOpenGroup(group) }, modifier = Modifier.animateItem())
+                } else {
+                    Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.TopCenter) {
+                        GroupRow(
+                            group = group,
+                            shape = segmentedShape(index, groups.size),
+                            onClick = { onOpenGroup(group) },
+                            modifier = Modifier.widthIn(max = ListMaxWidth),
+                        )
+                    }
+                }
+            }
+            return@LazyVerticalGrid
+        }
         gridItemsIndexed(sorted, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
+            val checked = song.id in selection.ids
+            val toggle = { selection.toggle(song.id) }
+            val click = if (selection.active) toggle else ({ onPlayMusic(sorted, index) })
+            val longClick = if (selection.active) toggle else ({ onLongClick(song) })
             if (isGrid) {
                 SongGridItem(
                     song = song,
                     isCurrent = song.uri == currentMusicUri,
-                    onClick = { onPlayMusic(sorted, index) },
-                    onLongClick = { onLongClick(song) },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     modifier = Modifier.animateItem(),
                 )
             } else {
@@ -1040,14 +1233,94 @@ private fun MusicList(
                         shape = segmentedShape(index, sorted.size),
                         artShape = coverShape(song.id),
                         isCurrent = song.uri == currentMusicUri,
-                        onClick = { onPlayMusic(sorted, index) },
-                        onLongClick = { onLongClick(song) },
+                        checked = checked,
+                        onClick = click,
+                        onLongClick = longClick,
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                     )
                 }
             }
         }
     }
+}
+
+/** What an album, artist, or folder of the device's music is called, or says it isn't known. */
+@Composable
+internal fun groupTitle(group: DeviceGroup): String = group.name ?: stringResource(
+    when (group.kind) {
+        DeviceGroupKind.ALBUM -> R.string.library_unknown_album
+        DeviceGroupKind.ARTIST -> R.string.music_unknown_artist
+        DeviceGroupKind.FOLDER -> R.string.library_unknown_folder
+    },
+)
+
+/**
+ * The line below a group's title: an album's artist, as an album shows on a shelf, and how many
+ * songs an artist or a folder has.
+ */
+@Composable
+private fun groupSubtitle(group: DeviceGroup): String = when (group.kind) {
+    DeviceGroupKind.ALBUM -> group.mainArtist ?: stringResource(R.string.music_unknown_artist)
+    else -> pluralStringResource(R.plurals.collection_count, group.songs.size, group.songs.size)
+}
+
+/** A group's picture: one of its songs' covers, or nothing for a folder, which shows its icon. */
+private val DeviceGroup.picture: Any?
+    get() = if (kind == DeviceGroupKind.FOLDER) null else coverSong.thumbnail
+
+private val DeviceGroupKind.icon: ImageVector
+    get() = when (this) {
+        DeviceGroupKind.ALBUM -> Icons.Outlined.Album
+        DeviceGroupKind.ARTIST -> Icons.Outlined.Person
+        DeviceGroupKind.FOLDER -> Icons.Outlined.Folder
+    }
+
+/**
+ * An album, artist, or folder in a grid, as YouTube Music's show in one: an album's cover, an
+ * artist's picture in the artist's own shape, a folder's icon.
+ */
+@Composable
+private fun GroupGridItem(group: DeviceGroup, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val title = groupTitle(group)
+    val subtitle = groupSubtitle(group)
+    when (group.kind) {
+        DeviceGroupKind.ARTIST -> ArtistGridItem(
+            name = title,
+            subtitle = subtitle,
+            picture = group.picture,
+            shape = avatarShape(title),
+            onClick = onClick,
+            modifier = modifier,
+        )
+        DeviceGroupKind.ALBUM, DeviceGroupKind.FOLDER -> CollectionGridItem(
+            thumbnailUrl = group.picture,
+            title = title,
+            subtitle = subtitle,
+            menu = null,
+            onClick = onClick,
+            modifier = modifier,
+            icon = if (group.kind == DeviceGroupKind.FOLDER) group.kind.icon else null,
+        )
+    }
+}
+
+/**
+ * An album, artist, or folder as a row of a segmented group, as music results are in Search: the
+ * 52 dp picture in the songs' shapes beside it, an artist's in the artist's own.
+ */
+@Composable
+private fun GroupRow(group: DeviceGroup, shape: Shape, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val title = groupTitle(group)
+    MusicResultRow(
+        title = title,
+        subtitle = groupSubtitle(group),
+        thumbnailUrl = group.picture,
+        coverShape = if (group.kind == DeviceGroupKind.ARTIST) avatarShape(title) else coverShape(group.key.hashCode().toLong()),
+        icon = group.kind.icon,
+        shape = shape,
+        onClick = onClick,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -1057,7 +1330,7 @@ private fun MusicList(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SongGridItem(song: LocalSong, isCurrent: Boolean, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -1069,6 +1342,7 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Uni
     Column(
         modifier
             .clip(RoundedCornerShape(CoverCorner))
+            .semantics { selected = checked }
             .currentTrackSemantics(isCurrent)
             .combinedClickable(
                 interactionSource = interactions,
@@ -1079,7 +1353,9 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Uni
     ) {
         Box(contentAlignment = Alignment.Center) {
             SongCover(song, shape, Modifier.fillMaxWidth().aspectRatio(1f))
-            if (isCurrent) {
+            if (checked) {
+                SelectionOverlay(Modifier.clip(shape))
+            } else if (isCurrent) {
                 Box(
                     Modifier.matchParentSize().clip(shape).background(ImageScrim),
                     contentAlignment = Alignment.Center,
@@ -1093,6 +1369,7 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Uni
 }
 
 /** The album cover next to the title, artist and duration. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SongRow(
     song: LocalSong,
@@ -1102,15 +1379,22 @@ internal fun SongRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    checked: Boolean = false,
 ) {
+    val highlighted = checked || isCurrent
+    val container by animateColorAsState(
+        musicRowColor(highlighted), MaterialTheme.motionScheme.fastEffectsSpec(), label = "song selection",
+    )
     Surface(
         shape = shape,
-        color = musicRowColor(isCurrent),
+        color = container,
+        contentColor = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .currentTrackSemantics(isCurrent)
+                .semantics { if (checked) selected = true }
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
@@ -1127,13 +1411,18 @@ internal fun SongRow(
                 Text(
                     text = song.artist ?: stringResource(R.string.music_unknown_artist),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = musicRowSupportingColor(isCurrent),
+                    color = musicRowSupportingColor(highlighted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             val duration = song.durationMs.takeIf { it > 0 }?.let(::formatTime)
-            TrackRowEnding(isCurrent, duration)
+            if (checked) {
+                Spacer(Modifier.width(ItemGap))
+                Icon(Icons.Filled.CheckCircle, contentDescription = null)
+            } else {
+                TrackRowEnding(isCurrent, duration)
+            }
         }
     }
 }
