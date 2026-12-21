@@ -1,0 +1,21 @@
+[package]
+name = "some-desktop"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[[bin]]
+name = "some"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit = "1.0.0"
+gpui-base = "1.0.0"
+gpui-kit-material = { version = "0.7", features = ["full"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2
