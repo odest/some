@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -67,10 +68,17 @@ private class VideoAction(val icon: ImageVector, val label: Int, val onClick: ()
  *
  * @param onRemoveFromPlaylist Takes the video out of the playlist whose page the menu opened on, or
  *   null anywhere else.
+ * @param onSelect Starts selecting the videos of the page the menu opened on, from this one, or
+ *   null where the page can't.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit, onRemoveFromPlaylist: (() -> Unit)? = null) {
+fun VideoMenu(
+    video: YouTubeVideo,
+    onDismiss: () -> Unit,
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
@@ -139,6 +147,12 @@ fun VideoMenu(video: YouTubeVideo, onDismiss: () -> Unit, onRemoveFromPlaylist: 
             }
         } else {
             null
+        },
+        onSelect?.let { select ->
+            VideoAction(Icons.Outlined.CheckCircle, R.string.library_select) {
+                select()
+                close()
+            }
         },
         VideoAction(Icons.Outlined.Share, R.string.track_share) {
             context.share(video)

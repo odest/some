@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +52,9 @@ val MusicTrack.coverSeed: Long get() = videoId.hashCode().toLong()
  * @param shape The row's place in the group, from [segmentedShape].
  * @param onLongClick Opens what else can be done with the song.
  * @param supportingText The line below the title: the artists, unless a list says more.
+ * @param checked Whether the song is selected, which a check in place of the duration marks.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TrackRow(
     track: MusicTrack,
@@ -57,15 +64,22 @@ fun TrackRow(
     modifier: Modifier = Modifier,
     isCurrent: Boolean = false,
     supportingText: String = track.artists.orEmpty(),
+    checked: Boolean = false,
 ) {
+    val highlighted = checked || isCurrent
+    val container by animateColorAsState(
+        musicRowColor(highlighted), MaterialTheme.motionScheme.fastEffectsSpec(), label = "song selection",
+    )
     Surface(
         shape = shape,
-        color = musicRowColor(isCurrent),
+        color = container,
+        contentColor = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .currentTrackSemantics(isCurrent)
+                .semantics { if (checked) selected = true }
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
@@ -94,12 +108,17 @@ fun TrackRow(
                 Text(
                     text = supportingText,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = musicRowSupportingColor(isCurrent),
+                    color = musicRowSupportingColor(highlighted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TrackRowEnding(isCurrent, duration)
+            if (checked) {
+                Spacer(Modifier.width(ItemGap))
+                Icon(Icons.Filled.CheckCircle, contentDescription = null)
+            } else {
+                TrackRowEnding(isCurrent, duration)
+            }
         }
     }
 }
