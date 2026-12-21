@@ -41,7 +41,6 @@ class LibraryAction(
  * long press, as the video and song menus elsewhere: the file on top, with its [art], [title] and
  * [subtitle], and its choices below as one segmented group.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryMenu(
     title: String,
@@ -50,11 +49,22 @@ fun LibraryMenu(
     onDismiss: () -> Unit,
     art: @Composable () -> Unit,
 ) {
+    LibraryActionSheet(actions, onDismiss) { MenuHeader(title, subtitle, art) }
+}
+
+/** A [LibraryMenu] with any [header], such as the count of the files a selection's menu is for. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LibraryActionSheet(
+    actions: List<LibraryAction>,
+    onDismiss: () -> Unit,
+    header: @Composable () -> Unit,
+) {
     val sheetState = rememberPanelSheetState()
     val scope = rememberCoroutineScope()
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        MenuHeader(title, subtitle, art)
+        header()
         Column(
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             modifier = Modifier.sheetChoices(),

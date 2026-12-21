@@ -1,5 +1,13 @@
 package dev.odest.some.ui.library
 
+import dev.odest.some.ui.components.SelectionOverlay
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.pager.rememberPagerState
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.text.format.Formatter
@@ -215,7 +223,8 @@ private enum class LibrarySection(override val label: Int, override val icon: Im
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LibraryScreen(
+internal fun LibraryScreen(
+    selection: DeviceSelection,
     contentPadding: PaddingValues,
     onOpenVideo: (Uri) -> Unit,
     onPlayMusic: (songs: List<LocalSong>, index: Int) -> Unit,
@@ -421,8 +430,28 @@ fun LibraryScreen(
         viewModel.refresh(videos = false, music = true)
     })
 
+    val music by viewModel.music.collectAsStateWithLifecycle()
+    val videos by viewModel.videos.collectAsStateWithLifecycle()
+    val pager = rememberPagerState { LibrarySection.entries.size }
+    val musicPage = pager.currentPage == LibrarySection.MUSIC.ordinal
+    val granted = if (musicPage) musicGranted else videoGranted
+    LaunchedEffect(granted, allSaved, allPlaylists) {
+        if (!granted || allSaved != null || allPlaylists != null) selection.clear()
+    }
+    BackHandler(enabled = selection.active, onBack = selection::clear)
+
     SectionPager(
         sections = LibrarySection.entries,
+        state = pager,
+        contextualToolbar = if (!selection.active) null else {
+            {
+                val available = remember(musicPage, music, videos) {
+                    if (musicPage) music?.mapTo(mutableSetOf()) { it.id }
+                    else videos?.mapTo(mutableSetOf()) { it.id }
+                }
+                DeviceSelectionToolbar(selection, available, isVideo = !musicPage)
+            }
+        },
         modifier = Modifier
             .fillMaxSize()
             .padding(
@@ -475,7 +504,6 @@ fun LibraryScreen(
                     )
                 }
             } else {
-                val videos by viewModel.videos.collectAsStateWithLifecycle()
                 val order = videoOrder.order
                 val layout = videoLayout
                 when {
@@ -497,6 +525,7 @@ fun LibraryScreen(
                         bottomPadding = bottomPadding,
                         savedShelf = videoShelf,
                         onOpenVideo = onOpenVideo,
+                        selection = selection,
                         onLongClick = { menuVideo = it },
                     )
                 }
@@ -541,7 +570,6 @@ fun LibraryScreen(
                     )
                 }
             } else {
-                val music by viewModel.music.collectAsStateWithLifecycle()
                 val order = songOrder.order
                 val layout = songLayout
                 when {
@@ -565,6 +593,7 @@ fun LibraryScreen(
                         currentMusicUri = currentMusicUri,
                         onPlayMusic = onPlayMusic,
                         onOpenGroup = { onOpenDeviceGroup(it.kind, it.key) },
+                        selection = selection,
                         onLongClick = { menuSong = it },
                     )
                 }
@@ -579,6 +608,7 @@ fun LibraryScreen(
                 deletingVideo = video
                 deleteVideo(video.uri, video.title)
             },
+            onSelect = { selection.toggle(video.id) },
             onDismiss = { menuVideo = null },
         )
     }
@@ -589,6 +619,7 @@ fun LibraryScreen(
                 deletingSong = song
                 deleteSong(song.uri, song.title)
             },
+            onSelect = { selection.toggle(song.id) },
             onDismiss = { menuSong = null },
         )
     }
@@ -608,6 +639,7 @@ internal fun LocalSongMenu(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     // The queue actions go to the same MusicViewModel as the player.
@@ -630,6 +662,7 @@ internal fun LocalSongMenu(
             LibraryAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) { player.addToQueue(song) },
             liked?.let { LibraryAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, opensPanel = true) { adding = true } },
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
+            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.library_select, onClick = it) },
             LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(song.uri, song.title, "audio/*") },
             LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onClick = onDelete),
         ),
@@ -653,6 +686,7 @@ internal fun LocalVideoMenu(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     onRemoveFromPlaylist: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val kept = remember(video) { video.toKeptVideo() }
@@ -671,6 +705,7 @@ internal fun LocalVideoMenu(
             LibraryAction(like.icon, like.label) { like.toggle() },
             LibraryAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, opensPanel = true) { adding = true },
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
+            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.library_select, onClick = it) },
             LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(video.uri, video.title, "video/*") },
             LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onClick = onDelete),
         ),
@@ -949,6 +984,7 @@ private fun DeviceVideos(
     bottomPadding: Dp,
     savedShelf: @Composable () -> Unit,
     onOpenVideo: (Uri) -> Unit,
+    selection: DeviceSelection,
     onLongClick: (LocalVideo) -> Unit,
 ) {
     // Resolved once here rather than in every cell, and again when the language changes.
@@ -980,6 +1016,10 @@ private fun DeviceVideos(
             }
         }
         gridItemsIndexed(sorted, key = { _, video -> video.id }, contentType = { _, _ -> CONTENT_TYPE_VIDEO }) { index, video ->
+            val checked = video.id in selection.ids
+            val toggle = { selection.toggle(video.id) }
+            val click = if (selection.active) toggle else ({ onOpenVideo(video.uri) })
+            val longClick = if (selection.active) toggle else ({ onLongClick(video) })
             val duration = video.durationMs.takeIf { it > 0 }?.div(1_000)
             if (isGrid) {
                 // The same card as the videos on Home and in Search, with the file size for
@@ -993,8 +1033,9 @@ private fun DeviceVideos(
                     durationSeconds = duration,
                     details = formatSize(video.sizeBytes),
                     downloadKeys = emptyList(),
-                    onClick = { onOpenVideo(video.uri) },
-                    onLongClick = { onLongClick(video) },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     modifier = Modifier.animateItem(),
                     placeholder = Icons.Outlined.Movie,
                     titleMinLines = titleLines,
@@ -1003,11 +1044,12 @@ private fun DeviceVideos(
                 Box(Modifier.fillMaxWidth().animateItem(), contentAlignment = Alignment.TopCenter) {
                     Surface(
                         shape = segmentedShape(index, sorted.size),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = if (checked) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                     ) {
-                        Box(Modifier.combinedClickable(onClick = { onOpenVideo(video.uri) }, onLongClick = { onLongClick(video) })) {
+                        Box(Modifier.semantics { selected = checked }.combinedClickable(onClick = click, onLongClick = longClick)) {
                             MediaRow(
+                                checked = checked,
                                 image = video.thumbnail,
                                 title = video.title,
                                 details = formatSize(video.sizeBytes),
@@ -1038,6 +1080,7 @@ private fun MusicList(
     currentMusicUri: Uri?,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
     onOpenGroup: (DeviceGroup) -> Unit,
+    selection: DeviceSelection,
     onLongClick: (LocalSong) -> Unit,
 ) {
     val locales = LocalConfiguration.current.locales
@@ -1096,7 +1139,10 @@ private fun MusicList(
                         selected = view,
                         key = { it.name },
                         label = { stringResource(it.label) },
-                        onSelect = { view = it },
+                        onSelect = {
+                            if (it != view) selection.clear()
+                            view = it
+                        },
                     )
                 },
                 listGap = listGap,
@@ -1129,12 +1175,17 @@ private fun MusicList(
             return@LazyVerticalGrid
         }
         gridItemsIndexed(sorted, key = { _, song -> song.id }, contentType = { _, _ -> CONTENT_TYPE_SONG }) { index, song ->
+            val checked = song.id in selection.ids
+            val toggle = { selection.toggle(song.id) }
+            val click = if (selection.active) toggle else ({ onPlayMusic(sorted, index) })
+            val longClick = if (selection.active) toggle else ({ onLongClick(song) })
             if (isGrid) {
                 SongGridItem(
                     song = song,
                     isCurrent = song.uri == currentMusicUri,
-                    onClick = { onPlayMusic(sorted, index) },
-                    onLongClick = { onLongClick(song) },
+                    checked = checked,
+                    onClick = click,
+                    onLongClick = longClick,
                     modifier = Modifier.animateItem(),
                 )
             } else {
@@ -1144,8 +1195,9 @@ private fun MusicList(
                         shape = segmentedShape(index, sorted.size),
                         artShape = coverShape(song.id),
                         isCurrent = song.uri == currentMusicUri,
-                        onClick = { onPlayMusic(sorted, index) },
-                        onLongClick = { onLongClick(song) },
+                        checked = checked,
+                        onClick = click,
+                        onLongClick = longClick,
                         modifier = Modifier.widthIn(max = ListMaxWidth),
                     )
                 }
@@ -1240,7 +1292,7 @@ private fun GroupRow(group: DeviceGroup, shape: Shape, onClick: () -> Unit, modi
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun SongGridItem(song: LocalSong, isCurrent: Boolean, checked: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val corner by animateDpAsState(
@@ -1252,6 +1304,7 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Uni
     Column(
         modifier
             .clip(RoundedCornerShape(CoverCorner))
+            .semantics { selected = checked }
             .currentTrackSemantics(isCurrent)
             .combinedClickable(
                 interactionSource = interactions,
@@ -1262,7 +1315,9 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Uni
     ) {
         Box(contentAlignment = Alignment.Center) {
             SongCover(song, shape, Modifier.fillMaxWidth().aspectRatio(1f))
-            if (isCurrent) {
+            if (checked) {
+                SelectionOverlay(Modifier.clip(shape))
+            } else if (isCurrent) {
                 Box(
                     Modifier.matchParentSize().clip(shape).background(ImageScrim),
                     contentAlignment = Alignment.Center,
@@ -1276,6 +1331,7 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, onClick: () -> Uni
 }
 
 /** The album cover next to the title, artist and duration. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SongRow(
     song: LocalSong,
@@ -1285,15 +1341,22 @@ internal fun SongRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    checked: Boolean = false,
 ) {
+    val highlighted = checked || isCurrent
+    val container by animateColorAsState(
+        musicRowColor(highlighted), MaterialTheme.motionScheme.fastEffectsSpec(), label = "song selection",
+    )
     Surface(
         shape = shape,
-        color = musicRowColor(isCurrent),
+        color = container,
+        contentColor = if (highlighted) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .currentTrackSemantics(isCurrent)
+                .semantics { if (checked) selected = true }
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
@@ -1310,13 +1373,18 @@ internal fun SongRow(
                 Text(
                     text = song.artist ?: stringResource(R.string.music_unknown_artist),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = musicRowSupportingColor(isCurrent),
+                    color = musicRowSupportingColor(highlighted),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             val duration = song.durationMs.takeIf { it > 0 }?.let(::formatTime)
-            TrackRowEnding(isCurrent, duration)
+            if (checked) {
+                Spacer(Modifier.width(ItemGap))
+                Icon(Icons.Filled.CheckCircle, contentDescription = null)
+            } else {
+                TrackRowEnding(isCurrent, duration)
+            }
         }
     }
 }
