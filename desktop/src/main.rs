@@ -4,11 +4,13 @@ mod app;
 #[cfg(feature = "capture")]
 mod capture;
 mod dimens;
+mod media;
 mod pictures;
 mod sample;
 mod screens;
 mod theme;
 mod ui;
+mod words;
 
 use std::borrow::Cow;
 

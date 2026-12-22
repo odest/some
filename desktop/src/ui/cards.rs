@@ -1,8 +1,15 @@
+use std::ops::Range;
+
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
+use some_core::youtube::Video;
 
 use super::*;
-use crate::{app::Player, pictures::seeded_shape, sample};
+use crate::{
+    media::{self, By, Items, Kind, Media},
+    pictures::shape,
+    words,
+};
 
 /// A label on a cover.
 pub fn cover_badge(label: impl Into<SharedString>, symbol: Option<&'static str>) -> Div {
@@ -19,9 +26,13 @@ pub fn cover_badge(label: impl Into<SharedString>, symbol: Option<&'static str>)
         .child(label.into())
 }
 
-/// A video's length, at the end of its cover's foot.
-pub fn length_badge(index: usize) -> Div {
-    cover_badge(sample::duration(index), None).bottom(rem(8.))
+/// A video's length, or that it is live, at the end of its cover's foot.
+pub fn video_badge(video: &Video) -> Option<Div> {
+    if video.live {
+        return Some(live_badge());
+    }
+    let length = words::length(video.seconds?);
+    Some(cover_badge(length, None).bottom(rem(8.)))
 }
 
 pub fn live_badge() -> Div {
@@ -31,13 +42,8 @@ pub fn live_badge() -> Div {
         .text_color(color(ColorRole::ON_ERROR))
 }
 
-pub fn count_badge(videos: usize) -> Div {
-    let label = if videos == 1 {
-        "1 video".to_owned()
-    } else {
-        format!("{videos} videos")
-    };
-    cover_badge(label, Some("playlist_play")).bottom(rem(8.))
+pub fn count_badge(videos: u64) -> Div {
+    cover_badge(words::videos(videos), Some("playlist_play")).bottom(rem(8.))
 }
 
 /// The columns `min` dp wide cards take in `width` dp.
@@ -64,16 +70,16 @@ pub fn card_grid(
     count: usize,
     draw: impl Fn(usize, f32) -> Div,
 ) -> Div {
-    grid(ui, list, min, count, (CARD_GAP, GROUP_GAP), draw)
+    grid(ui, list, min, 0..count, (CARD_GAP, GROUP_GAP), draw)
 }
 
-/// The `count` [`cover_card`]s of `list`, as [`card_grid`]. On a phone's layout, where they have a
+/// The [`cover_card`]s of `list` at `indices`, as [`card_grid`]. On a phone's layout, where they have a
 /// ground, they are closer together.
 pub fn cover_card_grid(
     ui: &Ui,
     list: &'static str,
     min: f32,
-    count: usize,
+    indices: Range<usize>,
     draw: impl Fn(usize) -> Div,
 ) -> Div {
     let gap = if ui.wide {
@@ -81,14 +87,14 @@ pub fn cover_card_grid(
     } else {
         (ITEM_GAP, ITEM_GAP)
     };
-    grid(ui, list, min, count, gap, |index, _| draw(index))
+    grid(ui, list, min, indices, gap, |index, _| draw(index))
 }
 
 fn grid(
     ui: &Ui,
     list: &'static str,
     min: f32,
-    count: usize,
+    indices: Range<usize>,
     (gap_x, gap_y): (f32, f32),
     draw: impl Fn(usize, f32) -> Div,
 ) -> Div {
@@ -103,26 +109,37 @@ fn grid(
         .gap_x(rem(gap_x))
         .gap_y(rem(gap_y))
         .children(
-            (0..count)
+            indices
                 .map(|index| ui.lazy(list, columns, index, None, || draw(index, width).min_w_0())),
         )
 }
 
 /// What a cover shows.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub enum Face {
-    Art,
+    /// The picture at this address
+    Picture(Option<String>),
     /// One of the app's own collections.
     Icon(&'static str),
     /// Makes a playlist.
     Create,
 }
 
+impl Face {
+    /// The picture of `media`, or the symbol of one of the app's own lists.
+    pub fn of(media: &Media) -> Self {
+        match media {
+            Media::Own(own) => own.kept.face(own.cover.as_deref()),
+            _ => Self::Picture(media.picture().map(str::to_owned)),
+        }
+    }
+}
+
 /// The room over a cover for the edges of the covers behind it.
 const STACK: f32 = 8.;
 
 /// A cover as wide as its parent, `aspect` times as wide as high.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Cover {
     pub face: Face,
     pub aspect: f32,
@@ -159,7 +176,7 @@ impl Cover {
     }
 
     /// How far down the cover starts.
-    fn top(self) -> f32 {
+    fn top(&self) -> f32 {
         if self.stacked || self.below_stack {
             STACK
         } else {
@@ -198,8 +215,10 @@ impl Cover {
                     ink,
                 ))
         };
-        let face = match self.face {
-            Face::Art => div().size_full().child(cover(self.corner).size_full()),
+        let face = match &self.face {
+            Face::Picture(url) => div()
+                .size_full()
+                .child(cover(url.as_deref(), self.corner).size_full()),
             Face::Icon(name) => symbol(name, 64., ColorRole::ON_PRIMARY_CONTAINER)
                 .bg(color(ColorRole::PRIMARY_CONTAINER)),
             Face::Create => symbol("add", 24., ColorRole::ON_SURFACE_VARIANT)
@@ -227,23 +246,22 @@ impl Cover {
     }
 }
 
-/// A collection or a video in a shelf or a grid: its cover over its title.
+/// Something in a shelf or a grid: its cover over its title and its `details`.
 pub fn cover_tile(
     ui: &Ui,
-    item: Item,
+    item: &Item,
     cover: Cover,
-    badges: impl IntoIterator<Item = Div>,
-    title: impl Into<SharedString>,
+    badge: Option<Div>,
     details: Option<SharedString>,
-    on_click: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
 ) -> Div {
-    let title = title.into();
+    let title = item.media().title();
+    let (aspect, top) = (cover.aspect, cover.top());
     column()
         .relative()
         .min_w_0()
         .gap(rem(8.))
         .pb(rem(4.))
-        .child(cover.draw(ui.is_checked(item), badges))
+        .child(cover.draw(ui.is_checked(item), badge))
         .child(
             column()
                 .w_full()
@@ -257,16 +275,9 @@ pub fn cover_tile(
                     line(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, details)
                 })),
         )
-        .child(tap(
-            item.id(),
-            title,
-            all(COVER_CORNER),
-            ui.press(item, on_click),
-        ))
+        .child(tap(item.id(), title, all(COVER_CORNER), ui.press(item)))
         .child(item_menu(ui, item))
-        .when(!matches!(cover.face, Face::Create), |tile| {
-            tile.children(cover_buttons(ui, item, cover.aspect, cover.top()))
-        })
+        .children(cover_buttons(ui, item, aspect, top))
 }
 
 /// What a card says under its cover.
@@ -274,7 +285,7 @@ pub struct CardText {
     pub title: SharedString,
     pub details: SharedString,
     /// The channel whose picture and name it has.
-    pub channel: Option<usize>,
+    pub channel: Option<By>,
     pub live: bool,
 }
 
@@ -293,39 +304,30 @@ impl CardText {
 /// beside the title, the channel's name, and the details. On a phone's layout it is a
 /// [`grounded_card`]; beside others in a wide window the covers set the cards apart, and a ground
 /// shows only under the pointer.
-pub fn cover_card(
-    ui: &Ui,
-    item: Item,
-    cover: Cover,
-    badge: Div,
-    words: CardText,
-    on_click: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
-) -> Div {
+pub fn cover_card(ui: &Ui, item: &Item, cover: Cover, badge: Option<Div>, words: CardText) -> Div {
     if !ui.wide {
-        return grounded_card(ui, item, cover, badge, words, on_click);
+        return grounded_card(ui, item, cover, badge, words);
     }
     let quiet = |words| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words);
+    let (aspect, corner, top) = (cover.aspect, cover.corner, cover.top());
+    let channel = words.channel.as_ref();
     column()
         .relative()
         .gap(rem(12.))
         .pb(rem(4.))
-        .child(cover.draw(ui.is_checked(item), [badge]))
+        .child(cover.draw(ui.is_checked(item), badge))
         .child(tap(
             item.id(),
             words.title.clone(),
-            all(cover.corner),
-            ui.press(item, on_click),
+            all(corner),
+            ui.press(item),
         ))
         .child(
             row()
                 .items_start()
                 .gap(rem(12.))
                 .px(rem(4.))
-                .children(
-                    words
-                        .channel
-                        .map(|channel| channel_picture(ui, item, channel)),
-                )
+                .children(channel.map(|channel| channel_picture(ui, item, channel)))
                 .child(
                     column()
                         .flex_1()
@@ -335,11 +337,7 @@ pub fn cover_card(
                                 .line_clamp(2)
                                 .text_ellipsis(),
                         )
-                        .children(
-                            words
-                                .channel
-                                .map(|channel| quiet(sample::channel(channel).into())),
-                        )
+                        .children(channel.map(|channel| quiet(channel.name.clone())))
                         .when(!words.details.is_empty(), |column| {
                             column.child(
                                 row()
@@ -351,7 +349,7 @@ pub fn cover_card(
                 ),
         )
         .child(item_menu(ui, item))
-        .children(cover_buttons(ui, item, cover.aspect, cover.top()))
+        .children(cover_buttons(ui, item, aspect, top))
 }
 
 /// Before the viewers of a live stream.
@@ -365,14 +363,7 @@ fn live_dot() -> Div {
 
 /// The mobile app's card: a cover on a ground of its own, with the channel's picture reaching up
 /// into it, then the title and the details.
-fn grounded_card(
-    ui: &Ui,
-    item: Item,
-    cover: Cover,
-    badge: Div,
-    words: CardText,
-    on_click: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
-) -> Div {
+fn grounded_card(ui: &Ui, item: &Item, cover: Cover, badge: Option<Div>, words: CardText) -> Div {
     /// The text's distance from the cover's sides.
     const INSET: f32 = 8.;
     let checked = ui.is_checked(item);
@@ -397,16 +388,17 @@ fn grounded_card(
         .pb(rem(12.))
         .rounded(rem(CONTAINER_CORNER))
         .bg(color(ground))
-        .child(cover.corner(CARD_COVER_CORNER).draw(checked, [badge]))
+        .child(cover.corner(CARD_COVER_CORNER).draw(checked, badge))
         .child(tap(
             item.id(),
             words.title.clone(),
             all(CONTAINER_CORNER),
-            ui.press(item, on_click),
+            ui.press(item),
         ))
         .children(
             words
                 .channel
+                .as_ref()
                 .map(|channel| card_channel(ui, item, channel, ground, quiet).ml(rem(INSET))),
         )
         .child(
@@ -434,17 +426,16 @@ fn grounded_card(
 
 /// The channel of a [`grounded_card`]: its picture, which a ring of the card's `ground` sets apart
 /// from the cover it overlaps, and its name under the cover. They open the channel.
-fn card_channel(ui: &Ui, item: Item, channel: usize, ground: ColorRole, ink: ColorRole) -> Div {
+fn card_channel(ui: &Ui, item: &Item, channel: &By, ground: ColorRole, ink: ColorRole) -> Div {
     const SIDE: f32 = 56.;
     const RING: f32 = 4.;
     const OVERLAP: f32 = 24.;
-    let name = sample::channel(channel);
     let picture = div()
         .relative()
         .size(rem(SIDE))
         .flex_shrink_0()
         .child(
-            MaterialShape::new((item.id(), "ring"), seeded_shape(channel))
+            MaterialShape::new((item.id(), "ring"), shape(channel.seed()))
                 .size(SIDE)
                 .color(ground),
         )
@@ -453,7 +444,11 @@ fn card_channel(ui: &Ui, item: Item, channel: usize, ground: ColorRole, ink: Col
                 .absolute()
                 .top(rem(RING))
                 .left(rem(RING))
-                .child(avatar(channel, SIDE - 2. * RING)),
+                .child(avatar(
+                    channel.picture.as_deref(),
+                    channel.seed(),
+                    SIDE - 2. * RING,
+                )),
         );
     row().mt(rem(-OVERLAP)).child(
         row()
@@ -461,101 +456,106 @@ fn card_channel(ui: &Ui, item: Item, channel: usize, ground: ColorRole, ink: Col
             .min_w_0()
             .items_end()
             .gap(rem(8.))
-            .block_mouse_except_scroll()
             .child(picture)
             .child(
-                text(TypeRole::TitleSmall, ink, name)
+                text(TypeRole::TitleSmall, ink, channel.name.clone())
                     .truncate()
                     .pb(rem(6.))
                     .pr(rem(8.)),
             )
-            .child(
+            .map(|row| match channel.page() {
+                None => row,
                 // Under the cover, the part that is seen to belong to the name.
-                div().absolute().inset_0().top(rem(OVERLAP)).child(tap(
-                    (item.id(), "channel"),
-                    name,
-                    all(CARD_INSET),
-                    ui.open(Page::Channel(channel)),
-                )),
-            ),
+                Some(page) => row.block_mouse_except_scroll().child(
+                    div().absolute().inset_0().top(rem(OVERLAP)).child(tap(
+                        (item.id(), "channel"),
+                        channel.name.clone(),
+                        all(CARD_INSET),
+                        ui.open(page),
+                    )),
+                ),
+            }),
     )
 }
 
 /// A channel's picture on a card, which opens the channel.
-fn channel_picture(ui: &Ui, item: Item, channel: usize) -> Div {
+fn channel_picture(ui: &Ui, item: &Item, channel: &By) -> Div {
     const SIDE: f32 = 40.;
+    let picture = avatar(channel.picture.as_deref(), channel.seed(), SIDE);
+    let Some(page) = channel.page() else {
+        return picture;
+    };
     div()
         .relative()
         .flex_shrink_0()
         .block_mouse_except_scroll()
-        .child(avatar(channel, SIDE))
+        .child(picture)
         .child(tap(
             (item.id(), "channel"),
-            sample::channel(channel),
+            channel.name.clone(),
             all(SIDE / 2.),
-            ui.open(Page::Channel(channel)),
+            ui.open(page),
         ))
 }
 
-/// A YouTube video, or a live stream.
-pub fn video_card(ui: &Ui, item: Item, live: bool) -> Div {
-    let index = item.index;
+/// A YouTube video or a live stream, under the name of its channel where `channel` asks for it.
+pub fn video_card(ui: &Ui, item: &Item, channel: bool) -> Div {
+    let media = item.media();
+    let video = media.video();
+    let details = video.map(media::details).unwrap_or_default();
     cover_card(
         ui,
         item,
-        Cover::wide(Face::Art),
-        if live {
-            live_badge()
-        } else {
-            length_badge(index)
-        },
+        Cover::wide(Face::of(media)),
+        video.and_then(video_badge),
         CardText {
-            title: sample::video(index).into(),
-            details: if live {
-                sample::watching(index)
-            } else {
-                sample::video_details(index)
-            }
-            .into(),
-            channel: Some(index),
-            live,
+            channel: media.channel().filter(|_| channel),
+            live: video.is_some_and(|video| video.live),
+            ..CardText::new(media.title(), details)
         },
-        |app, cx| app.play(Player::Video, cx),
     )
 }
 
-/// `count` videos in as many columns as fit.
-pub fn video_grid(ui: &Ui, list: &'static str, count: usize) -> Div {
-    cover_card_grid(ui, list, VIDEO_CARD_MIN, count, |index| {
-        let item = Item::new(list, index, Kind::Video).of(Select::Videos, count);
-        video_card(ui, item, false)
+/// The videos of `list` in as many columns as fit.
+pub fn video_grid(ui: &Ui, list: &'static str, videos: &Items) -> Div {
+    cover_card_grid(ui, list, VIDEO_CARD_MIN, 0..videos.len(), |index| {
+        let item = Item::new(list, index, videos).of(Select::Videos);
+        video_card(ui, &item, true)
     })
 }
 
 /// A playlist of videos in a grid.
-pub fn playlist_card(
-    ui: &Ui,
-    item: Item,
-    face: Face,
-    videos: usize,
-    words: CardText,
-    page: Page,
-) -> Div {
+pub fn playlist_card(ui: &Ui, item: &Item) -> Div {
+    let media = item.media();
+    let (videos, details) = match media {
+        Media::Videos(playlist) => {
+            let kind = if playlist.mix { "Mix" } else { "Playlist" };
+            let details = match &playlist.channel {
+                Some(channel) => format!("{kind} · {channel}"),
+                None => kind.to_owned(),
+            };
+            (playlist.videos, details)
+        }
+        Media::Own(own) => (Some(own.count as u64), String::new()),
+        _ => (None, String::new()),
+    };
     cover_card(
         ui,
         item,
-        Cover::stack(face),
-        count_badge(videos),
-        words,
-        move |app, _| app.open(page),
+        Cover::stack(Face::of(media)),
+        videos.map(count_badge),
+        CardText::new(media.title(), details),
     )
 }
 
 /// A Short: its picture with the title on its foot, and the views where `views` asks for them.
-pub fn short_card(ui: &Ui, list: &'static str, index: usize, views: bool) -> Div {
+pub fn short_card(ui: &Ui, item: &Item, views: bool) -> Div {
+    let title = item.media().title();
+    let views = item.media().video().filter(|_| views);
+    let views = views.and_then(|short| short.views).map(words::views);
     div()
         .relative()
-        .child(cover(COVER_CORNER).size_full())
+        .child(cover(item.media().picture(), COVER_CORNER).size_full())
         .child(
             column()
                 .absolute()
@@ -572,24 +572,20 @@ pub fn short_card(ui: &Ui, list: &'static str, index: usize, views: bool) -> Div
                         .text_color(white())
                         .line_clamp(2)
                         .text_ellipsis()
-                        .child(sample::short(index)),
+                        .child(title.clone()),
                 )
-                .when(views, |foot| {
-                    foot.child(
-                        type_role(div(), TypeRole::BodySmall)
-                            .text_color(white())
-                            .truncate()
-                            .child("1.4M views"),
-                    )
-                }),
+                .children(views.map(|views| {
+                    type_role(div(), TypeRole::BodySmall)
+                        .text_color(white())
+                        .truncate()
+                        .child(views)
+                })),
         )
-        .child(tap(
-            (list, index),
-            sample::short(index),
-            all(COVER_CORNER),
-            ui.act(move |app, _, cx| app.play_short(index, cx)),
-        ))
-        .child(item_menu(ui, Item::new(list, index, Kind::Video)))
+        .child(tap(item.id(), title, all(COVER_CORNER), {
+            let item = item.clone();
+            ui.act(move |app, _, cx| app.play_short(&item, cx))
+        }))
+        .child(item_menu(ui, item))
 }
 
 /// Clear to dark, under text at a picture's foot.
@@ -602,11 +598,13 @@ pub fn image_shade() -> Background {
 }
 
 /// An artist or a channel: a shaped picture over its name.
-pub fn artist_tile(ui: &Ui, list: &'static str, index: usize, side: f32, page: Page) -> Div {
-    let (name, role) = match page {
-        Page::Channel(_) => (sample::channel(index), TypeRole::LabelMedium),
-        _ => (sample::artist(index), TypeRole::TitleSmall),
+pub fn artist_tile(ui: &Ui, item: &Item, side: f32) -> Div {
+    let role = if item.kind() == Kind::Channel {
+        TypeRole::LabelMedium
+    } else {
+        TypeRole::TitleSmall
     };
+    let name = item.media().title();
     column()
         .relative()
         .flex_shrink_0()
@@ -614,7 +612,7 @@ pub fn artist_tile(ui: &Ui, list: &'static str, index: usize, side: f32, page: P
         .w(rem(side))
         .gap(rem(8.))
         .pb(rem(4.))
-        .child(avatar(index, side))
-        .child(line(role, ColorRole::ON_SURFACE, name).text_center())
-        .child(tap((list, index), name, all(COVER_CORNER), ui.open(page)))
+        .child(shaped(item.media(), side))
+        .child(line(role, ColorRole::ON_SURFACE, name.clone()).text_center())
+        .child(tap(item.id(), name, all(COVER_CORNER), ui.press(item)))
 }

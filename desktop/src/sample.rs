@@ -1,7 +1,254 @@
 //! Made-up content that stands in for everything the app will load.
 
+use std::rc::Rc;
+
+use some_core::{
+    File,
+    music::{Artist, Collection, Link, Song},
+    youtube::{Channel, Playlist, Video},
+};
+
+use crate::{
+    app::Kept,
+    media::{Items, Media, Own},
+    words,
+};
+
 /// Stands for the address of the bundled picture.
 pub const PICTURE: &str = "example";
+
+fn some_picture() -> Option<String> {
+    Some(PICTURE.into())
+}
+
+fn items(count: usize, item: impl Fn(usize) -> Media) -> Items {
+    Rc::new((0..count).map(item).collect())
+}
+
+fn number(list: &[u64], index: usize) -> u64 {
+    list[index % list.len()]
+}
+
+pub fn a_video(index: usize) -> Video {
+    const AGES: [i64; 5] = [10_800, 518_400, 86_400, 1_500, 1_209_600];
+    Video {
+        id: format!("video-{index}"),
+        title: video(index).into(),
+        channel: Some(channel(index).into()),
+        channel_id: Some(format!("channel-{index}")),
+        avatar: some_picture(),
+        thumbnail: some_picture(),
+        live: false,
+        seconds: Some(number(&[777, 304, 4_846, 511, 1_450, 225], index)),
+        views: Some(number(&[23_000, 1_300_000, 108_000, 4_200, 560_000], index)),
+        published: Some(words::now() - AGES[index % AGES.len()]),
+        file: None,
+    }
+}
+
+pub fn videos(count: usize) -> Items {
+    items(count, |index| Media::Video(a_video(index)))
+}
+
+/// Live streams.
+pub fn streams(count: usize) -> Items {
+    items(count, |index| {
+        Media::Video(Video {
+            live: true,
+            seconds: None,
+            published: None,
+            views: Some(number(&[1_200, 340, 56_000], index)),
+            ..a_video(index)
+        })
+    })
+}
+
+pub fn shorts(count: usize) -> Items {
+    items(count, |index| {
+        Media::Video(Video {
+            id: format!("short-{index}"),
+            title: short(index).into(),
+            seconds: None,
+            views: Some(1_400_000),
+            published: None,
+            ..a_video(index)
+        })
+    })
+}
+
+fn a_file(index: usize) -> File {
+    const SIZES: [u64; 5] = [
+        124_000_000,
+        1_200_000_000,
+        86_000_000,
+        640_000_000,
+        2_400_000_000,
+    ];
+    File {
+        path: format!("example-{index}").into(),
+        size: number(&SIZES, index),
+        added: 0,
+    }
+}
+
+/// Videos on the computer.
+pub fn device_videos(count: usize) -> Items {
+    items(count, |index| {
+        Media::Video(Video {
+            file: Some(a_file(index)),
+            ..a_video(index)
+        })
+    })
+}
+
+pub fn a_song(index: usize) -> Song {
+    Song {
+        id: format!("song-{index}"),
+        title: song(index).into(),
+        artists: vec![Link {
+            id: Some(format!("artist-{index}")),
+            name: artist(index).into(),
+        }],
+        album: None,
+        cover: some_picture(),
+        seconds: Some(number(&[225, 178, 252, 108, 367], index)),
+        file: None,
+    }
+}
+
+pub fn songs(count: usize) -> Items {
+    items(count, |index| Media::Song(a_song(index)))
+}
+
+/// Songs on the computer.
+pub fn device_songs(count: usize) -> Items {
+    items(count, |index| {
+        Media::Song(Song {
+            file: Some(a_file(index)),
+            ..a_song(index)
+        })
+    })
+}
+
+pub fn a_collection(index: usize) -> Collection {
+    Collection {
+        id: format!("collection-{index}"),
+        title: collection(index).into(),
+        details: Some(artist(index).into()),
+        cover: some_picture(),
+        artists: vec![Link {
+            id: Some(format!("artist-{index}")),
+            name: artist(index).into(),
+        }],
+    }
+}
+
+/// Albums and playlists of songs, from `seed` on.
+pub fn collections(seed: usize, count: usize) -> Items {
+    items(count, |index| Media::Music(a_collection(seed + index)))
+}
+
+pub fn a_playlist(index: usize) -> Playlist {
+    Playlist {
+        id: format!("playlist-{index}"),
+        title: collection(index).into(),
+        thumbnail: some_picture(),
+        square: false,
+        channel: Some(channel(index).into()),
+        channel_id: Some(format!("channel-{index}")),
+        videos: Some(12 + 5 * index as u64),
+        mix: false,
+    }
+}
+
+/// Playlists of videos, from `seed` on.
+pub fn playlists(seed: usize, count: usize) -> Items {
+    items(count, |index| Media::Videos(a_playlist(seed + index)))
+}
+
+pub fn a_channel(index: usize) -> Channel {
+    Channel {
+        id: format!("channel-{index}"),
+        name: channel(index).into(),
+        avatar: some_picture(),
+        subscribers: Some(1_240_000),
+        about: Some(
+            "An example channel description, which says in a sentence what it is about.".into(),
+        ),
+        verified: true,
+    }
+}
+
+pub fn channels(count: usize) -> Items {
+    items(count, |index| Media::Channel(a_channel(index)))
+}
+
+pub fn an_artist(index: usize) -> Artist {
+    Artist {
+        id: format!("artist-{index}"),
+        name: artist(index).into(),
+        details: Some("2.4M monthly audience".into()),
+        picture: some_picture(),
+    }
+}
+
+pub fn artists(count: usize) -> Items {
+    items(count, |index| Media::Artist(an_artist(index)))
+}
+
+/// What a search for everything finds: a channel, and videos with some playlists between them.
+pub fn found() -> Items {
+    items(19, |index| match index {
+        0 => Media::Channel(a_channel(0)),
+        4 | 9 | 14 => Media::Videos(a_playlist(index - 1)),
+        _ => Media::Video(a_video(index - 1)),
+    })
+}
+
+/// The playlists in the library, the app's own first.
+pub fn own(videos: bool, count: usize) -> Items {
+    items(count, |index| {
+        let (title, kept) = match (videos, index) {
+            (true, 0) => ("Liked videos", Kept::LikedVideos),
+            (true, 1) => ("Watch later", Kept::WatchLater),
+            (false, 0) => ("Liked songs", Kept::LikedSongs),
+            (true, _) => (collection(index + 1), Kept::Videos(index + 1)),
+            (false, _) => (collection(index + 1), Kept::Songs(index + 1)),
+        };
+        Media::Own(Own {
+            kept,
+            title: title.into(),
+            details: words::songs(11 + 7 * index).into(),
+            videos,
+            count: 11 + 7 * index,
+            cover: some_picture(),
+        })
+    })
+}
+
+/// The albums (1), artists (2), or folders (3) of the songs on the computer.
+pub fn device_groups(kind: usize, count: usize) -> Items {
+    items(count, |index| {
+        let songs = 3 + 4 * index;
+        let (title, details, kept) = match kind {
+            1 => (
+                collection(index),
+                artist(index).to_owned(),
+                Kept::Album(index),
+            ),
+            2 => (artist(index), words::songs(songs), Kept::Artist(index)),
+            _ => (folder(index), words::songs(songs), Kept::Folder(index)),
+        };
+        Media::Own(Own {
+            kept,
+            title: title.into(),
+            details: details.into(),
+            videos: false,
+            count: songs,
+            cover: some_picture(),
+        })
+    })
+}
 
 fn pick(list: &[&'static str], index: usize) -> &'static str {
     list[index % list.len()]
@@ -35,34 +282,6 @@ pub fn channel(index: usize) -> &'static str {
             "Example Tech",
             "Daily Demo",
         ],
-        index,
-    )
-}
-
-pub fn video_details(index: usize) -> &'static str {
-    pick(
-        &[
-            "23K views · 3 hours ago",
-            "1.3M views · 6 days ago",
-            "108K views · 1 day ago",
-            "4.2K views · 25 minutes ago",
-            "560K views · 2 weeks ago",
-        ],
-        index,
-    )
-}
-
-pub fn watching(index: usize) -> &'static str {
-    pick(&["1.2K watching", "340 watching", "56K watching"], index)
-}
-
-pub fn file_size(index: usize) -> &'static str {
-    pick(&["124 MB", "1.2 GB", "86 MB", "640 MB", "2.4 GB"], index)
-}
-
-pub fn duration(index: usize) -> &'static str {
-    pick(
-        &["12:57", "5:04", "1:20:46", "8:31", "24:10", "3:45"],
         index,
     )
 }
@@ -104,10 +323,6 @@ pub fn artist(index: usize) -> &'static str {
         ],
         index,
     )
-}
-
-pub fn song_length(index: usize) -> &'static str {
-    pick(&["3:45", "2:58", "4:12", "1:48", "6:07"], index)
 }
 
 pub fn collection(index: usize) -> &'static str {

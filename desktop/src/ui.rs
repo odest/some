@@ -30,8 +30,9 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::ContextMenuHandle;
 
 use crate::{
-    app::{Page, Player, SomeApp},
+    app::{Page, SomeApp},
     dimens::*,
+    media::{Items, Media},
 };
 
 /// By how many pages were open over the tab, the list, and the place in it.
@@ -55,8 +56,8 @@ pub struct Ui {
     pub wide: bool,
     /// Something modal lies over the page, so nothing on it answers the pointer.
     pub quiet: bool,
-    /// The list and the place in it of the song that plays, once one was picked.
-    pub playing: Option<(&'static str, usize)>,
+    /// The ID of the song that plays.
+    pub playing: Option<SharedString>,
     /// The whole window's size.
     pub window: Size<Pixels>,
     /// What is selected on the page, while something is.
@@ -100,7 +101,7 @@ impl Ui {
     }
 
     /// What opens the menu of `item`.
-    pub fn menu_handle(&self, item: Item) -> ContextMenuHandle {
+    pub fn menu_handle(&self, item: &Item) -> ContextMenuHandle {
         self.menus
             .borrow_mut()
             .entry((self.depth, item.list, item.index))
@@ -142,34 +143,47 @@ impl Ui {
     }
 
     pub fn open(&self, page: Page) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        self.act(move |app, _, _| app.open(page))
+        self.act(move |app, _, _| app.open(page.clone()))
     }
 
-    pub fn play(&self, player: Player) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        self.act(move |app, _, cx| app.play(player, cx))
+    /// Plays all of `items`.
+    pub fn play_all(
+        &self,
+        items: &Items,
+        shuffle: bool,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let items = items.clone();
+        self.act(move |app, _, cx| app.play_all(&items, shuffle, cx))
+    }
+
+    /// Plays what is in the album or the playlist `list`.
+    pub fn play_list(
+        &self,
+        list: &Media,
+        shuffle: bool,
+    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let list = list.clone();
+        self.act(move |app, _, cx| app.play_list(&list, shuffle, cx))
     }
 
     /// Presses `item`: selects it while its list is being selected from or with Ctrl or Shift
-    /// held, and runs `action` otherwise.
-    pub fn press(
-        &self,
-        item: Item,
-        action: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
-    ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    /// held, and plays or opens it otherwise.
+    pub fn press(&self, item: &Item) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+        let item = item.clone();
         self.on(move |app, event: &ClickEvent, _, cx| {
-            if !app.select(item, event.modifiers(), cx) {
-                action(app, cx);
+            if !app.select(&item, event.modifiers(), cx) {
+                app.run(&item, cx);
             }
         })
     }
 
     /// Whether `item` is the song that plays.
-    pub fn is_playing(&self, item: Item) -> bool {
-        self.playing == Some((item.list, item.index))
+    pub fn is_playing(&self, item: &Item) -> bool {
+        self.playing.as_deref() == Some(item.media().id())
     }
 
     /// Whether `item` is selected.
-    pub fn is_checked(&self, item: Item) -> bool {
+    pub fn is_checked(&self, item: &Item) -> bool {
         self.selection
             .as_ref()
             .is_some_and(|selection| selection.holds(item))

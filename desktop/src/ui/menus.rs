@@ -2,17 +2,14 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::{icons::Icon, prelude::*};
 
 use super::*;
-use crate::{
-    app::{Dialog, Player},
-    sample,
-};
+use crate::{app::Dialog, media::Kind};
 
 pub fn menu_icon(icon: Icon) -> Icon {
     glyph(icon, 20., ColorRole::ON_SURFACE_VARIANT)
 }
 
-/// What a menu offers for an item of `kind`, in the mobile app's order.
-pub fn kind_items(ui: &Ui, kind: Kind) -> Vec<MaterialMenuItem> {
+/// What a menu offers for `media`, in the mobile app's order.
+pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
     let item = |symbol: &'static str, label: &'static str| {
         MaterialMenuItem::new(label).leading(menu_icon(icon(symbol)))
     };
@@ -29,27 +26,28 @@ pub fn kind_items(ui: &Ui, kind: Kind) -> Vec<MaterialMenuItem> {
     let as_music = || note("music_note", "Download as music", "Downloading");
     let as_video = || note("smart_display", "Download as video", "Downloading");
     let artist = || {
-        MaterialMenuItem::new(format!("Go to {}", sample::artist(0)))
+        let page = media.artist()?;
+        let item = MaterialMenuItem::new(format!("Go to {}", page.name()))
             .leading(menu_icon(icon("person")))
-            .on_click(ui.open(Page::Artist(0)))
+            .on_click(ui.open(page));
+        Some(item)
     };
-    let play_all = |player| item("play_arrow", "Play all").on_click(ui.play(player));
-    let shuffle = |player| item("shuffle", "Shuffle").on_click(ui.play(player));
+    let channel = || {
+        let page = media.channel()?.page()?;
+        Some(item("account_circle", "Go to channel").on_click(ui.open(page)))
+    };
+    let play_all = || item("play_arrow", "Play all").on_click(ui.play_list(media, false));
+    let shuffle = || item("shuffle", "Shuffle").on_click(ui.play_list(media, true));
     let save = || note("bookmark", "Save", "Saved");
     let share = || note("share", "Share", "Link copied");
     let delete =
         || item("delete", "Delete").on_click(ui.act(|app, _, _| app.ask(Dialog::DeleteFiles)));
-    match kind {
-        Kind::Song => vec![
-            like(),
-            next(),
-            queue(),
-            add(),
-            as_music(),
-            as_video(),
-            artist(),
-            share(),
-        ],
+    match media.kind() {
+        Kind::Song => [like(), next(), queue(), add(), as_music(), as_video()]
+            .into_iter()
+            .chain(artist())
+            .chain([share()])
+            .collect(),
         Kind::LocalSong => vec![like(), next(), queue(), add(), share(), delete()],
         Kind::Video => vec![
             like(),
@@ -60,34 +58,31 @@ pub fn kind_items(ui: &Ui, kind: Kind) -> Vec<MaterialMenuItem> {
             share(),
         ],
         Kind::LocalVideo => vec![like(), add(), share(), delete()],
-        Kind::Music => vec![
-            play_all(Player::Music),
-            shuffle(Player::Music),
-            next(),
-            queue(),
-            artist(),
-            save(),
-            share(),
-        ],
-        Kind::Videos => vec![
-            play_all(Player::Video),
-            shuffle(Player::Video),
-            item("account_circle", "Go to channel").on_click(ui.open(Page::Channel(1))),
-            save(),
-            share(),
-        ],
+        Kind::Music => [play_all(), shuffle(), next(), queue()]
+            .into_iter()
+            .chain(artist())
+            .chain([save(), share()])
+            .collect(),
+        Kind::Videos => [play_all(), shuffle()]
+            .into_iter()
+            .chain(channel())
+            .chain([save(), share()])
+            .collect(),
+        Kind::OwnMusic => vec![play_all(), shuffle(), next(), queue()],
+        Kind::OwnVideos => vec![play_all(), shuffle()],
+        Kind::Channel | Kind::Artist => vec![],
     }
 }
 
 /// The menu a right click on its relative parent opens; on the phone a long press does.
-pub fn item_menu(ui: &Ui, item: Item) -> impl IntoElement + use<> {
+pub fn item_menu(ui: &Ui, item: &Item) -> impl IntoElement + use<> {
     let handle = ui.menu_handle(item);
-    let ui = ui.clone();
+    let (ui, item) = (ui.clone(), item.clone());
     MaterialContextMenu::new((item.id(), "menu"), move |_, _| {
-        let mut items = kind_items(&ui, item.kind);
-        if let Some((select, _)) = item.select {
+        let mut items = media_items(&ui, item.media());
+        if let Some(select) = item.select {
             if matches!(select, Select::PlaylistSongs | Select::PlaylistVideos) {
-                let after_add = if item.kind == Kind::Song { 4 } else { 3 };
+                let after_add = if item.kind() == Kind::Song { 4 } else { 3 };
                 items.insert(
                     after_add,
                     MaterialMenuItem::new("Remove from this playlist")
@@ -96,15 +91,16 @@ pub fn item_menu(ui: &Ui, item: Item) -> impl IntoElement + use<> {
                 );
             }
             // Before sharing, and before deleting what is on the computer.
-            let end = match item.kind {
+            let end = match item.kind() {
                 Kind::LocalSong | Kind::LocalVideo => 2,
                 _ => 1,
             };
+            let from = item.clone();
             items.insert(
                 items.len() - end,
                 MaterialMenuItem::new("Select")
                     .leading(menu_icon(icon("check_circle")))
-                    .on_click(ui.act(move |app, _, _| app.selection = Selection::start(item))),
+                    .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
             );
         }
         MaterialMenu::new((item.id(), "items")).items(items)

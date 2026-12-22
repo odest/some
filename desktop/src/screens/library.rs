@@ -2,10 +2,12 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Kept, Page, Player, Section, SomeApp},
+    app::{Dialog, Page, Section, SomeApp},
     dimens::*,
+    media::{Items, Kind, Media, artists},
     sample,
     ui::*,
+    words,
 };
 
 const MUSIC_KINDS: [&str; 4] = ["Songs", "Albums", "Artists", "Folders"];
@@ -37,41 +39,68 @@ const SAVED_SORT: Sort = Sort {
 };
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
-    let width = match app.section {
-        Section::Video => VIDEO_WIDTH,
-        Section::Music => COLLECTION_WIDTH,
-    };
-    let collections = |key, count, build: fn(Section, &Ui, usize) -> Entry| {
-        tile_shelf(ui, key, width, count, |index| {
-            build(app.section, ui, index).tile(app.section, ui)
-        })
-    };
+    let video = app.section == Section::Video;
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(titled(
             "Playlists",
             Some(show_all("all-playlists", ui.open(Page::Playlists))),
-            collections("library-playlists", 10, playlist),
+            shelf(ui, "library-playlists", video, &own(video, 9), true),
         ))
         .child(titled(
             "Saved",
             Some(show_all("all-saved", ui.open(Page::Saved))),
-            collections("library-saved", 8, saved),
+            shelf(ui, "library-saved", video, &saved(video, 8), false),
         ))
         .child(on_device(app, ui));
-    let key = match app.section {
-        Section::Video => "library-video",
-        Section::Music => "library-music",
+    let key = if video {
+        "library-video"
+    } else {
+        "library-music"
     };
     scroll_page(ui, key, FULL_WIDTH, 0., content)
 }
 
+fn own(video: bool, count: usize) -> Items {
+    sample::own(video, count)
+}
+
+fn saved(video: bool, count: usize) -> Items {
+    if video {
+        sample::playlists(1, count)
+    } else {
+        sample::collections(1, count)
+    }
+}
+
 pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
-    all_page(app, ui, "Playlists", &PLAYLIST_SORT, playlist)
+    let playlists = own(app.section == Section::Video, COUNT - 1);
+    all_page(app, ui, "Playlists", &PLAYLIST_SORT, &playlists, true)
 }
 
 pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
-    all_page(app, ui, "Saved", &SAVED_SORT, saved)
+    let saved = saved(app.section == Section::Video, COUNT);
+    all_page(app, ui, "Saved", &SAVED_SORT, &saved, false)
+}
+
+/// How an item of `lists` is told apart, which the tile that makes a playlist comes before.
+fn listed(lists: &Items, index: usize) -> Item {
+    match lists[index].kind() {
+        Kind::OwnMusic | Kind::OwnVideos => Item::new("playlist", index, lists),
+        _ => Item::new("saved", index, lists).of(Select::Saved),
+    }
+}
+
+/// The `lists` side by side, after the tile that makes one where `create` asks for it.
+fn shelf(ui: &Ui, key: &'static str, video: bool, lists: &Items, create: bool) -> Div {
+    let width = if video { VIDEO_WIDTH } else { COLLECTION_WIDTH };
+    let first = usize::from(create);
+    tile_shelf(ui, key, width, lists.len() + first, |index| {
+        match index.checked_sub(first) {
+            None => create_tile(ui, video),
+            Some(index) => list_tile(ui, &listed(lists, index), video),
+        }
+    })
 }
 
 fn all_page(
@@ -79,161 +108,120 @@ fn all_page(
     ui: &Ui,
     title: &'static str,
     sort: &'static Sort,
-    build: fn(Section, &Ui, usize) -> Entry,
+    lists: &Items,
+    create: bool,
 ) -> Div {
-    let min = match app.section {
-        Section::Video => two_at_least(ui, VIDEO_CARD_MIN),
-        Section::Music => COLLECTION_GRID_MIN,
-    };
     let bar = page_bar(
         ui,
         title,
         None,
         Some(sort_button(app, ui, sort).into_any_element()),
     );
-    let content = column().child(match app.section {
-        Section::Video => cover_card_grid(ui, title, min, COUNT, |index| {
-            build(Section::Video, ui, index).card(ui)
-        }),
-        Section::Music => card_grid(ui, title, min, COUNT, |index, _| {
-            build(Section::Music, ui, index).tile(Section::Music, ui)
-        }),
+    let video = app.section == Section::Video;
+    let first = usize::from(create);
+    let count = lists.len() + first;
+    let content = column().child(if video {
+        let min = two_at_least(ui, VIDEO_CARD_MIN);
+        cover_card_grid(ui, title, min, 0..count, |index| {
+            match index.checked_sub(first) {
+                None => create_card(ui),
+                Some(index) => playlist_card(ui, &listed(lists, index)),
+            }
+        })
+    } else {
+        card_grid(
+            ui,
+            title,
+            COLLECTION_GRID_MIN,
+            count,
+            |index, _| match index.checked_sub(first) {
+                None => create_tile(ui, false),
+                Some(index) => list_tile(ui, &listed(lists, index), false),
+            },
+        )
     });
     under_bar(bar, scroll_page(ui, title, FULL_WIDTH, 0., content))
 }
 
-/// A playlist or something saved, for a shelf or a page of them.
-struct Entry {
-    item: Item,
-    face: Face,
-    title: &'static str,
-    /// How many songs or videos it has; the tile that makes a playlist has none.
-    count: Option<usize>,
-    details: Option<SharedString>,
-    /// What it opens, or the dialog that makes a playlist.
-    page: Option<Page>,
+/// A playlist, or something saved: its cover over its title.
+fn list_tile(ui: &Ui, item: &Item, video: bool) -> Div {
+    let face = Face::of(item.media());
+    let cover = if video {
+        Cover::stack(face)
+    } else {
+        Cover::square(face)
+    };
+    let (videos, details) = match item.media() {
+        Media::Own(own) if own.videos => (Some(own.count as u64), None),
+        Media::Own(own) => (None, Some(own.details.to_string())),
+        Media::Videos(playlist) => (playlist.videos, playlist.channel.clone()),
+        Media::Music(collection) => (None, collection.details.clone()),
+        _ => (None, None),
+    };
+    let badge = videos.map(count_badge);
+    cover_tile(ui, item, cover, badge, details.map(Into::into))
 }
 
-impl Entry {
-    fn press(page: Option<Page>) -> impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static {
-        move |app, _| match page {
-            Some(page) => app.open(page),
-            None => app.ask(Dialog::NewPlaylist),
-        }
-    }
+const CREATE: &str = "Create playlist";
 
-    fn tile(self, section: Section, ui: &Ui) -> Div {
-        let video = section == Section::Video;
-        let cover = match (video, self.count) {
-            (true, Some(_)) => Cover::stack(self.face),
-            (true, None) => Cover {
-                below_stack: true,
-                ..Cover::wide(self.face)
-            },
-            (false, _) => Cover::square(self.face),
-        };
-        let badge = self.count.filter(|_| video).map(count_badge);
-        cover_tile(
-            ui,
-            self.item,
-            cover,
-            badge,
-            self.title,
-            self.details,
-            Self::press(self.page),
+/// The tile that makes a playlist.
+fn create_tile(ui: &Ui, video: bool) -> Div {
+    let cover = if video {
+        // In line with the covers beside it.
+        Cover {
+            below_stack: true,
+            ..Cover::wide(Face::Create)
+        }
+    } else {
+        Cover::square(Face::Create)
+    };
+    column()
+        .relative()
+        .min_w_0()
+        .gap(rem(8.))
+        .pb(rem(4.))
+        .child(cover.draw(false, None))
+        .child(line(TypeRole::TitleSmall, ColorRole::ON_SURFACE, CREATE).px(rem(4.)))
+        .child(create_tap(ui, COVER_CORNER))
+}
+
+/// The same among cards.
+fn create_card(ui: &Ui) -> Div {
+    let corner = if ui.wide {
+        COVER_CORNER
+    } else {
+        CONTAINER_CORNER
+    };
+    row()
+        .relative()
+        .map(|card| {
+            if ui.wide {
+                // As high as the covers beside it.
+                card.aspect_ratio(16. / 9.).mt(rem(ITEM_GAP))
+            } else {
+                // As high as the card beside it.
+                card.size_full()
+            }
+        })
+        .justify_center()
+        .child(dashed_outline(corner))
+        .child(
+            column()
+                .items_center()
+                .gap(rem(8.))
+                .child(glyph(icon("add"), 24., ColorRole::ON_SURFACE_VARIANT))
+                .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, CREATE)),
         )
-    }
-
-    fn card(self, ui: &Ui) -> Div {
-        if let (Some(videos), Some(page)) = (self.count, self.page) {
-            let words = CardText::new(self.title, self.details.unwrap_or_default());
-            return playlist_card(ui, self.item, self.face, videos, words, page);
-        }
-        let corner = if ui.wide {
-            COVER_CORNER
-        } else {
-            CONTAINER_CORNER
-        };
-        row()
-            .relative()
-            .map(|card| {
-                if ui.wide {
-                    // As high as the covers beside it.
-                    card.aspect_ratio(16. / 9.).mt(rem(ITEM_GAP))
-                } else {
-                    // As high as the card beside it.
-                    card.size_full()
-                }
-            })
-            .justify_center()
-            .child(dashed_outline(corner))
-            .child(
-                column()
-                    .items_center()
-                    .gap(rem(8.))
-                    .child(glyph(icon("add"), 24., ColorRole::ON_SURFACE_VARIANT))
-                    .child(text(
-                        TypeRole::TitleMedium,
-                        ColorRole::ON_SURFACE,
-                        self.title,
-                    )),
-            )
-            .child(tap(
-                self.item.id(),
-                self.title,
-                all(corner),
-                ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
-            ))
-    }
+        .child(create_tap(ui, corner))
 }
 
-/// The tile that makes a playlist, the app's own lists, and then the user's playlists.
-fn playlist(section: Section, _: &Ui, index: usize) -> Entry {
-    let video = section == Section::Video;
-    let kind = if video { Kind::Videos } else { Kind::Music };
-    let item = Item::new("playlist", index, kind);
-    if index == 0 {
-        return Entry {
-            item,
-            face: Face::Create,
-            title: "Create playlist",
-            count: None,
-            details: None,
-            page: None,
-        };
-    }
-    let (face, title, kept) = match (section, index) {
-        (Section::Video, 1) => (Face::Icon("favorite"), "Liked videos", Kept::LikedVideos),
-        (Section::Video, 2) => (Face::Icon("schedule"), "Watch later", Kept::WatchLater),
-        (Section::Music, 1) => (Face::Icon("favorite"), "Liked songs", Kept::LikedSongs),
-        (Section::Video, _) => (Face::Art, sample::collection(index), Kept::Videos(index)),
-        (Section::Music, _) => (Face::Art, sample::collection(index), Kept::Songs(index)),
-    };
-    let count = 4 + 7 * index;
-    Entry {
-        item,
-        face,
-        title,
-        count: Some(count),
-        details: (!video).then(|| format!("{count} songs").into()),
-        page: Some(Page::Kept(kept)),
-    }
-}
-
-fn saved(section: Section, _: &Ui, index: usize) -> Entry {
-    let at = index + 1;
-    let (kind, details, page) = match section {
-        Section::Video => (Kind::Videos, sample::channel(at), Page::VideoPlaylist(at)),
-        Section::Music => (Kind::Music, sample::artist(at), Page::Collection(at)),
-    };
-    Entry {
-        item: Item::new("saved", index, kind).of(Select::Saved, COUNT),
-        face: Face::Art,
-        title: sample::collection(at),
-        count: Some(6 + 5 * index),
-        details: Some(details.into()),
-        page: Some(page),
-    }
+fn create_tap(ui: &Ui, corner: f32) -> impl IntoElement {
+    tap(
+        "create-playlist",
+        CREATE,
+        all(corner),
+        ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
+    )
 }
 
 /// What is on the computer, in the order and the layout picked for it.
@@ -282,118 +270,122 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 fn device_videos(ui: &Ui, grid: bool) -> Div {
-    let item =
-        |index| Item::new("device-video", index, Kind::LocalVideo).of(Select::DeviceVideos, COUNT);
+    const LIST: &str = "device-video";
+    let videos = sample::device_videos(COUNT);
+    let item = |index| Item::new(LIST, index, &videos).of(Select::DeviceVideos);
+    let size = |index: usize| {
+        let file = videos[index].video().and_then(|video| video.file.as_ref());
+        file.map_or_else(String::new, |file| words::size(file.size))
+    };
     if !grid {
-        return long_list(ui, "device-video", COUNT, |index, corners| {
-            video_row(ui, item(index), corners, [sample::file_size(index).into()])
+        return long_list(ui, LIST, videos.len(), |index, corners| {
+            video_row(ui, &item(index), corners, [size(index).into()])
         });
     }
-    cover_card_grid(ui, "device-video", VIDEO_CARD_MIN, COUNT, |index| {
+    cover_card_grid(ui, LIST, VIDEO_CARD_MIN, 0..videos.len(), |index| {
+        let media = &videos[index];
         cover_card(
             ui,
-            item(index),
-            Cover::wide(Face::Art),
-            length_badge(index),
-            CardText::new(sample::video(index), sample::file_size(index)),
-            |app, cx| app.play(Player::Video, cx),
+            &item(index),
+            Cover::wide(Face::of(media)),
+            media.video().and_then(video_badge),
+            CardText::new(media.title(), size(index)),
         )
     })
 }
 
 fn device_songs(ui: &Ui, grid: bool) -> Div {
+    const LIST: &str = "device-song";
+    let songs = sample::device_songs(COUNT);
     if !grid {
-        return song_rows(
-            ui,
-            "device-song",
-            COUNT,
-            Kind::LocalSong,
-            Select::DeviceSongs,
-        );
+        return song_rows(ui, LIST, &songs, Select::DeviceSongs);
     }
-    card_grid(ui, "device-song", COLLECTION_GRID_MIN, COUNT, |index, _| {
+    card_grid(ui, LIST, COLLECTION_GRID_MIN, songs.len(), |index, _| {
+        let media = &songs[index];
         cover_tile(
             ui,
-            Item::new("device-song", index, Kind::LocalSong).of(Select::DeviceSongs, COUNT),
-            Cover::square(Face::Art),
-            [],
-            sample::song(index),
-            Some(sample::artist(index).into()),
-            |app, cx| app.play(Player::Music, cx),
+            &Item::new(LIST, index, &songs).of(Select::DeviceSongs),
+            Cover::square(Face::of(media)),
+            None,
+            media.song().map(artists),
         )
     })
 }
 
 /// Albums, artists, or folders, by their place among the chips.
 fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
-    let songs = |index: usize| SharedString::from(format!("{} songs", 3 + 4 * index));
-    let group = move |index: usize| match kind {
-        1 => (
-            sample::collection(index),
-            SharedString::from(sample::artist(index)),
-            Kept::Album(index),
-        ),
-        2 => (sample::artist(index), songs(index), Kept::Artist(index)),
-        _ => (sample::folder(index), songs(index), Kept::Folder(index)),
-    };
-    let count = if kind == 3 { 3 } else { COUNT };
     let list = ["", "device-album", "device-artist", "device-folder"][kind];
-    if grid {
-        return card_grid(ui, list, COLLECTION_GRID_MIN, count, |index, side| {
-            let (title, details, kept) = group(index);
-            let cover = Cover::square(if kind == 3 {
-                Face::Icon("folder")
-            } else {
-                Face::Art
-            });
-            let open =
-                move |app: &mut SomeApp, _: &mut Context<SomeApp>| app.open(Page::Kept(kept));
-            if kind != 2 {
-                let item = Item::new(list, index, Kind::Music);
-                return cover_tile(ui, item, cover, [], title, Some(details), open);
+    let groups = sample::device_groups(kind, if kind == 3 { 3 } else { COUNT });
+    // Artists have the shape their pictures have everywhere.
+    let is_artist = kind == 2;
+    if !grid {
+        return long_list(ui, list, groups.len(), |index, corners| {
+            let Media::Own(group) = &groups[index] else {
+                return div();
+            };
+            let leading = match group.kept.face(group.cover.as_deref()) {
+                _ if is_artist => avatar(group.cover.as_deref(), &group.title, DENSE_COVER),
+                Face::Picture(url) => cover(url.as_deref(), 12.).size(rem(DENSE_COVER)),
+                _ => row()
+                    .size(rem(DENSE_COVER))
+                    .flex_shrink_0()
+                    .justify_center()
+                    .rounded(rem(12.))
+                    .bg(color(ColorRole::PRIMARY_CONTAINER))
+                    .child(glyph(icon("folder"), 24., ColorRole::ON_PRIMARY_CONTAINER)),
+            };
+            Row::new((list, index), group.title.clone(), leading)
+                .details(group.details.clone())
+                .dense(true)
+                .corners(corners)
+                .on_click(ui.open(Page::Kept(group.kept)))
+        });
+    }
+    card_grid(
+        ui,
+        list,
+        COLLECTION_GRID_MIN,
+        groups.len(),
+        |index, side| {
+            let item = Item::new(list, index, &groups);
+            let Media::Own(group) = &groups[index] else {
+                return div();
+            };
+            if !is_artist {
+                return list_tile(ui, &item, false);
             }
             column()
                 .relative()
                 .items_center()
                 .gap(rem(8.))
                 .pb(rem(4.))
-                .child(avatar(index, side))
+                .child(avatar(group.cover.as_deref(), &group.title, side))
                 .child(
                     column()
                         .w_full()
                         .child(
-                            line(TypeRole::TitleSmall, ColorRole::ON_SURFACE, title).text_center(),
+                            line(
+                                TypeRole::TitleSmall,
+                                ColorRole::ON_SURFACE,
+                                group.title.clone(),
+                            )
+                            .text_center(),
                         )
                         .child(
-                            line(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, details)
-                                .text_center(),
+                            line(
+                                TypeRole::BodySmall,
+                                ColorRole::ON_SURFACE_VARIANT,
+                                group.details.clone(),
+                            )
+                            .text_center(),
                         ),
                 )
                 .child(tap(
-                    (list, index),
-                    title,
+                    item.id(),
+                    group.title.clone(),
                     all(COVER_CORNER),
-                    ui.open(Page::Kept(kept)),
+                    ui.press(&item),
                 ))
-        });
-    }
-    long_list(ui, list, count, |index, corners| {
-        let (title, details, kept) = group(index);
-        let leading = match kind {
-            2 => avatar(index, DENSE_COVER),
-            1 => cover(12.).size(rem(DENSE_COVER)),
-            _ => row()
-                .size(rem(DENSE_COVER))
-                .flex_shrink_0()
-                .justify_center()
-                .rounded(rem(12.))
-                .bg(color(ColorRole::PRIMARY_CONTAINER))
-                .child(glyph(icon("folder"), 24., ColorRole::ON_PRIMARY_CONTAINER)),
-        };
-        Row::new((list, index), title, leading)
-            .details(details)
-            .dense(true)
-            .corners(corners)
-            .on_click(ui.open(Page::Kept(kept)))
-    })
+        },
+    )
 }

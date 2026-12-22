@@ -13,10 +13,10 @@ pub const RAIL_OPEN_WIDTH: f32 = 240.;
 /// The app's tabs down the side of the window: icons over their labels, and beside them once
 /// `open`, with the library's lists and the subscriptions under them. The search isn't here: a
 /// wide window has it at the top.
-pub fn rail(ui: &Ui, selected: Tab, page: Option<Page>, open: bool, width: f32) -> Stateful<Div> {
+pub fn rail(ui: &Ui, selected: Tab, page: Option<&Page>, open: bool, width: f32) -> Stateful<Div> {
     // A closing rail keeps its labels until it is about as narrow as without them.
     let open = open || width > RAIL_WIDTH + 40.;
-    let is_shortcut = open && page.is_some_and(|page| SHORTCUTS.iter().any(|(at, ..)| *at == page));
+    let is_shortcut = open && page.is_some_and(|page| SHORTCUTS.iter().any(|(at, ..)| at == page));
     let item = |(tab, key, label, symbol): (Tab, &'static str, &'static str, &'static str)| {
         let selected = tab == selected && !is_shortcut;
         let press = ui.act(move |app, window, cx| app.press_tab(tab, window, cx));
@@ -50,22 +50,27 @@ pub fn rail(ui: &Ui, selected: Tab, page: Option<Page>, open: bool, width: f32) 
             .w_full()
             .child(title("Playlists"))
             .children(SHORTCUTS.into_iter().map(|(at, key, label, symbol)| {
-                let selected = page == Some(at);
+                let selected = page == Some(&at);
                 let symbol = |ink| glyph(icon(symbol), 24., ink).into_any_element();
-                let press = ui.act(move |app, _, _| app.go_to(Tab::Library, at));
+                let press = ui.act(move |app, _, _| app.go_to(Tab::Library, at.clone()));
                 wide_item(key, label, symbol, selected, press)
             }))
             .child(title("Subscriptions"))
-            .children((0..8).map(|index| {
-                let at = Page::Channel(index);
-                wide_item(
-                    ("rail-channel", index),
-                    sample::channel(index),
-                    |_| avatar(index, 24.).into_any_element(),
-                    page == Some(at),
-                    ui.act(move |app, _, _| app.go_to(Tab::Home, at)),
-                )
-            }))
+            .children(
+                sample::channels(8)
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, channel)| {
+                        let at = channel.page()?;
+                        Some(wide_item(
+                            ("rail-channel", index),
+                            channel.title(),
+                            |_| shaped(channel, 24.).into_any_element(),
+                            page == Some(&at),
+                            ui.act(move |app, _, _| app.go_to(Tab::Home, at.clone())),
+                        ))
+                    }),
+            )
     });
     column()
         .id("rail")
@@ -121,12 +126,13 @@ const SHORTCUTS: [(Page, &str, &str, &str); 5] = [
 
 fn wide_item(
     key: impl Into<ElementId>,
-    label: &'static str,
+    label: impl Into<SharedString>,
     leading: impl FnOnce(ColorRole) -> AnyElement,
     selected: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
     const HEIGHT: f32 = 44.;
+    let label = label.into();
     let ink = if selected {
         ColorRole::ON_SECONDARY_CONTAINER
     } else {
@@ -143,7 +149,7 @@ fn wide_item(
         .when(selected, |item| {
             item.bg(color(ColorRole::SECONDARY_CONTAINER))
         })
-        .child(tap(key, label, all(HEIGHT / 2.), on_click))
+        .child(tap(key, label.clone(), all(HEIGHT / 2.), on_click))
         .child(leading(ink))
         .child(text(TypeRole::LabelLarge, ink, label).truncate())
 }

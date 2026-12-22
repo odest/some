@@ -5,11 +5,13 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Kept, Player, SomeApp},
+    app::{Dialog, Kept, SomeApp},
     dimens::*,
+    media::Media,
     sample,
-    screens::collection::detail,
+    screens::collection::{detail, video_words},
     ui::*,
+    words,
 };
 
 const SONG_SORT: Sort = Sort {
@@ -25,58 +27,23 @@ const VIDEO_SORT: Sort = Sort {
 const COUNT: usize = 16;
 
 pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
-    let (title, face, select, kind) = match kept {
-        Kept::LikedSongs => (
-            "Liked songs",
-            Face::Icon("favorite"),
-            Select::LikedSongs,
-            Kind::Song,
-        ),
-        Kept::LikedVideos => (
-            "Liked videos",
-            Face::Icon("favorite"),
-            Select::LikedVideos,
-            Kind::Video,
-        ),
-        Kept::WatchLater => (
-            "Watch later",
-            Face::Icon("schedule"),
-            Select::WatchLater,
-            Kind::Video,
-        ),
-        Kept::Songs(seed) => (
-            sample::collection(seed),
-            Face::Art,
-            Select::PlaylistSongs,
-            Kind::Song,
-        ),
-        Kept::Videos(seed) => (
-            sample::collection(seed),
-            Face::Art,
-            Select::PlaylistVideos,
-            Kind::Video,
-        ),
-        Kept::Album(seed) => (
-            sample::collection(seed),
-            Face::Art,
-            Select::DeviceSongs,
-            Kind::LocalSong,
-        ),
-        Kept::Artist(seed) => (
-            sample::artist(seed),
-            Face::Art,
-            Select::DeviceSongs,
-            Kind::LocalSong,
-        ),
-        Kept::Folder(seed) => (
-            sample::folder(seed),
-            Face::Icon("folder"),
-            Select::DeviceSongs,
-            Kind::LocalSong,
-        ),
+    let (title, select) = match kept {
+        Kept::LikedSongs => ("Liked songs", Select::LikedSongs),
+        Kept::LikedVideos => ("Liked videos", Select::LikedVideos),
+        Kept::WatchLater => ("Watch later", Select::WatchLater),
+        Kept::Songs(seed) => (sample::collection(seed), Select::PlaylistSongs),
+        Kept::Videos(seed) => (sample::collection(seed), Select::PlaylistVideos),
+        Kept::Album(seed) => (sample::collection(seed), Select::DeviceSongs),
+        Kept::Artist(seed) => (sample::artist(seed), Select::DeviceSongs),
+        Kept::Folder(seed) => (sample::folder(seed), Select::DeviceSongs),
     };
-    let videos = kind == Kind::Video;
-    let player = if videos { Player::Video } else { Player::Music };
+    let videos = matches!(kept, Kept::LikedVideos | Kept::WatchLater | Kept::Videos(_));
+    let items = match select {
+        _ if videos => sample::videos(COUNT),
+        Select::DeviceSongs => sample::device_songs(COUNT),
+        _ => sample::songs(COUNT),
+    };
+    let picture = items.first().and_then(Media::picture);
     let sort = if videos { &VIDEO_SORT } else { &SONG_SORT };
     let mut tools = vec![sort_button(app, ui, sort).into_any_element()];
     if matches!(kept, Kept::Songs(_) | Kept::Videos(_)) {
@@ -84,27 +51,29 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     }
     let about = About {
         title: title.into(),
+        picture: picture.map(str::to_owned),
         details: vec![detail(if videos {
-            format!("{COUNT} videos")
+            words::videos(items.len() as u64)
         } else {
-            format!("{COUNT} songs")
+            words::songs(items.len())
         })],
-        actions: play_actions(ui, player, []),
+        actions: play_actions(ui, &items, []),
         wide_cover: videos,
     };
-    let cover = |width: f32| match kept {
-        Kept::Artist(seed) => avatar(seed, width),
-        _ if videos => Cover::wide(face).corner(COVER_CORNER).draw(false, []),
-        _ => Cover::square(face).corner(CONTAINER_CORNER).draw(false, []),
+    let cover = |width: f32| match (kept, kept.face(picture)) {
+        (Kept::Artist(_), _) => avatar(picture, title, width),
+        (_, face) if videos => Cover::wide(face).corner(COVER_CORNER).draw(false, None),
+        (_, face) => Cover::square(face)
+            .corner(CONTAINER_CORNER)
+            .draw(false, None),
     };
     detail_page(ui, title, about, cover, tools, |ui| {
         if !videos {
-            return song_rows(ui, "kept-song", COUNT, kind, select);
+            return song_rows(ui, "kept-song", &items, select);
         }
-        long_list(ui, "kept-video", COUNT, |index, corners| {
-            let item = Item::new("kept-video", index, kind).of(select, COUNT);
-            let details = [sample::channel(index), sample::video_details(index)];
-            video_row(ui, item, corners, details.map(SharedString::from))
+        long_list(ui, "kept-video", items.len(), |index, corners| {
+            let item = Item::new("kept-video", index, &items).of(select);
+            video_row(ui, &item, corners, video_words(item.media()))
         })
     })
 }

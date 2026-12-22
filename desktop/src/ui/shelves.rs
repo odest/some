@@ -2,7 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::{app::Player, sample};
+use crate::{media::Items, words};
 
 /// `count` tiles `width` dp wide side by side, from one edge of the page to the other. They can be
 /// dragged sideways, and buttons show at the ends while the pointer is over them.
@@ -94,58 +94,59 @@ pub fn titled(title: &'static str, action: Option<AnyElement>, body: Div) -> Div
 }
 
 /// An album or a playlist of songs.
-pub fn collection_tile(ui: &Ui, list: &'static str, index: usize, seed: usize) -> Div {
-    let at = seed + index;
-    cover_tile(
-        ui,
-        Item::new(list, index, Kind::Music),
-        Cover::square(Face::Art),
-        [],
-        sample::collection(at),
-        Some(sample::artist(at).into()),
-        move |app, _| app.open(Page::Collection(at)),
-    )
+pub fn collection_tile(ui: &Ui, item: &Item) -> Div {
+    let media = item.media();
+    let details = match media {
+        Media::Music(collection) => collection.details.clone().map(Into::into),
+        _ => None,
+    };
+    cover_tile(ui, item, Cover::square(Face::of(media)), None, details)
 }
 
-pub fn collection_shelf(ui: &Ui, key: &'static str, seed: usize) -> Div {
-    tile_shelf(ui, key, COLLECTION_WIDTH, 12, |index| {
-        collection_tile(ui, key, index, seed)
+pub fn collection_shelf(ui: &Ui, key: &'static str, collections: &Items) -> Div {
+    tile_shelf(ui, key, COLLECTION_WIDTH, collections.len(), |index| {
+        collection_tile(ui, &Item::new(key, index, collections))
     })
 }
 
 /// A video on YouTube Music, by its artist.
-pub fn music_video_tile(ui: &Ui, list: &'static str, index: usize) -> Div {
-    cover_tile(
-        ui,
-        Item::new(list, index, Kind::Video),
-        Cover::wide(Face::Art),
-        [],
-        sample::video(index),
-        Some(format!("{} • 34M views", sample::artist(index)).into()),
-        |app, cx| app.play(Player::Video, cx),
-    )
+pub fn music_video_tile(ui: &Ui, item: &Item) -> Div {
+    let media = item.media();
+    let details = media.video().map(|video| {
+        let views = video.views.map(words::views);
+        let parts: Vec<String> = video.channel.iter().cloned().chain(views).collect();
+        parts.join(" • ").into()
+    });
+    cover_tile(ui, item, Cover::wide(Face::of(media)), None, details)
 }
 
-pub fn video_shelf(ui: &Ui, key: &'static str) -> Div {
-    tile_shelf(ui, key, VIDEO_WIDTH, 8, |index| {
-        music_video_tile(ui, key, index)
+pub fn video_shelf(ui: &Ui, key: &'static str, videos: &Items) -> Div {
+    tile_shelf(ui, key, VIDEO_WIDTH, videos.len(), |index| {
+        music_video_tile(ui, &Item::new(key, index, videos))
     })
 }
 
-pub fn artist_shelf(ui: &Ui, key: &'static str) -> Div {
-    tile_shelf(ui, key, 128., 10, |index| {
-        artist_tile(ui, key, index, 128., Page::Artist(index))
+/// Artists or channels, `side` dp wide each.
+pub fn artist_shelf(
+    ui: &Ui,
+    key: &'static str,
+    list: &'static str,
+    side: f32,
+    artists: &Items,
+) -> Div {
+    tile_shelf(ui, key, side, artists.len(), |index| {
+        artist_tile(ui, &Item::new(list, index, artists), side)
     })
 }
 
-pub fn shorts_shelf(ui: &Ui, key: &'static str) -> Div {
-    tile_shelf(ui, key, 136., 16, |index| {
-        short_card(ui, key, index, true).h(rem(242.))
+pub fn shorts_shelf(ui: &Ui, key: &'static str, shorts: &Items) -> Div {
+    tile_shelf(ui, key, 136., shorts.len(), |index| {
+        short_card(ui, &Item::new(key, index, shorts), true).h(rem(242.))
     })
 }
 
 /// Songs in columns of four rows.
-pub fn song_shelf(ui: &Ui, key: &'static str) -> Div {
+pub fn song_shelf(ui: &Ui, key: &'static str, songs: &Items) -> Div {
     const ROWS: usize = 4;
     /// The narrowest a column gets.
     const COLUMN: f32 = 320.;
@@ -154,13 +155,10 @@ pub fn song_shelf(ui: &Ui, key: &'static str) -> Div {
     let columns = (room / COLUMN).floor().max(1.);
     let width = room / columns - ITEM_GAP;
     let inner = &ui.sized(width + 2. * ui.inset(), ui.height);
-    tile_shelf(ui, key, width, 5, |page| {
-        div().child(segments(ROWS, |index, corners| {
-            song_row(
-                inner,
-                Item::new(key, page * ROWS + index, Kind::Song),
-                corners,
-            )
+    tile_shelf(ui, key, width, songs.len().div_ceil(ROWS), |page| {
+        let rows = (songs.len() - page * ROWS).min(ROWS);
+        div().child(segments(rows, |index, corners| {
+            song_row(inner, &Item::new(key, page * ROWS + index, songs), corners)
         }))
     })
 }

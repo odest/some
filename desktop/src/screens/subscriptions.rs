@@ -2,8 +2,9 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Page, SomeApp},
+    app::{Dialog, SomeApp},
     dimens::*,
+    media::Items,
     sample,
     screens::search::search_field,
     ui::*,
@@ -19,9 +20,12 @@ const SORT: Sort = Sort {
 
 pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let query = app.channel_search.read(cx).value().to_lowercase();
-    let found: Vec<usize> = (0..COUNT)
-        .filter(|index| sample::channel(*index).to_lowercase().contains(&query))
+    let found: Vec<_> = sample::channels(COUNT)
+        .iter()
+        .filter(|channel| channel.title().to_lowercase().contains(&query))
+        .cloned()
         .collect();
+    let found = Items::new(found);
     let clear = (!query.is_empty()).then(|| {
         let state = app.channel_search.clone();
         IconButton::new("clear-channels", icon("close"), "Clear")
@@ -57,11 +61,11 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         )
     } else if !ui.wide {
         long_list(ui, "subscription", found.len(), |at, corners| {
-            channel_row(ui, found[at], corners)
+            channel_row(ui, &found, at, corners)
         })
     } else {
         card_grid(ui, "subscription", 340., found.len(), |at, _| {
-            channel_row(ui, found[at], all(DENSE_CORNER))
+            channel_row(ui, &found, at, all(DENSE_CORNER))
         })
         .gap(rem(ITEM_GAP))
     });
@@ -71,13 +75,17 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     )
 }
 
-fn channel_row(ui: &Ui, index: usize, corners: Corners<Pixels>) -> Div {
-    let item = Item::new("subscription", index, Kind::Video).of(Select::Subscriptions, COUNT);
-    let checked = ui.is_checked(item);
-    let row = Row::new(item.id(), sample::channel(index), avatar(index, ROW_COVER))
-        .details(format!("Uploaded {}", UPLOADED[index % UPLOADED.len()]))
-        .corners(corners)
-        .selected(checked);
+fn channel_row(ui: &Ui, channels: &Items, index: usize, corners: Corners<Pixels>) -> Div {
+    let item = Item::new("subscription", index, channels).of(Select::Subscriptions);
+    let checked = ui.is_checked(&item);
+    let row = Row::new(
+        item.id(),
+        item.media().title(),
+        shaped(item.media(), ROW_COVER),
+    )
+    .details(format!("Uploaded {}", UPLOADED[index % UPLOADED.len()]))
+    .corners(corners)
+    .selected(checked);
     let row = if let Some(check) = ending(checked, false, None) {
         row.ending(check)
     } else if ui.selection.is_some() {
@@ -91,14 +99,15 @@ fn channel_row(ui: &Ui, index: usize, corners: Corners<Pixels>) -> Div {
         ))
     };
     let ui = ui.clone();
-    row.on_click(ui.press(item, move |app, _| app.open(Page::Channel(index))))
+    row.on_click(ui.press(&item))
         .child(MaterialContextMenu::new(
             (item.id(), "menu"),
             move |_, _| {
+                let from = item.clone();
                 MaterialMenu::new((item.id(), "items")).item(
                     MaterialMenuItem::new("Select")
                         .leading(menu_icon(icon("check_circle")))
-                        .on_click(ui.act(move |app, _, _| app.selection = Selection::start(item))),
+                        .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
                 )
             },
         ))

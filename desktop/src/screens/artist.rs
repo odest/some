@@ -1,18 +1,20 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
+use some_core::music::Artist;
 
 use crate::{
-    app::{Page, Player, SomeApp},
+    app::{Page, SomeApp},
     dimens::*,
     sample,
     ui::*,
 };
 
-pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
+pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
     /// The width from which what is about the artist lies beside the songs.
     const BESIDE: f32 = 840.;
     const ABOUT: f32 = 320.;
     let two = ui.content() >= BESIDE;
+    let top_songs = sample::songs(5);
     let side = if ui.width >= MEDIUM { 160. } else { 112. };
     let buttons = row()
         .flex_wrap()
@@ -21,18 +23,18 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
             primary_button("shuffle-artist", ButtonVariant::Filled)
                 .icon(icon("shuffle"))
                 .child("Shuffle")
-                .on_click(ui.play(Player::Music)),
+                .on_click(ui.play_all(&top_songs, true)),
         )
         .child(
             primary_button("mix-artist", ButtonVariant::Tonal)
                 .icon(icon("radio"))
                 .child("Mix")
-                .on_click(ui.play(Player::Music)),
+                .on_click(ui.play_all(&top_songs, false)),
         );
     let about = row()
         .w_full()
         .gap(rem(24.))
-        .child(avatar(seed, side))
+        .child(avatar(artist.picture.as_deref(), &artist.id, side))
         .child(
             column()
                 .flex_1()
@@ -45,20 +47,18 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
                             TypeRole::HeadlineSmall
                         },
                         ColorRole::ON_SURFACE,
-                        sample::artist(seed),
+                        artist.name.clone(),
                     )
                     .w_full()
                     .line_clamp(2)
                     .text_ellipsis(),
                 )
-                .child(text(
-                    TypeRole::BodyLarge,
-                    ColorRole::ON_SURFACE_VARIANT,
-                    "2.4M monthly audience",
-                ))
+                .children(artist.details.clone().map(|details| {
+                    text(TypeRole::BodyLarge, ColorRole::ON_SURFACE_VARIANT, details)
+                }))
                 .child(buttons.pt(rem(16.))),
         );
-    let all = |id: &'static str| show_all(id, ui.open(Page::Collection(3)));
+    let all = |id: &'static str| show_all(id, ui.open(Page::Collection(sample::a_collection(3))));
     let list = if two {
         ui.sized(ui.width - ABOUT - 24., ui.height)
     } else {
@@ -67,8 +67,8 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
     let songs = titled(
         "Top songs",
         Some(all("all-top-songs")),
-        segments(5, |index, corners| {
-            song_row(&list, Item::new("artist-song", index, Kind::Song), corners)
+        segments(top_songs.len(), |index, corners| {
+            song_row(&list, &Item::new("artist-song", index, &top_songs), corners)
         }),
     );
     let words = titled("About", None, biography(app, ui, if two { 9 } else { 4 }));
@@ -92,23 +92,33 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
         .child(titled(
             "Albums",
             Some(all("all-albums")),
-            collection_shelf(ui, "artist-albums", 2),
+            collection_shelf(ui, "artist-albums", &sample::collections(2, 12)),
         ))
         .child(titled(
             "Singles & EPs",
             Some(all("all-singles")),
-            collection_shelf(ui, "artist-singles", 4),
+            collection_shelf(ui, "artist-singles", &sample::collections(4, 12)),
         ))
-        .child(titled("Videos", None, video_shelf(ui, "artist-videos")))
+        .child(titled(
+            "Videos",
+            None,
+            video_shelf(ui, "artist-videos", &sample::videos(8)),
+        ))
         .child(titled(
             "Fans might also like",
             None,
-            artist_shelf(ui, "artist-similar"),
+            artist_shelf(
+                ui,
+                "artist-similar",
+                "artist-similar",
+                128.,
+                &sample::artists(10),
+            ),
         ));
     div()
         .relative()
         .size_full()
-        .child(backdrop(ui.width, ui.height))
+        .child(backdrop(artist.picture.as_deref(), ui.width, ui.height))
         .child(scroll_page(ui, "artist", FULL_WIDTH, 24., content))
 }
 

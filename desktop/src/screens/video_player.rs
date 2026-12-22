@@ -6,9 +6,9 @@ use gpui_kit_material::{
 
 use super::music_player::play_symbol;
 use crate::{
-    app::{Dialog, Page, Panel, SomeApp},
+    app::{Dialog, Panel, SomeApp},
     dimens::*,
-    sample,
+    media::{self, By, Media},
     ui::*,
 };
 
@@ -84,7 +84,7 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             |app| app.player_open = false,
         ))
         .child(
-            white_text(TypeRole::TitleMedium, sample::video(1))
+            white_text(TypeRole::TitleMedium, app.video.title.clone())
                 .flex_1()
                 .truncate(),
         )
@@ -99,7 +99,7 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .relative()
         .size_full()
         .bg(black())
-        .child(cover(0.).size_full())
+        .child(cover(app.video.thumbnail.as_deref(), 0.).size_full())
         .child(div().absolute().inset_0().bg(black().opacity(0.5)))
         .child(top)
         .child(
@@ -442,7 +442,13 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
         .h(rem(height))
         .flex_shrink_0()
         .when(full, |stage| stage.bg(black()))
-        .child(cover(if full { 0. } else { COVER_CORNER }).size_full())
+        .child(
+            cover(
+                app.video.thumbnail.as_deref(),
+                if full { 0. } else { COVER_CORNER },
+            )
+            .size_full(),
+        )
         .child(
             div()
                 .id("stage")
@@ -484,7 +490,7 @@ pub fn full(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             |app| app.full = false,
         )))
         .child(
-            white_text(TypeRole::TitleMedium, sample::video(1))
+            white_text(TypeRole::TitleMedium, app.video.title.clone())
                 .flex_1()
                 .truncate(),
         );
@@ -570,40 +576,46 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .on_click(ui.act(|app, _, cx| app.say("Downloading", cx)))
         }),
     );
+    let by = Media::Video(app.video.clone()).channel();
+    let by = by.as_ref();
     let channel = row()
         .relative()
         .min_w_0()
         .gap(rem(12.))
         .p(rem(4.))
         .pr(rem(16.))
-        .child(avatar(1, 40.))
+        .children(by.map(|by| avatar(by.picture.as_deref(), by.seed(), 40.)))
         .child(
             column()
                 .min_w_0()
-                .child(line(
-                    TypeRole::TitleMedium,
-                    ColorRole::ON_SURFACE,
-                    sample::channel(1),
-                ))
+                .children(by.map(|by| {
+                    line(
+                        TypeRole::TitleMedium,
+                        ColorRole::ON_SURFACE,
+                        by.name.clone(),
+                    )
+                }))
                 .child(line(
                     TypeRole::BodySmall,
                     ColorRole::ON_SURFACE_VARIANT,
-                    sample::video_details(1),
+                    media::details(&app.video),
                 )),
         )
-        .child(tap(
-            "video-channel",
-            "Go to channel",
-            all(COVER_CORNER),
-            ui.open(Page::Channel(1)),
-        ));
+        .children(by.and_then(By::page).map(|page| {
+            tap(
+                "video-channel",
+                "Go to channel",
+                all(COVER_CORNER),
+                ui.open(page),
+            )
+        }));
     let words = column()
         .w_full()
         .gap(rem(8.))
         .child(line(
             TypeRole::HeadlineSmall,
             ColorRole::ON_SURFACE,
-            sample::video(1),
+            app.video.title.clone(),
         ))
         .map(|words| {
             let channel = row().min_w_0().ml(rem(-4.)).child(channel);
@@ -738,17 +750,20 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 ColorRole::ON_SURFACE_VARIANT,
             )
         };
-        let frame = cover(12.).w(rem(96.)).h(rem(54.)).when(playing, |frame| {
-            frame.child(
-                row()
-                    .absolute()
-                    .inset_0()
-                    .justify_center()
-                    .rounded(rem(12.))
-                    .bg(black().opacity(0.5))
-                    .child(icon("graphic_eq").size(rem(24.)).color(white())),
-            )
-        });
+        let frame = cover(app.video.thumbnail.as_deref(), 12.)
+            .w(rem(96.))
+            .h(rem(54.))
+            .when(playing, |frame| {
+                frame.child(
+                    row()
+                        .absolute()
+                        .inset_0()
+                        .justify_center()
+                        .rounded(rem(12.))
+                        .bg(black().opacity(0.5))
+                        .child(icon("graphic_eq").size(rem(24.)).color(white())),
+                )
+            });
         Row::new(("chapter", index), title, frame)
             .title_lines(2)
             // The playing one stands out from the group with round corners all around.
@@ -791,7 +806,8 @@ fn shorts_pager(
         cx,
     )
     .max(0.);
-    let shown = at.floor() as usize..=at.ceil() as usize;
+    let last = app.shorts.len().saturating_sub(1);
+    let shown = at.floor() as usize..=(at.ceil() as usize).min(last);
     div()
         .id("shorts")
         .debug_selector(|| "shorts".into())
@@ -813,12 +829,16 @@ fn shorts_pager(
 
 /// Short `index`, `height` dp high.
 fn short(app: &SomeApp, ui: &Ui, index: usize, height: f32) -> Div {
+    let Some(video) = app.shorts.get(index).and_then(Media::video) else {
+        return div();
+    };
+    let picture = video.thumbnail.as_deref();
     div()
         .relative()
         .w(rem(height * 9. / 16.))
         .h(rem(height))
         .flex_shrink_0()
-        .child(cover(if ui.wide { CONTAINER_CORNER } else { 0. }).size_full())
+        .child(cover(picture, if ui.wide { CONTAINER_CORNER } else { 0. }).size_full())
         .child(
             column()
                 .absolute()
@@ -835,9 +855,15 @@ fn short(app: &SomeApp, ui: &Ui, index: usize, height: f32) -> Div {
                         .px(rem(if ui.wide { 20. } else { 12. }))
                         .pb(rem(12.))
                         .gap(rem(4.))
-                        .child(white_text(TypeRole::TitleSmall, sample::channel(index)).truncate())
                         .child(
-                            white_text(TypeRole::BodyMedium, sample::short(index))
+                            white_text(
+                                TypeRole::TitleSmall,
+                                video.channel.clone().unwrap_or_default(),
+                            )
+                            .truncate(),
+                        )
+                        .child(
+                            white_text(TypeRole::BodyMedium, video.title.clone())
                                 .line_clamp(2)
                                 .text_ellipsis(),
                         ),
@@ -927,7 +953,10 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
         let button = IconButton::new(id, icon(symbol), label)
             .variant(IconButtonVariant::Tonal)
             .button_size(ButtonSize::Medium)
-            .disabled(id == "previous-short" && app.short == 0)
+            .disabled(
+                id == "previous-short" && app.short == 0
+                    || id == "next-short" && app.short + 1 >= app.shorts.len(),
+            )
             .on_click(ui.act(move |app, _, cx| act(app, cx)));
         tip(button, id, label).placement(gpui_base::Placement::Right)
     };

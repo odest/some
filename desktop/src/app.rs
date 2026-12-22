@@ -15,11 +15,16 @@ use gpui_kit_material::{
     motion::{self, MotionToken},
     prelude::*,
 };
+use some_core::{
+    music::{Artist, Collection, Song},
+    youtube::{Channel, Playlist, Video},
+};
 
 use crate::{
     dimens::*,
+    media::{Items, Kind, Media},
     pictures::{self, logo},
-    screens,
+    sample, screens,
     theme::{self, Mode},
     ui::*,
 };
@@ -55,19 +60,50 @@ pub enum Section {
     Music,
 }
 
-/// A page opened over a tab. The number picks its example content.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// A page opened over a tab, with what the list it was opened from says about it.
+#[derive(Clone, Debug)]
 pub enum Page {
     Subscriptions,
-    Channel(usize),
-    Collection(usize),
-    Artist(usize),
-    VideoPlaylist(usize),
+    Channel(Channel),
+    /// An album or a playlist of songs
+    Collection(Collection),
+    Artist(Artist),
+    VideoPlaylist(Playlist),
     /// Every playlist in the library.
     Playlists,
     /// Everything saved to the library.
     Saved,
     Kept(Kept),
+}
+
+impl Page {
+    /// The name of what it is about.
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Subscriptions => "Subscriptions",
+            Self::Channel(channel) => &channel.name,
+            Self::Collection(collection) => &collection.title,
+            Self::Artist(artist) => &artist.name,
+            Self::VideoPlaylist(playlist) => &playlist.title,
+            Self::Playlists => "Playlists",
+            Self::Saved => "Saved",
+            Self::Kept(_) => "",
+        }
+    }
+}
+
+impl PartialEq for Page {
+    /// Whether both are about the same thing: one list can say more about it than another.
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Channel(a), Self::Channel(b)) => a.id == b.id,
+            (Self::Collection(a), Self::Collection(b)) => a.id == b.id,
+            (Self::Artist(a), Self::Artist(b)) => a.id == b.id,
+            (Self::VideoPlaylist(a), Self::VideoPlaylist(b)) => a.id == b.id,
+            (Self::Kept(a), Self::Kept(b)) => a == b,
+            _ => std::mem::discriminant(self) == std::mem::discriminant(other),
+        }
+    }
 }
 
 /// A list kept in the library or on the computer.
@@ -81,6 +117,19 @@ pub enum Kept {
     Album(usize),
     Artist(usize),
     Folder(usize),
+}
+
+impl Kept {
+    /// What its cover shows: a symbol for one of the app's own lists, and otherwise the picture
+    /// at `cover`.
+    pub fn face(self, cover: Option<&str>) -> Face {
+        match self {
+            Self::LikedSongs | Self::LikedVideos => Face::Icon("favorite"),
+            Self::WatchLater => Face::Icon("schedule"),
+            Self::Folder(_) => Face::Icon("folder"),
+            _ => Face::Picture(cover.map(str::to_owned)),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -169,10 +218,14 @@ pub struct SomeApp {
     pub queue_open: bool,
     /// Whether the queue was open before the player opened, which shows it beside itself.
     queue_was_open: bool,
+    /// The songs that play one after the other.
+    pub queue: Items,
     /// Which of the queue's songs plays.
     pub song: usize,
-    /// The list and the place in it of the song that was pressed last.
-    now: Option<(&'static str, usize)>,
+    /// The ID of the song that plays, once one was picked.
+    now: Option<SharedString>,
+    pub video: Video,
+    pub shorts: Items,
     /// Which Short plays.
     pub short: usize,
     /// How many times a Short was opened: each time starts at its Short rather than scrolling
@@ -263,8 +316,11 @@ impl SomeApp {
             playing: true,
             queue_open: false,
             queue_was_open: false,
+            queue: sample::songs(20),
             song: 0,
             now: None,
+            video: sample::a_video(1),
+            shorts: Items::default(),
             short: 0,
             shorts_opened: 0,
             shorts_wheel: ShortsWheel::default(),
@@ -397,7 +453,53 @@ impl SomeApp {
         }
     }
 
-    pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
+    /// Plays `item`, or opens its page.
+    pub fn run(&mut self, item: &Item, cx: &mut Context<Self>) {
+        match item.media() {
+            Media::Song(_) => self.play_songs(&item.items, item.index, cx),
+            Media::Video(video) => self.play_video(video.clone(), cx),
+            media => {
+                if let Some(page) = media.page() {
+                    self.open(page);
+                }
+            }
+        }
+    }
+
+    pub fn play_video(&mut self, video: Video, cx: &mut Context<Self>) {
+        self.video = video;
+        self.play(Player::Video, cx);
+    }
+
+    /// Plays the songs among `items`, starting with the one at `index`.
+    pub fn play_songs(&mut self, items: &Items, index: usize, cx: &mut Context<Self>) {
+        let is_song = |media: &&Media| media.song().is_some();
+        self.song = items.iter().take(index).filter(is_song).count();
+        self.queue = Items::new(items.iter().filter(is_song).cloned().collect());
+        self.now = Some(items[index].id().to_owned().into());
+        self.play(Player::Music, cx);
+    }
+
+    /// Plays all of `items`, which are songs or videos.
+    pub fn play_all(&mut self, items: &Items, _shuffle: bool, cx: &mut Context<Self>) {
+        match items.first() {
+            Some(Media::Song(_)) => self.play_songs(items, 0, cx),
+            Some(Media::Video(video)) => self.play_video(video.clone(), cx),
+            _ => {}
+        }
+    }
+
+    /// Plays what is in the album or the playlist `list`.
+    pub fn play_list(&mut self, list: &Media, shuffle: bool, cx: &mut Context<Self>) {
+        let items = match list.kind() {
+            Kind::Videos | Kind::OwnVideos => sample::videos(16),
+            _ => sample::songs(24),
+        };
+        self.play_all(&items, shuffle, cx);
+    }
+
+    /// Opens `player` and plays what it has.
+    fn play(&mut self, player: Player, cx: &mut Context<Self>) {
         self.player = Some(player);
         self.playing = true;
         self.panel = None;
@@ -419,16 +521,18 @@ impl SomeApp {
         });
     }
 
-    /// Plays Short `index`, with the others above and below it.
-    pub fn play_short(&mut self, index: usize, cx: &mut Context<Self>) {
-        self.short = index;
+    /// Plays the Short `item`, with the others of its list above and below it.
+    pub fn play_short(&mut self, item: &Item, cx: &mut Context<Self>) {
+        self.shorts = item.items.clone();
+        self.short = item.index;
         self.shorts_opened += 1;
         self.play(Player::Shorts, cx);
     }
 
     /// Goes to the next Short, or the one before with a `step` of -1.
     pub fn turn_short(&mut self, step: isize) {
-        if let Some(short) = self.short.checked_add_signed(step) {
+        let next = self.short.checked_add_signed(step);
+        if let Some(short) = next.filter(|short| *short < self.shorts.len()) {
             self.short = short;
             self.playing = true;
         }
@@ -440,23 +544,26 @@ impl SomeApp {
         }
     }
 
-    /// Plays the song pressed in a list.
-    pub fn play_song(&mut self, item: Item, cx: &mut Context<Self>) {
-        self.song = item.index % screens::music_player::QUEUE;
-        self.now = Some((item.list, item.index));
-        self.play(Player::Music, cx);
+    /// The song that plays.
+    pub fn song(&self) -> Option<&Song> {
+        self.queue.get(self.song)?.song()
+    }
+
+    /// Goes to song `index` of the queue.
+    pub fn go_to_song(&mut self, index: usize) {
+        self.song = index;
+        self.now = self.song().map(|song| song.id.clone().into());
     }
 
     /// Goes on to the next song, or back to the one before.
     pub fn skip(&mut self, next: bool) {
-        const COUNT: usize = screens::music_player::QUEUE;
-        self.song = (self.song + if next { 1 } else { COUNT - 1 }) % COUNT;
-        self.now = None;
+        let count = self.queue.len().max(1);
+        self.go_to_song((self.song + if next { 1 } else { count - 1 }) % count);
     }
 
     /// Selects or unselects `item` if its list is being selected from, or if Ctrl or Shift asks
     /// for it, and says whether it did.
-    pub fn select(&mut self, item: Item, held: Modifiers, cx: &App) -> bool {
+    pub fn select(&mut self, item: &Item, held: Modifiers, cx: &App) -> bool {
         let Some(selection) = self.selection.as_mut().filter(|list| list.is_from(item)) else {
             if (held.secondary(cx) || held.shift) && item.select.is_some() {
                 self.selection = Selection::start(item);
@@ -628,7 +735,7 @@ impl SomeApp {
     /// window with no room to push the page aside, it lies over the page.
     fn rail(&self, width: f32, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         let open = self.rail_open(width);
-        let page = self.pages.last().copied();
+        let page = self.pages.last();
         let bar_width = motion::token_value(
             "rail-width",
             if open { RAIL_OPEN_WIDTH } else { RAIL_WIDTH },
@@ -676,15 +783,15 @@ impl SomeApp {
     }
 
     fn page(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let page = match self.pages.last().copied() {
+        let page = match self.pages.last() {
             Some(Page::Subscriptions) => screens::subscriptions::page(self, ui, cx),
-            Some(Page::Channel(seed)) => screens::channel::page(self, ui, seed),
-            Some(Page::Collection(seed)) => screens::collection::music(self, ui, seed),
-            Some(Page::VideoPlaylist(seed)) => screens::collection::videos(self, ui, seed),
-            Some(Page::Artist(seed)) => screens::artist::page(self, ui, seed),
+            Some(Page::Channel(channel)) => screens::channel::page(self, ui, channel),
+            Some(Page::Collection(list)) => screens::collection::music(self, ui, list),
+            Some(Page::VideoPlaylist(list)) => screens::collection::videos(self, ui, list),
+            Some(Page::Artist(artist)) => screens::artist::page(self, ui, artist),
             Some(Page::Playlists) => screens::library::all_playlists(self, ui),
             Some(Page::Saved) => screens::library::all_saved(self, ui),
-            Some(Page::Kept(kept)) => screens::kept::page(self, ui, kept),
+            Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
             None => {
                 let mut bar = |title: &'static str| {
                     let switcher = section_switcher(ui, self.section, window, cx);
@@ -916,7 +1023,7 @@ impl Render for SomeApp {
         let pointer = window.mouse_position().x / window.viewport_size().width * width;
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
         ui.quiet = self.dialog.is_some() || menu || self.searching || under_rail || under_queue;
-        ui.playing = self.now;
+        ui.playing = self.now.clone();
         ui.selection = self.selection.clone().map(Rc::new);
         ui.depth = self.pages.len();
         ui.window = window.viewport_size();
@@ -1174,8 +1281,8 @@ mod tests {
             cx.simulate_mouse_move(point(px(x), px(260.)), None, Modifiers::default());
             app.update(cx, |_, cx| cx.notify());
             cx.run_until_parked();
-            (0..12).any(|index| {
-                let id = Item::new("quick-picks", index, Kind::Song).id();
+            (0..12_usize).any(|index| {
+                let id = ElementId::from(("quick-picks", index));
                 cx.debug_bounds(format!("{id}-buttons").leak()).is_some()
             })
         };
@@ -1194,11 +1301,11 @@ mod tests {
             cx.simulate_resize(size(px(width), px(1000.)));
             cx.run_until_parked();
         }
-        let item = Item::new("live", 0, Kind::Video).id();
+        let item = ElementId::from(("live", 0_usize));
         let channel = ElementId::from((item.clone(), "channel"));
         click(cx, channel.to_string().leak());
         app.update(cx, |app, cx| {
-            assert_eq!(app.pages, [Page::Channel(0)]);
+            assert_eq!(app.pages, [Page::Channel(sample::a_channel(0))]);
             assert!(!app.player_open, "the card under it isn't pressed");
             app.pages.clear();
             cx.notify();
@@ -1224,7 +1331,7 @@ mod tests {
         click(cx, "strip-0");
         assert_eq!(
             app.read_with(cx, |app, _| app.pages.clone()),
-            [Page::Channel(0)]
+            [Page::Channel(sample::a_channel(0))]
         );
     }
 
@@ -1233,7 +1340,7 @@ mod tests {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
         app.update(cx, |app, cx| {
-            app.open(Page::Channel(0));
+            app.open(Page::Channel(sample::a_channel(0)));
             cx.notify();
         });
         cx.run_until_parked();
@@ -1249,18 +1356,22 @@ mod tests {
         });
     }
 
+    /// Row `index` of the liked songs.
+    fn kept_song(index: usize) -> Item {
+        Item::new("kept-song", index, &sample::songs(16))
+    }
+
     #[gpui_kit::test]
     fn pressing_a_row_selects_it_while_selecting(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         app.update(cx, |app, cx| {
             app.open(Page::Kept(Kept::LikedSongs));
-            app.selection =
-                Selection::start(Item::new("kept-song", 1, Kind::Song).of(Select::LikedSongs, 16));
+            app.selection = Selection::start(&kept_song(1).of(Select::LikedSongs));
             cx.notify();
         });
         cx.run_until_parked();
-        let first = Item::new("kept-song", 0, Kind::Song);
-        let holds = |app: &SomeApp| app.selection.as_ref().is_some_and(|all| all.holds(first));
+        let first = kept_song(0);
+        let holds = |app: &SomeApp| app.selection.as_ref().is_some_and(|all| all.holds(&first));
         click(cx, "kept-song-0");
         app.read_with(cx, |app, _| {
             assert!(holds(app));
@@ -1337,12 +1448,13 @@ mod tests {
     #[gpui_kit::test]
     fn a_song_plays_without_leaving_the_page(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        show(&app, Page::Collection(0), cx);
+        show(&app, Page::Collection(sample::a_collection(0)), cx);
         click(cx, "track-2");
         app.read_with(cx, |app, _| {
-            assert_eq!((app.song, app.now), (2, Some(("track", 2))));
+            assert_eq!(app.song().expect("a song plays").id, "song-2");
+            assert_eq!((app.song, app.now.as_deref()), (2, Some("song-2")));
             assert!(!app.player_open);
-            assert_eq!(app.pages, [Page::Collection(0)]);
+            assert_eq!(app.pages, [Page::Collection(sample::a_collection(0))]);
         });
     }
 
@@ -1350,7 +1462,7 @@ mod tests {
     fn a_song_opens_the_player_in_a_narrow_window(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.simulate_resize(size(px(420.), px(840.)));
-        show(&app, Page::Collection(0), cx);
+        show(&app, Page::Collection(sample::a_collection(0)), cx);
         click(cx, "track-0");
         assert!(app.read_with(cx, |app, _| app.player_open));
     }
@@ -1369,7 +1481,7 @@ mod tests {
         }
         app.read_with(cx, |app, _| {
             let selection = app.selection.as_ref().expect("songs are selected");
-            let picked = |index| selection.holds(Item::new("kept-song", index, Kind::Song));
+            let picked = |index| selection.holds(&kept_song(index));
             assert_eq!(
                 [0, 1, 2, 3, 4, 5].map(picked),
                 [false, true, true, true, true, false]
@@ -1462,7 +1574,7 @@ mod tests {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
         app.update(cx, |app, cx| {
-            app.play_short(4, cx);
+            app.play_short(&Item::new("short", 4, &sample::shorts(16)), cx);
             cx.notify();
         });
         cx.run_until_parked();
@@ -1510,7 +1622,7 @@ mod tests {
         cx.simulate_keystrokes("escape");
         assert!(!app.read_with(cx, |app, _| app.searching));
         app.update(cx, |app, cx| {
-            app.play(Player::Video, cx);
+            app.play_video(sample::a_video(1), cx);
             cx.notify();
         });
         cx.run_until_parked();
@@ -1662,9 +1774,9 @@ mod tests {
             cx.run_until_parked();
         };
         scroll(cx, over, down);
-        show(Page::Channel(0), cx);
+        show(Page::Channel(sample::a_channel(0)), cx);
         scroll(cx, over, down);
-        show(Page::Channel(1), cx);
+        show(Page::Channel(sample::a_channel(1)), cx);
         let channel = |app: &SomeApp| {
             let mut ui = app.ui.clone();
             ui.depth = app.pages.len();
@@ -1675,7 +1787,7 @@ mod tests {
         });
         cx.simulate_keystrokes("escape");
         app.read_with(cx, |app, _| {
-            assert_eq!(app.pages, [Page::Channel(0)]);
+            assert_eq!(app.pages, [Page::Channel(sample::a_channel(0))]);
             assert_eq!(channel(app), -99.);
         });
         cx.simulate_keystrokes("escape");
@@ -1721,10 +1833,10 @@ mod tests {
                 for page in [
                     None,
                     Some(Page::Subscriptions),
-                    Some(Page::Channel(0)),
-                    Some(Page::Collection(0)),
-                    Some(Page::Artist(0)),
-                    Some(Page::VideoPlaylist(0)),
+                    Some(Page::Channel(sample::a_channel(0))),
+                    Some(Page::Collection(sample::a_collection(0))),
+                    Some(Page::Artist(sample::an_artist(0))),
+                    Some(Page::VideoPlaylist(sample::a_playlist(0))),
                     Some(Page::Playlists),
                     Some(Page::Saved),
                     Some(Page::Kept(Kept::LikedSongs)),

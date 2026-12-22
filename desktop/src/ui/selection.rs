@@ -4,20 +4,10 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::app::Dialog;
-
-/// What an item in a list is, which decides its menu.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
-    Song,
-    LocalSong,
-    Video,
-    LocalVideo,
-    /// An album or a playlist of songs.
-    Music,
-    /// A playlist of videos.
-    Videos,
-}
+use crate::{
+    app::Dialog,
+    media::{Items, Kind, Media},
+};
 
 /// A list whose items can be selected, which decides what can be done with them.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,35 +25,43 @@ pub enum Select {
     Subscriptions,
 }
 
-/// Item `index` of `list`.
-#[derive(Clone, Copy)]
+/// Item `index` of `list`, which shows `items`.
+#[derive(Clone)]
 pub struct Item {
     pub list: &'static str,
     pub index: usize,
-    pub kind: Kind,
-    /// How its list is selected from and how many items that holds, where it can be.
-    pub select: Option<(Select, usize)>,
+    pub items: Items,
+    /// How its list is selected from, where it can be.
+    pub select: Option<Select>,
 }
 
 impl Item {
-    pub fn new(list: &'static str, index: usize, kind: Kind) -> Self {
+    pub fn new(list: &'static str, index: usize, items: &Items) -> Self {
         Self {
             list,
             index,
-            kind,
+            items: items.clone(),
             select: None,
         }
     }
 
-    pub fn of(self, select: Select, count: usize) -> Self {
+    pub fn of(self, select: Select) -> Self {
         Self {
-            select: Some((select, count)),
+            select: Some(select),
             ..self
         }
     }
 
-    pub fn id(self) -> ElementId {
+    pub fn id(&self) -> ElementId {
         (self.list, self.index).into()
+    }
+
+    pub fn media(&self) -> &Media {
+        &self.items[self.index]
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.media().kind()
     }
 }
 
@@ -72,7 +70,7 @@ impl Item {
 pub struct Selection {
     list: &'static str,
     select: Select,
-    count: usize,
+    items: Items,
     picked: BTreeSet<usize>,
     /// Where a range picked with Shift starts.
     last: usize,
@@ -80,22 +78,21 @@ pub struct Selection {
 
 impl Selection {
     /// Starts with `item`, if its list can be selected from.
-    pub fn start(item: Item) -> Option<Self> {
-        let (select, count) = item.select?;
+    pub fn start(item: &Item) -> Option<Self> {
         Some(Self {
             list: item.list,
-            select,
-            count,
+            select: item.select?,
+            items: item.items.clone(),
             picked: BTreeSet::from([item.index]),
             last: item.index,
         })
     }
 
-    pub fn is_from(&self, item: Item) -> bool {
+    pub fn is_from(&self, item: &Item) -> bool {
         self.list == item.list
     }
 
-    pub fn holds(&self, item: Item) -> bool {
+    pub fn holds(&self, item: &Item) -> bool {
         self.is_from(item) && self.picked.contains(&item.index)
     }
 
@@ -104,12 +101,14 @@ impl Selection {
     }
 
     /// Picks everything from the item pressed last to `item`.
-    pub fn pick_to(&mut self, item: Item) {
+    pub fn pick_to(&mut self, item: &Item) {
+        self.items = item.items.clone();
         let ends = (self.last.min(item.index), self.last.max(item.index));
         self.picked.extend(ends.0..=ends.1);
     }
 
-    pub fn toggle(&mut self, item: Item) {
+    pub fn toggle(&mut self, item: &Item) {
+        self.items = item.items.clone();
         self.last = item.index;
         if !self.picked.remove(&item.index) {
             self.picked.insert(item.index);
@@ -117,7 +116,7 @@ impl Selection {
     }
 
     pub fn pick_all(&mut self) {
-        self.picked = (0..self.count).collect();
+        self.picked = (0..self.items.len()).collect();
     }
 }
 
@@ -169,7 +168,7 @@ const ADD_TO_PLAYLIST: &str = "Add to playlist";
 /// The bar that takes the place of a page's top control while items are selected.
 pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div {
     let wide = ui.width >= MEDIUM;
-    let everything = selection.picked.len() == selection.count;
+    let everything = selection.picked.len() == selection.items.len();
     let end = |label: &'static str| {
         ui.act(move |app, _, cx| {
             app.selection = None;

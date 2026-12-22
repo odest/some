@@ -7,43 +7,77 @@ use gpui_kit_material::{
 use crate::{
     app::{Dialog, Page, Player, SomeApp},
     dimens::*,
+    media::{Media, artists},
     sample,
     ui::*,
+    words,
 };
 
-/// How many songs the queue has.
-pub const QUEUE: usize = 20;
-/// The example song's length, in seconds.
-const LENGTH: f32 = 225.;
+/// What the mini player and the bar say about what plays.
+struct Playing {
+    video: bool,
+    picture: Option<String>,
+    /// What a song's shape goes by.
+    id: String,
+    title: SharedString,
+    details: SharedString,
+    /// In seconds
+    length: f32,
+}
+
+impl Playing {
+    fn of(app: &SomeApp) -> Self {
+        let video = match app.player {
+            Some(Player::Video) => Some(&app.video),
+            Some(Player::Shorts) => app.shorts.get(app.short).and_then(Media::video),
+            _ => None,
+        };
+        if let Some(video) = video {
+            return Self {
+                video: true,
+                picture: video.thumbnail.clone(),
+                id: video.id.clone(),
+                title: video.title.clone().into(),
+                details: video.channel.clone().unwrap_or_default().into(),
+                length: video.seconds.unwrap_or(0) as f32,
+            };
+        }
+        let song = app.song();
+        Self {
+            video: false,
+            picture: song.and_then(|song| song.cover.clone()),
+            id: song.map(|song| song.id.clone()).unwrap_or_default(),
+            title: song
+                .map(|song| song.title.clone())
+                .unwrap_or_default()
+                .into(),
+            details: song.map(artists).unwrap_or_default(),
+            length: song.and_then(|song| song.seconds).unwrap_or(0) as f32,
+        }
+    }
+
+    /// A video's picture `height` dp high, or a song's cover in its shape.
+    fn art(&self, height: f32) -> Div {
+        let picture = self.picture.as_deref();
+        if self.video {
+            cover(picture, 12.)
+                .w(rem((height * 16. / 9.).floor()))
+                .h(rem(height))
+        } else {
+            avatar(picture, &self.id, height)
+        }
+    }
+}
 
 /// What is playing on a phone's layout, floating over the page. A click opens its player.
 pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
     let ink = ColorRole::ON_PRIMARY_CONTAINER;
-    let video = app.player == Some(Player::Video) || app.player == Some(Player::Shorts);
-    let (art, title, details, player) = if video {
-        (
-            div()
-                .w(rem(85.))
-                .h(rem(48.))
-                .flex_shrink_0()
-                .child(cover(12.).size_full()),
-            sample::video(1),
-            sample::channel(1),
-            Player::Video,
-        )
-    } else {
-        (
-            avatar(app.song, 48.),
-            sample::song(app.song),
-            sample::artist(app.song),
-            Player::Music,
-        )
-    };
+    let playing = Playing::of(app);
     let details = column()
         .flex_1()
         .min_w_0()
-        .child(line(TypeRole::TitleSmall, ink, title))
-        .child(line(TypeRole::BodyMedium, ink, details).opacity(0.8));
+        .child(line(TypeRole::TitleSmall, ink, playing.title.clone()))
+        .child(line(TypeRole::BodyMedium, ink, playing.details.clone()).opacity(0.8));
     row()
         .absolute()
         .bottom(rem(ITEM_GAP))
@@ -63,8 +97,13 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
                 .rounded_full()
                 .shadow_lg()
                 .bg(color(ColorRole::PRIMARY_CONTAINER))
-                .child(tap("mini-player", "Now playing", all(32.), ui.play(player)))
-                .child(art)
+                .child(tap(
+                    "mini-player",
+                    "Now playing",
+                    all(32.),
+                    ui.act(|app, _, _| app.toggle_player()),
+                ))
+                .child(playing.art(48.))
                 .child(details)
                 .child(actions().child(play_ring(app, ui))),
         )
@@ -150,42 +189,26 @@ const TOP_BAR: f32 = 64.;
 
 /// What is playing and its controls, along the foot of a wide window.
 pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let video = app.player == Some(Player::Video) || app.player == Some(Player::Shorts);
+    let playing = Playing::of(app);
+    let (video, length) = (playing.video, playing.length);
     // The controls are in the middle, with the time under them, where there is room for it.
     let roomy = ui.width >= SIDE_PANE_FITS;
     let ink = ColorRole::ON_SURFACE;
-    let (art, title, details) = if video {
-        (
-            div()
-                .w(rem(100.))
-                .h(rem(56.))
-                .flex_shrink_0()
-                .child(cover(12.).size_full()),
-            sample::video(1),
-            sample::channel(1),
-        )
-    } else {
-        (
-            avatar(app.song, 56.),
-            sample::song(app.song),
-            sample::artist(app.song),
-        )
-    };
     let about = row()
         .relative()
         .min_w_0()
         .p(rem(4.))
         .pr(rem(16.))
         .gap(rem(12.))
-        .child(art)
+        .child(playing.art(56.))
         .child(
             column()
                 .min_w_0()
-                .child(line(TypeRole::TitleSmall, ink, title))
+                .child(line(TypeRole::TitleSmall, ink, playing.title))
                 .child(line(
                     TypeRole::BodySmall,
                     ColorRole::ON_SURFACE_VARIANT,
-                    details,
+                    playing.details,
                 )),
         )
         .child(tap(
@@ -291,7 +314,6 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             );
     }
     let at = crate::ui::position(position, cx);
-    let length = if video { 777. } else { LENGTH };
     let time = |time: String| {
         text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, time)
             .w(rem(40.))
@@ -330,6 +352,8 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
         .clamp(120., 560.);
     let shut = IconButton::new("collapse", icon("keyboard_arrow_down"), "Minimize player")
         .on_click(ui.act(|app, _, _| app.close_player()));
+    let playing = Playing::of(app);
+    let page = app.queue.get(app.song).and_then(Media::artist);
     let artist = row().justify_center().child(
         div()
             .relative()
@@ -338,20 +362,17 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
             .child(text(
                 TypeRole::TitleMedium,
                 ColorRole::ON_SURFACE_VARIANT,
-                sample::artist(app.song),
+                playing.details,
             ))
-            .child(tap(
-                "playing-artist",
-                "Go to artist",
-                all(16.),
-                ui.open(Page::Artist(app.song)),
-            )),
+            .children(
+                page.map(|page| tap("playing-artist", "Go to artist", all(16.), ui.open(page))),
+            ),
     );
     div()
         .relative()
         .size_full()
         .bg(color(ColorRole::SURFACE))
-        .child(backdrop(ui.width, ui.height))
+        .child(backdrop(song_picture(app), ui.width, ui.height))
         .child(
             column()
                 .relative()
@@ -381,7 +402,7 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
                             line(
                                 TypeRole::HeadlineMedium,
                                 ColorRole::ON_SURFACE,
-                                sample::song(app.song),
+                                playing.title,
                             )
                             .pt(rem(16.))
                             .text_center(),
@@ -404,7 +425,7 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
         .relative()
         .size_full()
         .bg(color(ColorRole::SURFACE))
-        .child(backdrop(ui.width, ui.height))
+        .child(backdrop(song_picture(app), ui.width, ui.height))
         .child(
             column()
                 .relative()
@@ -427,6 +448,15 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
                 app.say(message, cx);
             }))
     };
+    let artist = app.queue.get(app.song).and_then(Media::artist);
+    let artist = artist.map(|page| {
+        MaterialMenuItem::new(format!("Go to {}", page.name()))
+            .leading(menu_icon(icon("person")))
+            .on_click(ui.act(move |app, _, _| {
+                app.open_menu = None;
+                app.open(page.clone());
+            }))
+    });
     menu_button(
         ui,
         "player-options",
@@ -443,14 +473,10 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
                 })),
             item("music_note", "Download as music", "Downloading"),
             item("smart_display", "Download as video", "Downloading"),
-            MaterialMenuItem::new(format!("Go to {}", sample::artist(app.song)))
-                .leading(menu_icon(icon("person")))
-                .on_click(ui.act(|app, _, _| {
-                    app.open_menu = None;
-                    app.open(Page::Artist(0));
-                })),
-            item("share", "Share", "Link copied"),
-        ],
+        ]
+        .into_iter()
+        .chain(artist)
+        .chain([item("share", "Share", "Link copied")]),
     )
 }
 
@@ -465,7 +491,7 @@ fn source(ui: &Ui) -> Div {
             "source",
             "Open source collection",
             all(16.),
-            ui.open(Page::Collection(1)),
+            ui.open(Page::Collection(sample::a_collection(1))),
         ))
         .child(text(
             TypeRole::LabelMedium,
@@ -502,6 +528,10 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
         .child(song_options(app, ui))
 }
 
+fn song_picture(app: &SomeApp) -> Option<&str> {
+    app.queue.get(app.song).and_then(Media::picture)
+}
+
 /// The cover, which draws back while the song is paused.
 fn song_cover(app: &SomeApp, side: f32) -> Div {
     let drawn = if app.playing { side } else { side * 0.88 };
@@ -509,7 +539,7 @@ fn song_cover(app: &SomeApp, side: f32) -> Div {
         .size(rem(side))
         .flex_shrink_0()
         .justify_center()
-        .child(cover(CONTAINER_CORNER).size(rem(drawn)))
+        .child(cover(song_picture(app), CONTAINER_CORNER).size(rem(drawn)))
 }
 
 fn stacked(app: &SomeApp, ui: &Ui) -> Div {
@@ -518,6 +548,7 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
     let side = (ui.height - TITLE_BAR - TOP_BAR - DETAILS - QUEUE_PEEK - 40.)
         .min(ui.width - 48.)
         .clamp(96., 500.);
+    let playing = Playing::of(app);
     column()
         .w_full()
         .flex_1()
@@ -542,7 +573,7 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
                             line(
                                 TypeRole::HeadlineSmall,
                                 ColorRole::ON_SURFACE,
-                                sample::song(app.song),
+                                playing.title,
                             )
                             .text_center(),
                         )
@@ -550,7 +581,7 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
                             line(
                                 TypeRole::TitleMedium,
                                 ColorRole::ON_SURFACE_VARIANT,
-                                sample::artist(app.song),
+                                playing.details,
                             )
                             .text_center(),
                         ),
@@ -565,6 +596,7 @@ fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
     let side = (ui.height - TITLE_BAR - TOP_BAR - QUEUE_PEEK - 180.)
         .min(ui.width * 0.26)
         .clamp(72., 160.);
+    let playing = Playing::of(app);
     column()
         .w_full()
         .flex_1()
@@ -589,12 +621,12 @@ fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
                                 .child(line(
                                     TypeRole::HeadlineSmall,
                                     ColorRole::ON_SURFACE,
-                                    sample::song(app.song),
+                                    playing.title,
                                 ))
                                 .child(line(
                                     TypeRole::TitleMedium,
                                     ColorRole::ON_SURFACE_VARIANT,
-                                    sample::artist(app.song),
+                                    playing.details,
                                 )),
                         )
                         .child(like_button(app, ui)),
@@ -673,20 +705,22 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
 }
 
 fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {
-    long_list(ui, "queued", QUEUE, |index, corners| {
-        let item = Item::new("queued", index, Kind::Song);
+    long_list(ui, "queued", app.queue.len(), |index, corners| {
+        let media = &app.queue[index];
+        let song = media.song();
         let current = index == app.song;
         let side = if ui.wide { DENSE_COVER } else { ROW_COVER };
-        let row = Row::new(item.id(), sample::song(index), avatar(index, side))
-            .details(sample::artist(index))
+        let row = Row::new(("queued", index), media.title(), shaped(media, side))
+            .details(song.map(artists).unwrap_or_default())
             .dense(ui.wide)
             .corners(corners)
             .selected(current);
-        match ending(false, current, Some(sample::song_length(index))) {
+        let length = song.and_then(|song| song.seconds).map(words::length);
+        match ending(false, current, length) {
             Some(end) => row.ending(end),
             None => row,
         }
-        .on_click(ui.act(move |app, _, _| app.song = index))
+        .on_click(ui.act(move |app, _, _| app.go_to_song(index)))
     })
 }
 

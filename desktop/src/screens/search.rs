@@ -3,10 +3,12 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Page, Section, SomeApp},
+    app::{Dialog, Section, SomeApp},
     dimens::*,
+    media::{Items, Kind, Media, artists},
     sample,
     ui::*,
+    words,
 };
 
 const VIDEO_FILTERS: [&str; 4] = ["All", "Videos", "Channels", "Playlists"];
@@ -244,54 +246,73 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
 
 fn video_results(app: &SomeApp, ui: &Ui) -> Div {
     let filter = app.picked("video-results").unwrap_or(0);
-    let channel = |index: usize| channel_card(app, ui, index);
-    let playlist = |index: usize| {
-        playlist_card(
-            ui,
-            Item::new("found-playlist", index, Kind::Videos).of(Select::Saved, 12),
-            Face::Art,
-            12 + 5 * index,
-            CardText::new(
-                sample::collection(index),
-                format!("Playlist · {}", sample::channel(index)),
-            ),
-            Page::VideoPlaylist(index),
-        )
-    };
-    let grid = |list: &'static str, min: f32, count: usize, draw: &dyn Fn(usize) -> Div| {
-        cover_card_grid(ui, list, min, count, draw)
-    };
     column()
         .w_full()
         .gap(rem(16.))
         .child(chips(ui, "video-results", Some(filter), &VIDEO_FILTERS))
         .child(match filter {
-            1 => video_grid(ui, "found-videos", 18),
-            2 => column()
-                .w_full()
-                .gap(rem(ITEM_GAP))
-                .children((0..12).map(channel)),
-            3 => grid(
-                "found-playlist",
-                two_at_least(ui, VIDEO_CARD_MIN),
-                12,
-                &playlist,
-            ),
-            // The channel of that name first, and then the rest in one grid.
-            _ => column()
-                .w_full()
-                .gap(rem(if ui.wide { GROUP_GAP } else { ITEM_GAP }))
-                .child(channel(0))
-                .child(grid("found", VIDEO_CARD_MIN, 18, &|index| match index {
-                    3 | 8 | 13 => playlist(index),
-                    _ => video_card(ui, Item::new("found", index, Kind::Video), false),
-                })),
+            1 => video_grid(ui, "found-videos", &sample::videos(18)),
+            2 => channel_cards(app, ui, &sample::channels(12)),
+            3 => {
+                let playlists = sample::playlists(0, 12);
+                let min = two_at_least(ui, VIDEO_CARD_MIN);
+                cover_card_grid(ui, "found-playlist", min, 0..playlists.len(), |index| {
+                    let item = Item::new("found-playlist", index, &playlists);
+                    playlist_card(ui, &item.of(Select::Saved))
+                })
+            }
+            _ => everything(app, ui, &sample::found()),
         })
 }
 
+/// Channels across the page, one under the other.
+fn channel_cards(app: &SomeApp, ui: &Ui, channels: &Items) -> Div {
+    column().w_full().gap(rem(ITEM_GAP)).children(
+        (0..channels.len()).map(|index| channel_card(app, ui, "found-channel", index, channels)),
+    )
+}
+
+/// Everything that was found, in YouTube's order: channels across the page, and what is between
+/// them in grids.
+fn everything(app: &SomeApp, ui: &Ui, found: &Items) -> Div {
+    let is_channel = |media: &Media| media.kind() == Kind::Channel;
+    let mut groups = column()
+        .w_full()
+        .gap(rem(if ui.wide { GROUP_GAP } else { ITEM_GAP }));
+    let mut start = 0;
+    while start < found.len() {
+        if is_channel(&found[start]) {
+            groups = groups.child(channel_card(app, ui, "found", start, found));
+            start += 1;
+            continue;
+        }
+        let rest = &found[start..];
+        let count = rest.iter().position(is_channel).unwrap_or(rest.len());
+        groups = groups.child(cover_card_grid(
+            ui,
+            "found",
+            VIDEO_CARD_MIN,
+            start..start + count,
+            |index| {
+                let item = Item::new("found", index, found);
+                match item.media() {
+                    Media::Videos(_) => playlist_card(ui, &item),
+                    _ => video_card(ui, &item, true),
+                }
+            },
+        ));
+        start += count;
+    }
+    groups
+}
+
 /// A found channel, across the page.
-fn channel_card(app: &SomeApp, ui: &Ui, index: usize) -> Div {
+fn channel_card(app: &SomeApp, ui: &Ui, list: &'static str, index: usize, found: &Items) -> Div {
     const SUBSCRIBED: [&str; 4] = ["sub-0", "sub-1", "sub-2", "sub-3"];
+    let item = Item::new(list, index, found);
+    let Media::Channel(channel) = item.media() else {
+        return div();
+    };
     let switch = SUBSCRIBED[index % SUBSCRIBED.len()];
     let (variant, label) = if app.is_on(switch) {
         (ButtonVariant::Tonal, "Unsubscribe")
@@ -307,16 +328,19 @@ fn channel_card(app: &SomeApp, ui: &Ui, index: usize) -> Div {
             text(
                 TypeRole::TitleMedium,
                 ColorRole::ON_SURFACE,
-                sample::channel(index),
+                channel.name.clone(),
             )
             .truncate(),
         )
-        .child(glyph(
-            filled("verified"),
-            16.,
-            ColorRole::ON_SURFACE_VARIANT,
-        ));
-    let quiet = |words| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words);
+        .when(channel.verified, |name| {
+            name.child(glyph(
+                filled("verified"),
+                16.,
+                ColorRole::ON_SURFACE_VARIANT,
+            ))
+        });
+    let quiet = |words: String| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words);
+    let about = channel.about.clone().filter(|_| ui.width >= MEDIUM);
     row()
         .relative()
         .w_full()
@@ -325,23 +349,19 @@ fn channel_card(app: &SomeApp, ui: &Ui, index: usize) -> Div {
         .rounded(rem(CONTAINER_CORNER))
         .bg(color(ColorRole::SURFACE_CONTAINER))
         .child(tap(
-            ("found-channel", index),
-            sample::channel(index),
+            item.id(),
+            channel.name.clone(),
             all(CONTAINER_CORNER),
-            ui.open(Page::Channel(index)),
+            ui.press(&item),
         ))
-        .child(avatar(index, 64.))
+        .child(shaped(item.media(), 64.))
         .child(
             column()
                 .flex_1()
                 .min_w_0()
                 .child(name)
-                .child(quiet("1.2M subscribers"))
-                .when(ui.width >= MEDIUM, |words| {
-                    words.child(quiet(
-                        "An example channel description, which says in a sentence what it is about.",
-                    ))
-                }),
+                .children(channel.subscribers.map(words::subscribers).map(quiet))
+                .children(about.map(quiet)),
         )
         .child(actions().child(subscribe))
 }
@@ -353,24 +373,23 @@ fn music_results(app: &SomeApp, ui: &Ui) -> Div {
         show_all(id, ui.act(move |app, _, _| app.pick(GROUP, filter)))
     };
     let collections = |list: &'static str, seed: usize| {
-        card_grid(ui, list, COLLECTION_GRID_MIN, 24, |index, _| {
-            collection_tile(ui, list, index, seed)
+        let found = sample::collections(seed, 24);
+        card_grid(ui, list, COLLECTION_GRID_MIN, found.len(), |index, _| {
+            collection_tile(ui, &Item::new(list, index, &found))
         })
     };
     let results = match filter {
-        1 => song_rows(ui, "found-song", 24, Kind::Song, Select::Songs),
-        2 => video_grid(ui, "found-music-video", 18),
+        1 => song_rows(ui, "found-song", &sample::songs(24), Select::Songs),
+        2 => video_grid(ui, "found-music-video", &sample::videos(18)),
         3 => collections("found-album", 2),
         4 => collections("found-list", 0),
-        5 => card_grid(ui, "found-artist", 128., 24, |index, side| {
-            row().justify_center().child(artist_tile(
-                ui,
-                "found-artist",
-                index,
-                side,
-                Page::Artist(index),
-            ))
-        }),
+        5 => {
+            let found = sample::artists(24);
+            card_grid(ui, "found-artist", 128., found.len(), |index, side| {
+                let item = Item::new("found-artist", index, &found);
+                row().justify_center().child(artist_tile(ui, &item, side))
+            })
+        }
         6 => collections("found-podcast", 4),
         _ => column()
             .w_full()
@@ -379,27 +398,33 @@ fn music_results(app: &SomeApp, ui: &Ui) -> Div {
             .child(titled(
                 "Albums",
                 Some(show("more-albums", 3)),
-                collection_shelf(ui, "result-albums", 2),
+                collection_shelf(ui, "result-albums", &sample::collections(2, 12)),
             ))
             .child(titled(
                 "Videos",
                 Some(show("more-videos", 2)),
-                video_shelf(ui, "result-videos"),
+                video_shelf(ui, "result-videos", &sample::videos(8)),
             ))
             .child(titled(
                 "Artists",
                 Some(show("more-artists", 5)),
-                artist_shelf(ui, "result-artists"),
+                artist_shelf(
+                    ui,
+                    "result-artists",
+                    "result-artists",
+                    128.,
+                    &sample::artists(10),
+                ),
             ))
             .child(titled(
                 "Playlists",
                 Some(show("more-playlists", 4)),
-                collection_shelf(ui, "result-playlists", 0),
+                collection_shelf(ui, "result-playlists", &sample::collections(0, 12)),
             ))
             .child(titled(
                 "Podcasts",
                 Some(show("more-podcasts", 6)),
-                collection_shelf(ui, "result-podcasts", 4),
+                collection_shelf(ui, "result-podcasts", &sample::collections(4, 12)),
             )),
     };
     column()
@@ -414,36 +439,35 @@ fn best_results(ui: &Ui, all_songs: AnyElement) -> Div {
     /// The width from which they lie beside each other.
     const BESIDE: f32 = 760.;
     const TOP: f32 = 320.;
-    let item = Item::new("top-result", 1, Kind::Song);
-    let details = format!("Song • {}", sample::artist(1));
+    let songs = sample::songs(6);
+    let item = Item::new("top-result", 1, &songs);
+    let media = item.media();
+    let details = media.song().map(artists).unwrap_or_default();
+    let details = format!("Song • {details}");
     let two = ui.content() >= BESIDE;
     let list = if two {
         ui.sized(ui.width - TOP - 24., ui.height)
     } else {
         ui.clone()
     };
-    let songs = titled(
+    let beside = titled(
         "Songs",
         Some(all_songs),
         segments(5, |index, corners| {
-            song_row(
-                &list,
-                Item::new("result-song", index + 1, Kind::Song),
-                corners,
-            )
+            song_row(&list, &Item::new("result-song", index + 1, &songs), corners)
         }),
     );
     if !two {
-        let top = Row::new(item.id(), sample::song(1), avatar(1, 80.))
+        let top = Row::new(item.id(), media.title(), shaped(media, 80.))
             .title_role(TypeRole::TitleLarge)
             .details(details)
-            .on_click(ui.press(item, move |app, cx| app.play_song(item, cx)))
-            .child(item_menu(ui, item));
+            .on_click(ui.press(&item))
+            .child(item_menu(ui, &item));
         return column()
             .w_full()
             .gap(rem(GROUP_GAP))
             .child(titled("Top result", None, top))
-            .child(songs);
+            .child(beside);
     }
     let top = column()
         .relative()
@@ -456,18 +480,18 @@ fn best_results(ui: &Ui, all_songs: AnyElement) -> Div {
         .bg(color(ColorRole::SURFACE_CONTAINER))
         .child(tap(
             item.id(),
-            sample::song(1),
+            media.title(),
             all(CONTAINER_CORNER),
-            ui.press(item, move |app, cx| app.play_song(item, cx)),
+            ui.press(&item),
         ))
-        .child(avatar(1, 128.))
+        .child(shaped(media, 128.))
         .child(
             column()
                 .w_full()
                 .child(line(
                     TypeRole::HeadlineSmall,
                     ColorRole::ON_SURFACE,
-                    sample::song(1),
+                    media.title(),
                 ))
                 .child(line(
                     TypeRole::BodyMedium,
@@ -475,11 +499,11 @@ fn best_results(ui: &Ui, all_songs: AnyElement) -> Div {
                     details,
                 )),
         )
-        .child(item_menu(ui, item));
+        .child(item_menu(ui, &item));
     row()
         .w_full()
         .items_start()
         .gap(rem(24.))
         .child(titled("Top result", None, top).w(rem(TOP)).flex_shrink_0())
-        .child(songs.flex_1().min_w_0())
+        .child(beside.flex_1().min_w_0())
 }

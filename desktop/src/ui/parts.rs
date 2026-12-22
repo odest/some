@@ -7,12 +7,12 @@ use gpui_kit_material::{
     prelude::*,
 };
 
-use super::{Ui, tip};
+use super::{Media, Ui, tip};
 use crate::{
     app::Section,
     dimens::*,
-    pictures::{Form, picture, seeded_shape},
-    sample,
+    media::Items,
+    pictures::{Form, picture, shape},
 };
 
 thread_local! {
@@ -143,26 +143,31 @@ pub fn all(corner: f32) -> Corners<Pixels> {
     Corners::all(px(corner))
 }
 
-/// The placeholder cut to the shape of picture `seed`, `side` dp large.
-pub fn avatar(seed: usize, side: f32) -> Div {
-    let form = Form::Shape(seeded_shape(seed));
+/// The picture at `url` in the shape of what has this `id`, `side` dp large.
+pub fn avatar(url: Option<&str>, id: &str, side: f32) -> Div {
     div()
         .size(rem(side))
         .flex_shrink_0()
-        .child(picture(Some(sample::PICTURE), form, 0.))
+        .child(picture(url, Form::Shape(shape(id)), 0.))
 }
 
-/// The placeholder in a rounded rectangle, sized by the caller.
-pub fn cover(corner: f32) -> Div {
+/// The picture of `media` in its own shape, `side` dp large.
+pub fn shaped(media: &Media, side: f32) -> Div {
+    avatar(media.picture(), media.id(), side)
+}
+
+/// The picture at `url` in a rounded rectangle, sized by the caller.
+pub fn cover(url: Option<&str>, corner: f32) -> Div {
     div()
         .relative()
         .flex_shrink_0()
         // Out of the flow, so it doesn't stretch the box.
-        .child(div().absolute().inset_0().child(picture(
-            Some(sample::PICTURE),
-            Form::Plain,
-            corner,
-        )))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .child(picture(url, Form::Plain, corner)),
+        )
 }
 
 /// A dashed outline around the element it is put in.
@@ -264,6 +269,7 @@ pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
 /// What a page is about, such as an album: its cover, name, and buttons.
 pub struct About {
     pub title: SharedString,
+    pub picture: Option<String>,
     /// Lines under the title.
     pub details: Vec<AnyElement>,
     pub actions: Div,
@@ -285,10 +291,11 @@ pub fn detail_page(
     /// The room of the title and the buttons under a cover.
     const WORDS: f32 = 260.;
     let two_panes = ui.width >= TWO_PANES;
-    let ground = div()
-        .relative()
-        .size_full()
-        .child(backdrop(ui.width, ui.height));
+    let ground =
+        div()
+            .relative()
+            .size_full()
+            .child(backdrop(about.picture.as_deref(), ui.width, ui.height));
     let title = text(
         if two_panes {
             TypeRole::HeadlineMedium
@@ -420,8 +427,8 @@ pub fn under_bar(bar: impl IntoElement, page: impl IntoElement) -> Div {
         .child(div().flex_1().min_h_0().w_full().child(page))
 }
 
-/// The blurred cover behind a page, fading into the page's colour.
-pub fn backdrop(width: f32, height: f32) -> Div {
+/// The blurred picture at `url` behind a page, fading into the page's colour.
+pub fn backdrop(url: Option<&str>, width: f32, height: f32) -> Div {
     let ground = color(ColorRole::SURFACE);
     let clear = |alpha: f32| Rgba { a: alpha, ..ground };
     div()
@@ -435,7 +442,7 @@ pub fn backdrop(width: f32, height: f32) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .child(picture(Some(sample::PICTURE), Form::Blurred, 0.)),
+                .child(picture(url, Form::Blurred, 0.)),
         )
         .child(
             div()
@@ -601,12 +608,8 @@ pub fn shaped_icon(id: &'static str, shape: ShapeKind, symbol: &'static str, sid
         )))
 }
 
-/// Play all and Shuffle, with `others` beside them.
-pub fn play_actions(
-    ui: &Ui,
-    player: crate::app::Player,
-    others: impl IntoIterator<Item = IconButton>,
-) -> Div {
+/// Play all and Shuffle for `items`, with `others` beside them.
+pub fn play_actions(ui: &Ui, items: &Items, others: impl IntoIterator<Item = IconButton>) -> Div {
     let label = |button: IconButton, id: &'static str, label: &'static str| tip(button, id, label);
     row()
         .flex_wrap()
@@ -615,10 +618,11 @@ pub fn play_actions(
             primary_button("play-all", ButtonVariant::Filled)
                 .icon(filled("play_arrow"))
                 .child("Play all")
-                .on_click(ui.play(player)),
+                .on_click(ui.play_all(items, false)),
         )
         .child(label(
-            big_icon_button("shuffle", icon("shuffle"), "Shuffle").on_click(ui.play(player)),
+            big_icon_button("shuffle", icon("shuffle"), "Shuffle")
+                .on_click(ui.play_all(items, true)),
             "shuffle",
             "Shuffle",
         ))

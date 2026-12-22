@@ -2,7 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Dialog, Player, SomeApp},
+    app::{Dialog, SomeApp},
     dimens::*,
     sample,
     ui::*,
@@ -135,7 +135,7 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
         let row = Row::new(
             playlist,
             sample::collection(at),
-            cover(12.).size(rem(ROW_COVER)),
+            cover(Some(sample::PICTURE), 12.).size(rem(ROW_COVER)),
         )
         .details("24 songs")
         .corners(corners)
@@ -171,7 +171,11 @@ fn recognition(app: &SomeApp, ui: &Ui) -> Div {
             "Identifying…",
             "Looking for a match.",
         ),
-        2 => (avatar(1, 128.), sample::song(1), sample::artist(1)),
+        2 => (
+            avatar(Some(sample::PICTURE), "song-1", 128.),
+            sample::song(1),
+            sample::artist(1),
+        ),
         _ => (
             shape("not-found", ShapeKind::SoftBurst, "music_off"),
             "No match found",
@@ -191,7 +195,7 @@ fn recognition(app: &SomeApp, ui: &Ui) -> Div {
             .gap(rem(ITEM_GAP))
             .child(
                 button("play-found", ButtonVariant::Filled, "play_arrow", "Play")
-                    .on_click(ui.play(Player::Music)),
+                    .on_click(ui.play_all(&sample::songs(2), false)),
             )
             .child(
                 button(

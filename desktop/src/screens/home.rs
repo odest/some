@@ -2,8 +2,9 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use crate::{
-    app::{Page, Player, Section, SomeApp},
+    app::{Page, Section, SomeApp},
     dimens::*,
+    sample,
     ui::*,
 };
 
@@ -30,9 +31,13 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
 
 /// The newest videos of the subscriptions.
 fn videos(ui: &Ui) -> Div {
-    let strip = tile_shelf(ui, "subscriptions-strip", 72., 12, |index| {
-        artist_tile(ui, "strip", index, 72., Page::Channel(index))
-    });
+    let strip = artist_shelf(
+        ui,
+        "subscriptions-strip",
+        "strip",
+        72.,
+        &sample::channels(12),
+    );
     column()
         .gap(rem(16.))
         .child(titled(
@@ -40,29 +45,20 @@ fn videos(ui: &Ui) -> Div {
             Some(show_all("all-subscriptions", ui.open(Page::Subscriptions))),
             strip,
         ))
-        .child(shorts_shelf(ui, "home-shorts"))
-        .child(video_grid(ui, "home-videos", 18))
+        .child(shorts_shelf(ui, "home-shorts", &sample::shorts(16)))
+        .child(video_grid(ui, "home-videos", &sample::videos(18)))
 }
 
 /// What Home shows while there are no subscriptions.
 fn live_streams(ui: &Ui) -> Div {
-    const COUNT: usize = 18;
-    column().child(cover_card_grid(
-        ui,
-        "live",
-        VIDEO_CARD_MIN,
-        COUNT,
-        |index| {
-            let item = Item::new("live", index, Kind::Video).of(Select::Videos, COUNT);
-            video_card(ui, item, true)
-        },
-    ))
+    column().child(video_grid(ui, "live", &sample::streams(18)))
 }
 
 fn music(app: &SomeApp, ui: &Ui) -> Div {
     let mood = app.picked("mood-filter");
     // Another mood brings other shelves.
     let seed = mood.map_or(0, |mood| mood + 1);
+    let picks = sample::songs(20);
     column()
         .gap(rem(GROUP_GAP))
         .child(chips(ui, "mood-filter", mood, &MOODS))
@@ -72,10 +68,10 @@ fn music(app: &SomeApp, ui: &Ui) -> Div {
                 material_button("play-picks", ButtonVariant::Text)
                     .icon(filled("play_arrow"))
                     .child("Play all")
-                    .on_click(ui.play(Player::Music))
+                    .on_click(ui.play_all(&picks, false))
                     .into_any_element(),
             ),
-            song_shelf(ui, "quick-picks"),
+            song_shelf(ui, "quick-picks", &picks),
         ))
         .children(
             [
@@ -87,7 +83,8 @@ fn music(app: &SomeApp, ui: &Ui) -> Div {
             .into_iter()
             .enumerate()
             .map(|(index, (key, title))| {
-                titled(title, None, collection_shelf(ui, key, seed + 2 * index))
+                let list = sample::collections(seed + 2 * index, 12);
+                titled(title, None, collection_shelf(ui, key, &list))
             }),
         )
 }

@@ -4,7 +4,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::app::Player;
+use crate::media::Kind;
 
 /// Lies over its relative parent and builds its content only while the pointer is within it.
 ///
@@ -114,8 +114,9 @@ fn small(id: impl Into<ElementId>, symbol: &'static str, label: &'static str) ->
 }
 
 /// Starts selecting with `item`, where its list can be selected from, and opens its menu.
-fn item_buttons(ui: &Ui, item: Item) -> Div {
+fn item_buttons(ui: &Ui, item: &Item) -> Div {
     let handle = ui.menu_handle(item);
+    let from = item.clone();
     let more = (item.id(), "more");
     actions()
         .gap(rem(4.))
@@ -123,7 +124,7 @@ fn item_buttons(ui: &Ui, item: Item) -> Div {
             let id = ElementId::from((item.id(), "select"));
             buttons.child(tip(
                 small(id.clone(), "check_circle", "Select")
-                    .on_click(ui.act(move |app, _, _| app.selection = Selection::start(item))),
+                    .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
                 id,
                 "Select",
             ))
@@ -142,26 +143,25 @@ fn has_buttons(ui: &Ui) -> bool {
 }
 
 /// The buttons at the end of a row.
-pub fn row_buttons(ui: &Ui, item: Item) -> Option<Reveal> {
+pub fn row_buttons(ui: &Ui, item: &Item) -> Option<Reveal> {
     let ui = has_buttons(ui).then(|| ui.clone())?;
+    let item = item.clone();
     Some(reveal(move || {
-        row()
-            .size_full()
-            .justify_end()
-            .pr(rem(8.))
-            .child(item_buttons(&ui, item).debug_selector(move || format!("{}-buttons", item.id())))
+        row().size_full().justify_end().pr(rem(8.)).child(
+            item_buttons(&ui, &item).debug_selector(move || format!("{}-buttons", item.id())),
+        )
     }))
 }
 
 /// The buttons on a card's cover, which is `aspect` times as wide as high and `top` dp under the
 /// card's own top. What is a list can be played from there too.
-pub fn cover_buttons(ui: &Ui, item: Item, aspect: f32, top: f32) -> Option<Reveal> {
+pub fn cover_buttons(ui: &Ui, item: &Item, aspect: f32, top: f32) -> Option<Reveal> {
     let ui = has_buttons(ui).then(|| ui.clone())?;
-    let player = match item.kind {
-        Kind::Music => Some(Player::Music),
-        Kind::Videos => Some(Player::Video),
-        _ => None,
-    };
+    let item = item.clone();
+    let is_list = matches!(
+        item.kind(),
+        Kind::Music | Kind::Videos | Kind::OwnMusic | Kind::OwnVideos
+    );
     Some(reveal(move || {
         div().size_full().pt(rem(top)).child(
             div()
@@ -169,7 +169,7 @@ pub fn cover_buttons(ui: &Ui, item: Item, aspect: f32, top: f32) -> Option<Revea
                 .w_full()
                 .aspect_ratio(aspect)
                 .child(
-                    item_buttons(&ui, item)
+                    item_buttons(&ui, &item)
                         .absolute()
                         .top(rem(6.))
                         .right(rem(6.))
@@ -178,13 +178,15 @@ pub fn cover_buttons(ui: &Ui, item: Item, aspect: f32, top: f32) -> Option<Revea
                         .rounded_full()
                         .bg(color(ColorRole::SURFACE_CONTAINER)),
                 )
-                .children(player.map(|player| {
-                    actions().absolute().bottom(rem(8.)).left(rem(8.)).child(
-                        IconButton::new((item.id(), "play"), filled("play_arrow"), "Play all")
-                            .variant(IconButtonVariant::Filled)
-                            .on_click(ui.play(player)),
+                .when(is_list, |cover| {
+                    cover.child(
+                        actions().absolute().bottom(rem(8.)).left(rem(8.)).child(
+                            IconButton::new((item.id(), "play"), filled("play_arrow"), "Play all")
+                                .variant(IconButtonVariant::Filled)
+                                .on_click(ui.play_list(item.media(), false)),
+                        ),
                     )
-                })),
+                }),
         )
     }))
 }

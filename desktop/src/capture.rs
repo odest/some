@@ -9,9 +9,11 @@ use std::{path::PathBuf, time::Duration};
 use gpui_kit::*;
 
 use crate::{
-    app::{Dialog, Kept, Page, Panel, Player, Section, SomeApp, Tab},
+    app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    media::Items,
+    sample,
     theme::Mode,
-    ui::{Item, Kind, Select, Selection},
+    ui::{Item, Select, Selection},
 };
 
 struct Shot {
@@ -146,7 +148,8 @@ fn time(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
 }
 
 fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<SomeApp>) {
-    let select = |select, list, kind| Selection::start(Item::new(list, 1, kind).of(select, 18));
+    let select =
+        |select, list, items: Items| Selection::start(&Item::new(list, 1, &items).of(select));
     match state {
         "home" => app.tab = Tab::Home,
         "search" => app.tab = Tab::Search,
@@ -159,12 +162,12 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "results" => app.search_for("example", window, cx),
         "searching" => app.searching = true,
         "subscriptions" => app.open(Page::Subscriptions),
-        "channel" => app.open(Page::Channel(1)),
+        "channel" => app.open(Page::Channel(sample::a_channel(1))),
         "channel-shorts" => app.pick("channel-tab", 1),
         "channel-playlists" => app.pick("channel-tab", 6),
-        "collection" => app.open(Page::Collection(1)),
-        "video-playlist" => app.open(Page::VideoPlaylist(1)),
-        "artist" => app.open(Page::Artist(1)),
+        "collection" => app.open(Page::Collection(sample::a_collection(1))),
+        "video-playlist" => app.open(Page::VideoPlaylist(sample::a_playlist(1))),
+        "artist" => app.open(Page::Artist(sample::an_artist(1))),
         "playlists" => app.open(Page::Playlists),
         "saved" => app.open(Page::Saved),
         "liked-songs" => app.open(Page::Kept(Kept::LikedSongs)),
@@ -175,17 +178,21 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "folders" => app.pick("library-kind", 3),
         "video-grid" => app.toggle("device-video-layout"),
         "select-songs" => {
-            app.selection = select(Select::DeviceSongs, "device-song", Kind::LocalSong)
+            app.selection = select(Select::DeviceSongs, "device-song", sample::device_songs(18))
         }
         "select-videos" => {
-            app.selection = select(Select::DeviceVideos, "device-video", Kind::LocalVideo)
+            app.selection = select(
+                Select::DeviceVideos,
+                "device-video",
+                sample::device_videos(18),
+            )
         }
-        "music-player" => app.play(Player::Music, cx),
-        "video-player" => app.play(Player::Video, cx),
-        "shorts-player" => app.play(Player::Shorts, cx),
+        "music-player" => app.play_all(&sample::songs(20), false, cx),
+        "video-player" => app.play_video(sample::a_video(1), cx),
+        "shorts-player" => app.play_short(&Item::new("short", 0, &sample::shorts(16)), cx),
         "paused" => app.playing = false,
         "queue" => app.queue_open = true,
-        "play-song" => app.play_song(Item::new("track", 2, Kind::Song), cx),
+        "play-song" => app.play_songs(&sample::songs(24), 2, cx),
         "options" => app.panel = Some(Panel::Options),
         "speed" => app.panel = Some(Panel::Speed),
         "chapters" => app.panel = Some(Panel::Chapters),

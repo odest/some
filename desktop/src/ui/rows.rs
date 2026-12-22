@@ -2,7 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::{app::Player, sample};
+use crate::{media::artists, words};
 
 /// The corners of row `index` of a segmented group of `count` rows.
 pub fn segment(index: usize, count: usize) -> Corners<Pixels> {
@@ -226,7 +226,7 @@ pub fn long_list(
 }
 
 /// What a row ends with: a check once selected, a mark while its song plays, or a length.
-pub fn ending(checked: bool, playing: bool, length: Option<&'static str>) -> Option<AnyElement> {
+pub fn ending(checked: bool, playing: bool, length: Option<String>) -> Option<AnyElement> {
     let mark = |symbol| glyph(symbol, 24., ColorRole::ON_SECONDARY_CONTAINER).into_any_element();
     if checked {
         Some(mark(filled("check_circle")))
@@ -254,48 +254,50 @@ fn detailed(ui: &Ui, row: Row, cover: f32, details: impl IntoIterator<Item = Sha
 }
 
 /// A song: its shaped cover, title, artist, and length.
-pub fn song_row(ui: &Ui, item: Item, corners: Corners<Pixels>) -> Div {
-    let index = item.index;
+pub fn song_row(ui: &Ui, item: &Item, corners: Corners<Pixels>) -> Div {
+    let media = item.media();
+    let song = media.song();
     let (checked, playing) = (ui.is_checked(item), ui.is_playing(item));
     let side = if ui.wide { DENSE_COVER } else { ROW_COVER };
-    let row = Row::new(item.id(), sample::song(index), avatar(index, side));
-    let mut row = detailed(ui, row, side, [sample::artist(index).into()])
+    let row = Row::new(item.id(), media.title(), shaped(media, side));
+    let mut row = detailed(ui, row, side, song.map(artists))
         .dense(ui.wide)
         .has_buttons(ui.wide)
         .corners(corners)
         .selected(checked || playing);
-    if let Some(ending) = ending(checked, playing, Some(sample::song_length(index))) {
+    let length = song.and_then(|song| song.seconds).map(words::length);
+    if let Some(ending) = ending(checked, playing, length) {
         row = row.ending(ending);
     }
-    row.on_click(ui.press(item, move |app, cx| app.play_song(item, cx)))
+    row.on_click(ui.press(item))
         .child(item_menu(ui, item))
         .children(row_buttons(ui, item))
 }
 
-/// `count` songs in one group.
-pub fn song_rows(ui: &Ui, list: &'static str, count: usize, kind: Kind, select: Select) -> Div {
-    long_list(ui, list, count, |index, corners| {
-        song_row(ui, Item::new(list, index, kind).of(select, count), corners)
+/// The songs of `list` in one group.
+pub fn song_rows(ui: &Ui, list: &'static str, songs: &Items, select: Select) -> Div {
+    long_list(ui, list, songs.len(), |index, corners| {
+        song_row(ui, &Item::new(list, index, songs).of(select), corners)
     })
 }
 
 /// A video in a list: its cover, title, and `details`, each in a column where there is room.
 pub fn video_row(
     ui: &Ui,
-    item: Item,
+    item: &Item,
     corners: Corners<Pixels>,
     details: impl IntoIterator<Item = SharedString>,
 ) -> Div {
     let width = if ui.wide { 120. } else { 140. };
-    let index = item.index;
+    let media = item.media();
     let checked = ui.is_checked(item);
     let row = Row::new(
         item.id(),
-        sample::video(index),
-        cover(COVER_CORNER)
+        media.title(),
+        cover(media.picture(), COVER_CORNER)
             .w(rem(width))
             .h(rem(width * 9. / 16.))
-            .child(length_badge(index)),
+            .children(media.video().and_then(video_badge)),
     )
     .title_lines(2);
     let mut row = detailed(ui, row, width, details)
@@ -308,7 +310,7 @@ pub fn video_row(
         let ending = row_of_buttons().children([ending]);
         row = row.has_buttons(false).ending(ending);
     }
-    row.on_click(ui.press(item, |app, cx| app.play(Player::Video, cx)))
+    row.on_click(ui.press(item))
         .child(item_menu(ui, item))
         .children(row_buttons(ui, item))
 }

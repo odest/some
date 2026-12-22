@@ -417,9 +417,12 @@ const SHAPES: [ShapeKind; 16] = [
     ShapeKind::Cookie7Sided,
 ];
 
-/// The shape of example picture `seed`.
-pub fn seeded_shape(seed: usize) -> ShapeKind {
-    SHAPES[seed % SHAPES.len()]
+/// The shape of the picture of what has this ID, the same wherever it shows.
+pub fn shape(id: &str) -> ShapeKind {
+    let hash = id.bytes().fold(0x811c_9dc5_u32, |hash, byte| {
+        (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
+    });
+    SHAPES[(hash >> 8) as usize % SHAPES.len()]
 }
 
 /// The app's logo, which has no background, in the colour that reads on the theme's.
