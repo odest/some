@@ -985,8 +985,9 @@ impl Render for SomeApp {
                     .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some")),
             )
         });
-        // Over the video player's black the window's own colours don't read.
-        let over_video = self.shows_video() && (self.full || !wide);
+        // Over the video player's black the window's own colours don't read. A phone
+        // layout's panel lies under the buttons in those colours.
+        let over_video = self.shows_video() && (self.full || (!wide && self.panel.is_none()));
         let title_bar = if over_video {
             theme::over_video("title-bar-colors", title_bar).into_any_element()
         } else {
