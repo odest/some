@@ -93,6 +93,7 @@ impl Source for Samples {
                     ..Part::default()
                 });
             }
+            Query::Live => streams(18),
             Query::Videos(_, Search::All) => found(),
             Query::Videos(_, Search::Videos) => videos(18),
             Query::Videos(_, Search::Channels) => channels(12),
@@ -279,6 +280,7 @@ pub fn videos(count: usize) -> Items {
 }
 
 /// Live streams.
+#[cfg(any(test, feature = "capture"))]
 pub fn streams(count: usize) -> Items {
     items(count, |index| {
         Media::Video(Video {

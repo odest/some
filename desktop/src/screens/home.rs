@@ -5,6 +5,7 @@ use crate::{
     app::{Page, Section, SomeApp},
     dimens::*,
     sample,
+    source::Query,
     ui::*,
 };
 
@@ -22,7 +23,7 @@ const MOODS: [&str; 9] = [
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let (key, content) = match app.section {
-        Section::Video if app.is_on("no-subscriptions") => ("home-live", live_streams(ui)),
+        Section::Video if app.is_on("no-subscriptions") => ("home-live", live_streams(app, ui)),
         Section::Video => ("home-video", videos(ui)),
         Section::Music => ("home-music", music(app, ui)),
     };
@@ -50,8 +51,19 @@ fn videos(ui: &Ui) -> Div {
 }
 
 /// What Home shows while there are no subscriptions.
-fn live_streams(ui: &Ui) -> Div {
-    column().child(video_grid(ui, "live", &sample::streams(18)))
+fn live_streams(app: &SomeApp, ui: &Ui) -> Div {
+    const BLANK: Blank = Blank {
+        failed: "Couldn't load live streams",
+        empty: (
+            "live_tv",
+            "Nothing here yet",
+            "What is live on YouTube shows up here.",
+        ),
+    };
+    let found = app.feeds.get(&Query::Live);
+    feed(ui, &Query::Live, &found, &BLANK, |streams| {
+        video_grid(ui, "live", streams)
+    })
 }
 
 fn music(app: &SomeApp, ui: &Ui) -> Div {

@@ -29,6 +29,8 @@ pub enum Query {
     Channel(String, Option<Tab>),
     /// The videos of the playlist with this ID
     Playlist(String),
+    /// What is live now
+    Live,
 }
 
 /// Part of a list, and what to ask for the next part with.
@@ -172,6 +174,8 @@ impl Source for Online {
                 let page = self.youtube.playlist(id)?;
                 Ok(Part::from(page.list).about(About::Playlist(page.playlist)))
             }
+            (Query::Live, Some(next)) => Ok(self.youtube.live_after(next)?.into()),
+            (Query::Live, None) => Ok(self.youtube.live()?.into()),
             (Query::AllMusic(words), _) => {
                 let found = self.music.search(words)?;
                 let shelf = |(kind, items): (_, Vec<music::Item>)| Shelf {
