@@ -79,6 +79,7 @@ fn link(media: &Media) -> Option<String> {
         Media::Video(video) if video.file.is_none() => {
             Some(format!("https://www.youtube.com/watch?v={id}"))
         }
+        Media::Music(_) => Some(format!("https://music.youtube.com/playlist?list={id}")),
         Media::Videos(_) => Some(format!("https://www.youtube.com/playlist?list={id}")),
         Media::Channel(_) => Some(format!("https://www.youtube.com/channel/{id}")),
         _ => None,
