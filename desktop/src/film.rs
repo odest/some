@@ -439,6 +439,12 @@ impl Film {
     }
 }
 
+/// How long to wait before something is played on for the `tries`th time, unless that is too often.
+pub fn rest_before(tries: u32) -> Option<Duration> {
+    let wait = Duration::from_secs(1 << tries.min(TRIES)).min(Duration::from_secs(20));
+    (tries <= TRIES).then_some(wait)
+}
+
 impl SomeApp {
     /// Opens `video` in place of the one before and plays it, and `rest` after it.
     pub fn open_film(
@@ -775,13 +781,12 @@ impl SomeApp {
     /// Loads the video again after a while, unless that was tried too often.
     fn try_later(&mut self, cx: &mut Context<Self>) {
         let film = &mut self.film;
-        if film.tries >= TRIES || !self.playing {
+        let Some(wait) = rest_before(film.tries + 1).filter(|_| self.playing) else {
             film.phase = Phase::Failed;
             return;
-        }
+        };
         film.phase = Phase::Loading;
         film.tries += 1;
-        let wait = Duration::from_secs(1 << film.tries).min(Duration::from_secs(20));
         log::info!("playing on from {:?} in {wait:?}", film.start);
         film.live = None;
         film.loading = Some(cx.spawn(async move |app, cx| {
