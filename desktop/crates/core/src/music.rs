@@ -104,9 +104,17 @@ pub struct Music {
 
 impl Music {
     /// `region` is two letters, such as "TR": what is popular and what may be played differ by it.
-    pub fn new(http: Http, region: &str, language: &str) -> Self {
+    pub fn new(http: Http, region: &str) -> Self {
         Self {
             tube: InnerTube::new(http, region),
+            language: "en".to_owned(),
+        }
+    }
+
+    /// The same in `language`, such as "tr".
+    pub fn speaking(&self, language: &str) -> Self {
+        Self {
+            tube: self.tube.clone(),
             language: language.to_owned(),
         }
     }

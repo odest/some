@@ -219,7 +219,7 @@ mod tests {
     #[test]
     #[ignore = "asks YouTube Music"]
     fn youtube_music_still_answers_artists_this_way() {
-        let music = Music::new(crate::Http::default(), "TR", "tr");
+        let music = Music::new(crate::Http::default(), "TR").speaking("tr");
         let page = music.artist(DAFT_PUNK).unwrap();
         assert_eq!(page.artist.name, "Daft Punk");
         assert!(page.songs.is_some() && page.about.is_some());

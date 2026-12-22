@@ -11,7 +11,7 @@ use crate::{
     words,
 };
 
-const MUSIC_KINDS: [&str; 4] = ["Songs", "Albums", "Artists", "Folders"];
+const MUSIC_KINDS: [&str; 4] = [n("Songs"), n("Albums"), n("Artists"), n("Folders")];
 const COUNT: usize = 18;
 pub const DEVICE_VIDEOS: Listing = Listing::new(
     "device-videos",
@@ -50,15 +50,15 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(titled(
-            "Playlists",
+            t("Playlists"),
             Some(show_all("all-playlists", ui.open(Page::Playlists))),
             shelf(ui, "library-playlists", video, &playlists(app, video), true),
         ))
         .child(if saved.is_empty() {
-            titled("Saved", None, nothing_saved(video))
+            titled(t("Saved"), None, nothing_saved(video))
         } else {
             titled(
-                "Saved",
+                t("Saved"),
                 Some(show_all("all-saved", ui.open(Page::Saved))),
                 shelf(ui, "library-saved", video, &saved, false),
             )
@@ -105,7 +105,7 @@ fn nothing_saved(video: bool) -> Div {
     } else {
         (Cover::square(face), COLLECTION_WIDTH)
     };
-    let message = "What you save shows up here.";
+    let message = t("What you save shows up here.");
     column()
         .w(rem(width))
         .gap(rem(8.))
@@ -116,24 +116,31 @@ fn nothing_saved(video: bool) -> Div {
 pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
     let lists = playlists(app, video);
-    all_page(app, ui, "Playlists", playlists_listing(video), &lists, true)
+    all_page(
+        app,
+        ui,
+        t("Playlists"),
+        playlists_listing(video),
+        &lists,
+        true,
+    )
 }
 
 pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
     let lists = saved(app, video);
     if lists.is_empty() {
-        let message = "What you save shows up here.";
+        let message = t("What you save shows up here.");
         let blank = empty_state(
             ShapeKind::SoftBurst,
             "bookmark",
-            "Nothing here yet",
+            t("Nothing here yet"),
             message,
         );
-        let bar = page_bar(ui, "Saved", None, None);
-        return under_bar(bar, scroll_page(ui, "Saved", FULL_WIDTH, 0., blank));
+        let bar = page_bar(ui, t("Saved"), None, None);
+        return under_bar(bar, scroll_page(ui, t("Saved"), FULL_WIDTH, 0., blank));
     }
-    all_page(app, ui, "Saved", saved_listing(video), &lists, false)
+    all_page(app, ui, t("Saved"), saved_listing(video), &lists, false)
 }
 
 /// How an item of `lists` is told apart, which the tile that makes a playlist comes before.
@@ -215,7 +222,7 @@ fn list_tile(ui: &Ui, item: &Item, video: bool) -> Div {
     cover_tile(ui, item, cover, badge, details.map(Into::into))
 }
 
-const CREATE: &str = "Create playlist";
+const CREATE: &str = n("Create playlist");
 
 /// The tile that makes a playlist.
 fn create_tile(ui: &Ui, video: bool) -> Div {
@@ -234,7 +241,7 @@ fn create_tile(ui: &Ui, video: bool) -> Div {
         .gap(rem(8.))
         .pb(rem(4.))
         .child(cover.draw(false, None))
-        .child(line(TypeRole::TitleSmall, ColorRole::ON_SURFACE, CREATE).px(rem(4.)))
+        .child(line(TypeRole::TitleSmall, ColorRole::ON_SURFACE, t(CREATE)).px(rem(4.)))
         .child(create_tap(ui, COVER_CORNER))
 }
 
@@ -263,7 +270,11 @@ fn create_card(ui: &Ui) -> Div {
                 .items_center()
                 .gap(rem(8.))
                 .child(glyph(icon("add"), 24., ColorRole::ON_SURFACE_VARIANT))
-                .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, CREATE)),
+                .child(text(
+                    TypeRole::TitleMedium,
+                    ColorRole::ON_SURFACE,
+                    t(CREATE),
+                )),
         )
         .child(create_tap(ui, corner))
 }
@@ -271,7 +282,7 @@ fn create_card(ui: &Ui) -> Div {
 fn create_tap(ui: &Ui, corner: f32) -> impl IntoElement {
     tap(
         "create-playlist",
-        CREATE,
+        t(CREATE),
         all(corner),
         ui.act(|app, window, cx| {
             let dialog = Dialog::NewPlaylist {
@@ -291,7 +302,7 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         (Section::Music, _) => &DEVICE_GROUPS[kind - 1],
     };
     let grid = app.views.is_grid(list);
-    let title = header("On this device").child(header_action(
+    let title = header(t("On this device")).child(header_action(
         row()
             .gap(rem(ITEM_GAP))
             .child(sort_button(app, ui, list))
@@ -299,7 +310,11 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
                 IconButton::new(
                     "layout",
                     icon(if grid { "view_list" } else { "grid_view" }),
-                    if grid { "Show as list" } else { "Show as grid" },
+                    if grid {
+                        t("Show as list")
+                    } else {
+                        t("Show as grid")
+                    },
                 )
                 .on_click(ui.act(move |app, _, _| app.toggle_grid(list))),
             ),
@@ -317,7 +332,7 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
                 ui,
                 "library-kind",
                 Some(kind),
-                MUSIC_KINDS,
+                MUSIC_KINDS.map(t),
             )))
         })
         .child(items)

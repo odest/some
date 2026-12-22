@@ -17,6 +17,7 @@ use crate::{
     app::{Player as Open, SomeApp},
     feeds::away,
     film::{Phase, rest_before},
+    language::t,
     media::{Items, Media},
     player::{self, Player, State, Status},
     queue::{Queue, Queued},
@@ -507,7 +508,10 @@ impl SomeApp {
         let Some(wait) = rest_before(deck.tries + 1).filter(|_| playing) else {
             deck.phase = Phase::Failed;
             self.playing = false;
-            return self.say("Couldn't play it. Check your connection and try again.", cx);
+            return self.say(
+                t("Couldn't play it. Check your connection and try again."),
+                cx,
+            );
         };
         deck.phase = Phase::Loading;
         deck.tries += 1;
@@ -520,7 +524,7 @@ impl SomeApp {
 
     /// Goes on to the next song in place of one that can't be played.
     fn pass_song(&mut self, cx: &mut Context<Self>) {
-        self.say("This song can't be played", cx);
+        self.say(t("This song can't be played"), cx);
         // Never round and round through a list of which nothing plays.
         let queue = &self.deck.queue;
         let next = queue.beside(true).filter(|place| *place > queue.at());

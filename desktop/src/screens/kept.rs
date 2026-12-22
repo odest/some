@@ -18,19 +18,19 @@ use crate::{
 /// What the page of `kept` says while there is nothing in it, under an icon.
 fn blank(kept: Kept) -> (&'static str, &'static str) {
     match kept {
-        Kept::LikedSongs => ("favorite", "Songs you like show up here."),
-        Kept::LikedVideos => ("favorite", "Videos you like show up here."),
-        Kept::WatchLater => ("schedule", "Videos you save for later show up here."),
+        Kept::LikedSongs => ("favorite", t("Songs you like show up here.")),
+        Kept::LikedVideos => ("favorite", t("Videos you like show up here.")),
+        Kept::WatchLater => ("schedule", t("Videos you save for later show up here.")),
         Kept::Songs(_) => (
             "queue_music",
-            "What you add to this playlist shows up here.",
+            t("What you add to this playlist shows up here."),
         ),
         Kept::Videos(_) => (
             "playlist_play",
-            "What you add to this playlist shows up here.",
+            t("What you add to this playlist shows up here."),
         ),
         Kept::Album(_) | Kept::Artist(_) | Kept::Folder(_) => {
-            ("music_note", "No music on this device.")
+            ("music_note", t("No music on this device."))
         }
     }
 }
@@ -106,7 +106,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     detail_page(ui, "kept", about, cover, tools, |ui| {
         if items.is_empty() {
             let (symbol, message) = blank(kept);
-            return empty_state(ShapeKind::SoftBurst, symbol, "Nothing here yet", message);
+            return empty_state(ShapeKind::SoftBurst, symbol, t("Nothing here yet"), message);
         }
         if !videos {
             return song_rows(ui, "kept-song", &items, select, &Then::Rest(None));
@@ -124,12 +124,12 @@ fn playlist_options(app: &SomeApp, ui: &Ui, kept: Kept, name: &SharedString) -> 
         MaterialMenuItem::new(label).leading(menu_icon(icon(symbol)))
     };
     let name = name.clone();
-    let rename = item("edit", "Rename").on_click(ui.act(move |app, window, cx| {
+    let rename = item("edit", t("Rename")).on_click(ui.act(move |app, window, cx| {
         app.open_menu = None;
         let dialog = Dialog::RenamePlaylist(kept);
         app.ask_name(dialog, Items::default(), name.clone(), window, cx);
     }));
-    let delete = item("delete", "Delete playlist").on_click(ui.act(move |app, _, _| {
+    let delete = item("delete", t("Delete playlist")).on_click(ui.act(move |app, _, _| {
         app.open_menu = None;
         app.ask(Dialog::DeletePlaylist(kept));
     }));
@@ -137,7 +137,7 @@ fn playlist_options(app: &SomeApp, ui: &Ui, kept: Kept, name: &SharedString) -> 
         ui,
         KEY,
         icon("more_vert"),
-        "Options",
+        t("Options"),
         app.open_menu == Some(KEY),
         [rename, delete],
     )

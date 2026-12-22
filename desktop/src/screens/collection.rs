@@ -30,7 +30,7 @@ fn made_by(app: &SomeApp, ui: &Ui, collection: &Collection) -> Option<AnyElement
         1 => words
             .child(tap(
                 KEY,
-                "Go to artist",
+                t("Go to artist"),
                 all(8.),
                 ui.open(artists.remove(0)),
             ))
@@ -59,11 +59,11 @@ fn made_by(app: &SomeApp, ui: &Ui, collection: &Collection) -> Option<AnyElement
 
 pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
     const BLANK: Blank = Blank {
-        failed: "Couldn't load the songs",
+        failed: n("Couldn't load the songs"),
         empty: (
             "music_note",
-            "Nothing here yet",
-            "There is no song in it that can be played.",
+            n("Nothing here yet"),
+            n("There is no song in it that can be played."),
         ),
     };
     let query = Query::Songs(collection.clone());
@@ -71,7 +71,7 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
     let list = Media::Music(collection.clone());
     let then = Then::Rest(Some(collection.clone()));
     let queue =
-        IconButton::new("queue-all", icon("queue_music"), "Add to queue").on_click(ui.act({
+        IconButton::new("queue-all", icon("queue_music"), t("Add to queue")).on_click(ui.act({
             let list = Items::new(vec![list.clone()]);
             move |app, _, cx| app.act(Action::Queue, list.clone(), cx)
         }));
@@ -102,7 +102,7 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
                 .corner(CONTAINER_CORNER)
                 .draw(false, None)
         },
-        vec![tip(queue, "queue-all", "Add to queue").into_any_element()],
+        vec![tip(queue, "queue-all", t("Add to queue")).into_any_element()],
         |ui| {
             feed(ui, &query, &found, &BLANK, |songs| {
                 song_rows(ui, "track", songs, Select::Songs, &then)
@@ -128,11 +128,14 @@ fn author(ui: &Ui, channel: &By) -> AnyElement {
                 .pr(rem(12.))
                 .child(picture)
                 .child(name.truncate())
-                .children(
-                    channel.page().map(|page| {
-                        tap("playlist-channel", "Go to channel", all(16.), ui.open(page))
-                    }),
-                ),
+                .children(channel.page().map(|page| {
+                    tap(
+                        "playlist-channel",
+                        t("Go to channel"),
+                        all(16.),
+                        ui.open(page),
+                    )
+                })),
         )
         .into_any_element()
 }
@@ -140,11 +143,11 @@ fn author(ui: &Ui, channel: &By) -> AnyElement {
 pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
     const LIST: &str = "playlist-video";
     const BLANK: Blank = Blank {
-        failed: "Couldn't load the playlist",
+        failed: n("Couldn't load the playlist"),
         empty: (
             "video_library",
-            "Nothing here yet",
-            "There is no video in this playlist that can be shown.",
+            n("Nothing here yet"),
+            n("There is no video in this playlist that can be shown."),
         ),
     };
     let query = Query::Playlist(playlist.id.clone());

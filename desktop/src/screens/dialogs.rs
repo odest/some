@@ -31,10 +31,10 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             .headline(title)
             .content(body(
                 TextField::new("playlist-name", &app.name_input)
-                    .label("Name")
+                    .label(t("Name"))
                     .w_full(),
             ))
-            .action(button("cancel", "Cancel"))
+            .action(button("cancel", t("Cancel")))
             .action(
                 material_button("name-done", ButtonVariant::Text)
                     .child(action)
@@ -44,34 +44,34 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
     };
     match app.dialog {
         None => base,
-        Some(Dialog::NewPlaylist { .. }) => name("New playlist", "Create"),
-        Some(Dialog::RenamePlaylist(_)) => name("Rename playlist", "Save"),
+        Some(Dialog::NewPlaylist { .. }) => name(t("New playlist"), t("Create")),
+        Some(Dialog::RenamePlaylist(_)) => name(t("Rename playlist"), t("Save")),
         Some(Dialog::DeletePlaylist(kept)) => confirm(
             ui,
             "delete",
-            format!("Delete {}?", app.library.title(kept)),
-            "Only the playlist is deleted. What was in it stays where it was.",
-            "Delete",
+            phrase("Delete {}?", app.library.title(kept)),
+            t("Only the playlist is deleted. What was in it stays where it was."),
+            t("Delete"),
             move |app, _| app.delete_playlist(kept),
         ),
         Some(Dialog::DeleteFiles) => confirm(
             ui,
             "delete",
-            format!("Delete {}?", sample::song(0)),
-            "The file is permanently deleted from this device.",
-            "Delete",
+            phrase("Delete {}?", sample::song(0)),
+            t("The file is permanently deleted from this device."),
+            t("Delete"),
             |_, _| {},
         ),
         Some(Dialog::Unsubscribe) => {
             let channels = app.subject.clone();
             let (title, message) = match channels.as_slice() {
                 [channel] => (
-                    format!("Unsubscribe from {}?", channel.title()),
-                    "Its videos leave your Home feed.",
+                    phrase("Unsubscribe from {}?", channel.title()),
+                    t("Its videos leave your Home feed."),
                 ),
                 _ => (
-                    format!("Unsubscribe from {}?", words::channels(channels.len())),
-                    "Their videos leave your Home feed.",
+                    phrase("Unsubscribe from {} channels?", channels.len().to_string()),
+                    t("Their videos leave your Home feed."),
                 ),
             };
             confirm(
@@ -79,37 +79,38 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                 "person_remove",
                 title,
                 message,
-                "Unsubscribe",
+                t("Unsubscribe"),
                 move |app, cx| app.unsubscribe(&channels, cx),
             )
         }
         Some(Dialog::RemoveSubscriptions) => {
             let message = match app.subscriptions.len() {
-                1 => "The channel you're subscribed to and its saved videos are removed from this device.".into(),
-                count => format!(
-                    "The {count} channels you're subscribed to and their saved videos are removed from this device."
+                1 => t("The channel you're subscribed to and its saved videos are removed from this device.").into(),
+                count => phrase(
+                    "The {} channels you're subscribed to and their saved videos are removed from this device.",
+                    count.to_string(),
                 ),
             };
             confirm(
                 ui,
                 "delete",
-                "Remove subscriptions?".into(),
+                t("Remove subscriptions?").into(),
                 message,
-                "Remove",
+                t("Remove"),
                 SomeApp::remove_subscriptions,
             )
         }
         Some(Dialog::ClearHistory) => confirm(
             ui,
             "history",
-            "Clear search history?".into(),
-            "Your past searches are removed from this device.",
-            "Clear",
+            t("Clear search history?").into(),
+            t("Your past searches are removed from this device."),
+            t("Clear"),
             |app, _| app.forget_searches(),
         ),
         Some(Dialog::AddToPlaylist) => base
             .width(400.)
-            .headline("Add to playlist")
+            .headline(t("Add to playlist"))
             .content(body(playlists(app, ui))),
     }
 }
@@ -125,7 +126,7 @@ fn confirm(
 ) -> MaterialDialog {
     let close = ui.on(|app, _: &(), _, _| app.dialog = None);
     let cancel = material_button("cancel", ButtonVariant::Text)
-        .child("Cancel")
+        .child(t("Cancel"))
         .on_click(ui.act(|app, _, _| app.dialog = None));
     let confirm = material_button("confirm", ButtonVariant::Text)
         .child(action)
@@ -156,7 +157,7 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
     let lists: Vec<&Media> = lists.iter().rev().collect();
     segments(lists.len() + 1, |index, corners| {
         let Some(at) = index.checked_sub(1) else {
-            let new = icon_row("new-playlist", "add", "Create playlist").corners(corners);
+            let new = icon_row("new-playlist", "add", t("Create playlist")).corners(corners);
             return new.on_click(ui.act(move |app, window, cx| {
                 let items = app.subject.clone();
                 app.ask_name(Dialog::NewPlaylist { videos }, items, "".into(), window, cx);

@@ -10,6 +10,7 @@ use some_core::{
 };
 
 use crate::{
+    language,
     media::{Items, Media},
     system, words,
 };
@@ -156,27 +157,31 @@ impl Services {
 struct Online {
     youtube: YouTube,
     music: Music,
-    language: String,
 }
 
 impl Online {
     fn new() -> Self {
         let http = Http::default();
-        let (region, language) = (system::region(), system::language());
+        let region = system::region();
         Self {
             youtube: YouTube::new(http.clone(), &region),
-            music: Music::new(http, &region, &language),
-            language,
+            music: Music::new(http, &region),
         }
     }
 }
 
 impl Online {
+    /// YouTube Music in the language of the app.
+    fn music(&self) -> Music {
+        self.music.speaking(language::code())
+    }
+
     /// The home page of YouTube Music and the shelves of its page of what is new.
     fn music_home(&self) -> Result<Part> {
+        let music = self.music();
         let (home, new) = thread::scope(|scope| {
-            let new = scope.spawn(|| self.music.explore());
-            (self.music.home(None), new.join())
+            let new = scope.spawn(|| music.explore());
+            (music.home(None), new.join())
         });
         let mut home = home?;
         match new {
@@ -195,13 +200,15 @@ impl Source for Online {
                 Ok(self.youtube.search_after(next, *kind)?.into())
             }
             (Query::Videos(words, kind), None) => Ok(self.youtube.search(words, *kind)?.into()),
-            (Query::Music(_, kind), Some(next)) => Ok(self.music.search_after(next, *kind)?.into()),
-            (Query::Music(words, kind), None) => Ok(self.music.search_for(words, *kind)?.into()),
-            (Query::Songs(list), after) => Ok(self.music.songs(list, after)?.into()),
+            (Query::Music(_, kind), Some(next)) => {
+                Ok(self.music().search_after(next, *kind)?.into())
+            }
+            (Query::Music(words, kind), None) => Ok(self.music().search_for(words, *kind)?.into()),
+            (Query::Songs(list), after) => Ok(self.music().songs(list, after)?.into()),
             (Query::MusicHome(None), _) => self.music_home(),
-            (Query::MusicHome(mood), _) => Ok(self.music.home(mood.as_deref())?.shelves.into()),
+            (Query::MusicHome(mood), _) => Ok(self.music().home(mood.as_deref())?.shelves.into()),
             (Query::Artist(id), _) => {
-                let mut page = self.music.artist(id)?;
+                let mut page = self.music().artist(id)?;
                 let shelves = std::mem::take(&mut page.shelves);
                 let songs = page
                     .songs
@@ -227,7 +234,7 @@ impl Source for Online {
             (Query::Live, Some(next)) => Ok(self.youtube.live_after(next)?.into()),
             (Query::Live, None) => Ok(self.youtube.live()?.into()),
             (Query::AllMusic(words), _) => {
-                let found = self.music.search(words)?;
+                let found = self.music().search(words)?;
                 let shelf = |(kind, items): (_, Vec<music::Item>)| Shelf {
                     title: words::kind(kind).to_owned(),
                     items: items.into_iter().map(Media::from).collect(),
@@ -242,7 +249,7 @@ impl Source for Online {
     }
 
     fn suggestions(&self, words: &str) -> Result<Vec<String>> {
-        self.youtube.suggestions(words, &self.language)
+        self.youtube.suggestions(words, language::code())
     }
 
     fn stream(&self, id: &str) -> Result<Stream> {
@@ -258,7 +265,7 @@ impl Source for Online {
     }
 
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {
-        self.music.queue(watch, after)
+        self.music().queue(watch, after)
     }
 
     fn newest(&self, id: &str) -> Result<Newest> {

@@ -12,6 +12,7 @@ use crate::{
     app::SomeApp,
     deck::queued,
     feeds::away,
+    language::t,
     media::{Items, Media},
     source::{Part, Query, Source},
 };
@@ -182,15 +183,18 @@ impl SomeApp {
         if let Some(error) = error {
             log::warn!("couldn't get the list: {error}");
         }
-        self.say("Couldn't load it. Check your connection and try again.", cx);
+        self.say(
+            t("Couldn't load it. Check your connection and try again."),
+            cx,
+        );
     }
 
     /// Puts `items`, which are songs or lists of them, after the current song or at the end.
     pub fn enqueue(&mut self, items: Items, next: bool, cx: &mut Context<Self>) {
         let done = if next {
-            "Playing next"
+            t("Playing next")
         } else {
-            "Added to queue"
+            t("Added to queue")
         };
         let source = self.services.source.clone();
         // Songs by themselves, and lists with what their pages have of them already.

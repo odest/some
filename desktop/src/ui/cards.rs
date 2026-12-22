@@ -36,7 +36,7 @@ pub fn video_badge(video: &Video) -> Option<Div> {
 }
 
 pub fn live_badge() -> Div {
-    cover_badge("LIVE", None)
+    cover_badge(t("LIVE"), None)
         .bottom(rem(8.))
         .bg(color(ColorRole::ERROR))
         .text_color(color(ColorRole::ON_ERROR))
@@ -602,7 +602,11 @@ pub fn playlist_card(ui: &Ui, item: &Item) -> Div {
     let media = item.media();
     let (videos, details) = match media {
         Media::Videos(playlist) => {
-            let kind = if playlist.mix { "Mix" } else { "Playlist" };
+            let kind = if playlist.mix {
+                t("Mix")
+            } else {
+                t("Playlist")
+            };
             let details = match &playlist.channel {
                 Some(channel) => format!("{kind} · {channel}"),
                 None => kind.to_owned(),

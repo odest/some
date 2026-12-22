@@ -5,13 +5,11 @@ use std::cmp::Ordering;
 use windows::{
     Win32::Globalization::{
         CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
-        GetUserDefaultLocaleName, LINGUISTIC_IGNORECASE, NORM_LINGUISTIC_CASING,
+        GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
+        NORM_LINGUISTIC_CASING,
     },
-    core::PCWSTR,
+    core::{PCWSTR, PWSTR},
 };
-
-/// The longest name of a locale, from Windows' headers.
-const LOCALE_NAME_MAX_LENGTH: usize = 85;
 
 /// The text in a buffer Windows filled, up to its first zero.
 fn text(buffer: &[u16]) -> String {
@@ -33,11 +31,19 @@ pub fn region() -> String {
     }
 }
 
-/// The user's language, such as "tr".
+/// The language the user has Windows in, such as "tr".
 pub fn language() -> String {
-    let mut buffer = [0; LOCALE_NAME_MAX_LENGTH];
-    // SAFETY: the binding passes the buffer's length along.
-    unsafe { GetUserDefaultLocaleName(&mut buffer) };
+    let (mut count, mut length) = (0, 0);
+    let mut names = |buffer| {
+        // SAFETY: without a buffer it only says how long one has to be, and else gets that long a
+        // one.
+        unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, buffer, &mut length) }
+            .inspect_err(|error| log::warn!("couldn't get the language of Windows: {error}"))
+            .map(|()| length)
+    };
+    let mut buffer = vec![0; names(None).unwrap_or(0) as usize];
+    let _ = names(Some(PWSTR(buffer.as_mut_ptr())));
+    // The one the user likes best is the first of the list.
     match text(&buffer).split('-').next() {
         Some(language) if !language.is_empty() => language.to_lowercase(),
         _ => "en".into(),

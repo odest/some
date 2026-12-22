@@ -13,6 +13,7 @@ use some_core::{
 
 use crate::{
     app::{Kept, Page, SomeApp},
+    language::t,
     media::{Items, Media, Own},
     sample,
     views::{Listing, Order, Sort},
@@ -213,9 +214,9 @@ impl Library {
 
     pub fn title(&self, kept: Kept) -> SharedString {
         match kept {
-            Kept::LikedSongs => "Liked songs".into(),
-            Kept::LikedVideos => "Liked videos".into(),
-            Kept::WatchLater => "Watch later".into(),
+            Kept::LikedSongs => t("Liked songs").into(),
+            Kept::LikedVideos => t("Liked videos").into(),
+            Kept::WatchLater => t("Watch later").into(),
             _ => self
                 .playlist(kept)
                 .map(|list| list.name.clone())

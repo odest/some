@@ -4,6 +4,7 @@ use gpui_kit_material::prelude::*;
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
+    language::Language,
     subscriptions::Import,
     theme::Mode,
     ui::*,
@@ -12,7 +13,7 @@ use crate::{
 
 /// What a video can start in at most, with the lines of it.
 const QUALITIES: [(&str, Option<u32>); 7] = [
-    ("Auto", None),
+    (n("Auto"), None),
     ("2160p", Some(2160)),
     ("1440p", Some(1440)),
     ("1080p", Some(1080)),
@@ -20,7 +21,6 @@ const QUALITIES: [(&str, Option<u32>); 7] = [
     ("480p", Some(480)),
     ("360p", Some(360)),
 ];
-const LANGUAGES: [&str; 3] = ["System default", "English", "Turkish"];
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let ask = |dialog: Dialog| ui.act(move |app, _, _| app.ask(dialog));
@@ -31,38 +31,42 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         .iter()
         .position(|(_, lines)| *lines == app.settings.quality)
         .unwrap_or(0);
+    let language = Language::ALL
+        .iter()
+        .position(|(language, _)| *language == app.settings.language)
+        .unwrap_or(0);
     let importing = list.import == Import::Reading;
     let has_channels = !list.is_empty() && !importing;
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(group(
-            "Appearance",
+            t("Appearance"),
             vec![
                 Entry::Theme(themes(app, ui).into_any_element()),
                 Entry::Opens(
-                    icon_row("language-row", "language", "Language").trailing(choice_menu(
+                    icon_row("language-row", "language", t("Language")).trailing(choice_menu(
                         app,
                         ui,
                         "language",
-                        &LANGUAGES,
-                        app.picked("language").unwrap_or(0),
-                        |app, index, _, _| app.pick("language", index),
+                        &Language::ALL.map(|(_, label)| t(label)),
+                        language,
+                        |app, index, window, cx| app.speak(Language::ALL[index].0, window, cx),
                     )),
                     Box::new(menu("language")),
                 ),
             ],
         ))
         .child(group(
-            "Playback",
+            t("Playback"),
             vec![
                 Entry::Opens(
-                    icon_row("quality-row", "high_quality", "Default video quality")
-                        .details("Auto adapts to your connection")
+                    icon_row("quality-row", "high_quality", t("Default video quality"))
+                        .details(t("Auto adapts to your connection"))
                         .trailing(choice_menu(
                             app,
                             ui,
                             "quality",
-                            &QUALITIES.map(|(label, _)| label),
+                            &QUALITIES.map(|(label, _)| t(label)),
                             quality,
                             |app, index, _, _| {
                                 app.set(|settings| settings.quality = QUALITIES[index].1)
@@ -72,22 +76,22 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                 ),
                 Entry::Opens(
                     icon_row("sponsorblock", "fast_forward", "SponsorBlock")
-                        .details("Skip sponsors, self-promotion and reminders")
+                        .details(t("Skip sponsors, self-promotion and reminders"))
                         .trailing(skip_switch(app, ui)),
                     Box::new(ui.act(|app, _, _| app.set(|settings| settings.skips ^= true))),
                 ),
             ],
         ))
         .child(group(
-            "Subscriptions",
+            t("Subscriptions"),
             vec![
                 Entry::Opens(
-                    icon_row("import", "subscriptions", "Import YouTube subscriptions")
+                    icon_row("import", "subscriptions", t("Import YouTube subscriptions"))
                         .details(match list.import {
-                            Import::Reading => "Importing…".into(),
-                            Import::Failed => "Couldn't import this file.".into(),
+                            Import::Reading => t("Importing…").into(),
+                            Import::Failed => t("Couldn't import this file.").into(),
                             Import::None if list.is_empty() => {
-                                "Choose subscriptions.csv or a Google Takeout zip".into()
+                                t("Choose subscriptions.csv or a Google Takeout zip").into()
                             }
                             Import::None => words::channels(list.len()),
                         })
@@ -96,36 +100,36 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     Box::new(ui.act(|app, _, cx| app.import_subscriptions(cx))),
                 ),
                 Entry::Opens(
-                    icon_row("export", "file_upload", "Export subscriptions")
-                        .details("As subscriptions.csv, the way YouTube exports it")
+                    icon_row("export", "file_upload", t("Export subscriptions"))
+                        .details(t("As subscriptions.csv, the way YouTube exports it"))
                         .enabled(has_channels),
                     Box::new(ui.act(|app, _, cx| app.export_subscriptions(cx))),
                 ),
                 Entry::Opens(
-                    icon_row("clear-feed", "cleaning_services", "Clear saved videos")
-                        .details("Videos are fetched again on the next refresh")
+                    icon_row("clear-feed", "cleaning_services", t("Clear saved videos"))
+                        .details(t("Videos are fetched again on the next refresh"))
                         .enabled(has_channels),
                     Box::new(ui.act(|app, _, cx| app.forget_newest(cx))),
                 ),
                 Entry::Opens(
-                    icon_row("remove", "delete", "Remove subscriptions")
-                        .details("Home shows live streams again")
+                    icon_row("remove", "delete", t("Remove subscriptions"))
+                        .details(t("Home shows live streams again"))
                         .enabled(has_channels),
                     Box::new(ask(Dialog::RemoveSubscriptions)),
                 ),
             ],
         ))
         .child(group(
-            "Search",
+            t("Search@settings"),
             vec![Entry::Opens(
-                icon_row("clear-history", "history", "Clear search history")
+                icon_row("clear-history", "history", t("Clear search history"))
                     .details(words::past_searches(app.searches.len()))
                     .enabled(!app.searches.is_empty()),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
         ));
     under_bar(
-        page_bar(ui, "Settings", None, None),
+        page_bar(ui, t("Settings"), None, None),
         scroll_page(ui, "settings", FULL_WIDTH, 8., content),
     )
 }
@@ -191,7 +195,11 @@ fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
             row()
                 .gap(rem(ROW_LEADING_GAP))
                 .child(glyph(icon("contrast"), 24., ColorRole::ON_SURFACE_VARIANT))
-                .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Theme")),
+                .child(text(
+                    TypeRole::TitleMedium,
+                    ColorRole::ON_SURFACE,
+                    t("Theme"),
+                )),
         )
         .child(
             div()
@@ -211,8 +219,8 @@ fn skip_switch(app: &SomeApp, ui: &Ui) -> impl IntoElement {
 }
 
 fn themes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
-    ConnectedButtonGroup::new("themes", "Theme")
-        .options(Mode::ALL.map(|(_, key, label)| (key, label)))
+    ConnectedButtonGroup::new("themes", t("Theme"))
+        .options(Mode::ALL.map(|(_, key, label)| (key, t(label))))
         .selected(app.settings.theme.key())
         .variant(ButtonVariant::Filled)
         .full_width()

@@ -296,7 +296,7 @@ mod tests {
     #[test]
     #[ignore = "asks YouTube Music"]
     fn youtube_music_still_answers_queues_this_way() {
-        let music = Music::new(crate::Http::default(), "TR", "tr");
+        let music = Music::new(crate::Http::default(), "TR").speaking("tr");
         let song = music.song("khnokW3Mw24").unwrap();
         assert_eq!(song.album.as_deref(), Some("Random Access Memories"));
         let radio = Watch::radio(&song.id);

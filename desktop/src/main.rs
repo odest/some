@@ -9,6 +9,7 @@ mod dimens;
 mod feeds;
 mod film;
 mod gather;
+mod language;
 mod library;
 mod logging;
 mod media;
@@ -42,8 +43,9 @@ fn main() {
     let services = Services::new();
     #[cfg(feature = "capture")]
     let services = capture::services();
-    let theme = Settings::new(&services.store).theme;
     let stores = [services.store.clone(), services.cache.clone()];
+    let settings = Settings::new(&services.store);
+    language::speak(settings.language);
     gpui_kit::application()
         .with_assets(Assets::new())
         .with_quit_mode(QuitMode::LastWindowClosed)
@@ -64,7 +66,7 @@ fn main() {
             options.window_min_size = Some(size(px(400.), px(480.)));
 
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-                theme::init(theme, cx);
+                theme::init(settings.theme, cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);

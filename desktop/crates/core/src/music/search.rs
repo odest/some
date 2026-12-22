@@ -316,7 +316,7 @@ mod tests {
     #[test]
     #[ignore = "asks YouTube Music"]
     fn youtube_music_still_answers_searches_this_way() {
-        let music = Music::new(crate::Http::default(), "TR", "tr");
+        let music = Music::new(crate::Http::default(), "TR").speaking("tr");
         let found = music.search("daft punk").unwrap();
         assert!(matches!(&found.best, Some(Item::Artist(artist)) if artist.name == "Daft Punk"));
         assert!(found.groups.len() >= 4, "{:?}", found.groups);

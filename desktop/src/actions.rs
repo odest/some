@@ -4,6 +4,7 @@ use gpui_kit::*;
 
 use crate::{
     app::{Dialog, Kept, Page, SomeApp},
+    language::t,
     library::Library,
     media::{Items, Media},
 };
@@ -66,21 +67,21 @@ impl Action {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Like => "Like",
-            Self::Unlike => "Remove like",
-            Self::Later => "Save to Watch later",
-            Self::NotLater => "Remove from Watch later",
-            Self::Next => "Play next",
-            Self::Queue => "Add to queue",
-            Self::Add => "Add to playlist",
-            Self::Remove => "Remove from this playlist",
-            Self::AsMusic => "Download as music",
-            Self::AsVideo => "Download as video",
-            Self::Save => "Save",
-            Self::Forget => "Remove from saved",
-            Self::Share => "Share",
-            Self::Delete => "Delete",
-            Self::Unsubscribe => "Unsubscribe",
+            Self::Like => t("Like"),
+            Self::Unlike => t("Remove like"),
+            Self::Later => t("Save to Watch later"),
+            Self::NotLater => t("Remove from Watch later"),
+            Self::Next => t("Play next"),
+            Self::Queue => t("Add to queue"),
+            Self::Add => t("Add to playlist"),
+            Self::Remove => t("Remove from this playlist"),
+            Self::AsMusic => t("Download as music"),
+            Self::AsVideo => t("Download as video"),
+            Self::Save => t("Save"),
+            Self::Forget => t("Remove from saved"),
+            Self::Share => t("Share"),
+            Self::Delete => t("Delete"),
+            Self::Unsubscribe => t("Unsubscribe"),
         }
     }
 }
@@ -113,36 +114,36 @@ impl SomeApp {
             Action::Share => return self.share(&items, cx),
             Action::Next => return self.enqueue(items, true, cx),
             Action::Queue => return self.enqueue(items, false, cx),
-            Action::AsMusic | Action::AsVideo => "Downloading",
+            Action::AsMusic | Action::AsVideo => t("Downloading"),
             Action::Like => {
                 self.like(&items, true);
-                "Liked"
+                t("Liked")
             }
             Action::Unlike => {
                 self.like(&items, false);
-                "Removed"
+                t("Removed")
             }
             Action::Later => {
                 self.keep(Kept::WatchLater, &items, true);
-                "Saved to Watch later"
+                t("Saved to Watch later")
             }
             Action::NotLater => {
                 self.keep(Kept::WatchLater, &items, false);
-                "Removed"
+                t("Removed")
             }
             Action::Save => {
                 self.save(&items, true);
-                "Saved"
+                t("Saved@done")
             }
             Action::Forget => {
                 self.save(&items, false);
-                "Removed"
+                t("Removed")
             }
             Action::Remove => {
                 if let Some(Page::Kept(kept)) = self.pages.last() {
                     self.keep(*kept, &items, false);
                 }
-                "Removed"
+                t("Removed")
             }
         };
         self.say(done, cx);
@@ -152,13 +153,13 @@ impl SomeApp {
     fn share(&mut self, items: &[Media], cx: &mut Context<Self>) {
         let links: Vec<String> = items.iter().filter_map(link).collect();
         if links.is_empty() {
-            return self.say("There is no link to it", cx);
+            return self.say(t("There is no link to it"), cx);
         }
         cx.write_to_clipboard(ClipboardItem::new_string(links.join("\n")));
         let message = if links.len() == 1 {
-            "Link copied"
+            t("Link copied")
         } else {
-            "Links copied"
+            t("Links copied")
         };
         self.say(message, cx);
     }

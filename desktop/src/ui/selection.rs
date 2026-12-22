@@ -215,14 +215,14 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
         .shadow_lg()
         .bg(color(ColorRole::SURFACE_CONTAINER))
         .child(
-            IconButton::new("end-selection", icon("close"), "Close")
+            IconButton::new("end-selection", icon("close"), t("Close"))
                 .on_click(ui.act(|app, _, _| app.selection = None)),
         )
         .child(
             text(
                 TypeRole::TitleMedium,
                 ColorRole::ON_SURFACE,
-                format!("{} selected", selection.picked.len()),
+                phrase("{} selected", selection.picked.len().to_string()),
             )
             .px(rem(ITEM_GAP))
             .whitespace_nowrap(),
@@ -232,9 +232,9 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
                 "select-all",
                 icon(if everything { "deselect" } else { "select_all" }),
                 if everything {
-                    "Clear selection"
+                    t("Clear selection")
                 } else {
-                    "Select all"
+                    t("Select all")
                 },
             )
             .on_click(ui.act(move |app, _, _| {
@@ -272,7 +272,7 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
         ui,
         "selected-more",
         icon("more_vert"),
-        "Options",
+        t("Options"),
         more_open,
         actions.iter().map(|action| {
             MaterialMenuItem::new(action.label())

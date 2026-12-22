@@ -33,7 +33,7 @@ pub fn rail(
                 icon(symbol)
             };
             let symbol = |ink| glyph(symbol, 24., ink).into_any_element();
-            wide_item(key, label, symbol, selected, press).into_any_element()
+            wide_item(key, t(label), symbol, selected, press).into_any_element()
         } else {
             NavigationItem::new(key, nav_item(tab))
                 .selected(selected)
@@ -54,14 +54,14 @@ pub fn rail(
     let lists = open.then(|| {
         column()
             .w_full()
-            .child(title("Playlists"))
+            .child(title(t("Playlists")))
             .children(SHORTCUTS.into_iter().map(|(at, key, label, symbol)| {
                 let selected = page == Some(&at);
                 let symbol = |ink| glyph(icon(symbol), 24., ink).into_any_element();
                 let press = ui.act(move |app, _, _| app.go_to(Tab::Library, at.clone()));
-                wide_item(key, label, symbol, selected, press)
+                wide_item(key, t(label), symbol, selected, press)
             }))
-            .children((!subscriptions.is_empty()).then(|| title("Subscriptions")))
+            .children((!subscriptions.is_empty()).then(|| title(t("Subscriptions"))))
             .children(subscriptions.iter().take(CHANNELS).enumerate().filter_map(
                 |(index, channel)| {
                     let at = channel.page()?;
@@ -79,7 +79,7 @@ pub fn rail(
         .id("rail")
         .debug_selector(|| "rail".into())
         .role(Role::Navigation)
-        .aria_label("Navigation")
+        .aria_label(t("Navigation"))
         .relative()
         .w(rem(width))
         .h_full()
@@ -103,28 +103,28 @@ const SHORTCUTS: [(Page, &str, &str, &str); 5] = [
     (
         Page::Kept(Kept::LikedSongs),
         "rail-songs",
-        "Liked songs",
+        n("Liked songs"),
         "favorite",
     ),
     (
         Page::Kept(Kept::LikedVideos),
         "rail-videos",
-        "Liked videos",
+        n("Liked videos"),
         "thumb_up",
     ),
     (
         Page::Kept(Kept::WatchLater),
         "rail-later",
-        "Watch later",
+        n("Watch later"),
         "schedule",
     ),
     (
         Page::Playlists,
         "rail-playlists",
-        "All playlists",
+        n("All playlists"),
         "queue_music",
     ),
-    (Page::Saved, "rail-saved", "Saved", "bookmark"),
+    (Page::Saved, "rail-saved", n("Saved"), "bookmark"),
 ];
 
 fn wide_item(
@@ -164,5 +164,5 @@ pub fn nav_item(tab: Tab) -> NavItem {
         .find(|(item, ..)| *item == tab)
         .expect("every tab is listed");
     let symbol = gpui_kit_material::icons::Symbol::named(symbol).expect("a Material Symbol");
-    NavItem::new(key, label, NavIcon::symbol(symbol))
+    NavItem::new(key, t(label), NavIcon::symbol(symbol))
 }

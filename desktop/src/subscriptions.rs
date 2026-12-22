@@ -19,6 +19,7 @@ use some_core::{
 use crate::{
     app::SomeApp,
     feeds::away,
+    language::t,
     media::{Items, Media},
     source::Source,
     words,
@@ -501,7 +502,7 @@ impl SomeApp {
                 let _ = app.update(cx, |app, cx| {
                     app.end_update(found, cx);
                     if came == 0 && app.subscriptions.state != State::Failed {
-                        app.say("Couldn't refresh.", cx);
+                        app.say(t("Couldn't refresh."), cx);
                     }
                 });
             }
@@ -531,7 +532,7 @@ impl SomeApp {
     pub fn forget_newest(&mut self, cx: &mut Context<Self>) {
         let work = self.work();
         cx.background_spawn(async move { work.forget() }).detach();
-        self.say("Saved videos cleared", cx);
+        self.say(t("Saved videos cleared"), cx);
     }
 
     /// Lets the user pick a file with channels, and adds those to the subscriptions.
@@ -540,7 +541,7 @@ impl SomeApp {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some("Import".into()),
+            prompt: Some(t("Import").into()),
         });
         self.subscriptions.importing = Some(cx.spawn(async move |app, cx| {
             let Ok(Ok(Some(files))) = files.await else {
@@ -592,8 +593,8 @@ impl SomeApp {
             let _ = app.update(cx, |app, cx| {
                 app.say(
                     match written {
-                        Ok(()) => "Subscriptions exported",
-                        Err(_) => "Couldn't export subscriptions",
+                        Ok(()) => t("Subscriptions exported"),
+                        Err(_) => t("Couldn't export subscriptions"),
                     },
                     cx,
                 );

@@ -38,7 +38,7 @@ fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
     };
     let artists = || {
         let named = |page: Page| {
-            MaterialMenuItem::new(format!("Go to {}", page.name()))
+            MaterialMenuItem::new(phrase("Go to {}", page.name()))
                 .leading(menu_icon(icon("person")))
                 .on_click(ui.open(page))
         };
@@ -46,10 +46,10 @@ fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
     };
     let channel = || {
         let page = media.channel()?.page()?;
-        Some(item("account_circle", "Go to channel").on_click(ui.open(page)))
+        Some(item("account_circle", t("Go to channel")).on_click(ui.open(page)))
     };
-    let play_all = || item("play_arrow", "Play all").on_click(ui.play_list(media, false));
-    let shuffle = || item("shuffle", "Shuffle").on_click(ui.play_list(media, true));
+    let play_all = || item("play_arrow", t("Play all")).on_click(ui.play_list(media, false));
+    let shuffle = || item("shuffle", t("Shuffle")).on_click(ui.play_list(media, true));
     use Action::*;
     match media.kind() {
         Kind::Song => all(&[Like, Next, Queue, Add, Remove, AsMusic, AsVideo])
@@ -91,7 +91,7 @@ pub fn item_menu(ui: &Ui, item: &Item) -> impl IntoElement + use<> {
             // Before sharing it, or deleting what is on the computer.
             items.insert(
                 items.len() - 1,
-                MaterialMenuItem::new("Select")
+                MaterialMenuItem::new(t("Select"))
                     .leading(menu_icon(icon("check_circle")))
                     .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
             );
@@ -168,7 +168,7 @@ pub fn sort_button(app: &SomeApp, ui: &Ui, list: &'static Listing) -> MenuPopup 
         ui,
         list.key,
         icon("sort"),
-        "Sort by",
+        t("Sort by"),
         app.open_menu == Some(list.key),
         list.sorts.iter().map(|sort| {
             let selected = *sort == order.sort;

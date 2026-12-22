@@ -83,8 +83,8 @@ pub fn tile_shelf(
                 )
                 .child(scroller.drag(stride)),
         )
-        .children(turn("back", "chevron_left", "Previous", 1.))
-        .children(turn("forward", "chevron_right", "Next", -1.))
+        .children(turn("back", "chevron_left", t("Previous"), 1.))
+        .children(turn("forward", "chevron_right", t("Next"), -1.))
 }
 
 /// The key of the shelf at `index` of a page that has as many as there happen to be.

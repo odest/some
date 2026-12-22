@@ -1,9 +1,15 @@
 //! What the user chose in Settings.
 
+use gpui_kit::{Context, Window};
 use serde::{Deserialize, Serialize};
 use some_core::Store;
 
-use crate::{app::SomeApp, theme::Mode};
+use crate::{
+    app::SomeApp,
+    feeds::Feeds,
+    language::{self, Language, t},
+    theme::Mode,
+};
 
 /// What it is kept as.
 const SETTINGS: &str = "settings";
@@ -12,6 +18,7 @@ const SETTINGS: &str = "settings";
 #[serde(default)]
 pub struct Settings {
     pub theme: Mode,
+    pub language: Language,
     /// How many lines the picture of a video starts with at most, or `None` for what suits the
     /// connection
     pub quality: Option<u32>,
@@ -23,6 +30,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Mode::System,
+            language: Language::System,
             quality: None,
             skips: true,
         }
@@ -40,5 +48,18 @@ impl SomeApp {
     pub fn set(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.settings);
         self.services.store.write(SETTINGS, &self.settings);
+    }
+
+    /// Goes over to `language`.
+    pub fn speak(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
+        self.set(|settings| settings.language = language);
+        language::speak(language);
+        for search in [&self.search, &self.channel_search] {
+            search.update(cx, |search, cx| {
+                search.set_placeholder(t("Search"), window, cx)
+            });
+        }
+        // YouTube Music has answered in the other one.
+        self.feeds = Feeds::default();
     }
 }

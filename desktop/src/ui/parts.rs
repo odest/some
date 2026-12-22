@@ -12,6 +12,7 @@ use crate::{
     actions::Action,
     app::Section,
     dimens::*,
+    language::t,
     pictures::{Form, picture, shape},
 };
 
@@ -477,7 +478,7 @@ pub fn show_all(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     material_button(id, ButtonVariant::Text)
-        .child("Show all")
+        .child(t("Show all"))
         .on_click(on_click)
         .into_any_element()
 }
@@ -569,8 +570,8 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
         .child(
             row()
                 .h_full()
-                .child(segment(Section::Video, "smart_display", "Video"))
-                .child(segment(Section::Music, "music_note", "Music")),
+                .child(segment(Section::Video, "smart_display", t("Video")))
+                .child(segment(Section::Music, "music_note", t("Music"))),
         )
 }
 
@@ -623,16 +624,16 @@ pub fn play_actions<H: Fn(&ClickEvent, &mut Window, &mut App) + 'static>(
         .child(
             primary_button("play-all", ButtonVariant::Filled)
                 .icon(filled("play_arrow"))
-                .child("Play all")
+                .child(t("Play all"))
                 .disabled(!is_something)
                 .on_click(play(false)),
         )
         .child(label(
-            big_icon_button("shuffle", icon("shuffle"), "Shuffle")
+            big_icon_button("shuffle", icon("shuffle"), t("Shuffle"))
                 .disabled(!is_something)
                 .on_click(play(true)),
             "shuffle",
-            "Shuffle",
+            t("Shuffle"),
         ))
         .children(others)
 }

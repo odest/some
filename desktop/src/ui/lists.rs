@@ -32,10 +32,10 @@ pub fn feed(
     }
     match feed.state {
         State::Loading => loading(),
-        State::Failed => failed(blank.failed, retry(ui, query)),
+        State::Failed => failed(t(blank.failed), retry(ui, query)),
         State::Ready => {
             let (symbol, title, message) = blank.empty;
-            empty_state(ShapeKind::SoftBurst, symbol, title, message)
+            empty_state(ShapeKind::SoftBurst, symbol, t(title), t(message))
         }
     }
 }
@@ -46,7 +46,7 @@ pub fn loading() -> Div {
         .w_full()
         .justify_center()
         .py(rem(96.))
-        .child(LoadingIndicator::new("loading", "Loading"))
+        .child(LoadingIndicator::new("loading", t("Loading")))
 }
 
 /// What a page shows once its content couldn't be loaded. `retry` tries again.
@@ -54,7 +54,7 @@ pub fn failed(
     title: &'static str,
     retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
-    let help = "Check your connection and try again.";
+    let help = t("Check your connection and try again.");
     empty_state(ShapeKind::SoftBurst, "cloud_off", title, help)
         .child(retry_button(retry).mt(rem(16.)))
 }
@@ -62,7 +62,7 @@ pub fn failed(
 fn retry_button(retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Div {
     row().justify_center().child(
         material_button("retry", ButtonVariant::Filled)
-            .child("Retry")
+            .child(t("Retry"))
             .on_click(retry),
     )
 }
@@ -80,12 +80,12 @@ fn list_end(ui: &Ui, query: &Query, feed: &Feed) -> Option<Div> {
         .gap(rem(ITEM_GAP))
         .py(rem(24.));
     match feed.state {
-        State::Loading => Some(end.child(LoadingIndicator::new("loading-more", "Loading"))),
+        State::Loading => Some(end.child(LoadingIndicator::new("loading-more", t("Loading")))),
         State::Failed => Some(
             end.child(text(
                 TypeRole::BodyMedium,
                 ColorRole::ON_SURFACE_VARIANT,
-                "Check your connection and try again.",
+                t("Check your connection and try again."),
             ))
             .child(retry_button(retry(ui, query))),
         ),

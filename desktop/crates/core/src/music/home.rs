@@ -162,7 +162,7 @@ mod tests {
     #[test]
     #[ignore = "asks YouTube Music"]
     fn youtube_music_still_answers_its_own_pages_this_way() {
-        let music = Music::new(crate::Http::default(), "TR", "tr");
+        let music = Music::new(crate::Http::default(), "TR").speaking("tr");
         let home = music.home(None).unwrap();
         assert!(home.moods.len() > 5);
         assert!(!home.shelves.is_empty());

@@ -19,6 +19,7 @@ use some_core::{
 use crate::{
     app::{Player as Open, SomeApp},
     feeds::away,
+    language::t,
     media::{self, Items},
     player::{Media, Player, State, Status},
 };
@@ -415,7 +416,7 @@ fn at_most(tracks: &Tracks, lines: u32) -> usize {
 /// What a sound track is called in the options.
 pub fn sound_name(sound: &Sound) -> String {
     if sound.original {
-        format!("{} · Original", sound.name)
+        format!("{} · {}", sound.name, t("Original"))
     } else {
         sound.name.clone()
     }
@@ -988,7 +989,7 @@ impl SomeApp {
                     Err(error) => {
                         log::warn!("couldn't get the subtitles: {error}");
                         app.film.subtitles = None;
-                        app.say("Couldn't load the subtitles", cx);
+                        app.say(t("Couldn't load the subtitles"), cx);
                     }
                 }
                 cx.notify();

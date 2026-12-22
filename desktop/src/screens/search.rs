@@ -13,7 +13,7 @@ use crate::{
     words,
 };
 
-const VIDEO_FILTERS: [&str; 4] = ["All", "Videos", "Channels", "Playlists"];
+const VIDEO_FILTERS: [&str; 4] = [n("All"), n("Videos"), n("Channels"), n("Playlists")];
 /// What the filters of music after "All" are for.
 const MUSIC_KINDS: [music::Search; 6] = [
     music::Search::Songs,
@@ -31,8 +31,8 @@ pub const FILTERS: [&str; 2] = ["video-filters", "music-filters"];
 pub const RESULTS: [&str; 2] = ["video-results", "music-results"];
 
 const BLANK: Blank = Blank {
-    failed: "Couldn't search",
-    empty: ("search_off", "No results", "Try different words."),
+    failed: n("Couldn't search"),
+    empty: ("search_off", n("No results"), n("Try different words.")),
 };
 
 pub fn results_key(app: &SomeApp) -> &'static str {
@@ -62,8 +62,8 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             .child(row().flex_1().w_full().px(rem(ui.inset())).child(empty_state(
                 ShapeKind::SoftBurst,
                 "search",
-                "Nothing here yet",
-                "Search for videos, channels, and playlists on YouTube, and for songs on YouTube Music.",
+                t("Nothing here yet"),
+                t("Search for videos, channels, and playlists on YouTube, and for songs on YouTube Music."),
             )));
     };
     let results = match app.section {
@@ -86,7 +86,7 @@ fn search_icon() -> impl IntoElement {
 }
 
 fn clear_button(ui: &Ui) -> IconButton {
-    IconButton::new("clear-search", icon("close"), "Clear")
+    IconButton::new("clear-search", icon("close"), t("Clear"))
         .on_click(ui.act(|app, window, cx| app.clear_search(window, cx)))
 }
 
@@ -127,10 +127,10 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         let is_past = index < old;
         let fill = search.clone();
         let button = if is_past {
-            IconButton::new(("forget", index), icon("close"), "Remove from history")
+            IconButton::new(("forget", index), icon("close"), t("Remove from history"))
                 .on_click(ui.act(move |app, _, _| app.forget_search(&fill)))
         } else {
-            IconButton::new(("fill", index), icon("north_west"), "Edit search").on_click(ui.act(
+            IconButton::new(("fill", index), icon("north_west"), t("Edit search")).on_click(ui.act(
                 move |app, window, cx| {
                     app.search
                         .update(cx, |search, cx| search.set_value(fill.clone(), window, cx));
@@ -152,7 +152,7 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
 
 /// The open search on a phone's layout.
 fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let back = IconButton::new("close-search", icon("arrow_back"), "Back")
+    let back = IconButton::new("close-search", icon("arrow_back"), t("Back"))
         .on_click(ui.act(|app, window, cx| app.close_search(window, cx)));
     let clear = (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui));
     column()
@@ -228,7 +228,7 @@ fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
     column()
         .w_full()
         .gap(rem(16.))
-        .child(chips(ui, FILTERS[0], Some(filter), VIDEO_FILTERS))
+        .child(chips(ui, FILTERS[0], Some(filter), VIDEO_FILTERS.map(t)))
         .child(feed(ui, &query, &found, &BLANK, |found| match filter {
             1 => video_grid(ui, "found-videos", found),
             2 => channel_cards(app, ui, found),
@@ -292,9 +292,9 @@ fn channel_card(app: &SomeApp, ui: &Ui, list: &'static str, index: usize, found:
     };
     let subscribed = app.subscriptions.holds(&channel.id);
     let (variant, label) = if subscribed {
-        (ButtonVariant::Tonal, "Unsubscribe")
+        (ButtonVariant::Tonal, t("Unsubscribe"))
     } else {
-        (ButtonVariant::Filled, "Subscribe")
+        (ButtonVariant::Filled, t("Subscribe"))
     };
     let itself = channel.clone();
     let subscribe = material_button(("subscribe", index), variant)
@@ -352,7 +352,7 @@ fn channel_card(app: &SomeApp, ui: &Ui, list: &'static str, index: usize, found:
 
 fn music_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
     let filter = app.picked(FILTERS[1]).unwrap_or(0);
-    let labels: Vec<&str> = ["All"]
+    let labels: Vec<&str> = [t("All")]
         .into_iter()
         .chain(MUSIC_KINDS.map(words::kind))
         .collect();
@@ -432,10 +432,10 @@ fn all_music(ui: &Ui, found: &Feed) -> Div {
 /// What the best match is, and what YouTube Music says about it.
 fn about_best(media: &Media) -> String {
     let (kind, details) = match media {
-        Media::Song(song) => ("Song", Some(artists(song).to_string())),
-        Media::Video(video) => ("Video", video.channel.clone()),
-        Media::Artist(artist) => ("Artist", artist.details.clone()),
-        Media::Videos(podcast) => ("Podcast", podcast.channel.clone()),
+        Media::Song(song) => (t("Song"), Some(artists(song).to_string())),
+        Media::Video(video) => (t("Video"), video.channel.clone()),
+        Media::Artist(artist) => (t("Artist"), artist.details.clone()),
+        Media::Videos(podcast) => (t("Podcast"), podcast.channel.clone()),
         // It says itself whether it is an album or a playlist.
         Media::Music(collection) => return collection.details.clone().unwrap_or_default(),
         _ => return String::new(),
@@ -463,7 +463,7 @@ fn best_results(ui: &Ui, best: &Items, songs: Option<&Items>, all_songs: AnyElem
         let rows = segments(songs.len().min(SONGS), |index, corners| {
             song_row(&list, &Item::new("result-song", index, songs), corners)
         });
-        titled("Songs", Some(all_songs), rows)
+        titled(t("Songs"), Some(all_songs), rows)
     });
     let Some(media) = best.first() else {
         return div().children(beside);
@@ -479,7 +479,7 @@ fn best_results(ui: &Ui, best: &Items, songs: Option<&Items>, all_songs: AnyElem
         return column()
             .w_full()
             .gap(rem(GROUP_GAP))
-            .child(titled("Top result", None, top))
+            .child(titled(t("Top result"), None, top))
             .children(beside);
     }
     let top = column()
@@ -519,6 +519,10 @@ fn best_results(ui: &Ui, best: &Items, songs: Option<&Items>, all_songs: AnyElem
         .w_full()
         .items_start()
         .gap(rem(24.))
-        .child(titled("Top result", None, top).w(rem(TOP)).flex_shrink_0())
+        .child(
+            titled(t("Top result"), None, top)
+                .w(rem(TOP))
+                .flex_shrink_0(),
+        )
         .children(beside.map(|beside| beside.flex_1().min_w_0()))
 }

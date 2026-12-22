@@ -19,8 +19,10 @@ use some_core::{
 use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    language::{self, Language},
     media::{Items, Media},
     sample,
+    settings::Settings,
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
@@ -100,9 +102,11 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         } else {
                             sample::services()
                         };
+                        language::speak(Settings::new(&services.store).language);
                         *app = SomeApp::new(services, window, cx);
                         app.settings.theme = shot.mode;
                         if !shot.show.starts_with("real") {
+                            app.speak(Language::English, window, cx);
                             sample::subscribe(app, cx);
                             sample::keep(app);
                         }
@@ -220,6 +224,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "search" => app.tab = Tab::Search,
         "library" => app.tab = Tab::Library,
         "settings" => app.tab = Tab::Settings,
+        "turkish" => app.speak(Language::Turkish, window, cx),
         "music" => app.section = Section::Music,
         "rail" => app.open_rail(true),
         "no-rail" => app.open_rail(false),
