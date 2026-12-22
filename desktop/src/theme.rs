@@ -5,7 +5,7 @@ use std::{cell::Cell, sync::LazyLock};
 use gpui_kit::{App, Window};
 use gpui_kit_material::{
     color::{
-        Scheme,
+        ColorRole, Scheme,
         dynamic::{SeedScheme, Variant},
     },
     theme,
@@ -17,10 +17,28 @@ static LIGHT_SCHEME: LazyLock<Scheme> = LazyLock::new(|| seeded(false));
 static DARK_SCHEME: LazyLock<Scheme> = LazyLock::new(|| seeded(true));
 
 fn seeded(dark: bool) -> Scheme {
-    SeedScheme::new(SEED)
+    let scheme = SeedScheme::new(SEED)
         .variant(Variant::TonalSpot)
         .dark(dark)
-        .scheme()
+        .scheme();
+    // The library marks the picked item of a menu with the third colour, a blue that nothing else
+    // here has. Everything else that is picked has the second.
+    [
+        (ColorRole::TERTIARY, ColorRole::SECONDARY),
+        (ColorRole::ON_TERTIARY, ColorRole::ON_SECONDARY),
+        (
+            ColorRole::TERTIARY_CONTAINER,
+            ColorRole::SECONDARY_CONTAINER,
+        ),
+        (
+            ColorRole::ON_TERTIARY_CONTAINER,
+            ColorRole::ON_SECONDARY_CONTAINER,
+        ),
+    ]
+    .into_iter()
+    .fold(scheme, |scheme, (role, other)| {
+        scheme.with_role(role, scheme.get(other))
+    })
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
