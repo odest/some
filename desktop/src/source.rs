@@ -12,7 +12,7 @@ use some_core::{
 use crate::{
     language,
     media::{Items, Media},
-    system, words,
+    shell, system, words,
 };
 
 /// What a list asks for.
@@ -133,6 +133,8 @@ pub struct Services {
     pub cache: Store,
     /// Whether anything is really played, rather than only shown
     pub plays: bool,
+    /// Says where on this computer the user has music and videos, if it is looked for them
+    pub folders: Option<fn() -> Vec<PathBuf>>,
 }
 
 impl Services {
@@ -149,6 +151,7 @@ impl Services {
             store: store(dirs::data_dir()),
             cache: store(dirs::cache_dir()),
             plays: true,
+            folders: Some(shell::media_folders),
         }
     }
 }

@@ -6,6 +6,8 @@
 use std::{
     borrow::Cow,
     collections::HashMap,
+    fs,
+    path::Path,
     sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
 };
@@ -13,9 +15,13 @@ use std::{
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 use image::{Frame, RgbaImage, imageops};
-use some_core::{FileCache, Http};
+use some_core::{FileCache, Http, read_cover};
 
-use crate::app::SomeApp;
+use crate::{
+    app::SomeApp,
+    local::{self, form},
+    shell::{Shell, thumbnail},
+};
 
 /// Curves become this many straight lines when a shape is cut out.
 const CURVE_STEPS: usize = 12;
@@ -27,7 +33,7 @@ const WORKERS: usize = 6;
 const MEMORY: usize = 128 * 1024 * 1024;
 /// The most the fetched files take on the disk.
 const DISK: u64 = 256 * 1024 * 1024;
-/// How long after a failure a picture is tried again.
+/// How long after a failure a picture is tried again. One on this computer isn't.
 const RETRY: Duration = Duration::from_secs(30);
 /// Sizes are rounded up to this many pixels, so that a window being resized doesn't ask for a new
 /// one at every step.
@@ -132,7 +138,7 @@ impl Store {
         );
         let resting = entry
             .failed
-            .is_some_and(|failed| now.duration_since(failed) < RETRY);
+            .is_some_and(|failed| now.duration_since(failed) < RETRY || is_local(&key.0));
         if !resting && !entry.asked.contains(&wanted) {
             entry.asked.push(wanted);
             self.waiting.push((key.clone(), wanted));
@@ -217,6 +223,7 @@ fn bytes(image: &RenderImage) -> usize {
 
 /// Prepares pictures one after the other, for as long as the app runs.
 fn work() {
+    let _shell = Shell::enter();
     let mut store = store();
     loop {
         let Some((key, size)) = store.waiting.pop() else {
@@ -232,7 +239,8 @@ fn work() {
             }
         }
         drop(store);
-        let made = source(&sized(&key.0, size)).map(|source| Arc::new(render(source, key.1, size)));
+        let made =
+            source(&sized(&key.0, size), size).map(|source| Arc::new(render(source, key.1, size)));
         store = self::store();
         let size_in_bytes = made.as_ref().map_or(0, |image| bytes(image));
         store.bytes += size_in_bytes;
@@ -256,9 +264,16 @@ fn work() {
     }
 }
 
+fn is_local(url: &str) -> bool {
+    url.starts_with(local::PICTURE)
+}
+
 /// Where the picture at `url` is in a size that is enough for `width` and `height`. Google scales the
 /// ones whose address ends with `=w120-h120` or `=s88`, which more can follow after a dash.
 fn sized(url: &str, (width, height): (u32, u32)) -> Cow<'_, str> {
+    if is_local(url) {
+        return url.into();
+    }
     /// Few sizes, so that a picture is seldom fetched twice.
     const SIDES: [u32; 4] = [120, 226, 544, 1080];
     let number = |option: Option<&str>, letter| -> Option<u32> {
@@ -289,8 +304,33 @@ fn sized(url: &str, (width, height): (u32, u32)) -> Cow<'_, str> {
     format!("{start}={size}{}", rest.collect::<String>()).into()
 }
 
-/// The whole picture at `url`.
-fn source(url: &str) -> Option<RgbaImage> {
+/// The picture in or of the file at `path`, at least about `side` pixels large if it has that many.
+fn local(path: &Path, side: u32) -> Option<RgbaImage> {
+    /// Windows keeps those it made in these sizes.
+    const SIDES: [u32; 3] = [256, 768, 1280];
+    let enough = SIDES.into_iter().find(|enough| *enough >= side);
+    let enough = enough.unwrap_or(SIDES[SIDES.len() - 1]);
+    let by_windows = || {
+        thumbnail(path, enough)
+            .inspect_err(|error| log::info!("Windows has no picture for a file: {error}"))
+            .ok()
+    };
+    match form(path)? {
+        local::Form::Song => match read_cover(path) {
+            Some(cover) => decode(&cover),
+            None => by_windows(),
+        },
+        local::Form::Video => by_windows(),
+        local::Form::Picture => decode(&fs::read(path).ok()?),
+    }
+}
+
+/// The whole picture at `url`, or one that is enough for `size`.
+fn source(url: &str, size: (u32, u32)) -> Option<RgbaImage> {
+    if let Some(path) = url.strip_prefix(local::PICTURE) {
+        return local(Path::new(path), size.0.max(size.1));
+    }
+    #[cfg(any(test, feature = "capture"))]
     if url == crate::sample::PICTURE {
         return decode(include_bytes!("../assets/placeholder.webp"));
     }

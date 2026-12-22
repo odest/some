@@ -5,14 +5,12 @@ use crate::{
     app::{Dialog, Page, Section, SomeApp},
     dimens::*,
     media::{Items, Kind, Media, artists},
-    sample,
     ui::*,
     views::{Listing, Sort},
     words,
 };
 
 const MUSIC_KINDS: [&str; 4] = [n("Songs"), n("Albums"), n("Artists"), n("Folders")];
-const COUNT: usize = 18;
 pub const DEVICE_VIDEOS: Listing = Listing::new(
     "device-videos",
     &[Sort::Added, Sort::Title, Sort::Size, Sort::Length],
@@ -320,6 +318,13 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
             ),
     ));
     let items = match app.section {
+        _ if !app.device.is_known() => loading(),
+        Section::Video if app.device.videos.is_empty() => {
+            nothing("video_library", t("No videos on this device."))
+        }
+        Section::Music if app.device.songs.is_empty() => {
+            nothing("library_music", t("No music on this device."))
+        }
         Section::Video => device_videos(app, ui, grid),
         Section::Music if kind == 0 => device_songs(app, ui, grid),
         Section::Music => device_groups(app, ui, kind, grid),
@@ -338,11 +343,14 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         .child(items)
 }
 
+/// What shows in place of what is on the computer when there is nothing.
+fn nothing(symbol: &'static str, message: &'static str) -> Div {
+    empty_state(ShapeKind::SoftBurst, symbol, t("Nothing here yet"), message)
+}
+
 fn device_videos(app: &SomeApp, ui: &Ui, grid: bool) -> Div {
     const LIST: &str = "device-video";
-    let videos = app
-        .views
-        .sorted(&DEVICE_VIDEOS, &sample::device_videos(COUNT));
+    let videos = app.views.sorted(&DEVICE_VIDEOS, &app.device.videos);
     let item = |index| Item::new(LIST, index, &videos).of(Select::DeviceVideos);
     let size = |index: usize| {
         let file = videos[index].video().and_then(|video| video.file.as_ref());
@@ -367,9 +375,7 @@ fn device_videos(app: &SomeApp, ui: &Ui, grid: bool) -> Div {
 
 fn device_songs(app: &SomeApp, ui: &Ui, grid: bool) -> Div {
     const LIST: &str = "device-song";
-    let songs = app
-        .views
-        .sorted(&DEVICE_SONGS, &sample::device_songs(COUNT));
+    let songs = app.views.sorted(&DEVICE_SONGS, &app.device.songs);
     if !grid {
         return song_rows(ui, LIST, &songs, Select::DeviceSongs, &Then::Rest(None));
     }
@@ -390,8 +396,9 @@ fn device_songs(app: &SomeApp, ui: &Ui, grid: bool) -> Div {
 /// Albums, artists, or folders, by their place among the chips.
 fn device_groups(app: &SomeApp, ui: &Ui, kind: usize, grid: bool) -> Div {
     let list = ["", "device-album", "device-artist", "device-folder"][kind];
-    let groups = sample::device_groups(kind, if kind == 3 { 3 } else { COUNT });
-    let groups = app.views.sorted(&DEVICE_GROUPS[kind - 1], &groups);
+    let groups = app
+        .views
+        .sorted(&DEVICE_GROUPS[kind - 1], app.device.groups(kind - 1));
     // Artists have the shape their pictures have everywhere.
     let is_artist = kind == 2;
     if !grid {

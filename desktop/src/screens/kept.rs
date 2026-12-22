@@ -8,8 +8,7 @@ use crate::{
     app::{Dialog, Kept, SomeApp},
     dimens::*,
     library::listing,
-    media::{Items, Media, Own},
-    sample,
+    media::{Items, Media},
     screens::collection::{detail, video_words},
     ui::*,
     words,
@@ -35,27 +34,6 @@ fn blank(kept: Kept) -> (&'static str, &'static str) {
     }
 }
 
-/// `kept` as the lists of them show it.
-fn shown(app: &SomeApp, kept: Kept, items: &Items) -> Own {
-    let title = match kept {
-        Kept::Album(seed) => sample::collection(seed),
-        Kept::Artist(seed) => sample::artist(seed),
-        Kept::Folder(seed) => sample::folder(seed),
-        _ => return app.library.shown(kept),
-    };
-    Own {
-        kept,
-        title: title.into(),
-        details: words::songs(items.len()).into(),
-        count: items.len(),
-        covers: items
-            .first()
-            .map(|song| song.picture().map(str::to_owned))
-            .into_iter()
-            .collect(),
-    }
-}
-
 pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     let select = match kept {
         Kept::LikedSongs => Select::LikedSongs,
@@ -67,7 +45,8 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     };
     let videos = kept.holds_videos();
     let items = app.kept_items(kept);
-    let own = shown(app, kept, &items);
+    let own = app.device.shown(kept);
+    let own = own.unwrap_or_else(|| app.library.shown(kept));
     let title = own.title.clone();
     let face = kept.face(&own.covers);
     let list = Media::Own(own);

@@ -15,7 +15,6 @@ use crate::{
     app::{Kept, Page, SomeApp},
     language::t,
     media::{Items, Media, Own},
-    sample,
     views::{Listing, Order, Sort},
     words,
 };
@@ -264,6 +263,7 @@ impl Library {
         Own {
             kept,
             title: self.title(kept),
+            named: true,
             details: words::songs(items.len()).into(),
             count: items.len(),
             covers: covers
@@ -339,9 +339,10 @@ impl SomeApp {
     /// What is in `kept`, in the order it is shown and played in.
     pub fn kept_items(&self, kept: Kept) -> Items {
         let items = match kept {
-            Kept::Album(_) | Kept::Artist(_) | Kept::Folder(_) => sample::device_songs(16),
-            _ => self.library.items(kept).cloned().unwrap_or_default(),
+            Kept::Album(_) | Kept::Artist(_) | Kept::Folder(_) => self.device.items(kept),
+            _ => self.library.items(kept),
         };
+        let items = items.cloned().unwrap_or_default();
         self.views.sorted(listing(kept), &items)
     }
 

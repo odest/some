@@ -26,9 +26,10 @@ use crate::{
     feeds::{Feeds, away},
     film::{self, Film, Left},
     library::Library,
+    local::Device,
     media::{self, Items, Media},
     pictures::{self, logo},
-    sample, screens,
+    screens,
     settings::Settings,
     source::Services,
     subscriptions::Subscriptions,
@@ -126,9 +127,10 @@ pub enum Kept {
     Songs(u64),
     /// The same of videos
     Videos(u64),
-    Album(usize),
-    Artist(usize),
-    Folder(usize),
+    /// Songs on this computer that are of the same album
+    Album(u64),
+    Artist(u64),
+    Folder(u64),
 }
 
 impl Kept {
@@ -142,13 +144,13 @@ impl Kept {
             Self::Videos(_) if covers.is_empty() => Face::Icon("playlist_play"),
             _ if covers.is_empty() => Face::Icon("queue_music"),
             _ => match covers {
-                [one] => Face::Picture(one.clone()),
-                covers => Face::Mosaic(covers.to_vec()),
                 [None] => Face::Icon(match self {
                     Self::Album(_) => "album",
                     Self::Artist(_) => "person",
                     _ => "queue_music",
                 }),
+                [one] => Face::Picture(one.clone()),
+                covers => Face::Mosaic(covers.to_vec()),
             },
         }
     }
@@ -156,6 +158,11 @@ impl Kept {
     /// Whether it is a list of videos rather than of songs.
     pub fn holds_videos(self) -> bool {
         matches!(self, Self::LikedVideos | Self::WatchLater | Self::Videos(_))
+    }
+
+    /// Whether it is made of the songs on this computer.
+    pub fn is_on_device(self) -> bool {
+        matches!(self, Self::Album(_) | Self::Artist(_) | Self::Folder(_))
     }
 
     /// The list `media` goes in once it is liked.
@@ -255,6 +262,7 @@ pub struct SomeApp {
     pub feeds: Feeds,
     pub subscriptions: Subscriptions,
     pub library: Rc<Library>,
+    pub device: Device,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -319,7 +327,7 @@ pub struct SomeApp {
     /// Everything that is turned on.
     switches: HashSet<&'static str>,
     pub open_menu: Option<&'static str>,
-    message: Option<SharedString>,
+    pub message: Option<SharedString>,
     message_timer: Option<Task<()>>,
     /// The search whose results show.
     pub query: Option<SharedString>,
@@ -394,6 +402,7 @@ impl SomeApp {
             suggesting: None,
             subscriptions: Subscriptions::new(&services.store),
             library: Rc::new(Library::new(&services.store)),
+            device: Device::default(),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -409,7 +418,7 @@ impl SomeApp {
             gathering: None,
             joining: None,
             deck: Deck::default(),
-            film: Film::new(sample::a_video(1)),
+            film: Film::new(Video::default()),
             ahead: Vec::new(),
             positions,
             rate,
@@ -1192,6 +1201,7 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
 impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         theme::apply(self.settings.theme, window, cx);
+        self.follow_device(window, cx);
 
         let width = design_width(window);
         let height = f32::from(window.viewport_size().height);
@@ -1416,6 +1426,7 @@ impl Render for SomeApp {
 mod tests {
     use super::*;
     use crate::actions::Action;
+    use crate::sample;
     use crate::views::{Order, Sort};
     use core::prelude::v1::test;
     use some_core::music::{Link, Watch};
@@ -2494,6 +2505,7 @@ mod tests {
     #[gpui_kit::test]
     fn every_page_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
+        let folder = app.read_with(cx, |app, _| app.device.groups(2)[0].page());
         for (width, height) in [
             (400., 480.),
             (700., 900.),
@@ -2516,7 +2528,7 @@ mod tests {
                     Some(Page::Kept(Kept::WatchLater)),
                     Some(Page::Kept(Kept::Songs(1))),
                     Some(Page::Kept(Kept::Videos(6))),
-                    Some(Page::Kept(Kept::Folder(0))),
+                    folder.clone(),
                 ] {
                     app.update(cx, |app, cx| {
                         app.section = section;

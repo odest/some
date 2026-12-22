@@ -1,48 +1,36 @@
-//! Made-up content that stands in for everything the app will load.
+//! Made-up content for the tests and the pictures of the design. The app itself has none of it.
 
 use std::rc::Rc;
 
 use some_core::{
-    File,
-    music::{Collection, Link, Song},
-    youtube::{Channel, Playlist, Video},
-};
-
-#[cfg(any(test, feature = "capture"))]
-use some_core::{
-    Page, Store, Subscription,
+    File, Page, Store, Subscription,
     hls::{Subtitles, Tracks},
-    music::{Artist, ArtistPage, Biography, Mood, TopSongs, Watch},
-    youtube::{ChannelPage, Chapter, Details, Newest, Stream, Tab},
+    music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
+    youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
 
 use crate::{
-    app::Kept,
-    media::{Items, Media, Own},
-    words,
-};
-#[cfg(any(test, feature = "capture"))]
-use crate::{
-    app::SomeApp,
+    app::{Kept, SomeApp},
+    local::{Device, Found},
+    media::{Items, Media},
     source::{About, Part, Query, Services, Shelf, Source},
+    words,
 };
 
 /// Answers everything with made-up content, and keeps nothing.
-#[cfg(any(test, feature = "capture"))]
 struct Samples;
 
-#[cfg(any(test, feature = "capture"))]
 pub fn services() -> Services {
     Services {
         source: std::sync::Arc::new(Samples),
         store: Store::default(),
         cache: Store::default(),
         plays: false,
+        folders: None,
     }
 }
 
 /// Follows made-up channels.
-#[cfg(any(test, feature = "capture"))]
 pub fn subscribe(app: &mut SomeApp, cx: &mut gpui_kit::Context<SomeApp>) {
     let channels = (0..24).map(a_channel).map(|channel| Subscription {
         id: channel.id,
@@ -51,7 +39,6 @@ pub fn subscribe(app: &mut SomeApp, cx: &mut gpui_kit::Context<SomeApp>) {
     app.add_subscriptions(channels.collect(), cx);
 }
 
-#[cfg(any(test, feature = "capture"))]
 impl Source for Samples {
     fn part(&self, query: &Query, after: Option<&str>) -> some_core::Result<Part> {
         use some_core::music::Search as Kind;
@@ -229,7 +216,6 @@ impl Source for Samples {
 }
 
 /// The number at the end of a made-up ID.
-#[cfg(any(test, feature = "capture"))]
 fn number_in(id: &str) -> usize {
     let number = id.rsplit('-').next();
     number
@@ -238,7 +224,6 @@ fn number_in(id: &str) -> usize {
 }
 
 /// A channel with every list, of which `tab` is open.
-#[cfg(any(test, feature = "capture"))]
 fn a_channel_page(id: &str, tab: Option<Tab>) -> Part {
     let tab = tab.unwrap_or(Tab::Videos);
     let items = match tab {
@@ -271,7 +256,6 @@ fn a_channel_page(id: &str, tab: Option<Tab>) -> Part {
 }
 
 /// A page of music with other shelves for each mood.
-#[cfg(any(test, feature = "capture"))]
 fn a_music_home(mood: Option<&str>) -> Part {
     const MOODS: [&str; 9] = [
         "Energize",
@@ -314,7 +298,6 @@ fn a_music_home(mood: Option<&str>) -> Part {
     }
 }
 
-#[cfg(any(test, feature = "capture"))]
 fn an_artist_page(id: &str) -> Part {
     let shelf = |title: &str, items: Items| Shelf {
         title: title.into(),
@@ -349,7 +332,6 @@ fn an_artist_page(id: &str) -> Part {
 }
 
 /// Past searches.
-#[cfg(any(test, feature = "capture"))]
 pub fn searches() -> Vec<String> {
     [
         "example search",
@@ -400,7 +382,6 @@ pub fn videos(count: usize) -> Items {
 }
 
 /// Live streams.
-#[cfg(any(test, feature = "capture"))]
 pub fn streams(count: usize) -> Items {
     items(count, |index| {
         Media::Video(Video {
@@ -435,7 +416,7 @@ fn a_file(index: usize) -> File {
         2_400_000_000,
     ];
     File {
-        path: format!("example-{index}").into(),
+        path: format!(r"C:\{}\example-{index}", folder(index)).into(),
         size: number(&SIZES, index),
         added: 0,
     }
@@ -474,6 +455,7 @@ pub fn songs(count: usize) -> Items {
 pub fn device_songs(count: usize) -> Items {
     items(count, |index| {
         Media::Song(Song {
+            album: Some(collection(index).into()),
             file: Some(a_file(index)),
             ..a_song(index)
         })
@@ -534,7 +516,6 @@ pub fn channels(count: usize) -> Items {
     items(count, |index| Media::Channel(a_channel(index)))
 }
 
-#[cfg(any(test, feature = "capture"))]
 pub fn an_artist(index: usize) -> Artist {
     Artist {
         id: format!("artist-{index}"),
@@ -544,13 +525,11 @@ pub fn an_artist(index: usize) -> Artist {
     }
 }
 
-#[cfg(any(test, feature = "capture"))]
 pub fn artists(count: usize) -> Items {
     items(count, |index| Media::Artist(an_artist(index)))
 }
 
 /// What a search for everything finds: a channel, and videos with some playlists between them.
-#[cfg(any(test, feature = "capture"))]
 pub fn found() -> Items {
     items(19, |index| match index {
         0 => Media::Channel(a_channel(0)),
@@ -560,8 +539,8 @@ pub fn found() -> Items {
 }
 
 /// Fills the library with what a user could keep.
-#[cfg(any(test, feature = "capture"))]
 pub fn keep(app: &mut SomeApp) {
+    app.device = Device::new(Found::of(&device_songs(18), &device_videos(18)));
     app.keep(Kept::LikedSongs, &songs(18), true);
     app.keep(Kept::LikedVideos, &videos(16), true);
     app.keep(Kept::WatchLater, &videos(5), true);
@@ -573,29 +552,6 @@ pub fn keep(app: &mut SomeApp) {
         app.make_playlist(false, name.into(), &songs(count));
         app.make_playlist(true, name.into(), &videos(count));
     }
-}
-
-/// The albums (1), artists (2), or folders (3) of the songs on the computer.
-pub fn device_groups(kind: usize, count: usize) -> Items {
-    items(count, |index| {
-        let songs = 3 + 4 * index;
-        let (title, details, kept) = match kind {
-            1 => (
-                collection(index),
-                artist(index).to_owned(),
-                Kept::Album(index),
-            ),
-            2 => (artist(index), words::songs(songs), Kept::Artist(index)),
-            _ => (folder(index), words::songs(songs), Kept::Folder(index)),
-        };
-        Media::Own(Own {
-            kept,
-            title: title.into(),
-            details: details.into(),
-            count: songs,
-            covers: vec![some_picture()],
-        })
-    })
 }
 
 fn pick(list: &[&'static str], index: usize) -> &'static str {
@@ -691,5 +647,4 @@ pub fn folder(index: usize) -> &'static str {
     pick(&["Music", "Downloads", "Example folder"], index)
 }
 
-#[cfg(any(test, feature = "capture"))]
 const BIOGRAPHY: &str = "An example biography. It says where the artist comes from, when they started, and what they are known for. It goes on for a while, with the names of a few albums and the people they worked with along the way. The whole text shows once it is pressed, and until then it is cut off after four lines, so the page stays easy to look through. This sentence is only here to make it longer than that.";

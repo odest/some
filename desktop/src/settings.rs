@@ -61,5 +61,6 @@ impl SomeApp {
         }
         // YouTube Music has answered in the other one.
         self.feeds = Feeds::default();
+        self.device.name_groups();
     }
 }

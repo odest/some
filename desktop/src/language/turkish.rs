@@ -67,6 +67,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Mix", "Mix"),
     ("Folders", "Klasörler"),
     ("Unknown artist", "Bilinmeyen sanatçı"),
+    ("Unknown album", "Bilinmeyen albüm"),
+    ("Unknown folder", "Bilinmeyen klasör"),
     ("LIVE", "CANLI"),
     // Lists that can't be shown
     ("Nothing here yet", "Henüz bir şey yok"),
@@ -155,6 +157,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     // The library and its lists
     ("On this device", "Bu cihazda"),
     ("No music on this device.", "Bu cihazda müzik yok."),
+    ("No videos on this device.", "Bu cihazda video yok."),
     ("Liked songs", "Beğenilen şarkılar"),
     ("Liked videos", "Beğenilen videolar"),
     ("Watch later", "Sonra izle"),

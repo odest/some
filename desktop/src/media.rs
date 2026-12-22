@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use gpui_kit::SharedString;
 use some_core::{
+    File,
     music::{Artist, Collection, Link, Song, names},
     youtube::{Channel, Playlist, Video},
 };
@@ -38,6 +39,8 @@ pub type Items = Rc<Vec<Media>>;
 pub struct Own {
     pub kept: Kept,
     pub title: SharedString,
+    /// Whether that is its name, rather than that it has none
+    pub named: bool,
     /// How many songs it has, or whose album it is.
     pub details: SharedString,
     pub count: usize,
@@ -147,6 +150,15 @@ impl Media {
     pub fn video(&self) -> Option<&Video> {
         match self {
             Self::Video(video) => Some(video),
+            _ => None,
+        }
+    }
+
+    /// Where it is, for a song or a video on this computer.
+    pub fn file(&self) -> Option<&File> {
+        match self {
+            Self::Song(song) => song.file.as_ref(),
+            Self::Video(video) => video.file.as_ref(),
             _ => None,
         }
     }

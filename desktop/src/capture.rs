@@ -5,7 +5,8 @@
 //! `some home.png,1280x840,dark,home+music,0 player.png,420x800,light,music-player,0`
 //!
 //! What starts with `real` asks YouTube: `found.png,1280x840,dark,real+find:big_buck_bunny+wait:5000,0`.
-//! What it keeps goes to the folder `SOME_STORE`, if there is one. It plays too: `video.png,1280x840,dark,real+play:aqz-KE-bpKQ+wait:5000+seek:300+wait:3000,0`
+//! What it keeps goes to the folder `SOME_STORE`, if there is one, and `SOME_MEDIA` is a folder of
+//! music and videos to show as those of the computer. It plays too: `video.png,1280x840,dark,real+play:aqz-KE-bpKQ+wait:5000+seek:300+wait:3000,0`
 
 use std::{path::PathBuf, time::Duration};
 
@@ -65,6 +66,14 @@ pub fn services() -> Services {
     }
 }
 
+/// Where the media of the computer are, for the pictures.
+fn media() -> Vec<PathBuf> {
+    std::env::var_os("SOME_MEDIA")
+        .map(PathBuf::from)
+        .into_iter()
+        .collect()
+}
+
 /// Takes the pictures the arguments ask for and quits. Does nothing without arguments.
 pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
     if std::env::args().nth(1).as_deref() == Some("time") {
@@ -97,6 +106,7 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                             Services {
                                 store: store("data"),
                                 cache: store("cache"),
+                                folders: std::env::var_os("SOME_MEDIA").map(|_| media as _),
                                 ..Services::new()
                             }
                         } else {

@@ -195,7 +195,10 @@ pub fn in_order(items: &[Media], order: Order) -> Vec<Media> {
     match order.sort {
         Sort::Added | Sort::Upload if order.descends() => items.iter().rev().cloned().collect(),
         Sort::Added | Sort::Upload => items.to_vec(),
-        Sort::Title | Sort::Name => text(|item| Some(item.title().to_string())),
+        Sort::Title | Sort::Name => text(|item| match item {
+            Media::Own(list) if !list.named => None,
+            item => Some(item.title().to_string()),
+        }),
         Sort::Artist => text(|item| {
             let song = item.song()?;
             (!song.artists.is_empty()).then(|| artists(song).to_string())
@@ -206,14 +209,7 @@ pub fn in_order(items: &[Media], order: Order) -> Vec<Media> {
             Media::Video(video) => video.seconds,
             _ => None,
         }),
-        Sort::Size => number(|item| {
-            let file = match item {
-                Media::Song(song) => song.file.as_ref(),
-                Media::Video(video) => video.file.as_ref(),
-                _ => None,
-            };
-            Some(file?.size)
-        }),
+        Sort::Size => number(|item| Some(item.file()?.size)),
     }
 }
 

@@ -271,8 +271,12 @@ impl SomeApp {
         });
         let shown: Vec<Query> = shown.map(|(query, _)| query.clone()).collect();
         let subscriptions = self.subscriptions.is_shown() || self.pages == [Page::Subscriptions];
-        if self.player_open || (shown.is_empty() && !subscriptions) {
+        let device = self.shows_device();
+        if self.player_open || (shown.is_empty() && !subscriptions && !device) {
             return;
+        }
+        if device {
+            self.look_through_device(cx);
         }
         if subscriptions && !self.is_updating() {
             self.update_subscriptions(cx);
@@ -285,7 +289,7 @@ impl SomeApp {
             loop {
                 cx.background_executor().timer(time).await;
                 let busy = app.update(cx, |app, cx| {
-                    if app.feeds.is_renewing() || app.is_updating() {
+                    if app.feeds.is_renewing() || app.is_updating() || app.device.is_looking() {
                         return true;
                     }
                     app.refreshing = None;
