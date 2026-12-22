@@ -6,6 +6,7 @@ use crate::{
     dimens::*,
     theme::Mode,
     ui::*,
+    words,
 };
 
 const QUALITIES: [&str; 7] = ["Auto", "2160p", "1440p", "1080p", "720p", "480p", "360p"];
@@ -83,7 +84,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             "Search",
             vec![Entry::Opens(
                 icon_row("clear-history", "history", "Clear search history")
-                    .details("5 past searches"),
+                    .details(words::past_searches(app.searches.len())),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
         ));

@@ -1,0 +1,97 @@
+//! Where what the app shows comes from.
+
+use std::sync::Arc;
+
+use some_core::{
+    Http, Result, Store,
+    youtube::{self, Search, YouTube},
+};
+
+use crate::{media::Media, system};
+
+/// What a list asks for.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Query {
+    /// What YouTube finds for these words
+    Videos(String, Search),
+}
+
+/// Part of a list, and what to ask for the next part with.
+#[derive(Default)]
+pub struct Part {
+    pub items: Vec<Media>,
+    pub next: Option<String>,
+}
+
+/// Answers what the app asks for. The calls block until the answer is there.
+pub trait Source: Send + Sync {
+    /// The start of a list, or what follows `after` in it.
+    fn part(&self, query: &Query, after: Option<&str>) -> Result<Part>;
+
+    /// What others search for that starts with `words`.
+    fn suggestions(&self, words: &str) -> Result<Vec<String>>;
+}
+
+/// What the app works with outside itself.
+#[derive(Clone)]
+pub struct Services {
+    pub source: Arc<dyn Source>,
+    pub store: Store,
+}
+
+impl Services {
+    /// YouTube itself, and what the user keeps on this computer.
+    pub fn new() -> Self {
+        let store = dirs::data_dir().map(|folder| Store::new(folder.join("Some")));
+        if store.is_none() {
+            log::error!("there is no folder to keep anything in");
+        }
+        Self {
+            source: Arc::new(Online::new()),
+            store: store.unwrap_or_default(),
+        }
+    }
+}
+
+/// YouTube and YouTube Music.
+struct Online {
+    youtube: YouTube,
+    language: String,
+}
+
+impl Online {
+    fn new() -> Self {
+        let http = Http::default();
+        Self {
+            youtube: YouTube::new(http, &system::region()),
+            language: system::language(),
+        }
+    }
+}
+
+impl Source for Online {
+    fn part(&self, query: &Query, after: Option<&str>) -> Result<Part> {
+        let page = match (query, after) {
+            (Query::Videos(_, kind), Some(next)) => self.youtube.search_after(next, *kind)?,
+            (Query::Videos(words, kind), None) => self.youtube.search(words, *kind)?,
+        };
+        Ok(Part {
+            items: page.items.into_iter().map(Media::from).collect(),
+            next: page.next,
+        })
+    }
+
+    fn suggestions(&self, words: &str) -> Result<Vec<String>> {
+        self.youtube.suggestions(words, &self.language)
+    }
+}
+
+impl From<youtube::Item> for Media {
+    fn from(item: youtube::Item) -> Self {
+        match item {
+            youtube::Item::Video(video) => Self::Video(video),
+            youtube::Item::Channel(channel) => Self::Channel(channel),
+            youtube::Item::Playlist(playlist) => Self::Videos(playlist),
+        }
+    }
+}

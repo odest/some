@@ -3,15 +3,19 @@
 //! far down.
 //!
 //! `some home.png,1280x840,dark,home+music,0 player.png,420x800,light,music-player,0`
+//!
+//! What starts with `real` asks YouTube: `found.png,1280x840,dark,real+find:big_buck_bunny+wait:5000,0`
 
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::*;
+use some_core::Store;
 
 use crate::{
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
     media::Items,
     sample,
+    source::Services,
     theme::Mode,
     ui::{Item, Select, Selection},
 };
@@ -64,13 +68,32 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                 let _ = cx.update(|window, cx| {
                     window.resize(shot.size);
                     app.update(cx, |app, cx| {
-                        *app = SomeApp::new(window, cx);
+                        // What YouTube itself answers, or made-up content.
+                        let services = if shot.show.starts_with("real") {
+                            Services {
+                                store: Store::default(),
+                                ..Services::new()
+                            }
+                        } else {
+                            sample::services()
+                        };
+                        *app = SomeApp::new(services, window, cx);
                         app.mode = shot.mode;
-                        for state in shot.show.split('+') {
-                            show(app, state, window, cx);
-                        }
                     });
                 });
+                for state in shot.show.split('+') {
+                    if let Some(time) = state.strip_prefix("wait:") {
+                        let time: usize = time.parse().expect("milliseconds");
+                        draw(time / 16, cx).await;
+                        continue;
+                    }
+                    let _ = cx.update(|window, cx| {
+                        app.update(cx, |app, cx| {
+                            show(app, state, window, cx);
+                            cx.notify();
+                        });
+                    });
+                }
                 draw(3, cx).await;
                 let _ = cx.update(|_, cx| app.read(cx).scroll_all(shot.scroll));
                 // Images decode and colours settle meanwhile.
@@ -106,7 +129,7 @@ fn time(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                 let _ = cx.update(|window, cx| {
                     window.resize(size(px(1536.), px(824.)));
                     app.update(cx, |app, cx| {
-                        *app = SomeApp::new(window, cx);
+                        *app = SomeApp::new(sample::services(), window, cx);
                         for state in state.split('+') {
                             show(app, state, window, cx);
                         }
@@ -151,6 +174,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
     let select =
         |select, list, items: Items| Selection::start(&Item::new(list, 1, &items).of(select));
     match state {
+        "real" => {}
         "home" => app.tab = Tab::Home,
         "search" => app.tab = Tab::Search,
         "library" => app.tab = Tab::Library,
@@ -160,7 +184,10 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "no-rail" => app.open_rail(false),
         "live" => app.toggle("no-subscriptions"),
         "results" => app.search_for("example", window, cx),
-        "searching" => app.searching = true,
+        "searching" => {
+            app.searching = true;
+            app.searches = sample::searches();
+        }
         "subscriptions" => app.open(Page::Subscriptions),
         "channel" => app.open(Page::Channel(sample::a_channel(1))),
         "channel-shorts" => app.pick("channel-tab", 1),
@@ -204,13 +231,24 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "new-playlist" => app.ask(Dialog::NewPlaylist),
         "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
         "unsubscribe" => app.ask(Dialog::Unsubscribe),
-        _ => match (state.strip_prefix("menu:"), state.strip_prefix("filter:")) {
-            (Some(menu), _) => app.open_menu = Some(menu.to_owned().leak()),
-            (_, Some(filter)) => {
+        _ => match state.split_once(':') {
+            Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
+            Some(("filter", filter)) => {
                 let filter = filter.parse().expect("a filter's number");
-                app.pick("video-results", filter);
-                app.pick("music-results", filter);
+                for group in crate::screens::search::FILTERS {
+                    app.pick(group, filter);
+                }
             }
+            // What is asked of YouTube, with _ for spaces.
+            Some(("find", words)) => app.search_for(words.replace('_', " "), window, cx),
+            Some(("type", words)) => {
+                app.searching = true;
+                app.search.update(cx, |search, cx| {
+                    search.set_value(words.replace('_', " "), window, cx)
+                });
+                app.suggest(cx);
+            }
+            Some(("scroll", distance)) => app.scroll_all(px(distance.parse().expect("a distance"))),
             _ => panic!("unknown screen {state}"),
         },
     }

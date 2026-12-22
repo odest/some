@@ -8,11 +8,61 @@ use some_core::{
     youtube::{Channel, Playlist, Video},
 };
 
+#[cfg(any(test, feature = "capture"))]
+use crate::source::{Part, Query, Services, Source};
 use crate::{
     app::Kept,
     media::{Items, Media, Own},
     words,
 };
+
+/// Answers everything with made-up content, and keeps nothing.
+#[cfg(any(test, feature = "capture"))]
+struct Samples;
+
+#[cfg(any(test, feature = "capture"))]
+pub fn services() -> Services {
+    Services {
+        source: std::sync::Arc::new(Samples),
+        store: some_core::Store::default(),
+    }
+}
+
+#[cfg(any(test, feature = "capture"))]
+impl Source for Samples {
+    fn part(&self, query: &Query, _: Option<&str>) -> some_core::Result<Part> {
+        use some_core::youtube::Search;
+        let items = match query {
+            Query::Videos(_, Search::All) => found(),
+            Query::Videos(_, Search::Videos) => videos(18),
+            Query::Videos(_, Search::Channels) => channels(12),
+            Query::Videos(_, Search::Playlists) => playlists(0, 12),
+        };
+        Ok(Part {
+            items: items.to_vec(),
+            next: None,
+        })
+    }
+
+    fn suggestions(&self, words: &str) -> some_core::Result<Vec<String>> {
+        let ends = ["", " example", " live", " playlist", " remix"];
+        Ok(ends.map(|end| format!("{words}{end}")).into())
+    }
+}
+
+/// Past searches.
+#[cfg(any(test, feature = "capture"))]
+pub fn searches() -> Vec<String> {
+    [
+        "example search",
+        "another search",
+        "example artist",
+        "a longer example search",
+        "song title",
+    ]
+    .map(str::to_owned)
+    .into()
+}
 
 /// Stands for the address of the bundled picture.
 pub const PICTURE: &str = "example";
@@ -197,6 +247,7 @@ pub fn artists(count: usize) -> Items {
 }
 
 /// What a search for everything finds: a channel, and videos with some playlists between them.
+#[cfg(any(test, feature = "capture"))]
 pub fn found() -> Items {
     items(19, |index| match index {
         0 => Media::Channel(a_channel(0)),

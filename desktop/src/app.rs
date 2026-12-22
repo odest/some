@@ -22,13 +22,17 @@ use some_core::{
 
 use crate::{
     dimens::*,
+    feeds::{Feeds, away},
     media::{Items, Kind, Media},
     pictures::{self, logo},
     sample, screens,
+    source::Services,
     theme::{self, Mode},
     ui::*,
 };
 
+/// What the past searches are kept as.
+const SEARCHES: &str = "searches";
 /// The window around the panes, which are [`ColorRole::SURFACE`].
 const WINDOW: ColorRole = ColorRole::SURFACE_CONTAINER;
 /// The room for the rail and the page together from which the rail is open by itself.
@@ -207,7 +211,14 @@ impl ShortsWheel {
     }
 }
 
+/// How long typing rests before suggestions are fetched.
+const SUGGEST_AFTER: Duration = Duration::from_millis(250);
+/// How many past searches are kept.
+const PAST_SEARCHES: usize = 50;
+
 pub struct SomeApp {
+    pub services: Services,
+    pub feeds: Feeds,
     pub tab: Tab,
     pub section: Section,
     pub pages: Vec<Page>,
@@ -255,6 +266,11 @@ pub struct SomeApp {
     message_timer: Option<Task<()>>,
     /// The search whose results show.
     pub query: Option<SharedString>,
+    /// The past searches, the last one first.
+    pub searches: Vec<String>,
+    /// What others search for that starts like what is typed.
+    pub suggestions: Vec<String>,
+    suggesting: Option<Task<()>>,
     /// Whether the past searches and suggestions are over the page.
     pub searching: bool,
     pub search: Entity<InputState>,
@@ -268,7 +284,7 @@ pub struct SomeApp {
 }
 
 impl SomeApp {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut input =
             |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let (search, channel_search, name_input) = (input("Search"), input("Search"), input(""));
@@ -295,8 +311,10 @@ impl SomeApp {
                 }
                 InputEvent::Focus => {
                     app.searching = true;
+                    app.suggest(cx);
                     cx.notify();
                 }
+                InputEvent::Change => app.suggest(cx),
                 _ => {}
             },
         )
@@ -308,6 +326,11 @@ impl SomeApp {
         cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
             .detach();
         Self {
+            searches: services.store.read(SEARCHES),
+            suggestions: Vec::new(),
+            suggesting: None,
+            services,
+            feeds: Feeds::default(),
             tab: Tab::default(),
             section: Section::default(),
             pages: Vec::new(),
@@ -589,15 +612,21 @@ impl SomeApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let query = query.into();
+        let words: SharedString = query.into();
+        let words: Vec<&str> = words.split_whitespace().collect();
+        let query = Some(SharedString::from(words.join(" "))).filter(|query| !query.is_empty());
+        let shown = query.clone().unwrap_or_default();
         self.search
-            .update(cx, |search, cx| search.set_value(query.clone(), window, cx));
-        let query = Some(query).filter(|query| !query.trim().is_empty());
+            .update(cx, |search, cx| search.set_value(shown, window, cx));
         if query != self.query {
-            // Other results start at their top.
+            // Other results start at their top, with all of them.
             self.ui.forget_lists(&screens::search::RESULTS);
+            for group in screens::search::FILTERS {
+                self.picks.remove(group);
+            }
         }
-        if query.is_some() {
+        if let Some(query) = &query {
+            self.remember_search(query);
             // From whatever page it was asked for.
             self.close_player();
             self.go(Tab::Search);
@@ -606,6 +635,48 @@ impl SomeApp {
         self.searching = false;
         window.focus(&self.focus, cx);
         cx.notify();
+    }
+
+    /// Puts `query` first among the past searches.
+    fn remember_search(&mut self, query: &str) {
+        let known = query.to_lowercase();
+        self.searches.retain(|past| past.to_lowercase() != known);
+        self.searches.insert(0, query.to_owned());
+        self.searches.truncate(PAST_SEARCHES);
+        self.services.store.write(SEARCHES, &self.searches);
+    }
+
+    pub fn forget_search(&mut self, query: &str) {
+        self.searches.retain(|past| past != query);
+        self.services.store.write(SEARCHES, &self.searches);
+    }
+
+    pub fn forget_searches(&mut self) {
+        self.searches.clear();
+        self.services.store.write(SEARCHES, &self.searches);
+    }
+
+    /// Fetches suggestions for what is typed, once typing rests.
+    pub fn suggest(&mut self, cx: &mut Context<Self>) {
+        let words = self.search.read(cx).value().trim().to_owned();
+        if words.is_empty() {
+            self.suggestions.clear();
+            self.suggesting = None;
+            return;
+        }
+        let source = self.services.source.clone();
+        self.suggesting = Some(cx.spawn(async move |app, cx| {
+            cx.background_executor().timer(SUGGEST_AFTER).await;
+            let found = away(cx, move || source.suggestions(&words)).await;
+            let _ = app.update(cx, |app, cx| {
+                // The field works without them too.
+                app.suggestions = found.unwrap_or_else(|error| {
+                    log::warn!("couldn't get suggestions: {error}");
+                    Vec::new()
+                });
+                cx.notify();
+            });
+        }));
     }
 
     /// Leaves the open search without searching.
@@ -1136,6 +1207,7 @@ impl Render for SomeApp {
         )
         .absolute();
 
+        self.load_feeds(cx);
         type_role(div(), TypeRole::BodyMedium)
             .relative()
             .size_full()
@@ -1203,8 +1275,10 @@ mod tests {
             theme::init(Mode::Dark, cx);
             cx.set_reduce_motion(true);
         });
-        let (app, cx) = cx.add_window_view(SomeApp::new);
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
         cx.simulate_resize(size(px(1280.), px(840.)));
+        app.update(cx, |app, _| app.searches = sample::searches());
         cx.run_until_parked();
         (app, cx)
     }
@@ -1434,7 +1508,7 @@ mod tests {
             );
             assert_eq!(middle(cx, "music_note"), before);
         }
-        assert!(app.read_with(cx, |app, _| app.ui.scroll("search-video").offset()) < 0.);
+        assert!(app.read_with(cx, |app, _| app.ui.scroll("video-results").offset()) < 0.);
     }
 
     fn show(app: &Entity<SomeApp>, page: Page, cx: &mut VisualTestContext) {

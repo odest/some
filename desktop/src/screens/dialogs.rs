@@ -105,7 +105,7 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
             "Clear search history?".into(),
             "Your past searches are removed from this device.",
             "Clear",
-            |_| {},
+            SomeApp::forget_searches,
         ),
         Some(Dialog::AddToPlaylist) => base
             .width(400.)

@@ -1,12 +1,14 @@
 use gpui_base::input::InputState;
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
+use some_core::youtube::Search;
 
 use crate::{
     app::{Dialog, Section, SomeApp},
     dimens::*,
     media::{Items, Kind, Media, artists},
     sample,
+    source::Query,
     ui::*,
     words,
 };
@@ -21,16 +23,12 @@ const MUSIC_FILTERS: [&str; 7] = [
     "Artists",
     "Podcasts",
 ];
-const PAST: [&str; 5] = [
-    "example search",
-    "another search",
-    "example artist",
-    "a longer example search",
-    "song title",
-];
 
-/// The keys of the results' scroll positions: of videos, and of music.
-pub const RESULTS: [&str; 2] = ["search-video", "search-music"];
+/// The keys of the results' filters: of videos, and of music.
+pub const FILTERS: [&str; 2] = ["video-filters", "music-filters"];
+
+/// The keys of the results' scroll positions, in the same order.
+pub const RESULTS: [&str; 2] = ["video-results", "music-results"];
 
 pub fn results_key(app: &SomeApp) -> &'static str {
     match app.section {
@@ -78,7 +76,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             )));
     };
     let results = match app.section {
-        Section::Video => video_results(app, ui),
+        Section::Video => video_results(app, ui, query),
         Section::Music => music_results(app, ui),
     };
     let title = format!("“{query}”");
@@ -116,33 +114,36 @@ pub fn search_field(
 /// What is searched for already, and suggestions for what is typed.
 fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let typed = app.search.read(cx).value();
-    let past: Vec<SharedString> = PAST
+    let words = typed.trim().to_lowercase();
+    let past: Vec<&String> = app
+        .searches
         .iter()
-        .filter(|past| past.starts_with(&typed.to_lowercase()))
-        .map(|past| SharedString::from(*past))
+        .filter(|past| past.to_lowercase().contains(&words))
         .collect();
-    let suggested: Vec<SharedString> = if typed.is_empty() {
-        vec![]
-    } else {
-        ["", " example", " live", " playlist", " remix"]
-            .iter()
-            .map(|end| format!("{typed}{end}").into())
-            .collect()
-    };
+    let suggested = app.suggestions.iter().filter(|suggestion| {
+        let suggestion = suggestion.to_lowercase();
+        !words.is_empty() && !past.iter().any(|past| past.to_lowercase() == suggestion)
+    });
     let old = past.len();
-    let searches: Vec<SharedString> = past.into_iter().chain(suggested).collect();
+    let searches: Vec<SharedString> = past
+        .iter()
+        .copied()
+        .chain(suggested)
+        .map(|search| search.clone().into())
+        .collect();
     segments(searches.len(), |index, corners| {
         let search = searches[index].clone();
         let is_past = index < old;
         let fill = search.clone();
         let button = if is_past {
             IconButton::new(("forget", index), icon("close"), "Remove from history")
-                .on_click(ui.act(|app, _, cx| app.say("Removed from history", cx)))
+                .on_click(ui.act(move |app, _, _| app.forget_search(&fill)))
         } else {
             IconButton::new(("fill", index), icon("north_west"), "Edit search").on_click(ui.act(
                 move |app, window, cx| {
                     app.search
-                        .update(cx, |search, cx| search.set_value(fill.clone(), window, cx))
+                        .update(cx, |search, cx| search.set_value(fill.clone(), window, cx));
+                    app.suggest(cx);
                 },
             ))
         };
@@ -214,8 +215,9 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
                 .left(rem((width - list_width) / 2.))
                 .w(rem(list_width))
                 .occlude()
+                .id("searches")
                 .max_h(rem(ui.height - TOP_BAR))
-                .overflow_hidden()
+                .overflow_y_scroll()
                 .p(rem(ITEM_GAP))
                 .rounded(rem(CONTAINER_CORNER))
                 .shadow_lg()
@@ -244,25 +246,38 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
         )))
 }
 
-fn video_results(app: &SomeApp, ui: &Ui) -> Div {
-    let filter = app.picked("video-results").unwrap_or(0);
+fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
+    const KINDS: [Search; 4] = [
+        Search::All,
+        Search::Videos,
+        Search::Channels,
+        Search::Playlists,
+    ];
+    let filter = app.picked(FILTERS[0]).unwrap_or(0);
+    let query = Query::Videos(words.to_owned(), KINDS[filter]);
+    let found = app.feeds.get(&query);
     column()
         .w_full()
         .gap(rem(16.))
-        .child(chips(ui, "video-results", Some(filter), &VIDEO_FILTERS))
-        .child(match filter {
-            1 => video_grid(ui, "found-videos", &sample::videos(18)),
-            2 => channel_cards(app, ui, &sample::channels(12)),
-            3 => {
-                let playlists = sample::playlists(0, 12);
-                let min = two_at_least(ui, VIDEO_CARD_MIN);
-                cover_card_grid(ui, "found-playlist", min, 0..playlists.len(), |index| {
-                    let item = Item::new("found-playlist", index, &playlists);
-                    playlist_card(ui, &item.of(Select::Saved))
-                })
-            }
-            _ => everything(app, ui, &sample::found()),
-        })
+        .child(chips(ui, FILTERS[0], Some(filter), &VIDEO_FILTERS))
+        .child(feed(
+            ui,
+            &query,
+            &found,
+            "Couldn't search",
+            |found| match filter {
+                1 => video_grid(ui, "found-videos", found),
+                2 => channel_cards(app, ui, found),
+                3 => {
+                    let min = two_at_least(ui, VIDEO_CARD_MIN);
+                    cover_card_grid(ui, "found-playlist", min, 0..found.len(), |index| {
+                        let item = Item::new("found-playlist", index, found);
+                        playlist_card(ui, &item.of(Select::Saved))
+                    })
+                }
+                _ => everything(app, ui, found),
+            },
+        ))
 }
 
 /// Channels across the page, one under the other.
@@ -367,7 +382,7 @@ fn channel_card(app: &SomeApp, ui: &Ui, list: &'static str, index: usize, found:
 }
 
 fn music_results(app: &SomeApp, ui: &Ui) -> Div {
-    const GROUP: &str = "music-results";
+    const GROUP: &str = FILTERS[1];
     let filter = app.picked(GROUP).unwrap_or(0);
     let show = |id: &'static str, filter: usize| {
         show_all(id, ui.act(move |app, _, _| app.pick(GROUP, filter)))

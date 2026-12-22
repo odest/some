@@ -4,10 +4,14 @@ mod app;
 #[cfg(feature = "capture")]
 mod capture;
 mod dimens;
+mod feeds;
+mod logging;
 mod media;
 mod pictures;
 mod sample;
 mod screens;
+mod source;
+mod system;
 mod theme;
 mod ui;
 mod words;
@@ -17,9 +21,12 @@ use std::borrow::Cow;
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::{components::title_bar_window_options, icons::Assets};
 
-use crate::{app::SomeApp, theme::Mode};
+use crate::{app::SomeApp, source::Services, theme::Mode};
 
 fn main() {
+    logging::init();
+    let services = Services::new();
+    let store = services.store.clone();
     gpui_kit::application()
         .with_assets(Assets::new())
         .with_quit_mode(QuitMode::LastWindowClosed)
@@ -41,7 +48,7 @@ fn main() {
 
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
                 theme::init(Mode::System, cx);
-                let app = cx.new(|cx| SomeApp::new(window, cx));
+                let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);
                 app
@@ -53,4 +60,5 @@ fn main() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
+    store.flush();
 }

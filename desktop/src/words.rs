@@ -62,6 +62,18 @@ pub fn songs(count: usize) -> String {
     counted(count as u64, count.to_string(), "song", "songs")
 }
 
+pub fn past_searches(count: usize) -> String {
+    match count {
+        0 => "No past searches".into(),
+        _ => counted(
+            count as u64,
+            count.to_string(),
+            "past search",
+            "past searches",
+        ),
+    }
+}
+
 /// `seconds` as a clock shows them, such as "1:02:03".
 pub fn length(seconds: u64) -> String {
     let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);

@@ -1,0 +1,96 @@
+//! A list that comes a part at a time: what shows until it is there, and at its end.
+
+use gpui_kit::{prelude::*, *};
+use gpui_kit_material::prelude::*;
+
+use super::*;
+use crate::{
+    feeds::{Feed, State},
+    media::Items,
+    source::Query,
+};
+
+/// The list for `query`: `draw` draws what is there. Before that it says that it is loading, or
+/// what went wrong, as `failed` puts it.
+pub fn feed(
+    ui: &Ui,
+    query: &Query,
+    feed: &Feed,
+    failed: &'static str,
+    draw: impl FnOnce(&Items) -> Div,
+) -> Div {
+    if !feed.items.is_empty() {
+        let list = column().w_full().child(draw(&feed.items));
+        return list.children(list_end(ui, query, feed));
+    }
+    match feed.state {
+        State::Loading => loading(),
+        State::Failed => empty_state(
+            ShapeKind::SoftBurst,
+            "cloud_off",
+            failed,
+            "Check your connection and try again.",
+        )
+        .child(retry_button(ui, query).mt(rem(16.))),
+        State::Ready => empty_state(
+            ShapeKind::SoftBurst,
+            "search_off",
+            "No results",
+            "Try different words.",
+        ),
+    }
+}
+
+/// What a page shows while its content is on the way.
+pub fn loading() -> Div {
+    row()
+        .w_full()
+        .justify_center()
+        .py(rem(96.))
+        .child(LoadingIndicator::new("loading", "Loading"))
+}
+
+fn retry_button(ui: &Ui, query: &Query) -> Div {
+    let query = query.clone();
+    row().justify_center().child(
+        material_button("retry", ButtonVariant::Filled)
+            .child("Retry")
+            .on_click(ui.act(move |app, _, cx| app.retry(&query, cx))),
+    )
+}
+
+/// Asks for the next part as it comes near, and says how that goes.
+fn list_end(ui: &Ui, query: &Query, feed: &Feed) -> Option<Div> {
+    let end = column()
+        .w_full()
+        .items_center()
+        .gap(rem(ITEM_GAP))
+        .py(rem(24.));
+    match feed.state {
+        State::Loading => Some(end.child(LoadingIndicator::new("loading-more", "Loading"))),
+        State::Failed => Some(
+            end.child(text(
+                TypeRole::BodyMedium,
+                ColorRole::ON_SURFACE_VARIANT,
+                "Check your connection and try again.",
+            ))
+            .child(retry_button(ui, query)),
+        ),
+        State::Ready if feed.more => {
+            let (app, query) = (ui.app.clone(), query.clone());
+            // As high as while it loads, so that the page doesn't grow and shrink.
+            Some(end.child(div().h(rem(48.))).child(canvas(
+                move |bounds, window, cx| {
+                    if bounds.top() < window.viewport_size().height * 2. {
+                        // The app can't change while it is being drawn.
+                        cx.defer(move |cx| {
+                            let _ = app.update(cx, |app, cx| app.load_more(&query, cx));
+                        });
+                    }
+                },
+                |_, _, _, _| {},
+            )))
+        }
+        State::Ready => None,
+    }
+}
