@@ -28,6 +28,17 @@ impl Search {
             Self::Playlists => "EgIQA_ABAQ%3D%3D",
         }
     }
+
+    /// Whether the search is for what `item` is. YouTube puts the channel it thinks is meant
+    /// above any kind of results.
+    fn wants(self, item: &Item) -> bool {
+        match self {
+            Self::All => true,
+            Self::Videos => matches!(item, Item::Video(_)),
+            Self::Channels => matches!(item, Item::Channel(_)),
+            Self::Playlists => matches!(item, Item::Playlist(_)),
+        }
+    }
 }
 
 impl YouTube {
@@ -39,28 +50,33 @@ impl YouTube {
             "search",
             json!({"query": words, "params": kind.filter()}),
         )?;
-        first(&answer)
+        first(&answer, kind)
     }
 
-    /// The results that follow a [`Page`] of them.
-    pub fn search_after(&self, next: &str) -> Result<Page<Item>> {
+    /// The results of `kind` that follow a [`Page`] of them.
+    pub fn search_after(&self, next: &str, kind: Search) -> Result<Page<Item>> {
         let answer = self
             .0
             .ask(Client::Web, "en", "search", json!({"continuation": next}))?;
-        after(&answer)
+        after(&answer, kind)
     }
 }
 
-fn first(answer: &Value) -> Result<Page<Item>> {
+fn only(kind: Search, mut page: Page<Item>) -> Page<Item> {
+    page.items.retain(|item| kind.wants(item));
+    page
+}
+
+fn first(answer: &Value, kind: Search) -> Result<Page<Item>> {
     let sections =
         "contents.twoColumnSearchResultsRenderer.primaryContents.sectionListRenderer.contents";
     if !answer.has(sections) {
         return Err(Error::unreadable("no search results"));
     }
-    Ok(items::page(answer.list(sections)))
+    Ok(only(kind, items::page(answer.list(sections))))
 }
 
-fn after(answer: &Value) -> Result<Page<Item>> {
+fn after(answer: &Value, kind: Search) -> Result<Page<Item>> {
     let list = answer
         .list("onResponseReceivedCommands")
         .iter()
@@ -70,7 +86,7 @@ fn after(answer: &Value) -> Result<Page<Item>> {
                 .as_array()
         })
         .ok_or_else(|| Error::unreadable("no more search results"))?;
-    Ok(items::page(list))
+    Ok(only(kind, items::page(list)))
 }
 
 #[cfg(test)]
@@ -99,7 +115,7 @@ mod tests {
 
     #[test]
     fn everything_found_is_read_in_order() {
-        let page = first(&read("search")).unwrap();
+        let page = first(&read("search"), Search::All).unwrap();
         let ids: Vec<&str> = page.items.iter().map(Item::id).collect();
         assert_eq!(
             ids,
@@ -178,15 +194,28 @@ mod tests {
     }
 
     #[test]
+    fn only_what_is_looked_for_is_kept() {
+        for (kind, found) in [
+            (Search::Videos, 2),
+            (Search::Channels, 1),
+            (Search::Playlists, 2),
+        ] {
+            let page = first(&read("search"), kind).unwrap();
+            assert_eq!(page.items.len(), found, "{kind:?}");
+            assert!(page.next.is_some());
+        }
+    }
+
+    #[test]
     fn the_next_page_is_read() {
-        let page = after(&read("search_more")).unwrap();
+        let page = after(&read("search_more"), Search::All).unwrap();
         assert!(!videos(&page).is_empty());
         assert!(page.next.is_some());
     }
 
     #[test]
     fn live_streams_and_mixes_are_told_apart() {
-        let page = first(&read("search_live")).unwrap();
+        let page = first(&read("search_live"), Search::All).unwrap();
         let live = videos(&page)[0];
         assert!(live.live);
         assert_eq!(
@@ -215,10 +244,13 @@ mod tests {
     #[test]
     fn an_answer_laid_out_differently_is_an_error() {
         assert!(matches!(
-            first(&json!({"contents": {}})),
+            first(&json!({"contents": {}}), Search::All),
             Err(Error::Unreadable(_))
         ));
-        assert!(matches!(after(&json!({})), Err(Error::Unreadable(_))));
+        assert!(matches!(
+            after(&json!({}), Search::All),
+            Err(Error::Unreadable(_))
+        ));
     }
 
     #[test]
@@ -227,7 +259,9 @@ mod tests {
         let youtube = YouTube::new(crate::Http::default(), "US");
         let page = youtube.search("blender open movie", Search::All).unwrap();
         assert!(videos(&page).len() > 5, "{page:?}");
-        let more = youtube.search_after(page.next.as_deref().unwrap()).unwrap();
+        let more = youtube
+            .search_after(page.next.as_deref().unwrap(), Search::All)
+            .unwrap();
         assert!(!more.items.is_empty());
         for (kind, is) in [
             (

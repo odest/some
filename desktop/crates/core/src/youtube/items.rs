@@ -125,7 +125,7 @@ fn channel(body: &Value) -> Option<Channel> {
         subscribers: subscribers.and_then(|text| numbers::count(&text)),
         about: body
             .words("descriptionSnippet")
-            .map(|text| text.trim().to_owned()),
+            .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" ")),
         verified: body.list("ownerBadges").iter().any(|badge| {
             matches!(
                 badge.at("metadataBadgeRenderer.style").as_str(),
