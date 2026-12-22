@@ -3,7 +3,6 @@ use gpui_kit_material::prelude::*;
 
 use crate::{
     app::{Dialog, Page, Player, SomeApp},
-    art::Art,
     dimens::*,
     sample,
     ui::*,
@@ -51,7 +50,7 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
         .w_full()
         .gap(rem(16.))
         .child(
-            cover(Art::Wide, CONTAINER_CORNER)
+            cover(CONTAINER_CORNER)
                 .w_full()
                 .h(rem((ui.content() / 3.).min(BANNER))),
         )

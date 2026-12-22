@@ -7,7 +7,6 @@ use gpui_kit_material::{
 use super::music_player::play_symbol;
 use crate::{
     app::{Dialog, Page, Panel, SomeApp},
-    art::{Art, picture},
     dimens::*,
     sample,
     ui::*,
@@ -100,11 +99,7 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .relative()
         .size_full()
         .bg(black())
-        .child(
-            picture(Art::Wide)
-                .size_full()
-                .object_fit(ObjectFit::Contain),
-        )
+        .child(cover(0.).size_full())
         .child(div().absolute().inset_0().bg(black().opacity(0.5)))
         .child(top)
         .child(
@@ -447,13 +442,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
         .h(rem(height))
         .flex_shrink_0()
         .when(full, |stage| stage.bg(black()))
-        .child(if full {
-            picture(Art::Wide)
-                .size_full()
-                .object_fit(ObjectFit::Contain)
-        } else {
-            picture(Art::Wide).size_full().rounded(rem(COVER_CORNER))
-        })
+        .child(cover(if full { 0. } else { COVER_CORNER }).size_full())
         .child(
             div()
                 .id("stage")
@@ -749,20 +738,17 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 ColorRole::ON_SURFACE_VARIANT,
             )
         };
-        let frame = cover(Art::WideSmall, 12.)
-            .w(rem(96.))
-            .h(rem(54.))
-            .when(playing, |frame| {
-                frame.child(
-                    row()
-                        .absolute()
-                        .inset_0()
-                        .justify_center()
-                        .rounded(rem(12.))
-                        .bg(black().opacity(0.5))
-                        .child(icon("graphic_eq").size(rem(24.)).color(white())),
-                )
-            });
+        let frame = cover(12.).w(rem(96.)).h(rem(54.)).when(playing, |frame| {
+            frame.child(
+                row()
+                    .absolute()
+                    .inset_0()
+                    .justify_center()
+                    .rounded(rem(12.))
+                    .bg(black().opacity(0.5))
+                    .child(icon("graphic_eq").size(rem(24.)).color(white())),
+            )
+        });
         Row::new(("chapter", index), title, frame)
             .title_lines(2)
             // The playing one stands out from the group with round corners all around.
@@ -832,11 +818,7 @@ fn short(app: &SomeApp, ui: &Ui, index: usize, height: f32) -> Div {
         .w(rem(height * 9. / 16.))
         .h(rem(height))
         .flex_shrink_0()
-        .child(picture(Art::Wide).size_full().rounded(rem(if ui.wide {
-            CONTAINER_CORNER
-        } else {
-            0.
-        })))
+        .child(cover(if ui.wide { CONTAINER_CORNER } else { 0. }).size_full())
         .child(
             column()
                 .absolute()

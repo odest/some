@@ -6,7 +6,6 @@ use gpui_kit_material::{
 
 use crate::{
     app::{Dialog, Page, Player, SomeApp},
-    art::{Art, picture},
     dimens::*,
     sample,
     ui::*,
@@ -27,7 +26,7 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
                 .w(rem(85.))
                 .h(rem(48.))
                 .flex_shrink_0()
-                .child(picture(Art::WideSmall).size_full().rounded(rem(12.))),
+                .child(cover(12.).size_full()),
             sample::video(1),
             sample::channel(1),
             Player::Video,
@@ -161,7 +160,7 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .w(rem(100.))
                 .h(rem(56.))
                 .flex_shrink_0()
-                .child(picture(Art::WideSmall).size_full().rounded(rem(12.))),
+                .child(cover(12.).size_full()),
             sample::video(1),
             sample::channel(1),
         )
@@ -510,7 +509,7 @@ fn song_cover(app: &SomeApp, side: f32) -> Div {
         .size(rem(side))
         .flex_shrink_0()
         .justify_center()
-        .child(cover(Art::Square, CONTAINER_CORNER).size(rem(drawn)))
+        .child(cover(CONTAINER_CORNER).size(rem(drawn)))
 }
 
 fn stacked(app: &SomeApp, ui: &Ui) -> Div {

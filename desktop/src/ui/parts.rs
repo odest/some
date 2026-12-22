@@ -10,8 +10,9 @@ use gpui_kit_material::{
 use super::{Ui, tip};
 use crate::{
     app::Section,
-    art::{Art, picture, shape},
     dimens::*,
+    pictures::{Form, picture, seeded_shape},
+    sample,
 };
 
 thread_local! {
@@ -144,30 +145,24 @@ pub fn all(corner: f32) -> Corners<Pixels> {
 
 /// The placeholder cut to the shape of picture `seed`, `side` dp large.
 pub fn avatar(seed: usize, side: f32) -> Div {
-    let art = if side > 100. {
-        Art::ShapeLarge(shape(seed))
-    } else {
-        Art::Shape(shape(seed))
-    };
+    let form = Form::Shape(seeded_shape(seed));
     div()
         .size(rem(side))
         .flex_shrink_0()
-        .child(picture(art).size_full())
+        .child(picture(Some(sample::PICTURE), form, 0.))
 }
 
 /// The placeholder in a rounded rectangle, sized by the caller.
-pub fn cover(art: Art, corner: f32) -> Div {
+pub fn cover(corner: f32) -> Div {
     div()
         .relative()
         .flex_shrink_0()
-        // Out of the flow, so the picture's own proportions don't stretch the box.
-        .child(
-            picture(art)
-                .absolute()
-                .inset_0()
-                .size_full()
-                .rounded(rem(corner)),
-        )
+        // Out of the flow, so it doesn't stretch the box.
+        .child(div().absolute().inset_0().child(picture(
+            Some(sample::PICTURE),
+            Form::Plain,
+            corner,
+        )))
 }
 
 /// A dashed outline around the element it is put in.
@@ -436,7 +431,12 @@ pub fn backdrop(width: f32, height: f32) -> Div {
         .w(rem(width))
         .h(rem(height))
         .overflow_hidden()
-        .child(picture(Art::Backdrop).absolute().inset_0().size_full())
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .child(picture(Some(sample::PICTURE), Form::Blurred, 0.)),
+        )
         .child(
             div()
                 .absolute()

@@ -2,7 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::{app::Player, art::Art, sample};
+use crate::{app::Player, sample};
 
 /// The corners of row `index` of a segmented group of `count` rows.
 pub fn segment(index: usize, count: usize) -> Corners<Pixels> {
@@ -292,7 +292,7 @@ pub fn video_row(
     let row = Row::new(
         item.id(),
         sample::video(index),
-        cover(Art::WideSmall, COVER_CORNER)
+        cover(COVER_CORNER)
             .w(rem(width))
             .h(rem(width * 9. / 16.))
             .child(length_badge(index)),

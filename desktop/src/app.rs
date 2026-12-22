@@ -17,8 +17,8 @@ use gpui_kit_material::{
 };
 
 use crate::{
-    art::logo,
     dimens::*,
+    pictures::{self, logo},
     screens,
     theme::{self, Mode},
     ui::*,
@@ -248,6 +248,7 @@ impl SomeApp {
             },
         )
         .detach();
+        pictures::watch(cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         // What had the focus is gone, such as with its page.

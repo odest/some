@@ -3,7 +3,6 @@ use gpui_kit_material::prelude::*;
 
 use crate::{
     app::{Dialog, Player, SomeApp},
-    art::Art,
     dimens::*,
     sample,
     ui::*,
@@ -136,7 +135,7 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
         let row = Row::new(
             playlist,
             sample::collection(at),
-            cover(Art::Square, 12.).size(rem(ROW_COVER)),
+            cover(12.).size(rem(ROW_COVER)),
         )
         .details("24 songs")
         .corners(corners)

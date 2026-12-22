@@ -1,5 +1,8 @@
 //! Made-up content that stands in for everything the app will load.
 
+/// Stands for the address of the bundled picture.
+pub const PICTURE: &str = "example";
+
 fn pick(list: &[&'static str], index: usize) -> &'static str {
     list[index % list.len()]
 }

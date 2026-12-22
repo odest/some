@@ -381,7 +381,7 @@ fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
         let (title, details, kept) = group(index);
         let leading = match kind {
             2 => avatar(index, DENSE_COVER),
-            1 => cover(crate::art::Art::Square, 12.).size(rem(DENSE_COVER)),
+            1 => cover(12.).size(rem(DENSE_COVER)),
             _ => row()
                 .size(rem(DENSE_COVER))
                 .flex_shrink_0()

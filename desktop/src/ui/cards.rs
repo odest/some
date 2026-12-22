@@ -2,11 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::{
-    app::Player,
-    art::{Art, picture, shape},
-    sample,
-};
+use crate::{app::Player, pictures::seeded_shape, sample};
 
 /// A label on a cover.
 pub fn cover_badge(label: impl Into<SharedString>, symbol: Option<&'static str>) -> Div {
@@ -202,15 +198,8 @@ impl Cover {
                     ink,
                 ))
         };
-        let art = if self.aspect > 1. {
-            Art::Wide
-        } else {
-            Art::Square
-        };
         let face = match self.face {
-            Face::Art => div()
-                .size_full()
-                .child(picture(art).size_full().rounded(rem(self.corner))),
+            Face::Art => div().size_full().child(cover(self.corner).size_full()),
             Face::Icon(name) => symbol(name, 64., ColorRole::ON_PRIMARY_CONTAINER)
                 .bg(color(ColorRole::PRIMARY_CONTAINER)),
             Face::Create => symbol("add", 24., ColorRole::ON_SURFACE_VARIANT)
@@ -455,7 +444,7 @@ fn card_channel(ui: &Ui, item: Item, channel: usize, ground: ColorRole, ink: Col
         .size(rem(SIDE))
         .flex_shrink_0()
         .child(
-            MaterialShape::new((item.id(), "ring"), shape(channel))
+            MaterialShape::new((item.id(), "ring"), seeded_shape(channel))
                 .size(SIDE)
                 .color(ground),
         )
@@ -566,7 +555,7 @@ pub fn playlist_card(
 pub fn short_card(ui: &Ui, list: &'static str, index: usize, views: bool) -> Div {
     div()
         .relative()
-        .child(picture(Art::Wide).size_full().rounded(rem(COVER_CORNER)))
+        .child(cover(COVER_CORNER).size_full())
         .child(
             column()
                 .absolute()

@@ -6931,11 +6931,16 @@ dependencies = [
 name = "some-desktop"
 version = "0.1.0"
 dependencies = [
+ "async-channel",
+ "blocking",
+ "dirs 6.0.0",
  "gpui-base",
  "gpui-kit",
  "gpui-kit-material",
  "gpui-material-symbols",
  "image",
+ "log",
+ "some-core",
  "winresource",
 ]
 
