@@ -14,6 +14,7 @@ mod json;
 pub mod music;
 mod numbers;
 mod page;
+pub mod sponsorblock;
 mod store;
 mod subscriptions;
 mod tags;

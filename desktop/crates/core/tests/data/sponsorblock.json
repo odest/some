@@ -1,0 +1,191 @@
+[
+ {
+  "videoID": "0e3GPea1Tyg",
+  "segments": [
+   {
+    "category": "selfpromo",
+    "actionType": "skip",
+    "segment": [
+     791.187,
+     798.526
+    ],
+    "UUID": "554bc85375335dbbc46b33f4d2e6bc88b4225dbc509a84178bc1800e64b1650bb",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 28,
+    "description": ""
+   },
+   {
+    "category": "interaction",
+    "actionType": "skip",
+    "segment": [
+     803.99,
+     806.114
+    ],
+    "UUID": "57fa0a7a5c4c3410f2dd023643003dee74b2529a229296bf266b1e9bbccd6334f",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 23,
+    "description": ""
+   },
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     861.096,
+     869.757
+    ],
+    "UUID": "56b38cdbc30fa20a709b0038d087edf10f69a2433822416c6e5c279a53d514d33",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 39,
+    "description": ""
+   },
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     873.43,
+     880.707
+    ],
+    "UUID": "58a8c8ce07ce999a22d1d78ec3fdfa2a6f7ff113587f91b9df5f10e11cabf66ad",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 48,
+    "description": ""
+   },
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     885.884,
+     893.842
+    ],
+    "UUID": "5e46e0015a70c6d0784a3cf22cde099b937dfd354f393c093be7e97ca411af505",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 49,
+    "description": ""
+   },
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     902.977,
+     911.926
+    ],
+    "UUID": "56d96ce035f1e78614b59c8d611174fc352fdc23793982c1322dfbe6d2a87f4cd",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 49,
+    "description": ""
+   },
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     918.694,
+     945.537
+    ],
+    "UUID": "50d3a6192b9399f0528185c7ef5233b2fff1d3d36d53549d88410c24f022472ef",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 47,
+    "description": ""
+   },
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     947.157,
+     949.837
+    ],
+    "UUID": "5d519c94b580bc136918ab39f183f9ba70454363fe0405280cee5a4851fec532f",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 54,
+    "description": ""
+   },
+   {
+    "category": "selfpromo",
+    "actionType": "skip",
+    "segment": [
+     1316.924,
+     1322.111
+    ],
+    "UUID": "5b78e27064426fc5c206213cae7e08c639a92e895d3534b3c2e0ec5b9360c1a7f",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 25,
+    "description": ""
+   },
+   {
+    "category": "selfpromo",
+    "actionType": "skip",
+    "segment": [
+     1524.44,
+     1528.331
+    ],
+    "UUID": "51cb5c7ba7fb3f9207bfed51f82d06f9c260eb9f9f5938c6201395e1f68e6520f",
+    "videoDuration": 1541.241,
+    "locked": 1,
+    "votes": 16,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "videoID": "wtpstMZwozs",
+  "segments": [
+   {
+    "category": "interaction",
+    "actionType": "skip",
+    "segment": [
+     0,
+     30.173
+    ],
+    "UUID": "1667e6e448a049f4aec6f9157f7fbecc720c44a7f375888aebde6965b764905f7",
+    "videoDuration": 835.161,
+    "locked": 0,
+    "votes": 0,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "videoID": "OGKUq3G59TA",
+  "segments": [
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     0,
+     28.400724
+    ],
+    "UUID": "3db84bb6c053440571a9d06daa1df2bfc18287e91fd154704bde254270ab73a80",
+    "videoDuration": 694.721,
+    "locked": 0,
+    "votes": 0,
+    "description": ""
+   }
+  ]
+ },
+ {
+  "videoID": "zx5dZlHQOYo",
+  "segments": [
+   {
+    "category": "sponsor",
+    "actionType": "skip",
+    "segment": [
+     0,
+     15.047
+    ],
+    "UUID": "62e0f527e5944d2588316cb49ff5e8d947a8f9190e99aa6403fed6be69ff66747",
+    "videoDuration": 1385.741,
+    "locked": 0,
+    "votes": 0,
+    "description": ""
+   }
+  ]
+ }
+]
