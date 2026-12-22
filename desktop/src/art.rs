@@ -29,7 +29,7 @@ pub enum Art {
     /// 16:9, for rows.
     WideSmall,
     Square,
-    /// Blurred, behind a page's content.
+    /// The square cover blurred, behind a page's content.
     Backdrop,
     /// Cut to a shape, for rows and avatars.
     Shape(ShapeKind),
@@ -123,7 +123,7 @@ fn render(art: Art) -> RenderImage {
         Art::LogoOnLight => decode(LOGO_ON_LIGHT),
         Art::Wide => SOURCE.clone(),
         Art::WideSmall => imageops::thumbnail(&*SOURCE, 320, 180),
-        Art::Backdrop => imageops::blur(&imageops::thumbnail(&*SOURCE, 160, 90), 9.),
+        Art::Backdrop => imageops::blur(&square(&SOURCE, 240), 6.),
         Art::Square => square(&SOURCE, 512),
         Art::Shape(shape) => cut(SMALL.clone(), shape),
         Art::ShapeLarge(shape) => cut(LARGE.clone(), shape),
