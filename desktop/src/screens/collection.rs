@@ -5,9 +5,10 @@ use gpui_kit_material::prelude::*;
 use some_core::{music::Collection, youtube::Playlist};
 
 use crate::{
+    actions::Action,
     app::SomeApp,
     dimens::*,
-    media::{self, By, Media},
+    media::{self, By, Items, Media},
     sample,
     ui::*,
     words,
@@ -20,8 +21,12 @@ pub fn detail(words: impl Into<SharedString>) -> AnyElement {
 
 pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
     let songs = sample::songs(24);
-    let queue = IconButton::new("queue-all", icon("queue_music"), "Add to queue")
-        .on_click(ui.act(|app, _, cx| app.say("Added to queue", cx)));
+    let then = Then::Rest(Some(collection.clone()));
+    let queue =
+        IconButton::new("queue-all", icon("queue_music"), "Add to queue").on_click(ui.act({
+            let list = Items::new(vec![Media::Music(collection.clone())]);
+            move |app, _, cx| app.act(Action::Queue, list.clone(), cx)
+        }));
     detail_page(
         ui,
         "collection",
@@ -44,7 +49,7 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
                 .draw(false, None)
         },
         vec![tip(queue, "queue-all", "Add to queue").into_any_element()],
-        |ui| song_rows(ui, "track", &songs, Select::Songs),
+        |ui| song_rows(ui, "track", &songs, Select::Songs, &then),
     )
 }
 

@@ -298,13 +298,15 @@ fn device_songs(ui: &Ui, grid: bool) -> Div {
     const LIST: &str = "device-song";
     let songs = sample::device_songs(COUNT);
     if !grid {
-        return song_rows(ui, LIST, &songs, Select::DeviceSongs);
+        return song_rows(ui, LIST, &songs, Select::DeviceSongs, &Then::Rest(None));
     }
     card_grid(ui, LIST, COLLECTION_GRID_MIN, songs.len(), |index, _| {
         let media = &songs[index];
         cover_tile(
             ui,
-            &Item::new(LIST, index, &songs).of(Select::DeviceSongs),
+            &Item::new(LIST, index, &songs)
+                .of(Select::DeviceSongs)
+                .then(Then::Rest(None)),
             Cover::square(Face::of(media)),
             None,
             media.song().map(artists),

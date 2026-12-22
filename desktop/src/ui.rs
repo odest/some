@@ -56,6 +56,8 @@ pub struct Ui {
     menus: Menus,
     /// Whether the window is wider than a phone, and laid out for a pointer.
     pub wide: bool,
+    /// Whether what plays floats over the page's foot.
+    pub has_mini: bool,
     /// Something modal lies over the page, so nothing on it answers the pointer.
     pub quiet: bool,
     /// The ID of the song that plays.
@@ -80,6 +82,7 @@ impl Ui {
             places: Places::default(),
             menus: Rc::default(),
             wide: false,
+            has_mini: false,
             quiet: false,
             playing: None,
             window: Size::default(),

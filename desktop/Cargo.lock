@@ -6934,6 +6934,7 @@ dependencies = [
  "async-channel",
  "blocking",
  "dirs 6.0.0",
+ "fastrand",
  "gpui-base",
  "gpui-kit",
  "gpui-kit-material",

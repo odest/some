@@ -141,14 +141,14 @@ impl Media {
         }
     }
 
-    /// The artist it is by, where one has a page.
-    pub fn artist(&self) -> Option<Page> {
+    /// The pages of the artists it is by, as far as they have one.
+    pub fn artists(&self) -> Vec<Page> {
         let links = match self {
-            Self::Song(song) => &song.artists,
+            Self::Song(song) => song.artists.as_slice(),
             Self::Music(collection) => &collection.artists,
-            _ => return None,
+            _ => &[],
         };
-        links.iter().find_map(artist_page)
+        links.iter().filter_map(artist_page).collect()
     }
 
     /// The channel it is by, where it has one.

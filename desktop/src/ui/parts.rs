@@ -223,10 +223,10 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                             .max_w(rem(max + 2. * ui.inset()))
                             .px(rem(ui.inset()))
                             .pt(rem(top))
-                            .pb(rem(if ui.wide {
-                                24.
-                            } else {
+                            .pb(rem(if ui.has_mini {
                                 MINI_PLAYER_AREA + ITEM_GAP
+                            } else {
+                                24.
                             })),
                     ),
                 ),

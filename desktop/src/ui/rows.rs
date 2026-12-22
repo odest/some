@@ -280,9 +280,10 @@ pub fn song_row(ui: &Ui, item: &Item, corners: Corners<Pixels>) -> Div {
 }
 
 /// The songs of `list` in one group.
-pub fn song_rows(ui: &Ui, list: &'static str, songs: &Items, select: Select) -> Div {
+pub fn song_rows(ui: &Ui, list: &'static str, songs: &Items, select: Select, then: &Then) -> Div {
     long_list(ui, list, songs.len(), |index, corners| {
-        song_row(ui, &Item::new(list, index, songs).of(select), corners)
+        let item = Item::new(list, index, songs).of(select).then(then.clone());
+        song_row(ui, &item, corners)
     })
 }
 

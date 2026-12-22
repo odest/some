@@ -1,15 +1,8 @@
-use gpui_base::slider::{SliderState, SliderValue};
+use gpui_base::slider::SliderState;
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-
-/// How far `state` is, in percent.
-pub fn position(state: &Entity<SliderState>, cx: &App) -> f32 {
-    match state.read(cx).value() {
-        SliderValue::Single(at) | SliderValue::Range(at, _) => at,
-    }
-}
 
 /// A thin track on `ground` that is full up to `at` percent, cut where its `parts` start, with
 /// `mark` standing out. The library's slider lies over it unseen and does the seeking.

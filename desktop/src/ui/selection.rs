@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
+use some_core::music::Collection;
 
 use super::*;
 use crate::{
@@ -33,6 +34,17 @@ pub struct Item {
     pub items: Items,
     /// How its list is selected from, where it can be.
     pub select: Option<Select>,
+    pub then: Then,
+}
+
+/// What plays after a song that is pressed.
+#[derive(Clone, Default)]
+pub enum Then {
+    /// Songs like it
+    #[default]
+    Radio,
+    /// The rest of its list, which can be an album or a playlist
+    Rest(Option<Collection>),
 }
 
 impl Item {
@@ -42,7 +54,12 @@ impl Item {
             index,
             items: items.clone(),
             select: None,
+            then: Then::default(),
         }
+    }
+
+    pub fn then(self, then: Then) -> Self {
+        Self { then, ..self }
     }
 
     pub fn of(self, select: Select) -> Self {

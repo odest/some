@@ -69,7 +69,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     };
     detail_page(ui, title, about, cover, tools, |ui| {
         if !videos {
-            return song_rows(ui, "kept-song", &items, select);
+            return song_rows(ui, "kept-song", &items, select, &Then::Rest(None));
         }
         long_list(ui, "kept-video", items.len(), |index, corners| {
             let item = Item::new("kept-video", index, &items).of(select);

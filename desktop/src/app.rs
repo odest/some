@@ -16,11 +16,12 @@ use gpui_kit_material::{
     prelude::*,
 };
 use some_core::{
-    music::{Artist, Collection, Song},
+    music::{Artist, Collection},
     youtube::{Channel, Playlist, Video},
 };
 
 use crate::{
+    deck::{self, Deck},
     dimens::*,
     feeds::{Feeds, away},
     film::{self, Film, Left},
@@ -230,12 +231,8 @@ pub struct SomeApp {
     pub queue_open: bool,
     /// Whether the queue was open before the player opened, which shows it beside itself.
     queue_was_open: bool,
-    /// The songs that play one after the other.
-    pub queue: Items,
-    /// Which of the queue's songs plays.
-    pub song: usize,
-    /// The ID of the song that plays, once one was picked.
-    now: Option<SharedString>,
+    /// The songs that play, one after the other.
+    pub deck: Deck,
     /// The video or the Short that is open.
     pub film: Film,
     /// The Shorts that may be opened next.
@@ -300,15 +297,6 @@ impl SomeApp {
         let mut input =
             |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let (search, channel_search, name_input) = (input("Search"), input("Search"), input(""));
-        let position = |at: f32, cx: &mut Context<Self>| {
-            cx.new(|_| {
-                SliderState::new()
-                    .min(0.)
-                    .max(100.)
-                    .step(0.1)
-                    .default_value(at)
-            })
-        };
         for state in [&search, &channel_search] {
             // What is typed decides whether the clear button shows.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
@@ -358,9 +346,7 @@ impl SomeApp {
             playing: true,
             queue_open: false,
             queue_was_open: false,
-            queue: sample::songs(20),
-            song: 0,
-            now: None,
+            deck: Deck::default(),
             film: Film::new(sample::a_video(1)),
             ahead: Vec::new(),
             positions,
@@ -390,17 +376,11 @@ impl SomeApp {
             search,
             channel_search,
             name_input,
-            music_position: position(38., cx),
+            music_position: deck::seek_slider(cx),
             video_position: film::seek_slider(cx),
             focus,
             ui: Ui::new(cx.weak_entity()),
         }
-    }
-
-    #[cfg(feature = "capture")]
-    pub fn now_playing(&mut self) {
-        self.player = Some(Player::Music);
-        self.open_player();
     }
 
     #[cfg(feature = "capture")]
@@ -428,7 +408,7 @@ impl SomeApp {
         self.open(page);
     }
 
-    fn open_player(&mut self) {
+    pub fn open_player(&mut self) {
         if self.player_open {
             return;
         }
@@ -451,7 +431,6 @@ impl SomeApp {
         if self.player_open {
             self.close_player();
         } else {
-            self.player.get_or_insert(Player::Music);
             self.open_player();
         }
     }
@@ -503,7 +482,10 @@ impl SomeApp {
     /// Plays `item`, or opens its page.
     pub fn run(&mut self, item: &Item, cx: &mut Context<Self>) {
         match item.media() {
-            Media::Song(_) => self.play_songs(&item.items, item.index, cx),
+            Media::Song(song) => match item.then.clone() {
+                Then::Radio => self.play_song(song.clone(), cx),
+                Then::Rest(from) => self.play_songs(&item.items, item.index, from, cx),
+            },
             Media::Video(video) => self.play_video(video.clone(), cx),
             media => {
                 if let Some(page) = media.page() {
@@ -518,19 +500,14 @@ impl SomeApp {
         self.open_film(video, Vec::new(), false, cx);
     }
 
-    /// Plays the songs among `items`, starting with the one at `index`.
-    pub fn play_songs(&mut self, items: &Items, index: usize, cx: &mut Context<Self>) {
-        let is_song = |media: &&Media| media.song().is_some();
-        self.song = items.iter().take(index).filter(is_song).count();
-        self.queue = Items::new(items.iter().filter(is_song).cloned().collect());
-        self.now = Some(items[index].id().to_owned().into());
-        self.play(Player::Music, cx);
-    }
-
-    /// Plays all of `items`, which are songs or videos.
-    pub fn play_all(&mut self, items: &Items, _shuffle: bool, cx: &mut Context<Self>) {
+    /// Plays all of `items`, which are songs or videos, in their order or a random one.
+    pub fn play_all(&mut self, items: &Items, shuffle: bool, cx: &mut Context<Self>) {
+        let mut items = items.to_vec();
+        if shuffle {
+            fastrand::shuffle(&mut items);
+        }
         match items.first() {
-            Some(Media::Song(_)) => self.play_songs(items, 0, cx),
+            Some(Media::Song(_)) => self.play_songs(&items, 0, None, cx),
             Some(Media::Video(_)) => {
                 let mut videos = items.iter().filter_map(Media::video).cloned();
                 if let Some(first) = videos.next() {
@@ -544,6 +521,9 @@ impl SomeApp {
 
     /// Plays what is in the album or the playlist `list`.
     pub fn play_list(&mut self, list: &Media, shuffle: bool, cx: &mut Context<Self>) {
+        if let Media::Music(list) = list {
+            return self.play_collection(list.clone(), shuffle, cx);
+        }
         let items = match list.kind() {
             Kind::Videos | Kind::OwnVideos => sample::videos(16),
             _ => sample::songs(24),
@@ -551,9 +531,11 @@ impl SomeApp {
         self.play_all(&items, shuffle, cx);
     }
 
-    /// Opens `player` and plays what it has.
-    fn play(&mut self, player: Player, _: &mut Context<Self>) {
-        if player == Player::Music && self.has_film() {
+    /// Opens `player` and plays what it has, in place of the music or the video that played.
+    pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
+        if player != Player::Music {
+            self.play_music(false, cx);
+        } else if self.has_film() {
             self.leave_film();
         }
         self.player = Some(player);
@@ -570,8 +552,13 @@ impl SomeApp {
 
     /// Plays or pauses what is open.
     pub fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        let Some(player) = self.player else {
+            return;
+        };
         self.playing = !self.playing;
-        if self.has_film() {
+        if player == Player::Music {
+            self.play_music(self.playing, cx);
+        } else {
             self.play_film(self.playing, cx);
         }
     }
@@ -605,23 +592,6 @@ impl SomeApp {
         if let Some(step) = self.shorts_wheel.turn(delta, Instant::now()) {
             self.turn_short(step, cx);
         }
-    }
-
-    /// The song that plays.
-    pub fn song(&self) -> Option<&Song> {
-        self.queue.get(self.song)?.song()
-    }
-
-    /// Goes to song `index` of the queue.
-    pub fn go_to_song(&mut self, index: usize) {
-        self.song = index;
-        self.now = self.song().map(|song| song.id.clone().into());
-    }
-
-    /// Goes on to the next song, or back to the one before.
-    pub fn skip(&mut self, next: bool) {
-        let count = self.queue.len().max(1);
-        self.go_to_song((self.song + if next { 1 } else { count - 1 }) % count);
     }
 
     /// Selects or unselects `item` if its list is being selected from, or if Ctrl or Shift asks
@@ -806,7 +776,7 @@ impl SomeApp {
     }
 
     /// Shows `message` at the bottom for a moment.
-    pub fn say(&mut self, message: &'static str, cx: &mut Context<Self>) {
+    pub fn say(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.message = Some(message.into());
         self.message_timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(4)).await;
@@ -944,7 +914,7 @@ impl SomeApp {
             return self.page(ui, window, cx);
         };
         let player = match player {
-            Player::Music => screens::music_player::now_playing(self, ui, cx),
+            Player::Music => screens::music_player::now_playing(self, ui),
             Player::Video => screens::video_player::watch(self, ui),
             Player::Shorts => screens::video_player::shorts_page(self, ui, window, cx),
         };
@@ -1109,7 +1079,8 @@ impl Render for SomeApp {
         let wide = self.is_wide();
         let bar = if wide { TOP_BAR } else { TITLE_BAR };
         // A video has its controls on it.
-        let foot = if wide && !self.shows_video() {
+        let has_bar = wide && self.player.is_some() && !self.shows_video();
+        let foot = if has_bar {
             PLAYER_BAR
         } else if wide {
             PANE_GAP
@@ -1133,13 +1104,14 @@ impl Render for SomeApp {
 
         let mut ui = self.ui.sized(width, height);
         ui.wide = wide;
+        ui.has_mini = !wide && self.player.is_some();
         let menu = self.open_menu.is_some() || ui.has_open_menu(cx);
         // What lies over the page: the open rail and the queue of a narrower window.
         let under_rail = wide && width < EXPANDED && self.rail_open(width);
         let pointer = window.mouse_position().x / window.viewport_size().width * width;
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
         ui.quiet = self.dialog.is_some() || menu || self.searching || under_rail || under_queue;
-        ui.playing = self.now.clone();
+        ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.depth = self.pages.len();
         ui.window = window.viewport_size();
@@ -1154,7 +1126,9 @@ impl Render for SomeApp {
                 self.page(&page_ui, window, cx)
             };
             let rail = wide.then(|| self.rail(width, &ui, window, cx));
-            let mini = (!wide).then(|| screens::music_player::mini(self, &page_ui, cx));
+            let mini = ui
+                .has_mini
+                .then(|| screens::music_player::mini(self, &page_ui));
             let queue = queue.then(|| {
                 let ui = ui.sized(SIDE_PANE, page_ui.height);
                 let queue = screens::music_player::queue_pane(self, &ui);
@@ -1192,8 +1166,7 @@ impl Render for SomeApp {
                 )))
                 .children(queue)
         });
-        let player_bar = (wide && !covers && !self.shows_video())
-            .then(|| screens::music_player::bar(self, &ui, cx));
+        let player_bar = (has_bar && !covers).then(|| screens::music_player::bar(self, &ui));
 
         let title_bar = TitleBar::new(
             "title-bar",
@@ -1310,6 +1283,7 @@ impl Render for SomeApp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actions::Action;
     use core::prelude::v1::test;
 
     /// The app in a window with an open rail.
@@ -1338,9 +1312,86 @@ mod tests {
         cx.run_until_parked();
     }
 
+    /// Plays made-up songs, one after the other.
+    fn play(app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
+        app.update(cx, |app, cx| {
+            app.play_songs(&sample::songs(20), 0, None, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn nothing_plays_until_something_is_picked(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        assert!(cx.debug_bounds("mini-player").is_none());
+        play(&app, cx);
+        assert!(cx.debug_bounds("mini-player").is_some());
+    }
+
+    #[gpui_kit::test]
+    fn a_song_brings_songs_like_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| app.play_song(sample::a_song(3), cx));
+        cx.run_until_parked();
+        let queue = |app: &Entity<SomeApp>, cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                let queue = &app.deck.queue;
+                let song = app.playing_song().unwrap_or_default().to_owned();
+                (song, queue.at(), queue.len())
+            })
+        };
+        assert_eq!(queue(&app, cx), ("song-3".into(), 0, 20));
+        app.update(cx, |app, cx| app.skip(true, cx));
+        assert_eq!(queue(&app, cx), ("song-0".into(), 1, 20));
+        // Back to the start of a song that has played for a while, and then to the one before.
+        app.update(cx, |app, cx| {
+            app.seek_song(20., cx);
+            app.skip(false, cx);
+            assert_eq!(app.deck.time(), 0.);
+        });
+        assert_eq!(queue(&app, cx).1, 1);
+        app.update(cx, |app, cx| app.skip(false, cx));
+        assert_eq!(queue(&app, cx).1, 0);
+    }
+
+    #[gpui_kit::test]
+    fn an_album_plays_and_joins_the_queue(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let album = Media::Music(sample::a_collection(1));
+        app.update(cx, |app, cx| app.play_list(&album, false, cx));
+        cx.run_until_parked();
+        app.update(cx, |app, cx| {
+            assert_eq!(
+                (app.playing_song(), app.deck.queue.len()),
+                (Some("song-0"), 20)
+            );
+            app.act(Action::Next, Items::new(vec![album]), cx);
+        });
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!((app.deck.queue.at(), app.deck.queue.len()), (0, 40));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_video_pauses_the_music(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        play(&app, cx);
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            assert_eq!(app.playing_song(), None);
+            assert_eq!(app.deck.queue.len(), 20, "what was queued stays");
+            app.go_to_song(2, cx);
+            assert_eq!(app.playing_song(), Some("song-2"));
+            assert!(!app.has_film());
+        });
+    }
+
     #[gpui_kit::test]
     fn the_mini_player_opens_the_player(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
+        play(&app, cx);
         click(cx, "mini-player");
         assert!(app.read_with(cx, |app, _| app.player_open
             && app.player == Some(Player::Music)));
@@ -1349,6 +1400,7 @@ mod tests {
     #[gpui_kit::test]
     fn its_play_button_does_not(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
+        play(&app, cx);
         click(cx, "mini-play");
         app.read_with(cx, |app, _| {
             assert!(!app.playing, "the button pauses");
@@ -1494,7 +1546,7 @@ mod tests {
         click(cx, "kept-song-0");
         app.read_with(cx, |app, _| {
             assert!(holds(app));
-            assert!(app.now.is_none(), "and it doesn't play");
+            assert!(app.playing_song().is_none(), "and it doesn't play");
         });
         click(cx, "kept-song-0");
         assert!(!app.read_with(cx, |app, _| holds(app)));
@@ -1570,8 +1622,11 @@ mod tests {
         show(&app, Page::Collection(sample::a_collection(0)), cx);
         click(cx, "track-2");
         app.read_with(cx, |app, _| {
-            assert_eq!(app.song().expect("a song plays").id, "song-2");
-            assert_eq!((app.song, app.now.as_deref()), (2, Some("song-2")));
+            assert_eq!(app.playing_song(), Some("song-2"));
+            let queue = &app.deck.queue;
+            assert_eq!((queue.at(), queue.len()), (2, 24));
+            let from = queue.current().and_then(|song| song.from.as_deref());
+            assert_eq!(from.expect("the collection").id, "collection-0");
             assert!(!app.player_open);
             assert_eq!(app.pages, [Page::Collection(sample::a_collection(0))]);
         });
@@ -1605,7 +1660,7 @@ mod tests {
                 [0, 1, 2, 3, 4, 5].map(picked),
                 [false, true, true, true, true, false]
             );
-            assert!(app.now.is_none());
+            assert!(app.playing_song().is_none());
         });
     }
 
@@ -1628,7 +1683,10 @@ mod tests {
         cx.run_until_parked();
         app.read_with(cx, |app, _| {
             assert!(app.selection.is_some());
-            assert!(app.now.is_none(), "the row under them isn't pressed");
+            assert!(
+                app.playing_song().is_none(),
+                "the row under them isn't pressed"
+            );
         });
     }
 
@@ -1653,9 +1711,9 @@ mod tests {
         );
         cx.run_until_parked();
         assert!(!is_open(cx));
-        assert!(app.read_with(cx, |app, _| app.now.is_none()));
+        assert!(app.read_with(cx, |app, _| app.playing_song().is_none()));
         click(cx, "kept-song-0");
-        assert!(app.read_with(cx, |app, _| app.now.is_some()));
+        assert!(app.read_with(cx, |app, _| app.playing_song().is_some()));
     }
 
     #[gpui_kit::test]
@@ -1729,6 +1787,7 @@ mod tests {
     fn keys_play_search_and_leave(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
+        play(&app, cx);
         cx.simulate_keystrokes("space");
         assert!(!app.read_with(cx, |app, _| app.playing));
         cx.simulate_keystrokes("ctrl-f");
@@ -1756,10 +1815,11 @@ mod tests {
     #[gpui_kit::test]
     fn the_player_brings_the_queue_and_takes_it_away(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
+        play(&app, cx);
         click(cx, "mini-player");
         assert!(app.read_with(cx, |app, _| app.queue_open));
         click(cx, "queued-3");
-        assert_eq!(app.read_with(cx, |app, _| app.song), 3);
+        assert_eq!(app.read_with(cx, |app, _| app.deck.queue.at()), 3);
         click(cx, "mini-player");
         assert!(app.read_with(cx, |app, _| !app.player_open && !app.queue_open));
     }

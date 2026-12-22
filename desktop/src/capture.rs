@@ -10,7 +10,11 @@
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::*;
-use some_core::{Store, youtube::Video};
+use some_core::{
+    Store,
+    music::{Collection, Song},
+    youtube::Video,
+};
 
 use crate::{
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
@@ -228,7 +232,25 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "shorts-player" => app.play_short(&Item::new("short", 0, &sample::shorts(16)), cx),
         "paused" => app.toggle_play(cx),
         "queue" => app.queue_open = true,
-        "play-song" => app.play_songs(&sample::songs(24), 2, cx),
+        "play-song" => app.play_songs(&sample::songs(24), 2, None, cx),
+        "open-player" => app.open_player(),
+        "next" => app.skip(true, cx),
+        "previous" => app.skip(false, cx),
+        "shuffle" => app.shuffle_queue(cx),
+        "repeat" => app.turn_repeat(cx),
+        "deck" => {
+            let queue = &app.deck.queue;
+            eprintln!(
+                "{:?} {}/{} {:?} {:?} of {:.0} s, playing: {}",
+                app.playing_song(),
+                queue.at() + 1,
+                queue.len(),
+                app.deck.phase,
+                app.deck.status,
+                app.deck.length(),
+                app.playing,
+            );
+        }
         "options" => app.panel = Some(Panel::Options),
         "speed" => app.panel = Some(Panel::Speed),
         "quality" => app.panel = Some(Panel::Quality),
@@ -249,7 +271,10 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "recognition" => app.ask(Dialog::Recognition),
         "found" => app.pick("recognition", 2),
         "full" => app.full = true,
-        "now" => app.now_playing(),
+        "now" => {
+            app.play_songs(&sample::songs(20), 0, Some(sample::a_collection(1)), cx);
+            app.open_player();
+        }
         "no-queue" => app.queue_open = false,
         "new-playlist" => app.ask(Dialog::NewPlaylist),
         "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
@@ -272,6 +297,15 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 app.suggest(cx);
             }
             Some(("play", id)) => app.play_video(a_video(id), cx),
+            Some(("play-song", id)) => app.play_song(a_song(id), cx),
+            Some(("play-list", id)) => app.play_collection(a_list(id), false, cx),
+            Some(("shuffle-list", id)) => app.play_collection(a_list(id), true, cx),
+            Some(("next-list", id)) => {
+                let list = Items::new(vec![Media::Music(a_list(id))]);
+                app.enqueue(list, true, cx);
+            }
+            Some(("go-to-song", place)) => app.go_to_song(number(place), cx),
+            Some(("seek-song", second)) => app.seek_song(number(second), cx),
             // Shorts, with / between their ids.
             Some(("play-shorts", ids)) => {
                 let shorts = ids.split('/').map(|id| Media::Video(a_video(id)));
@@ -301,6 +335,29 @@ fn a_video(id: &str) -> Video {
         id: id.into(),
         thumbnail: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
         ..Video::default()
+    }
+}
+
+/// A song and a list that are only known by their ids too.
+fn a_song(id: &str) -> Song {
+    Song {
+        id: id.into(),
+        title: id.into(),
+        artists: Vec::new(),
+        album: None,
+        cover: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
+        seconds: None,
+        file: None,
+    }
+}
+
+fn a_list(id: &str) -> Collection {
+    Collection {
+        id: id.into(),
+        title: id.into(),
+        details: None,
+        cover: None,
+        artists: Vec::new(),
     }
 }
 

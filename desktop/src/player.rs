@@ -54,7 +54,7 @@ pub struct Status {
 /// What to play, and how.
 #[derive(Clone, Debug, Default)]
 pub struct Media {
-    /// A file, an address, or the text of an HLS list
+    /// A file, the address of an HLS list, or its text
     pub source: String,
     /// Where to start, or `None` for the start, which for a live stream is what happens now
     pub start: Option<f64>,
@@ -127,6 +127,11 @@ impl Player {
     /// A player for video. `adapter` is the name of the graphics card the window is drawn with.
     pub fn video(adapter: String) -> Self {
         Self::start(Some(adapter))
+    }
+
+    /// A player that is only heard.
+    pub fn sound() -> Self {
+        Self::start(None)
     }
 
     fn start(adapter: Option<String>) -> Self {
@@ -392,8 +397,8 @@ fn run(
     Ok(())
 }
 
-/// Says whether what opens next is the text of an HLS list. Without a name FFmpeg doesn't take it for
-/// one, and mpv would then play the first address in it: the picture without its sound. Subtitles
+/// Says whether what opens next is an HLS list. Without a name FFmpeg doesn't take the text of one
+/// for it, and mpv would then play the first address in it: the picture without its sound. Subtitles
 /// are opened the same way, so it only holds until the video is open.
 fn expect_list(mpv: &Mpv, is_list: bool) -> Result<(), String> {
     let (demuxer, format) = if is_list { ("lavf", "hls") } else { ("", "") };
@@ -433,9 +438,9 @@ impl Tracker {
                     "start",
                     media.start.map_or("none".into(), |at| at.to_string()),
                 )?;
-                let is_list = media.source.starts_with("#EXTM3U");
-                expect_list(mpv, is_list)?;
-                let source = if is_list {
+                let is_text = media.source.starts_with("#EXTM3U");
+                expect_list(mpv, is_text || media.source.contains(".m3u8"))?;
+                let source = if is_text {
                     format!("memory://{}", media.source)
                 } else {
                     media.source

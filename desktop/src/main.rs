@@ -4,6 +4,7 @@ mod actions;
 mod app;
 #[cfg(feature = "capture")]
 mod capture;
+mod deck;
 mod dimens;
 mod feeds;
 mod film;
@@ -11,6 +12,7 @@ mod logging;
 mod media;
 mod pictures;
 mod player;
+mod queue;
 mod sample;
 mod screens;
 mod source;

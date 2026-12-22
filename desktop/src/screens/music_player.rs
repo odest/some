@@ -10,8 +10,8 @@ use crate::{
     app::{Page, Player, SomeApp},
     dimens::*,
     film::STEP,
-    media::{Items, Media, artists},
-    sample,
+    media::{Kind, Media, artists},
+    queue::Repeat,
     ui::*,
     words,
 };
@@ -32,7 +32,7 @@ struct Playing {
 }
 
 impl Playing {
-    fn of(app: &SomeApp, cx: &App) -> Self {
+    fn of(app: &SomeApp) -> Self {
         let video = match app.player {
             Some(Player::Video | Player::Shorts) => Some(&app.film.video),
             _ => None,
@@ -49,9 +49,8 @@ impl Playing {
                 length: app.film.length(),
             };
         }
-        let song = app.song();
-        let length = song.and_then(|song| song.seconds).unwrap_or(0) as f64;
-        let at = position(&app.music_position, cx);
+        let deck = &app.deck;
+        let song = deck.queue.song();
         Self {
             video: false,
             picture: song.and_then(|song| song.cover.clone()),
@@ -61,9 +60,9 @@ impl Playing {
                 .unwrap_or_default()
                 .into(),
             details: song.map(artists).unwrap_or_default(),
-            at,
-            time: f64::from(at) / 100. * length,
-            length,
+            at: deck.at(),
+            time: deck.time(),
+            length: deck.length(),
         }
     }
 
@@ -81,9 +80,9 @@ impl Playing {
 }
 
 /// What is playing on a phone's layout, floating over the page. A click opens its player.
-pub fn mini(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
     let ink = ColorRole::ON_PRIMARY_CONTAINER;
-    let playing = Playing::of(app, cx);
+    let playing = Playing::of(app);
     let details = column()
         .flex_1()
         .min_w_0()
@@ -203,8 +202,8 @@ const QUEUE_PEEK: f32 = 56.;
 const TOP_BAR: f32 = 64.;
 
 /// What is playing and its controls, along the foot of a wide window.
-pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let playing = Playing::of(app, cx);
+pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
+    let playing = Playing::of(app);
     let video = playing.video;
     let (at, elapsed, length) = (playing.at, playing.time, playing.length);
     // The controls are in the middle, with the time under them, where there is room for it.
@@ -234,18 +233,6 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             ui.act(|app, _, _| app.toggle_player()),
         ));
     let tipped = |id: &'static str, label: &'static str, button: IconButton| tip(button, id, label);
-    let toggle = |id: &'static str, symbol: &'static str, label: &'static str| {
-        let button = IconButton::new(id, icon(symbol), label)
-            .toggle(true)
-            .selected(app.is_on(id))
-            .on_click(ui.act(move |app, _, _| app.toggle(id)));
-        tipped(id, label, button)
-    };
-    let skip = |id: &'static str, symbol: &'static str, label: &'static str| {
-        let button = IconButton::new(id, filled(symbol), label)
-            .on_click(ui.act(move |app, _, _| app.skip(id == "next")));
-        tipped(id, label, button)
-    };
     // A video goes back and forward by a little, as in its player.
     let step = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
         let button = IconButton::new(id, icon(symbol), label)
@@ -259,8 +246,8 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         )
     } else {
         (
-            skip("previous", "skip_previous", "Previous"),
-            skip("next", "skip_next", "Next"),
+            tipped("previous", "Previous", skip_button(app, ui, false)),
+            tipped("next", "Next", skip_button(app, ui, true)),
         )
     };
     let (symbol, label) = play_symbol(app);
@@ -274,13 +261,13 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .flex_shrink_0()
         .gap(rem(4.))
         .when(roomy && !video, |controls| {
-            controls.child(toggle("shuffle-queue", "shuffle", "Shuffle"))
+            controls.child(tipped("shuffle-queue", "Shuffle", shuffle_button(app, ui)))
         })
         .child(before)
         .child(play)
         .child(after)
         .when(roomy && !video, |controls| {
-            controls.child(toggle("repeat", "repeat", "Repeat all"))
+            controls.child(tipped("repeat", repeat_way(app).1, repeat_button(app, ui)))
         });
     let slider = if video {
         &app.video_position
@@ -332,7 +319,7 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     }
     let time = |time: String| {
         text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, time)
-            .w(rem(40.))
+            .w(rem(if length < 3600. { 40. } else { 56. }))
             .flex_shrink_0()
     };
     bar.child(
@@ -366,14 +353,15 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
 }
 
 /// The playing song large over the page of a wide window. Its controls stay in the bar under it.
-pub fn now_playing(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
     let side = (ui.height - PAGE_BAR - 136.)
         .min(ui.width - 96.)
         .clamp(120., 560.);
     let shut = IconButton::new("collapse", icon("keyboard_arrow_down"), "Minimize player")
         .on_click(ui.act(|app, _, _| app.close_player()));
-    let playing = Playing::of(app, cx);
-    let page = app.queue.get(app.song).and_then(Media::artist);
+    let playing = Playing::of(app);
+    let page = app.deck.queue.current();
+    let page = page.and_then(|song| song.media.artists().into_iter().next());
     let artist = row().justify_center().child(
         div()
             .relative()
@@ -404,7 +392,13 @@ pub fn now_playing(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                         .flex_shrink_0()
                         .px(rem(16.))
                         .child(tip(shut, "collapse", "Minimize player"))
-                        .child(row().flex_1().min_w_0().justify_center().child(source(ui)))
+                        .child(
+                            row()
+                                .flex_1()
+                                .min_w_0()
+                                .justify_center()
+                                .children(source(app, ui)),
+                        )
                         // As wide as the button, which keeps the middle in the middle.
                         .child(div().w(rem(40.))),
                 )
@@ -437,9 +431,9 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
     /// The height from which the cover has room above the controls.
     const TALL: f32 = 600.;
     let stage = if ui.height < TALL {
-        short_stage(app, ui, cx)
+        short_stage(app, ui)
     } else {
-        stacked(app, ui, cx)
+        stacked(app, ui)
     };
     div()
         .relative()
@@ -464,12 +458,13 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
         MaterialMenuItem::new(action.label())
             .leading(menu_icon(icon(action.symbol())))
             .on_click(ui.act(move |app, _, cx| {
-                let song = app.queue.get(app.song).cloned();
-                app.act(action, Items::new(song.into_iter().collect()), cx);
+                let song = app.deck.items();
+                app.act(action, song, cx);
             }))
     };
-    let artist = app.queue.get(app.song).and_then(Media::artist);
-    let artist = artist.map(|page| {
+    let song = app.deck.queue.current().map(|song| &song.media);
+    let artists = song.map(Media::artists).unwrap_or_default();
+    let artists = artists.into_iter().map(|page| {
         MaterialMenuItem::new(format!("Go to {}", page.name()))
             .leading(menu_icon(icon("person")))
             .on_click(ui.act(move |app, _, _| {
@@ -477,23 +472,31 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
                 app.open(page.clone());
             }))
     });
+    let actions: &[Action] = if song.is_some_and(|song| song.kind() == Kind::LocalSong) {
+        &[Action::Like, Action::Add]
+    } else {
+        &[Action::Like, Action::Add, Action::AsMusic, Action::AsVideo]
+    };
+    let share = song.is_some_and(|song| song.kind() == Kind::Song);
     menu_button(
         ui,
         "player-options",
         icon("more_vert"),
         "Options",
         app.open_menu == Some("player-options"),
-        [Action::Like, Action::Add, Action::AsMusic, Action::AsVideo]
+        actions
+            .iter()
+            .copied()
             .map(item)
-            .into_iter()
-            .chain(artist)
-            .chain([item(Action::Share)]),
+            .chain(artists)
+            .chain(share.then(|| item(Action::Share))),
     )
 }
 
-/// The list the song is played from, which it opens.
-fn source(ui: &Ui) -> Div {
-    column()
+/// The list the song is played from, which it opens, if it is known.
+fn source(app: &SomeApp, ui: &Ui) -> Option<Div> {
+    let list = app.deck.queue.current()?.from.as_deref()?;
+    let source = column()
         .relative()
         .items_center()
         .px(rem(16.))
@@ -502,7 +505,7 @@ fn source(ui: &Ui) -> Div {
             "source",
             "Open source collection",
             all(16.),
-            ui.open(Page::Collection(sample::a_collection(1))),
+            ui.open(Page::Collection(list.clone())),
         ))
         .child(text(
             TypeRole::LabelMedium,
@@ -511,18 +514,20 @@ fn source(ui: &Ui) -> Div {
         ))
         .child(
             row()
+                .max_w_full()
                 .gap(rem(4.))
-                .child(text(
+                .child(line(
                     TypeRole::TitleSmall,
                     ColorRole::ON_SURFACE,
-                    sample::collection(1),
+                    list.title.clone(),
                 ))
                 .child(glyph(
                     icon("keyboard_arrow_right"),
                     18.,
                     ColorRole::ON_SURFACE,
                 )),
-        )
+        );
+    Some(source.min_w_0())
 }
 
 fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
@@ -535,12 +540,18 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
             IconButton::new("collapse", icon("keyboard_arrow_down"), "Minimize player")
                 .on_click(ui.act(|app, _, _| app.player_open = false)),
         )
-        .child(row().flex_1().min_w_0().justify_center().child(source(ui)))
+        .child(
+            row()
+                .flex_1()
+                .min_w_0()
+                .justify_center()
+                .children(source(app, ui)),
+        )
         .child(song_options(app, ui))
 }
 
 fn song_picture(app: &SomeApp) -> Option<&str> {
-    app.queue.get(app.song).and_then(Media::picture)
+    app.deck.queue.current()?.media.picture()
 }
 
 /// The cover, which draws back while the song is paused.
@@ -553,13 +564,13 @@ fn song_cover(app: &SomeApp, side: f32) -> Div {
         .child(cover(song_picture(app), CONTAINER_CORNER).size(rem(drawn)))
 }
 
-fn stacked(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+fn stacked(app: &SomeApp, ui: &Ui) -> Div {
     /// The room the like button, the title, the seek bar, and the transport controls take.
     const DETAILS: f32 = 300.;
     let side = (ui.height - TITLE_BAR - TOP_BAR - DETAILS - QUEUE_PEEK - 40.)
         .min(ui.width - 48.)
         .clamp(96., 500.);
-    let playing = Playing::of(app, cx);
+    let playing = Playing::of(app);
     column()
         .w_full()
         .flex_1()
@@ -584,7 +595,7 @@ fn stacked(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                             line(
                                 TypeRole::HeadlineSmall,
                                 ColorRole::ON_SURFACE,
-                                playing.title,
+                                playing.title.clone(),
                             )
                             .text_center(),
                         )
@@ -592,22 +603,22 @@ fn stacked(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                             line(
                                 TypeRole::TitleMedium,
                                 ColorRole::ON_SURFACE_VARIANT,
-                                playing.details,
+                                playing.details.clone(),
                             )
                             .text_center(),
                         ),
                 )
-                .child(seek(app))
+                .child(seek(app, &playing))
                 .child(transport(app, ui, false)),
         )
 }
 
 /// The player in a window too short for a cover above the controls: a small one beside the title.
-fn short_stage(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
     let side = (ui.height - TITLE_BAR - TOP_BAR - QUEUE_PEEK - 180.)
         .min(ui.width * 0.26)
         .clamp(72., 160.);
-    let playing = Playing::of(app, cx);
+    let playing = Playing::of(app);
     column()
         .w_full()
         .flex_1()
@@ -632,17 +643,17 @@ fn short_stage(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                                 .child(line(
                                     TypeRole::HeadlineSmall,
                                     ColorRole::ON_SURFACE,
-                                    playing.title,
+                                    playing.title.clone(),
                                 ))
                                 .child(line(
                                     TypeRole::TitleMedium,
                                     ColorRole::ON_SURFACE_VARIANT,
-                                    playing.details,
+                                    playing.details.clone(),
                                 )),
                         )
                         .child(like_button(app, ui)),
                 )
-                .child(seek(app))
+                .child(seek(app, &playing))
                 .child(transport(app, ui, true)),
         )
 }
@@ -660,8 +671,14 @@ fn like_button(app: &SomeApp, ui: &Ui) -> IconButton {
         .on_click(ui.act(|app, _, _| app.toggle("liked")))
 }
 
-fn seek(app: &SomeApp) -> Div {
-    let time = |time: &'static str| text(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, time);
+fn seek(app: &SomeApp, playing: &Playing) -> Div {
+    let time = |seconds: f64| {
+        text(
+            TypeRole::BodySmall,
+            ColorRole::ON_SURFACE_VARIANT,
+            words::length(seconds as u64),
+        )
+    };
     column()
         .w_full()
         .child(MaterialSlider::new(&app.music_position, "Position"))
@@ -669,37 +686,67 @@ fn seek(app: &SomeApp) -> Div {
             row()
                 .w_full()
                 .justify_between()
-                .child(time("1:26"))
-                .child(time("3:45")),
+                .child(time(playing.time))
+                .child(time(playing.length.round())),
         )
 }
 
-fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
-    let side = |id: &'static str, symbol: &'static str, label: &'static str| {
-        IconButton::new(id, icon(symbol), label)
-            .toggle(true)
-            .selected(app.is_on(id))
-            .on_click(ui.act(move |app, _, _| app.toggle(id)))
+/// The button to the next song, or the one before.
+fn skip_button(app: &SomeApp, ui: &Ui, next: bool) -> IconButton {
+    let (id, symbol, label) = if next {
+        ("next", "skip_next", "Next")
+    } else {
+        ("previous", "skip_previous", "Previous")
     };
-    let skip = |id: &'static str, symbol: &'static str, label: &'static str| {
-        IconButton::new(id, filled(symbol), label)
+    IconButton::new(id, filled(symbol), label)
+        // The one before is also a way back to the start of the song.
+        .disabled(next && app.deck.queue.beside(true).is_none())
+        .on_click(ui.act(move |app, _, cx| app.skip(next, cx)))
+}
+
+fn shuffle_button(app: &SomeApp, ui: &Ui) -> IconButton {
+    IconButton::new("shuffle-queue", icon("shuffle"), "Shuffle")
+        .toggle(true)
+        .selected(app.deck.queue.is_shuffled())
+        .on_click(ui.act(|app, _, cx| app.shuffle_queue(cx)))
+}
+
+/// The symbol and the name of how the queue repeats.
+fn repeat_way(app: &SomeApp) -> (&'static str, &'static str) {
+    match app.deck.queue.repeat {
+        Repeat::Off => ("repeat", "Repeat off"),
+        Repeat::All => ("repeat", "Repeat all"),
+        Repeat::One => ("repeat_one", "Repeat one"),
+    }
+}
+
+fn repeat_button(app: &SomeApp, ui: &Ui) -> IconButton {
+    let (symbol, label) = repeat_way(app);
+    IconButton::new("repeat", icon(symbol), label)
+        .toggle(true)
+        .selected(app.deck.queue.repeat != Repeat::Off)
+        .on_click(ui.act(|app, _, cx| app.turn_repeat(cx)))
+}
+
+fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
+    let skip = |next: bool| {
+        skip_button(app, ui, next)
             .variant(IconButtonVariant::Tonal)
             .button_size(if compact {
                 ButtonSize::Small
             } else {
                 ButtonSize::Medium
             })
-            .on_click(ui.act(move |app, _, _| app.skip(id == "next")))
     };
     let (symbol, label) = play_symbol(app);
     row()
         .w_full()
         .justify_between()
-        .child(side("shuffle-queue", "shuffle", "Shuffle"))
+        .child(shuffle_button(app, ui))
         .child(
             row()
                 .gap(rem(ITEM_GAP))
-                .child(skip("previous", "skip_previous", "Previous"))
+                .child(skip(false))
                 .child(
                     IconButton::new("play", filled(symbol), label)
                         .variant(IconButtonVariant::Filled)
@@ -710,16 +757,20 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
                         })
                         .on_click(ui.act(|app, _, cx| app.toggle_play(cx))),
                 )
-                .child(skip("next", "skip_next", "Next")),
+                .child(skip(true)),
         )
-        .child(side("repeat", "repeat", "Repeat all"))
+        .child(repeat_button(app, ui))
 }
 
 fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {
-    long_list(ui, "queued", app.queue.len(), |index, corners| {
-        let media = &app.queue[index];
+    let queue = &app.deck.queue;
+    long_list(ui, "queued", queue.len(), |index, corners| {
+        let Some(queued) = queue.get(index) else {
+            return div();
+        };
+        let media = &queued.media;
         let song = media.song();
-        let current = index == app.song;
+        let current = index == queue.at();
         let side = if ui.wide { DENSE_COVER } else { ROW_COVER };
         let row = Row::new(("queued", index), media.title(), shaped(media, side))
             .details(song.map(artists).unwrap_or_default())
@@ -731,7 +782,7 @@ fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {
             Some(end) => row.ending(end),
             None => row,
         }
-        .on_click(ui.act(move |app, _, _| app.go_to_song(index)))
+        .on_click(ui.act(move |app, _, cx| app.go_to_song(index, cx)))
     })
 }
 

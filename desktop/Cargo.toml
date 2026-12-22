@@ -29,6 +29,7 @@ some-core = { path = "crates/core" }
 async-channel = "2"
 blocking = "1"
 dirs = "6"
+fastrand = "2"
 log = "0.4"
 windows = { version = "0.62", features = [
     "Win32_Foundation",

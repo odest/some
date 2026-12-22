@@ -5,7 +5,7 @@ use std::sync::Arc;
 use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
-    music::{self, Music},
+    music::{self, Collection, Music, Song, Watch},
     youtube::{self, Details, Search, Stream, YouTube},
 };
 
@@ -57,6 +57,12 @@ pub trait Source: Send + Sync {
 
     /// The text of `subtitles`, as WebVTT.
     fn subtitles(&self, subtitles: &Subtitles) -> Result<String>;
+
+    /// The start of the songs in `list`, or what follows `after` in it.
+    fn songs(&self, list: &Collection, after: Option<&str>) -> Result<Page<Song>>;
+
+    /// The start of what YouTube Music plays for `watch`, or what follows `after` in it.
+    fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>>;
 }
 
 /// What the app works with outside itself.
@@ -140,6 +146,14 @@ impl Source for Online {
 
     fn subtitles(&self, subtitles: &Subtitles) -> Result<String> {
         self.youtube.subtitles(subtitles)
+    }
+
+    fn songs(&self, list: &Collection, after: Option<&str>) -> Result<Page<Song>> {
+        self.music.songs(list, after)
+    }
+
+    fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {
+        self.music.queue(watch, after)
     }
 }
 

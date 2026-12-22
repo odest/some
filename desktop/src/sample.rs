@@ -10,7 +10,9 @@ use some_core::{
 
 #[cfg(any(test, feature = "capture"))]
 use some_core::{
+    Page,
     hls::{Subtitles, Tracks},
+    music::Watch,
     youtube::{Chapter, Details, Stream},
 };
 
@@ -149,6 +151,20 @@ impl Source for Samples {
 
     fn subtitles(&self, _: &Subtitles) -> some_core::Result<String> {
         Ok("WEBVTT\n".into())
+    }
+
+    fn songs(&self, _: &Collection, _: Option<&str>) -> some_core::Result<Page<Song>> {
+        Ok(Page {
+            items: (0..20).map(a_song).collect(),
+            next: None,
+        })
+    }
+
+    fn queue(&self, watch: &Watch, _: Option<&str>) -> some_core::Result<Page<Song>> {
+        let mut page = self.songs(&a_collection(0), None)?;
+        page.items
+            .retain(|song| Some(&song.id) != watch.song.as_ref());
+        Ok(page)
     }
 }
 

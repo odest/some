@@ -96,8 +96,8 @@ impl SomeApp {
             Action::Share => self.share(&items, cx),
             Action::Like => self.say("Liked", cx),
             Action::Later => self.say("Saved to Watch later", cx),
-            Action::Next => self.say("Playing next", cx),
-            Action::Queue => self.say("Added to queue", cx),
+            Action::Next => self.enqueue(items, true, cx),
+            Action::Queue => self.enqueue(items, false, cx),
             Action::AsMusic | Action::AsVideo => self.say("Downloading", cx),
             Action::Save => self.say("Saved", cx),
             Action::Unlike | Action::NotLater | Action::Remove | Action::Forget => {

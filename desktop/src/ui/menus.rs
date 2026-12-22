@@ -22,12 +22,13 @@ pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
             .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)))
     };
     let all = |actions: &[Action]| actions.iter().copied().map(one).collect::<Vec<_>>();
-    let artist = || {
-        let page = media.artist()?;
-        let item = MaterialMenuItem::new(format!("Go to {}", page.name()))
-            .leading(menu_icon(icon("person")))
-            .on_click(ui.open(page));
-        Some(item)
+    let artists = || {
+        let named = |page: Page| {
+            MaterialMenuItem::new(format!("Go to {}", page.name()))
+                .leading(menu_icon(icon("person")))
+                .on_click(ui.open(page))
+        };
+        media.artists().into_iter().map(named).collect::<Vec<_>>()
     };
     let channel = || {
         let page = media.channel()?.page()?;
@@ -39,7 +40,7 @@ pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
     match media.kind() {
         Kind::Song => all(&[Like, Next, Queue, Add, AsMusic, AsVideo])
             .into_iter()
-            .chain(artist())
+            .chain(artists())
             .chain([one(Share)])
             .collect(),
         Kind::LocalSong => all(&[Like, Next, Queue, Add, Delete]),
@@ -48,7 +49,7 @@ pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
         Kind::Music => [play_all(), shuffle()]
             .into_iter()
             .chain(all(&[Next, Queue]))
-            .chain(artist())
+            .chain(artists())
             .chain(all(&[Save, Share]))
             .collect(),
         Kind::Videos => [play_all(), shuffle()]

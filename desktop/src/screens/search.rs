@@ -418,7 +418,7 @@ fn music_of(ui: &Ui, kind: music::Search, found: &Items) -> Div {
         })
     };
     match kind {
-        Search::Songs => song_rows(ui, "found-song", found, Select::Songs),
+        Search::Songs => song_rows(ui, "found-song", found, Select::Songs, &Then::Radio),
         Search::Videos => video_grid(ui, "found-music-video", found),
         Search::Albums => covers("found-album"),
         Search::Playlists => covers("found-list"),
