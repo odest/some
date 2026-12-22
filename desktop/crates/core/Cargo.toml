@@ -1,0 +1,15 @@
+[package]
+name = "some-core"
+description = "Everything Some does that isn't its interface: YouTube, YouTube Music, and what it keeps"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Windows' own TLS, so no C library is built for it and the certificates Windows trusts are trusted.
+ureq = { version = "3.6", default-features = false, features = ["gzip", "native-tls-no-default"] }
