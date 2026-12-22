@@ -405,6 +405,13 @@ fn suitable(tracks: &Tracks, rate: f64, lines: u32) -> usize {
         .unwrap_or(list.len().saturating_sub(1))
 }
 
+/// The best quality with at most `lines`, or the lowest there is.
+fn at_most(tracks: &Tracks, lines: u32) -> usize {
+    let list = &tracks.qualities;
+    let best = list.iter().position(|quality| quality.lines() <= lines);
+    best.unwrap_or(list.len().saturating_sub(1))
+}
+
 /// What a sound track is called in the options.
 pub fn sound_name(sound: &Sound) -> String {
     if sound.original {
@@ -538,6 +545,10 @@ impl SomeApp {
 
     fn take_stream(&mut self, (asked, stream): Asked, cx: &mut Context<Self>) {
         self.learn(&stream);
+        if self.film.stream.is_none() {
+            let most = self.settings.quality;
+            self.film.quality = most.map(|lines| at_most(&stream.tracks, lines));
+        }
         self.film.stream = Some(stream);
         self.film.asked = asked;
         self.film.playing_quality = self
@@ -1032,7 +1043,11 @@ mod tests {
         // Sharper than a screen between two qualities, rather than blurred on it.
         assert_eq!(name(100e6, 900), "1080p60");
         assert_eq!(name(5e6, 1080), "720p60");
-        assert_eq!(name(1., 1080), tracks.qualities.last().unwrap().name());
+        let lowest = tracks.qualities.last().unwrap().name();
+        assert_eq!(name(1., 1080), lowest);
+        let name = |lines| tracks.qualities[at_most(&tracks, lines)].name();
+        assert_eq!(name(720), "720p60");
+        assert_eq!(name(1), lowest);
     }
 
     #[test]
