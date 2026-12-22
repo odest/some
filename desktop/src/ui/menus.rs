@@ -123,14 +123,15 @@ pub fn menu_button(
     .on_open_change(ui.on(move |app, open: &bool, _, _| app.open_menu = open.then_some(key)))
 }
 
-/// A button that names the picked one of `labels` and lets another be picked from a menu.
+/// A button that names the `picked` one of `labels` and lets another be picked from a menu.
 pub fn choice_menu(
     app: &SomeApp,
     ui: &Ui,
     key: &'static str,
-    labels: &'static [&'static str],
+    labels: &[&'static str],
+    picked: usize,
+    pick: fn(&mut SomeApp, usize, &mut Window, &mut Context<SomeApp>),
 ) -> MenuPopup {
-    let picked = app.picked(key).unwrap_or(0);
     MenuPopup::new(
         (ElementId::from(key), "popup"),
         div().debug_selector(move || key.into()).child(
@@ -143,8 +144,8 @@ pub fn choice_menu(
             |(index, label)| {
                 MaterialMenuItem::new(*label)
                     .selected(index == picked)
-                    .on_click(ui.act(move |app, _, _| {
-                        app.pick(key, index);
+                    .on_click(ui.act(move |app, window, cx| {
+                        pick(app, index, window, cx);
                         app.open_menu = None;
                     }))
             },

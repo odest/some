@@ -29,9 +29,10 @@ use crate::{
     media::{self, Items, Media},
     pictures::{self, logo},
     sample, screens,
+    settings::Settings,
     source::Services,
     subscriptions::Subscriptions,
-    theme::{self, Mode},
+    theme,
     ui::*,
     views::Views,
 };
@@ -303,7 +304,7 @@ pub struct SomeApp {
     /// Whether the rail shows labels beside its icons. The window's width decides until the user
     /// does.
     rail_open: Option<bool>,
-    pub mode: Mode,
+    pub settings: Settings,
     /// The lists picked on the pages of channels, by the channels' IDs. Others show their first.
     pub channel_tabs: HashMap<String, youtube::Tab>,
     /// The picked item of each group of chips, tabs, or choices.
@@ -380,6 +381,7 @@ impl SomeApp {
         });
         let adapter = window.gpu_specs().filter(|_| services.plays);
         let adapter = adapter.map(|specs| specs.device_name);
+        let settings = Settings::new(&services.store);
         Self {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
@@ -423,10 +425,10 @@ impl SomeApp {
             subject: Items::default(),
             naming: false,
             rail_open: None,
-            mode: Mode::default(),
+            settings,
             channel_tabs: HashMap::new(),
             picks: HashMap::new(),
-            switches: HashSet::from(["sponsorblock"]),
+            switches: HashSet::new(),
             open_menu: None,
             message: None,
             message_timer: None,
@@ -1182,7 +1184,7 @@ fn pane(content: impl IntoElement, rounded: bool) -> Div {
 
 impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        theme::apply(self.mode, window, cx);
+        theme::apply(self.settings.theme, window, cx);
 
         let width = design_width(window);
         let height = f32::from(window.viewport_size().height);
@@ -1416,7 +1418,7 @@ mod tests {
         cx.update(|cx| {
             gpui_kit::init(cx);
             gpui_kit_material::init(cx);
-            theme::init(Mode::Dark, cx);
+            theme::init(theme::Mode::Dark, cx);
             cx.set_reduce_motion(true);
         });
         let (app, cx) =

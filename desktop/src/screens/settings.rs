@@ -10,7 +10,16 @@ use crate::{
     words,
 };
 
-const QUALITIES: [&str; 7] = ["Auto", "2160p", "1440p", "1080p", "720p", "480p", "360p"];
+/// What a video can start in at most, with the lines of it.
+const QUALITIES: [(&str, Option<u32>); 7] = [
+    ("Auto", None),
+    ("2160p", Some(2160)),
+    ("1440p", Some(1440)),
+    ("1080p", Some(1080)),
+    ("720p", Some(720)),
+    ("480p", Some(480)),
+    ("360p", Some(360)),
+];
 const LANGUAGES: [&str; 3] = ["System default", "English", "Turkish"];
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
@@ -18,6 +27,10 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let menu = |key: &'static str| ui.act(move |app, _, _| app.open_menu = Some(key));
     let group = |title, entries| group(ui, title, entries);
     let list = &app.subscriptions;
+    let quality = QUALITIES
+        .iter()
+        .position(|(_, lines)| *lines == app.settings.quality)
+        .unwrap_or(0);
     let importing = list.import == Import::Reading;
     let has_channels = !list.is_empty() && !importing;
     let content = column()
@@ -27,8 +40,14 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             vec![
                 Entry::Theme(themes(app, ui).into_any_element()),
                 Entry::Opens(
-                    icon_row("language-row", "language", "Language")
-                        .trailing(choice_menu(app, ui, "language", &LANGUAGES)),
+                    icon_row("language-row", "language", "Language").trailing(choice_menu(
+                        app,
+                        ui,
+                        "language",
+                        &LANGUAGES,
+                        app.picked("language").unwrap_or(0),
+                        |app, index, _, _| app.pick("language", index),
+                    )),
                     Box::new(menu("language")),
                 ),
             ],
@@ -39,14 +58,23 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                 Entry::Opens(
                     icon_row("quality-row", "high_quality", "Default video quality")
                         .details("Auto adapts to your connection")
-                        .trailing(choice_menu(app, ui, "quality", &QUALITIES)),
+                        .trailing(choice_menu(
+                            app,
+                            ui,
+                            "quality",
+                            &QUALITIES.map(|(label, _)| label),
+                            quality,
+                            |app, index, _, _| {
+                                app.set(|settings| settings.quality = QUALITIES[index].1)
+                            },
+                        )),
                     Box::new(menu("quality")),
                 ),
                 Entry::Opens(
                     icon_row("sponsorblock", "fast_forward", "SponsorBlock")
                         .details("Skip sponsors, self-promotion and reminders")
-                        .trailing(switch(app, ui, "sponsorblock", "SponsorBlock")),
-                    Box::new(ui.act(|app, _, _| app.toggle("sponsorblock"))),
+                        .trailing(skip_switch(app, ui)),
+                    Box::new(ui.act(|app, _, _| app.set(|settings| settings.skips ^= true))),
                 ),
             ],
         ))
@@ -172,20 +200,20 @@ fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
         )
 }
 
-fn switch(app: &SomeApp, ui: &Ui, key: &'static str, label: &'static str) -> impl IntoElement {
+fn skip_switch(app: &SomeApp, ui: &Ui) -> impl IntoElement {
     div().child(
-        MaterialSwitch::new((key, 0usize), label)
+        MaterialSwitch::new("skips", "SponsorBlock")
             .show_label(false)
-            .checked(app.is_on(key))
+            .checked(app.settings.skips)
             .icons(SwitchIcons::Selected)
-            .on_change(ui.on(move |app, _: &bool, _, _| app.toggle(key))),
+            .on_change(ui.on(|app, on: &bool, _, _| app.set(|settings| settings.skips = *on))),
     )
 }
 
 fn themes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
     ConnectedButtonGroup::new("themes", "Theme")
         .options(Mode::ALL.map(|(_, key, label)| (key, label)))
-        .selected(app.mode.key())
+        .selected(app.settings.theme.key())
         .variant(ButtonVariant::Filled)
         .full_width()
         .on_change(ui.on(|app, key: &SharedString, _, _| {
@@ -193,7 +221,7 @@ fn themes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
                 .into_iter()
                 .find(|(_, mode, _)| *mode == key.as_ref())
             {
-                app.mode = mode;
+                app.set(|settings| settings.theme = mode);
             }
         }))
 }

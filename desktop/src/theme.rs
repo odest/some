@@ -11,6 +11,7 @@ use gpui_kit_material::{
     scope::Scope,
     theme,
 };
+use serde::{Deserialize, Serialize};
 
 const SEED: u32 = 0x5B8C3E;
 
@@ -42,7 +43,7 @@ fn seeded(dark: bool) -> Scheme {
     })
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     #[default]
     System,

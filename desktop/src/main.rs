@@ -17,6 +17,7 @@ mod player;
 mod queue;
 mod sample;
 mod screens;
+mod settings;
 mod source;
 mod subscriptions;
 mod system;
@@ -33,7 +34,7 @@ use some_core::Store;
 
 #[cfg(not(feature = "capture"))]
 use crate::source::Services;
-use crate::{app::SomeApp, theme::Mode};
+use crate::{app::SomeApp, settings::Settings};
 
 fn main() {
     logging::init();
@@ -41,6 +42,7 @@ fn main() {
     let services = Services::new();
     #[cfg(feature = "capture")]
     let services = capture::services();
+    let theme = Settings::new(&services.store).theme;
     let stores = [services.store.clone(), services.cache.clone()];
     gpui_kit::application()
         .with_assets(Assets::new())
@@ -62,7 +64,7 @@ fn main() {
             options.window_min_size = Some(size(px(400.), px(480.)));
 
             let opened = gpui_kit::open_window(options, cx, move |window, cx| {
-                theme::init(Mode::System, cx);
+                theme::init(theme, cx);
                 let app = cx.new(|cx| SomeApp::new(services, window, cx));
                 #[cfg(feature = "capture")]
                 capture::run(&app, window, cx);

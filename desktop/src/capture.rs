@@ -101,7 +101,7 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                             sample::services()
                         };
                         *app = SomeApp::new(services, window, cx);
-                        app.mode = shot.mode;
+                        app.settings.theme = shot.mode;
                         if !shot.show.starts_with("real") {
                             sample::subscribe(app, cx);
                             sample::keep(app);
