@@ -207,8 +207,13 @@ impl Source for Samples {
         }
         let of = |items: Items| {
             let video = items.get(number_in(id)).and_then(Media::video).cloned();
+            let published = |time: Option<i64>| {
+                let time = time.unwrap_or_else(|| words::now() - 7_200);
+                // No two channels at once, or their order would hang on when they were asked.
+                time - 5 * number_in(id) as i64
+            };
             video.map(|video| Video {
-                published: video.published.or(Some(words::now() - 7_200)),
+                published: Some(published(video.published)),
                 ..video
             })
         };
