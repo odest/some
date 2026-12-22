@@ -14,16 +14,20 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   over the seek bar, holding down for 2x, playing on from where a video was left, and recovering from a
   lost connection. Tried with real videos at their start, middle, and end, on a slow connection, and
   with the connection gone for a while. That sound comes out was measured with Windows' own meter.
+- YouTube Music search: the best match with shelves of every kind, and each kind by itself.
+- Music: a song with its radio, albums and playlists from their first part on, the queue with shuffle,
+  repeat, Play next, and Add to queue, going on to the next song, and recovering from a lost
+  connection. Tried with real songs at their start, middle, and end, at both window sizes, with the
+  sound measured.
 - Sharing copies the link.
 
 ## Next
 
-1. YouTube Music search, playback, queue
-2. Channel, artist, album, and playlist pages, and the home pages
-3. Subscriptions, library, history, settings
-4. Local music and video
-5. Downloads, SponsorBlock
-6. Song recognition
+1. Channel, artist, album, and playlist pages, and the home pages
+2. Subscriptions, library, history, settings
+3. Local music and video
+4. Downloads, SponsorBlock
+5. Song recognition
 
 ## Known limits
 

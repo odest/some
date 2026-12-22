@@ -53,10 +53,26 @@ the end of its section.
   are missing, and the video is opened again once it gets there.
 - **Where videos were left is kept for the last 200**, as on the phone: from five seconds on, and not
   for live streams, Shorts, or what was played to its end.
+- **Music has a player of its own**, which mpv gives no picture to. A song's sound is one media list of
+  its HLS address, which goes to mpv as it is. Those addresses are kept for five hours, and the next
+  song's is asked for while one plays, so that it starts at once.
+- **A song brings its radio, a list brings itself.** From search and shelves YouTube Music's radio
+  follows the song, and more of it once three songs are left. From an album, a playlist, or the library
+  the rest of that list follows. A list starts with its first part while the others join, up to 200
+  songs. Shuffled from its start it is loaded whole first, or only its beginning would be shuffled.
+- **A song that isn't available is passed**, with a message. A broken connection is waited for as with
+  videos.
+- **Shuffling keeps the current song first.** On the phone the player's own order decides, and songs
+  can end up behind the current one.
+- **An album is known by its playlist's ID**, not its page's. The queue of that playlist is its page,
+  and the same ID makes the link that is shared.
 - **What can be done with items is in `actions.rs`**, once for menus, buttons, and selections.
 
 ## Requests
 
 - **YouTube is asked in English (`hl=en`)** and the app words counts and dates itself. YouTube only
   gives them as text, and reading that text in every language isn't possible. YouTube Music is asked in
-  the app's language, since its shelves' titles are shown as they come.
+  the app's language, since its shelves' titles are shown as they come. What it says about songs and
+  lists is shown in its own words too.
+- **Covers are asked for in the size they are drawn in.** Google's picture servers scale them by a part
+  of the address. Only a few sizes are used, so that a cover is seldom fetched twice.
