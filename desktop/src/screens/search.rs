@@ -193,6 +193,7 @@ fn recognize_button(ui: &Ui) -> IconButton {
 /// The search in a wide window's own bar, `width` dp wide. While it is open the past searches
 /// and suggestions lie under it.
 pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
+    const LIST_MIN_WIDTH: f32 = 360.;
     let clear =
         (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui).into_any_element());
     let shut = ui.on(|app, event: &MouseDownEvent, window, cx| {
@@ -201,13 +202,15 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
             app.close_search(window, cx);
         }
     });
+    // Wider than a narrow window's field, which would cut the searches short.
+    let list_width = width.max(LIST_MIN_WIDTH);
     let list = app.searching.then(|| {
         deferred(
             div()
                 .absolute()
                 .top(rem(48.))
-                .left_0()
-                .w_full()
+                .left(rem((width - list_width) / 2.))
+                .w(rem(list_width))
                 .occlude()
                 .max_h(rem(ui.height - TOP_BAR))
                 .overflow_hidden()
