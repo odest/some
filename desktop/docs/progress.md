@@ -41,11 +41,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   Tried with files of 13 formats at their start, middle, and end, a broken one, and by deleting files
   made for it. The sound tracks and the subtitles in a video can be picked, tried with a Matroska file
   that has three and two.
+- SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
+  back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
+  of one, and undoing a skip.
 
 ## Next
 
-1. SponsorBlock
-2. Downloads
+1. Downloads
 
 Song recognition isn't part of the desktop app.
 

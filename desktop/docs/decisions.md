@@ -51,6 +51,9 @@ the end of its section.
 - **It goes on by itself after the connection broke off**, up to six times with longer and longer
   waits. FFmpeg skips the parts it can't get and would show the end, so the player notes where parts
   are missing, and the video is opened again once it gets there.
+- **SponsorBlock never learns which video plays.** It gets the first four characters of a hash of the
+  ID and answers with every video that has them. Parts that touch become one, and a part the user goes
+  into plays, as on the phone.
 - **Where videos were left is kept for the last 200**, as on the phone: from five seconds on, and not
   for live streams, Shorts, or what was played to its end.
 - **Music has a player of its own**, which mpv gives no picture to. A song's sound is one media list of
