@@ -39,12 +39,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Music and videos on the computer, from the Music, Videos, and Downloads folders: songs, albums,
   artists, folders, and videos with their covers, orders, and layouts, playing them, and deleting files.
   Tried with files of 13 formats at their start, middle, and end, a broken one, and by deleting files
-  made for it.
+  made for it. The sound tracks and the subtitles in a video can be picked, tried with a Matroska file
+  that has three and two.
 
 ## Next
 
-1. The sounds and the subtitles in local videos
-2. Downloads, SponsorBlock
+1. SponsorBlock
+2. Downloads
 
 Song recognition isn't part of the desktop app.
 

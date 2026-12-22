@@ -89,6 +89,9 @@ the end of its section.
   files with a cover in them, and it takes longer. It is asked about the few songs `lofty` can't read.
 - **Thumbnails of videos come from Windows**, which keeps them for the Explorer too. mpv makes those it
   can't: it has nothing for HEVC until that is installed from the Store.
+- **Only subtitles inside a video are offered**, not files beside it, as on the phone.
+- **Languages are named by Windows' copy of ICU**, since it can do so in the app's language, which may be
+  another than Windows'.
 - **Files that are only in OneDrive show by their name.** Reading them would download them.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
