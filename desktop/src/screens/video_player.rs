@@ -505,8 +505,8 @@ pub fn full(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
 pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     /// The width from which the chapters lie beside the video.
     const BESIDE: f32 = 860.;
-    /// The room of the title and the buttons under the video.
-    const WORDS: f32 = 148.;
+    /// The width from which the buttons lie beside the channel rather than under it.
+    const ONE_ROW: f32 = 480.;
     let two = ui.width >= BESIDE;
     let gap = 24.;
     let width = if two {
@@ -514,7 +514,9 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     } else {
         ui.width - 2. * gap
     };
-    let height = (width * 9. / 16.).min(ui.height - gap - WORDS).max(180.);
+    // The room of the title and the buttons under the video.
+    let words = if width < ONE_ROW { 196. } else { 148. };
+    let height = (width * 9. / 16.).min(ui.height - gap - words).max(180.);
     let width = height * 16. / 9.;
     let act =
         |id: &'static str, symbol: &'static str, label: &'static str, message: &'static str| {
@@ -603,14 +605,21 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             ColorRole::ON_SURFACE,
             sample::video(1),
         ))
-        .child(
-            row()
-                .w_full()
-                .gap(rem(8.))
-                .child(row().flex_1().min_w_0().ml(rem(-4.)).child(channel))
-                .children(buttons)
-                .child(download),
-        );
+        .map(|words| {
+            let channel = row().min_w_0().ml(rem(-4.)).child(channel);
+            let buttons = row().gap(rem(8.)).children(buttons).child(download);
+            if width < ONE_ROW {
+                words.child(channel).child(buttons)
+            } else {
+                words.child(
+                    row()
+                        .w_full()
+                        .gap(rem(8.))
+                        .child(channel.flex_1())
+                        .child(buttons.flex_shrink_0()),
+                )
+            }
+        });
     let main = column()
         .w(rem(width))
         .flex_shrink_0()
