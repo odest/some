@@ -19,6 +19,10 @@ pub const DENSE_CORNER: f32 = 20.;
 pub const CONTAINER_CORNER: f32 = 28.;
 /// Where the rows of a segmented group meet.
 pub const SEGMENT_INNER_CORNER: f32 = 4.;
+/// Inside a card's edge.
+pub const CARD_INSET: f32 = 8.;
+/// A cover inside a card, whose corners it follows.
+pub const CARD_COVER_CORNER: f32 = CONTAINER_CORNER - CARD_INSET;
 /// A cover on its own.
 pub const COVER_CORNER: f32 = 16.;
 

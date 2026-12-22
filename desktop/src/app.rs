@@ -1185,6 +1185,32 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_narrow_windows_card_opens_its_video_and_its_channel(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, _| app.toggle("no-subscriptions"));
+        // Into the phone's layout, out of it, and back.
+        for width in [500., 1000., 500.] {
+            cx.simulate_resize(size(px(width), px(1000.)));
+            cx.run_until_parked();
+        }
+        let item = Item::new("live", 0, Kind::Video).id();
+        let channel = ElementId::from((item.clone(), "channel"));
+        click(cx, channel.to_string().leak());
+        app.update(cx, |app, cx| {
+            assert_eq!(app.pages, [Page::Channel(0)]);
+            assert!(!app.player_open, "the card under it isn't pressed");
+            app.pages.clear();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, item.to_string().leak());
+        app.read_with(cx, |app, _| {
+            assert!(app.pages.is_empty());
+            assert!(app.player_open && app.player == Some(Player::Video));
+        });
+    }
+
+    #[gpui_kit::test]
     fn the_switcher_shows_music(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         click(cx, "music_note");

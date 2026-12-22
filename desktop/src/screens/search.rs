@@ -259,7 +259,7 @@ fn video_results(app: &SomeApp, ui: &Ui) -> Div {
         )
     };
     let grid = |list: &'static str, min: f32, count: usize, draw: &dyn Fn(usize) -> Div| {
-        card_grid(ui, list, min, count, |index, _| draw(index))
+        cover_card_grid(ui, list, min, count, draw)
     };
     column()
         .w_full()
@@ -280,7 +280,7 @@ fn video_results(app: &SomeApp, ui: &Ui) -> Div {
             // The channel of that name first, and then the rest in one grid.
             _ => column()
                 .w_full()
-                .gap(rem(GROUP_GAP))
+                .gap(rem(if ui.wide { GROUP_GAP } else { ITEM_GAP }))
                 .child(channel(0))
                 .child(grid("found", VIDEO_CARD_MIN, 18, &|index| match index {
                     3 | 8 | 13 => playlist(index),

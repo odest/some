@@ -91,12 +91,14 @@ fn all_page(
         None,
         Some(sort_button(app, ui, sort).into_any_element()),
     );
-    let content = column().child(card_grid(ui, title, min, COUNT, |index, _| {
-        match app.section {
-            Section::Video => build(Section::Video, ui, index).card(ui),
-            Section::Music => build(Section::Music, ui, index).tile(Section::Music, ui),
-        }
-    }));
+    let content = column().child(match app.section {
+        Section::Video => cover_card_grid(ui, title, min, COUNT, |index| {
+            build(Section::Video, ui, index).card(ui)
+        }),
+        Section::Music => card_grid(ui, title, min, COUNT, |index, _| {
+            build(Section::Music, ui, index).tile(Section::Music, ui)
+        }),
+    });
     under_bar(bar, scroll_page(ui, title, FULL_WIDTH, 0., content))
 }
 
@@ -147,13 +149,24 @@ impl Entry {
             let words = CardText::new(self.title, self.details.unwrap_or_default());
             return playlist_card(ui, self.item, self.face, videos, words, page);
         }
-        // As high as the covers beside it.
+        let corner = if ui.wide {
+            COVER_CORNER
+        } else {
+            CONTAINER_CORNER
+        };
         row()
             .relative()
-            .aspect_ratio(16. / 9.)
-            .mt(rem(ITEM_GAP))
+            .map(|card| {
+                if ui.wide {
+                    // As high as the covers beside it.
+                    card.aspect_ratio(16. / 9.).mt(rem(ITEM_GAP))
+                } else {
+                    // As high as the card beside it.
+                    card.size_full()
+                }
+            })
             .justify_center()
-            .child(dashed_outline(COVER_CORNER))
+            .child(dashed_outline(corner))
             .child(
                 column()
                     .items_center()
@@ -168,7 +181,7 @@ impl Entry {
             .child(tap(
                 self.item.id(),
                 self.title,
-                all(COVER_CORNER),
+                all(corner),
                 ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
             ))
     }
@@ -276,7 +289,7 @@ fn device_videos(ui: &Ui, grid: bool) -> Div {
             video_row(ui, item(index), corners, [sample::file_size(index).into()])
         });
     }
-    card_grid(ui, "device-video", VIDEO_CARD_MIN, COUNT, |index, _| {
+    cover_card_grid(ui, "device-video", VIDEO_CARD_MIN, COUNT, |index| {
         cover_card(
             ui,
             item(index),

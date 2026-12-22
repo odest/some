@@ -47,10 +47,16 @@ fn videos(ui: &Ui) -> Div {
 /// What Home shows while there are no subscriptions.
 fn live_streams(ui: &Ui) -> Div {
     const COUNT: usize = 18;
-    column().child(card_grid(ui, "live", VIDEO_CARD_MIN, COUNT, |index, _| {
-        let item = Item::new("live", index, Kind::Video).of(Select::Videos, COUNT);
-        video_card(ui, item, true)
-    }))
+    column().child(cover_card_grid(
+        ui,
+        "live",
+        VIDEO_CARD_MIN,
+        COUNT,
+        |index| {
+            let item = Item::new("live", index, Kind::Video).of(Select::Videos, COUNT);
+            video_card(ui, item, true)
+        },
+    ))
 }
 
 fn music(app: &SomeApp, ui: &Ui) -> Div {
