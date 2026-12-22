@@ -305,6 +305,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "new-playlist" => app.ask(Dialog::NewPlaylist),
         "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
         "unsubscribe" => app.ask_about(Dialog::Unsubscribe, sample::channels(1)),
+        "refresh" => app.refresh(cx),
         "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
         "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),
         _ => match state.split_once(':') {

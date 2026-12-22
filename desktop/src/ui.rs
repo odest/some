@@ -230,6 +230,11 @@ impl Ui {
         scroller
     }
 
+    pub fn is_at_top(&self) -> bool {
+        let page = self.page.borrow();
+        page.as_ref().is_none_or(|page| page.offset() > -1.)
+    }
+
     /// Scrolls the page back to its top.
     pub fn to_top(&self, view: EntityId, window: &mut Window, cx: &mut App) {
         let page = self.page.borrow().clone();

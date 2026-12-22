@@ -11,7 +11,7 @@ use gpui_kit::{prelude::*, *};
 use some_core::Result;
 
 use crate::{
-    app::SomeApp,
+    app::{Page, SomeApp},
     media::{Items, Media},
     source::{About, Part, Query, Shelf},
 };
@@ -156,6 +156,34 @@ impl Feeds {
     }
 }
 
+impl Feeds {
+    /// Whether a list is being asked for again.
+    fn is_renewing(&self) -> bool {
+        let entries = self.entries.borrow();
+        let renewing = |entry: &Entry| entry.state == State::Ready && entry.task.is_some();
+        entries.values().any(renewing)
+    }
+
+    /// Puts `answer`, the start of the list for `query`, in the place of what is there, and says
+    /// whether it came.
+    fn renew(&mut self, query: &Query, answer: Result<Part>) -> bool {
+        let Some(entry) = self.entries.get_mut().get_mut(query) else {
+            return true;
+        };
+        if let Err(error) = answer {
+            log::warn!("couldn't refresh {query:?}: {error}");
+            entry.task = None;
+            return false;
+        }
+        *entry = Entry {
+            drawn: entry.drawn,
+            ..Entry::default()
+        };
+        self.receive(query, answer);
+        true
+    }
+}
+
 /// Runs `work`, which waits for the network or the disk, away from the window's thread.
 pub async fn away<T: Send + 'static>(
     cx: &AsyncApp,
@@ -211,7 +239,8 @@ impl SomeApp {
     /// Asks for more of a list as its end comes into view.
     pub fn load_more(&mut self, query: &Query, cx: &mut Context<Self>) {
         let entry = self.feeds.entries.get_mut().get(query);
-        if entry.is_some_and(|entry| entry.state == State::Ready && entry.next.is_some()) {
+        let more = |entry: &Entry| entry.state == State::Ready && entry.next.is_some();
+        if entry.is_some_and(|entry| more(entry) && entry.task.is_none()) {
             self.load(query.clone(), cx);
             cx.notify();
         }
@@ -223,6 +252,69 @@ impl SomeApp {
         if entry.is_some_and(|entry| entry.state == State::Failed) {
             self.load(query.clone(), cx);
         }
+    }
+}
+
+/// How long it shows that a page is refreshed, at least. The answer can be there at once.
+const REFRESH: Duration = Duration::from_millis(800);
+const LOOK_AGAIN: Duration = Duration::from_millis(100);
+
+impl SomeApp {
+    /// Asks again for what the page shows, which stays until the answer is there.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let frame = self.feeds.frame;
+        let entries = self.feeds.entries.get_mut().iter();
+        let shown = entries.filter(|(_, entry)| {
+            // It was drawn before the frame was counted.
+            entry.drawn + 1 >= frame && entry.state == State::Ready && entry.task.is_none()
+        });
+        let shown: Vec<Query> = shown.map(|(query, _)| query.clone()).collect();
+        let subscriptions = self.subscriptions.is_shown() || self.pages == [Page::Subscriptions];
+        if self.player_open || (shown.is_empty() && !subscriptions) {
+            return;
+        }
+        if subscriptions && !self.is_updating() {
+            self.update_subscriptions(cx);
+        }
+        for query in shown {
+            self.renew(query, cx);
+        }
+        self.refreshing = Some(cx.spawn(async move |app, cx| {
+            let mut time = REFRESH;
+            loop {
+                cx.background_executor().timer(time).await;
+                let busy = app.update(cx, |app, cx| {
+                    if app.feeds.is_renewing() || app.is_updating() {
+                        return true;
+                    }
+                    app.refreshing = None;
+                    cx.notify();
+                    false
+                });
+                if !busy.unwrap_or(false) {
+                    return;
+                }
+                time = LOOK_AGAIN;
+            }
+        }));
+        cx.notify();
+    }
+
+    fn renew(&mut self, query: Query, cx: &mut Context<Self>) {
+        let Some(entry) = self.feeds.entries.get_mut().get_mut(&query) else {
+            return;
+        };
+        let source = self.services.source.clone();
+        entry.task = Some(cx.spawn(async move |app, cx| {
+            let asked = query.clone();
+            let answer = away(cx, move || source.part(&asked, None)).await;
+            let _ = app.update(cx, |app, cx| {
+                if !app.feeds.renew(&query, answer) {
+                    app.say("Couldn't refresh.", cx);
+                }
+                cx.notify();
+            });
+        }));
     }
 }
 
@@ -268,6 +360,20 @@ mod tests {
         // A part that brings nothing new is the last.
         feeds.receive(&query, part(1..4, Some("c")));
         assert!(!feeds.get(&query).more);
+    }
+
+    #[test]
+    fn a_refreshed_list_stays_until_the_new_one_is_there() {
+        let query = Query::Videos("words".into(), Search::All);
+        let mut feeds = Feeds::default();
+        feeds.get(&query);
+        feeds.receive(&query, part(0..5, Some("a")));
+        assert!(!feeds.renew(&query, Err(Error::Status(500))));
+        assert_eq!(feeds.get(&query).items.len(), 5);
+        assert!(feeds.renew(&query, part(4..7, None)));
+        let feed = feeds.get(&query);
+        assert_eq!((feed.items.len(), feed.more), (3, false));
+        assert_eq!(feed.items[0].id(), "video-4");
     }
 
     #[test]

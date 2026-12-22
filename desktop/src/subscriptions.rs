@@ -320,6 +320,11 @@ impl Subscriptions {
         self.uploads.get(id).copied()
     }
 
+    /// Whether the last frame showed the videos.
+    pub fn is_shown(&self) -> bool {
+        self.shown
+    }
+
     /// Says that this frame shows the videos.
     pub fn draw(&self) {
         self.drawn.set(true);

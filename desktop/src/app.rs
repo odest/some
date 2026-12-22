@@ -222,6 +222,8 @@ pub struct SomeApp {
     pub services: Services,
     pub feeds: Feeds,
     pub subscriptions: Subscriptions,
+    /// While it shows that the page is refreshed
+    pub refreshing: Option<Task<()>>,
     pub tab: Tab,
     pub section: Section,
     pub pages: Vec<Page>,
@@ -348,6 +350,7 @@ impl SomeApp {
             subscriptions: Subscriptions::new(&services.store),
             services,
             feeds: Feeds::default(),
+            refreshing: None,
             tab: Tab::default(),
             section: Section::default(),
             pages: Vec::new(),
@@ -487,10 +490,14 @@ impl SomeApp {
         cx.notify();
     }
 
-    /// Opens `tab`, or goes back to its top when it is open.
+    /// Opens `tab`, or goes back to its top when it is open, and refreshes it from there.
     pub fn press_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
         if self.tab == tab && self.pages.is_empty() && !self.searching && !self.player_open {
-            self.ui.to_top(cx.entity_id(), window, cx);
+            if self.ui.is_at_top() {
+                self.refresh(cx);
+            } else {
+                self.ui.to_top(cx.entity_id(), window, cx);
+            }
         } else {
             self.go(tab);
         }
@@ -736,6 +743,8 @@ impl SomeApp {
             "escape" => self.step_back(window, cx),
             "left" if held.alt => self.step_back(window, cx),
             "f" if held.secondary(cx) => self.focus_search(window, cx),
+            "f5" => self.refresh(cx),
+            "r" if held.secondary(cx) => self.refresh(cx),
             "a" if held.secondary(cx) => {
                 if let Some(selection) = &mut self.selection {
                     selection.pick_all();
@@ -909,6 +918,16 @@ impl SomeApp {
             .size_full()
             .relative()
             .child(page)
+            .children(self.refreshing.as_ref().map(|_| {
+                let refreshing = LoadingIndicator::new("refreshing", "Refreshing").contained(true);
+                row()
+                    .absolute()
+                    .top(rem(PAGE_BAR + ITEM_GAP))
+                    .left_0()
+                    .right_0()
+                    .justify_center()
+                    .child(refreshing)
+            }))
             .children(self.selection.as_ref().map(|selection| {
                 let more = self.open_menu == Some("selected-more");
                 row()
@@ -1600,6 +1619,35 @@ mod tests {
         );
         click(cx, "subscribe");
         assert_eq!(app.read_with(cx, |app, _| last(app)), before);
+    }
+
+    #[gpui_kit::test]
+    fn the_open_tab_goes_to_its_top_and_then_refreshes(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let press = |cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                app.update(cx, |app, cx| {
+                    app.press_tab(Tab::Home, window, cx);
+                    cx.notify();
+                })
+            });
+            app.read_with(cx, |app, _| app.refreshing.is_some())
+        };
+        app.update(cx, |app, cx| {
+            let page = app.ui.scroll("home-video").handle;
+            page.set_offset(point(px(0.), px(-50.)));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(!press(cx), "it scrolls");
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.ui.is_at_top()));
+        assert!(press(cx));
+        cx.executor().advance_clock(Duration::from_secs(2));
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| assert!(app.refreshing.is_none()));
+        cx.simulate_keystrokes("f5");
+        app.read_with(cx, |app, _| assert!(app.refreshing.is_some()));
     }
 
     #[gpui_kit::test]
