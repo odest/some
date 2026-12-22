@@ -7,36 +7,42 @@ use crate::{
     media::{Items, Kind, Media, artists},
     sample,
     ui::*,
+    views::{Listing, Sort},
     words,
 };
 
 const MUSIC_KINDS: [&str; 4] = ["Songs", "Albums", "Artists", "Folders"];
 const COUNT: usize = 18;
-const VIDEO_SORT: Sort = Sort {
-    key: "device-video-sort",
-    turned: "device-video-turned",
-    options: &["Date added", "Title", "Size", "Length"],
-};
-const SONG_SORT: Sort = Sort {
-    key: "device-song-sort",
-    turned: "device-song-turned",
-    options: &["Date added", "Title", "Artist", "Length"],
-};
-const GROUP_SORT: Sort = Sort {
-    key: "device-group-sort",
-    turned: "device-group-turned",
-    options: &["Date added", "Name"],
-};
-const PLAYLIST_SORT: Sort = Sort {
-    key: "playlist-sort",
-    turned: "playlist-turned",
-    options: &["Date added", "Title"],
-};
-const SAVED_SORT: Sort = Sort {
-    key: "saved-sort",
-    turned: "saved-turned",
-    options: &["Date added", "Title"],
-};
+pub const DEVICE_VIDEOS: Listing = Listing::new(
+    "device-videos",
+    &[Sort::Added, Sort::Title, Sort::Size, Sort::Length],
+);
+const DEVICE_SONGS: Listing = Listing::new(
+    "device-songs",
+    &[Sort::Added, Sort::Title, Sort::Artist, Sort::Length],
+);
+/// Albums, artists, and folders, by their place among the chips after the songs.
+const DEVICE_GROUPS: [Listing; 3] = [
+    groups("device-albums"),
+    groups("device-artists"),
+    groups("device-folders"),
+];
+const MUSIC_PLAYLISTS: Listing = lists("music-playlists");
+pub const VIDEO_PLAYLISTS: Listing = lists("video-playlists");
+const SAVED_MUSIC: Listing = lists("saved-music");
+const SAVED_VIDEOS: Listing = lists("saved-videos");
+
+/// Groups of songs, which start as a grid.
+const fn groups(key: &'static str) -> Listing {
+    Listing {
+        grid: true,
+        ..Listing::new(key, &[Sort::Added, Sort::Name])
+    }
+}
+
+const fn lists(key: &'static str) -> Listing {
+    Listing::new(key, &[Sort::Added, Sort::Title])
+}
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
@@ -74,13 +80,19 @@ fn saved(video: bool, count: usize) -> Items {
 }
 
 pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
-    let playlists = own(app.section == Section::Video, COUNT - 1);
-    all_page(app, ui, "Playlists", &PLAYLIST_SORT, &playlists, true)
+    let video = app.section == Section::Video;
+    let order = if video {
+        &VIDEO_PLAYLISTS
+    } else {
+        &MUSIC_PLAYLISTS
+    };
+    all_page(app, ui, "Playlists", order, &own(video, COUNT - 1), true)
 }
 
 pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
-    let saved = saved(app.section == Section::Video, COUNT);
-    all_page(app, ui, "Saved", &SAVED_SORT, &saved, false)
+    let video = app.section == Section::Video;
+    let order = if video { &SAVED_VIDEOS } else { &SAVED_MUSIC };
+    all_page(app, ui, "Saved", order, &saved(video, COUNT), false)
 }
 
 /// How an item of `lists` is told apart, which the tile that makes a playlist comes before.
@@ -107,7 +119,7 @@ fn all_page(
     app: &SomeApp,
     ui: &Ui,
     title: &'static str,
-    sort: &'static Sort,
+    order: &'static Listing,
     lists: &Items,
     create: bool,
 ) -> Div {
@@ -115,7 +127,7 @@ fn all_page(
         ui,
         title,
         None,
-        Some(sort_button(app, ui, sort).into_any_element()),
+        Some(sort_button(app, ui, order).into_any_element()),
     );
     let video = app.section == Section::Video;
     let first = usize::from(create);
@@ -227,33 +239,29 @@ fn create_tap(ui: &Ui, corner: f32) -> impl IntoElement {
 /// What is on the computer, in the order and the layout picked for it.
 fn on_device(app: &SomeApp, ui: &Ui) -> Div {
     let kind = app.picked("library-kind").unwrap_or(0);
-    // Songs and videos start as a list, and groups of songs as a grid.
-    let (sort, switch, starts_as_grid) = match (app.section, kind) {
-        (Section::Video, _) => (&VIDEO_SORT, "device-video-layout", false),
-        (Section::Music, 0) => (&SONG_SORT, "device-song-layout", false),
-        (Section::Music, _) => (&GROUP_SORT, "device-group-layout", true),
+    let list = match (app.section, kind) {
+        (Section::Video, _) => &DEVICE_VIDEOS,
+        (Section::Music, 0) => &DEVICE_SONGS,
+        (Section::Music, _) => &DEVICE_GROUPS[kind - 1],
     };
-    let grid = app.is_on(switch) != starts_as_grid;
+    let grid = app.views.is_grid(list);
     let title = header("On this device").child(header_action(
         row()
             .gap(rem(ITEM_GAP))
-            .child(sort_button(app, ui, sort))
+            .child(sort_button(app, ui, list))
             .child(
                 IconButton::new(
                     "layout",
                     icon(if grid { "view_list" } else { "grid_view" }),
                     if grid { "Show as list" } else { "Show as grid" },
                 )
-                .on_click(ui.act(move |app, _, _| {
-                    app.selection = None;
-                    app.toggle(switch);
-                })),
+                .on_click(ui.act(move |app, _, _| app.toggle_grid(list))),
             ),
     ));
     let items = match app.section {
-        Section::Video => device_videos(ui, grid),
-        Section::Music if kind == 0 => device_songs(ui, grid),
-        Section::Music => device_groups(ui, kind, grid),
+        Section::Video => device_videos(app, ui, grid),
+        Section::Music if kind == 0 => device_songs(app, ui, grid),
+        Section::Music => device_groups(app, ui, kind, grid),
     };
     column()
         .w_full()
@@ -269,9 +277,11 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         .child(items)
 }
 
-fn device_videos(ui: &Ui, grid: bool) -> Div {
+fn device_videos(app: &SomeApp, ui: &Ui, grid: bool) -> Div {
     const LIST: &str = "device-video";
-    let videos = sample::device_videos(COUNT);
+    let videos = app
+        .views
+        .sorted(&DEVICE_VIDEOS, &sample::device_videos(COUNT));
     let item = |index| Item::new(LIST, index, &videos).of(Select::DeviceVideos);
     let size = |index: usize| {
         let file = videos[index].video().and_then(|video| video.file.as_ref());
@@ -294,9 +304,11 @@ fn device_videos(ui: &Ui, grid: bool) -> Div {
     })
 }
 
-fn device_songs(ui: &Ui, grid: bool) -> Div {
+fn device_songs(app: &SomeApp, ui: &Ui, grid: bool) -> Div {
     const LIST: &str = "device-song";
-    let songs = sample::device_songs(COUNT);
+    let songs = app
+        .views
+        .sorted(&DEVICE_SONGS, &sample::device_songs(COUNT));
     if !grid {
         return song_rows(ui, LIST, &songs, Select::DeviceSongs, &Then::Rest(None));
     }
@@ -315,9 +327,10 @@ fn device_songs(ui: &Ui, grid: bool) -> Div {
 }
 
 /// Albums, artists, or folders, by their place among the chips.
-fn device_groups(ui: &Ui, kind: usize, grid: bool) -> Div {
+fn device_groups(app: &SomeApp, ui: &Ui, kind: usize, grid: bool) -> Div {
     let list = ["", "device-album", "device-artist", "device-folder"][kind];
     let groups = sample::device_groups(kind, if kind == 3 { 3 } else { COUNT });
+    let groups = app.views.sorted(&DEVICE_GROUPS[kind - 1], &groups);
     // Artists have the shape their pictures have everywhere.
     let is_artist = kind == 2;
     if !grid {

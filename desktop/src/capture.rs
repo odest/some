@@ -243,7 +243,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "albums" => app.pick("library-kind", 1),
         "artists" => app.pick("library-kind", 2),
         "folders" => app.pick("library-kind", 3),
-        "video-grid" => app.toggle("device-video-layout"),
+        "video-grid" => app.toggle_grid(&crate::screens::library::DEVICE_VIDEOS),
         "select-songs" => {
             app.selection = select(Select::DeviceSongs, "device-song", sample::device_songs(18))
         }

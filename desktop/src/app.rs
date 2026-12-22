@@ -32,6 +32,7 @@ use crate::{
     subscriptions::Subscriptions,
     theme::{self, Mode},
     ui::*,
+    views::Views,
 };
 
 /// What the past searches are kept as.
@@ -279,6 +280,8 @@ pub struct SomeApp {
     pub channel_tabs: HashMap<String, youtube::Tab>,
     /// The picked item of each group of chips, tabs, or choices.
     picks: HashMap<&'static str, usize>,
+    /// How the lists are shown.
+    pub views: Views,
     /// Everything that is turned on.
     switches: HashSet<&'static str>,
     pub open_menu: Option<&'static str>,
@@ -348,6 +351,7 @@ impl SomeApp {
             suggestions: Vec::new(),
             suggesting: None,
             subscriptions: Subscriptions::new(&services.store),
+            views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
             refreshing: None,
@@ -1321,6 +1325,7 @@ impl Render for SomeApp {
 mod tests {
     use super::*;
     use crate::actions::Action;
+    use crate::views::{Order, Sort};
     use core::prelude::v1::test;
     use some_core::music::{Link, Watch};
 
@@ -2141,24 +2146,26 @@ mod tests {
         });
         cx.run_until_parked();
         let open_menu = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.open_menu);
-        let button = middle(cx, "playlist-sort");
+        let button = middle(cx, "video-playlists");
         cx.simulate_click(button, Modifiers::default());
         cx.run_until_parked();
-        assert_eq!(open_menu(cx), Some("playlist-sort"));
+        assert_eq!(open_menu(cx), Some("video-playlists"));
         // On the way to the menu's items.
         for step in 1..=5 {
             let at = button + point(px(-10. * step as f32), px(12. * step as f32));
             cx.simulate_mouse_move(at, None, Modifiers::default());
             cx.run_until_parked();
         }
-        assert_eq!(open_menu(cx), Some("playlist-sort"));
+        assert_eq!(open_menu(cx), Some("video-playlists"));
         cx.simulate_click(button + point(px(-50.), px(100.)), Modifiers::default());
         cx.run_until_parked();
         assert_eq!(open_menu(cx), None);
-        assert_eq!(
-            app.read_with(cx, |app, _| app.picked("playlist-sort")),
-            Some(1)
-        );
+        let order = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                app.views.order(&screens::library::VIDEO_PLAYLISTS)
+            })
+        };
+        assert_eq!(order(cx), Order::by(Sort::Title));
     }
 
     #[gpui_kit::test]

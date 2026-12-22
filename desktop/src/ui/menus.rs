@@ -5,6 +5,7 @@ use super::*;
 use crate::{
     actions::Action,
     media::{Items, Kind},
+    views::{Listing, Order},
 };
 
 pub fn menu_icon(icon: Icon) -> Icon {
@@ -152,41 +153,35 @@ pub fn choice_menu(
     .on_open_change(ui.on(move |app, open: &bool, _, _| app.open_menu = open.then_some(key)))
 }
 
-/// The orders a list can be put in, and where the picked one is kept.
-pub struct Sort {
-    pub key: &'static str,
-    /// The switch that is on once the order is turned around.
-    pub turned: &'static str,
-    pub options: &'static [&'static str],
-}
-
-/// Picks the order of a list. Picking the current one again turns it around.
-pub fn sort_button(app: &SomeApp, ui: &Ui, sort: &'static Sort) -> MenuPopup {
-    let picked = app.picked(sort.key).unwrap_or(0);
-    let arrow = if app.is_on(sort.turned) {
-        "arrow_upward"
-    } else {
+/// Picks the order of `list`. Picking the current one again turns it around.
+pub fn sort_button(app: &SomeApp, ui: &Ui, list: &'static Listing) -> MenuPopup {
+    let order = app.views.order(list);
+    let arrow = if order.descends() {
         "arrow_downward"
+    } else {
+        "arrow_upward"
     };
     menu_button(
         ui,
-        sort.key,
+        list.key,
         icon("sort"),
         "Sort by",
-        app.open_menu == Some(sort.key),
-        sort.options.iter().enumerate().map(|(index, label)| {
-            let selected = index == picked;
-            let item = MaterialMenuItem::new(*label)
+        app.open_menu == Some(list.key),
+        list.sorts.iter().map(|sort| {
+            let selected = *sort == order.sort;
+            let next = if selected {
+                order.turned()
+            } else {
+                Order::by(*sort)
+            };
+            let item = MaterialMenuItem::new(sort.label())
                 .leading(menu_icon(icon(if selected {
                     "radio_button_checked"
                 } else {
                     "radio_button_unchecked"
                 })))
                 .on_click(ui.act(move |app, _, _| {
-                    if selected {
-                        app.toggle(sort.turned);
-                    }
-                    app.pick(sort.key, index);
+                    app.set_order(list, next);
                     app.open_menu = None;
                 }));
             if selected {

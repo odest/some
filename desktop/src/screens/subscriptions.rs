@@ -6,33 +6,29 @@ use crate::{
     dimens::*,
     media::{Items, Media},
     screens::search::search_field,
-    system,
     ui::*,
+    views::{Listing, Order, Sort, in_order},
     words,
 };
 
-const SORT: Sort = Sort {
-    key: "channel-sort",
-    turned: "channel-turned",
-    options: &["Latest upload", "Name"],
-};
+const LIST: Listing = Listing::new("subscriptions", &[Sort::Upload, Sort::Name]);
 
 /// The channels in the picked order.
 fn sorted(app: &SomeApp) -> Vec<Media> {
     let list = &app.subscriptions;
-    let turned = app.is_on(SORT.turned);
-    let mut channels = list.channels.to_vec();
-    if app.picked(SORT.key) == Some(1) {
-        channels.sort_by(|a, b| system::compare(&a.title(), &b.title()));
-        if turned {
-            channels.reverse();
-        }
-    } else if turned {
-        // The others stay last: it isn't known when they uploaded something.
-        let known = channels.partition_point(|channel| list.upload(channel.id()).is_some());
-        channels[..known].reverse();
+    let order = app.views.order(&LIST);
+    if order.sort != Sort::Upload {
+        return in_order(&list.channels, order);
     }
-    channels
+    // It isn't known of the others when they uploaded something. They stay last, by their names.
+    let known = |channel: &&Media| list.upload(channel.id()).is_some();
+    let (mut channels, others): (Vec<_>, Vec<_>) = list.channels.iter().partition(known);
+    if order.reversed {
+        channels.reverse();
+    }
+    let others: Vec<Media> = others.into_iter().cloned().collect();
+    let others = in_order(&others, Order::by(Sort::Name));
+    channels.into_iter().cloned().chain(others).collect()
 }
 
 pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
@@ -60,7 +56,7 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             row()
                 .gap(rem(ITEM_GAP))
                 .child(div().w(rem((ui.content() - 230.).min(280.))).child(field))
-                .child(sort_button(app, ui, &SORT))
+                .child(sort_button(app, ui, &LIST))
                 .into_any_element(),
         ),
     );

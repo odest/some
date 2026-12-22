@@ -21,6 +21,7 @@ mod subscriptions;
 mod system;
 mod theme;
 mod ui;
+mod views;
 mod words;
 
 use std::borrow::Cow;
