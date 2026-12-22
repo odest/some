@@ -356,6 +356,9 @@ fn panel_card(
     )
 }
 
+/// From the picture's foot to a panel over it, which leaves the controls clear.
+const PANEL_FOOT: f32 = 72.;
+
 /// The picture with its controls over its foot, which show under the pointer and while it is
 /// paused. `height` is how high it is drawn.
 fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
@@ -468,7 +471,10 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
                     .left(rem(16.)),
             )
         })
-        .children(panel_card(app, ui, height, full, 72., cx))
+        .when(full, |stage| {
+            // Below the window's buttons.
+            stage.children(panel_card(app, ui, height - TOP_BAR, true, PANEL_FOOT, cx))
+        })
 }
 
 /// The video over the whole of a wide window.
@@ -507,6 +513,8 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     const BESIDE: f32 = 860.;
     /// The width from which the buttons lie beside the channel rather than under it.
     const ONE_ROW: f32 = 480.;
+    /// The height under which a panel over the picture would show too little of itself.
+    const PANEL_ROOM: f32 = 480.;
     let two = ui.width >= BESIDE;
     let gap = 24.;
     let width = if two {
@@ -639,8 +647,18 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 chapters(app, ui, cx).pb(rem(gap)),
             ))
     });
+    // Over the page rather than the picture alone, so that a small video doesn't cut it short.
+    let panel_foot = if height < PANEL_ROOM {
+        16.
+    } else {
+        ui.height - gap - height + PANEL_FOOT
+    };
+    let panel = (!app.full)
+        .then(|| panel_card(app, ui, ui.height, false, panel_foot, cx))
+        .flatten();
     div()
         .size_full()
+        .relative()
         .flex()
         .gap(rem(gap))
         .pl(rem(gap))
@@ -648,6 +666,14 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .pt(rem(gap))
         .child(main)
         .children(side)
+        // Its card is by the right edge of what holds it: the picture's.
+        .children(panel.map(|panel| {
+            div()
+                .absolute()
+                .inset_0()
+                .right(rem(ui.width - gap - width))
+                .child(panel)
+        }))
 }
 
 fn options(app: &SomeApp, ui: &Ui, with_actions: bool) -> Div {
