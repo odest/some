@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use some_core::{
     File,
-    music::{Artist, Collection, Link, Song},
+    music::{Collection, Link, Song},
     youtube::{Channel, Playlist, Video},
 };
 
@@ -12,7 +12,7 @@ use some_core::{
 use some_core::{
     Page,
     hls::{Subtitles, Tracks},
-    music::Watch,
+    music::{Artist, ArtistPage, Biography, TopSongs, Watch},
     youtube::{ChannelPage, Chapter, Details, Stream, Tab},
 };
 
@@ -72,7 +72,8 @@ impl Source for Samples {
                     ..Part::default()
                 });
             }
-            Query::Songs(_) => songs(20),
+            Query::Songs(_) => songs(24),
+            Query::Artist(id) => return Ok(an_artist_page(id)),
             Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
             // In two parts.
             Query::Playlist(_) if after.is_some() => {
@@ -224,6 +225,40 @@ fn a_channel_page(id: &str, tab: Option<Tab>) -> Part {
             list: Page::default(),
         })),
         items: items.to_vec(),
+        ..Part::default()
+    }
+}
+
+#[cfg(any(test, feature = "capture"))]
+fn an_artist_page(id: &str) -> Part {
+    let shelf = |title: &str, items: Items| Shelf {
+        title: title.into(),
+        items: items.to_vec(),
+    };
+    Part {
+        about: Some(About::Artist(ArtistPage {
+            artist: an_artist(number_in(id)),
+            shuffle: Some(Watch::radio("song-1")),
+            mix: Some(Watch::radio("song-2")),
+            songs: Some(TopSongs {
+                title: "Top songs".into(),
+                songs: Vec::new(),
+                list: Some("collection-3".into()),
+            }),
+            shelves: Vec::new(),
+            about: Some(Biography {
+                title: "About".into(),
+                text: BIOGRAPHY.into(),
+                views: Some("1,234,567,890 views".into()),
+            }),
+        })),
+        items: songs(5).to_vec(),
+        shelves: vec![
+            shelf("Albums", collections(2, 12)),
+            shelf("Singles & EPs", collections(4, 12)),
+            shelf("Videos", videos(8)),
+            shelf("Fans might also like", artists(10)),
+        ],
         ..Part::default()
     }
 }
@@ -414,6 +449,7 @@ pub fn channels(count: usize) -> Items {
     items(count, |index| Media::Channel(a_channel(index)))
 }
 
+#[cfg(any(test, feature = "capture"))]
 pub fn an_artist(index: usize) -> Artist {
     Artist {
         id: format!("artist-{index}"),
@@ -423,6 +459,7 @@ pub fn an_artist(index: usize) -> Artist {
     }
 }
 
+#[cfg(any(test, feature = "capture"))]
 pub fn artists(count: usize) -> Items {
     items(count, |index| Media::Artist(an_artist(index)))
 }
@@ -575,4 +612,5 @@ pub fn folder(index: usize) -> &'static str {
     pick(&["Music", "Downloads", "Example folder"], index)
 }
 
-pub const BIOGRAPHY: &str = "An example biography. It says where the artist comes from, when they started, and what they are known for. It goes on for a while, with the names of a few albums and the people they worked with along the way. The whole text shows once it is pressed, and until then it is cut off after four lines, so the page stays easy to look through. This sentence is only here to make it longer than that.";
+#[cfg(any(test, feature = "capture"))]
+const BIOGRAPHY: &str = "An example biography. It says where the artist comes from, when they started, and what they are known for. It goes on for a while, with the names of a few albums and the people they worked with along the way. The whole text shows once it is pressed, and until then it is cut off after four lines, so the page stays easy to look through. This sentence is only here to make it longer than that.";

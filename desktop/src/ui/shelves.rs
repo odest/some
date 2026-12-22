@@ -1,3 +1,5 @@
+use std::{cell::RefCell, collections::HashMap};
+
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
@@ -85,6 +87,29 @@ pub fn tile_shelf(
         .children(turn("forward", "chevron_right", "Next", -1.))
 }
 
+/// The key of the shelf at `index` of a page that has as many as there happen to be.
+pub fn nth(key: &'static str, index: usize) -> &'static str {
+    thread_local! {
+        static KEYS: RefCell<HashMap<(&'static str, usize), &'static str>> = RefCell::default();
+    }
+    // The same few are asked for again and again.
+    KEYS.with_borrow_mut(|keys| {
+        *keys
+            .entry((key, index))
+            .or_insert_with(|| format!("{key}-{index}").leak())
+    })
+}
+
+/// A shelf of whatever `items` are, which is one kind of thing on YouTube Music.
+pub fn music_shelf(ui: &Ui, key: &'static str, items: &Items, then: &Then) -> Div {
+    match items.first() {
+        Some(Media::Song(_)) => song_shelf(ui, key, items),
+        Some(Media::Video(_)) => video_shelf(ui, key, items, then),
+        Some(Media::Artist(_)) => artist_shelf(ui, key, key, 128., items),
+        _ => collection_shelf(ui, key, items),
+    }
+}
+
 /// A shelf under its title, with a button at the title's end.
 pub fn titled(title: impl Into<SharedString>, action: Option<AnyElement>, body: Div) -> Div {
     column()
@@ -121,9 +146,9 @@ pub fn music_video_tile(ui: &Ui, item: &Item) -> Div {
     cover_tile(ui, item, Cover::wide(Face::of(media)), None, details)
 }
 
-pub fn video_shelf(ui: &Ui, key: &'static str, videos: &Items) -> Div {
+pub fn video_shelf(ui: &Ui, key: &'static str, videos: &Items, then: &Then) -> Div {
     tile_shelf(ui, key, VIDEO_WIDTH, videos.len(), |index| {
-        music_video_tile(ui, &Item::new(key, index, videos))
+        music_video_tile(ui, &Item::new(key, index, videos).then(then.clone()))
     })
 }
 

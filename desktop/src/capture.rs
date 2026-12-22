@@ -12,7 +12,7 @@ use std::{path::PathBuf, time::Duration};
 use gpui_kit::*;
 use some_core::{
     Store,
-    music::{Collection, Song},
+    music::{Artist, Collection, Song},
     youtube::{self, Channel, Playlist, Video},
 };
 
@@ -20,7 +20,7 @@ use crate::{
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
     media::{Items, Media},
     sample,
-    source::Services,
+    source::{About, Query, Services},
     theme::Mode,
     ui::{Item, Select, Selection},
 };
@@ -305,6 +305,27 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 id: id.into(),
                 ..Channel::default()
             })),
+            Some(("open-list", id)) => app.open(Page::Collection(a_list(id))),
+            Some(("open-artist", id)) => app.open(Page::Artist(Artist {
+                id: id.into(),
+                name: String::new(),
+                details: None,
+                picture: None,
+            })),
+            // What the buttons on an artist's page play.
+            Some(("play-artist", which)) => {
+                let Some(Page::Artist(artist)) = app.pages.last() else {
+                    return;
+                };
+                let feed = app.feeds.get(&Query::Artist(artist.id.clone()));
+                if let Some(About::Artist(page)) = feed.about.as_deref() {
+                    let watch = match which {
+                        "mix" => &page.mix,
+                        _ => &page.shuffle,
+                    };
+                    app.play_watch(watch.clone().expect("a button"), cx);
+                }
+            }
             Some(("open-playlist", id)) => app.open(Page::VideoPlaylist(videos(id))),
             // One of the lists of the open channel, by its place among all there are.
             Some(("list", place)) => {

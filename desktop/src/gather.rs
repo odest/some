@@ -3,7 +3,10 @@
 use std::rc::Rc;
 
 use gpui_kit::*;
-use some_core::{Error, Result};
+use some_core::{
+    Error, Result,
+    music::{Collection, Watch},
+};
 
 use crate::{
     app::SomeApp,
@@ -83,6 +86,43 @@ impl SomeApp {
                         if let Some(next) = part.next {
                             app.join_rest(list, query, next, cx);
                         }
+                    }
+                    answer => app.failed_to_gather(answer.err(), cx),
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Plays the songs among `items` from the one at `index` on, and after them what the page of
+    /// `from` hasn't loaded yet.
+    pub fn play_from(
+        &mut self,
+        items: &Items,
+        index: usize,
+        from: Option<Collection>,
+        cx: &mut Context<Self>,
+    ) {
+        self.play_songs(items, index, from.clone(), cx);
+        if let Some(from) = from {
+            let query = Query::Songs(from.clone());
+            let next = self.feeds.known(&query).and_then(|part| part.next);
+            if let Some(next) = next {
+                self.join_rest(Media::Music(from), query, next, cx);
+            }
+        }
+    }
+
+    /// Plays what a button of YouTube Music starts, as far as it comes at once.
+    pub fn play_watch(&mut self, watch: Watch, cx: &mut Context<Self>) {
+        let source = self.services.source.clone();
+        self.gathering = Some(cx.spawn(async move |app, cx| {
+            let answer = away(cx, move || source.queue(&watch, None)).await;
+            let _ = app.update(cx, |app, cx| {
+                match answer {
+                    Ok(page) if !page.items.is_empty() => {
+                        let songs: Vec<_> = page.items.into_iter().map(Media::Song).collect();
+                        app.play_songs(&songs, 0, None, cx);
                     }
                     answer => app.failed_to_gather(answer.err(), cx),
                 }

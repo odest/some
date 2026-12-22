@@ -64,6 +64,11 @@ pub fn songs(count: usize) -> String {
     counted(count as u64, count.to_string(), "song", "songs")
 }
 
+/// How many songs of a list are there, while more follow.
+pub fn songs_so_far(count: usize) -> String {
+    format!("{count}+ songs")
+}
+
 pub fn past_searches(count: usize) -> String {
     match count {
         0 => "No past searches".into(),

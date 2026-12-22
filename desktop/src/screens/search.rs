@@ -418,11 +418,7 @@ fn all_music(ui: &Ui, found: &Feed) -> Div {
                 .iter()
                 .position(|kind| words::kind(*kind) == shelf.title)?;
             let (key, items) = (KEYS[kind], &shelf.items);
-            let tiles = match MUSIC_KINDS[kind] {
-                music::Search::Videos => video_shelf(ui, key, items),
-                music::Search::Artists => artist_shelf(ui, key, key, 128., items),
-                _ => collection_shelf(ui, key, items),
-            };
+            let tiles = music_shelf(ui, key, items, &Then::Radio);
             Some(titled(shelf.title.clone(), Some(show(kind + 1)), tiles))
         }))
 }

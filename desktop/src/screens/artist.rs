@@ -1,120 +1,48 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::music::Artist;
+use some_core::music::{Artist, ArtistPage, Biography, Collection, Link, TopSongs, Watch};
 
 use crate::{
     app::{Page, SomeApp},
     dimens::*,
-    sample,
+    media::Items,
+    source::{About, Query},
     ui::*,
 };
 
+const BLANK: Blank = Blank {
+    failed: "Couldn't load music",
+    empty: (
+        "music_note",
+        "Nothing here yet",
+        "YouTube Music has nothing by this artist.",
+    ),
+};
+
 pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
-    /// The width from which what is about the artist lies beside the songs.
-    const BESIDE: f32 = 840.;
-    const ABOUT: f32 = 320.;
-    let two = ui.content() >= BESIDE;
-    let top_songs = sample::songs(5);
-    let side = if ui.width >= MEDIUM { 160. } else { 112. };
-    let buttons = row()
-        .flex_wrap()
-        .gap(rem(ITEM_GAP))
-        .child(
-            primary_button("shuffle-artist", ButtonVariant::Filled)
-                .icon(icon("shuffle"))
-                .child("Shuffle")
-                .on_click(ui.play_all(&top_songs, true)),
-        )
-        .child(
-            primary_button("mix-artist", ButtonVariant::Tonal)
-                .icon(icon("radio"))
-                .child("Mix")
-                .on_click(ui.play_all(&top_songs, false)),
-        );
-    let about = row()
-        .w_full()
-        .gap(rem(24.))
-        .child(avatar(artist.picture.as_deref(), &artist.id, side))
-        .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    text(
-                        if ui.width >= MEDIUM {
-                            TypeRole::DisplaySmall
-                        } else {
-                            TypeRole::HeadlineSmall
-                        },
-                        ColorRole::ON_SURFACE,
-                        artist.name.clone(),
-                    )
-                    .w_full()
-                    .line_clamp(2)
-                    .text_ellipsis(),
-                )
-                .children(artist.details.clone().map(|details| {
-                    text(TypeRole::BodyLarge, ColorRole::ON_SURFACE_VARIANT, details)
-                }))
-                .child(buttons.pt(rem(16.))),
-        );
-    let all = |id: &'static str| show_all(id, ui.open(Page::Collection(sample::a_collection(3))));
-    let list = if two {
-        ui.sized(ui.width - ABOUT - 24., ui.height)
-    } else {
-        ui.clone()
+    let query = Query::Artist(artist.id.clone());
+    let found = app.feeds.get(&query);
+    let page = match found.about.as_deref() {
+        Some(About::Artist(page)) => Some(page),
+        _ => None,
     };
-    let songs = titled(
-        "Top songs",
-        Some(all("all-top-songs")),
-        segments(top_songs.len(), |index, corners| {
-            song_row(&list, &Item::new("artist-song", index, &top_songs), corners)
-        }),
-    );
-    let words = titled("About", None, biography(app, ui, if two { 9 } else { 4 }));
+    // What it was opened from may know less about them than their page.
+    let artist = page.map_or(artist, |page| &page.artist);
     let content = column()
         .gap(rem(GROUP_GAP))
-        .child(about)
-        .child(if two {
-            row()
-                .w_full()
-                .items_start()
-                .gap(rem(24.))
-                .child(songs.flex_1().min_w_0())
-                .child(words.w(rem(ABOUT)).flex_shrink_0())
-        } else {
+        .child(head(ui, artist, page))
+        .child(feed(ui, &query, &found, &BLANK, |songs| {
+            let shelves = found.shelves.iter().enumerate();
             column()
                 .w_full()
                 .gap(rem(GROUP_GAP))
-                .child(songs)
-                .child(words)
-        })
-        .child(titled(
-            "Albums",
-            Some(all("all-albums")),
-            collection_shelf(ui, "artist-albums", &sample::collections(2, 12)),
-        ))
-        .child(titled(
-            "Singles & EPs",
-            Some(all("all-singles")),
-            collection_shelf(ui, "artist-singles", &sample::collections(4, 12)),
-        ))
-        .child(titled(
-            "Videos",
-            None,
-            video_shelf(ui, "artist-videos", &sample::videos(8)),
-        ))
-        .child(titled(
-            "Fans might also like",
-            None,
-            artist_shelf(
-                ui,
-                "artist-similar",
-                "artist-similar",
-                128.,
-                &sample::artists(10),
-            ),
-        ));
+                .children(page.map(|page| songs_and_words(app, ui, page, songs)))
+                .children(shelves.map(|(index, shelf)| {
+                    let key = nth("artist-shelf", index);
+                    let tiles = music_shelf(ui, key, &shelf.items, &Then::Sound);
+                    titled(shelf.title.clone(), None, tiles)
+                }))
+        }));
     div()
         .relative()
         .size_full()
@@ -122,8 +50,111 @@ pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
         .child(scroll_page(ui, "artist", FULL_WIDTH, 24., content))
 }
 
+/// Who the artist is, and what plays their songs and others like them.
+fn head(ui: &Ui, artist: &Artist, page: Option<&ArtistPage>) -> Div {
+    let (side, role) = if ui.width >= MEDIUM {
+        (160., TypeRole::DisplaySmall)
+    } else {
+        (112., TypeRole::HeadlineSmall)
+    };
+    let start = |button: MaterialButton, watch: Option<&Watch>| match watch.cloned() {
+        Some(watch) => button.on_click(ui.act(move |app, _, cx| app.play_watch(watch.clone(), cx))),
+        None => button.disabled(true),
+    };
+    let shuffle = primary_button("shuffle-artist", ButtonVariant::Filled)
+        .icon(icon("shuffle"))
+        .child("Shuffle");
+    let mix = primary_button("mix-artist", ButtonVariant::Tonal)
+        .icon(icon("radio"))
+        .child("Mix");
+    let mix = page
+        .and_then(|page| page.mix.as_ref())
+        .map(|watch| start(mix, Some(watch)));
+    let buttons = row()
+        .flex_wrap()
+        .gap(rem(ITEM_GAP))
+        .child(start(shuffle, page.and_then(|page| page.shuffle.as_ref())))
+        .children(mix);
+    let name = text(role, ColorRole::ON_SURFACE, artist.name.clone())
+        .w_full()
+        .line_clamp(2)
+        .text_ellipsis();
+    let details = artist
+        .details
+        .clone()
+        .map(|details| text(TypeRole::BodyLarge, ColorRole::ON_SURFACE_VARIANT, details));
+    row()
+        .w_full()
+        .gap(rem(24.))
+        .child(avatar(artist.picture.as_deref(), &artist.id, side))
+        .child(
+            column()
+                .flex_1()
+                .min_w_0()
+                .child(name)
+                .children(details)
+                .child(buttons.pt(rem(16.))),
+        )
+}
+
+/// The most played `songs`, and what is said about the artist beside them or under them.
+fn songs_and_words(app: &SomeApp, ui: &Ui, page: &ArtistPage, songs: &Items) -> Div {
+    /// The width from which they lie beside each other.
+    const BESIDE: f32 = 840.;
+    const ABOUT: f32 = 320.;
+    let top = page.songs.as_ref().filter(|_| !songs.is_empty());
+    let two = ui.content() >= BESIDE && top.is_some() && page.about.is_some();
+    let list = if two {
+        ui.sized(ui.width - ABOUT - 24., ui.height)
+    } else {
+        ui.clone()
+    };
+    let songs = top.map(|top| {
+        let all = top.list.clone().map(|list| {
+            let all = all_songs(&page.artist, top, list);
+            show_all("all-top-songs", ui.open(Page::Collection(all)))
+        });
+        let rows = segments(songs.len(), |index, corners| {
+            let item = Item::new("artist-song", index, songs).then(Then::Rest(None));
+            song_row(&list, &item, corners)
+        });
+        titled(top.title.clone(), all, rows)
+    });
+    let words = page.about.as_ref().map(|about| {
+        let lines = if two { 9 } else { 4 };
+        titled(about.title.clone(), None, biography(app, ui, about, lines))
+    });
+    if two {
+        return row()
+            .w_full()
+            .items_start()
+            .gap(rem(24.))
+            .children(songs.map(|songs| songs.flex_1().min_w_0()))
+            .children(words.map(|words| words.w(rem(ABOUT)).flex_shrink_0()));
+    }
+    column()
+        .w_full()
+        .gap(rem(GROUP_GAP))
+        .children(songs)
+        .children(words)
+}
+
+/// The playlist with all of the artist's `top` songs.
+fn all_songs(artist: &Artist, top: &TopSongs, list: String) -> Collection {
+    Collection {
+        id: list,
+        title: top.title.clone(),
+        details: Some(artist.name.clone()),
+        cover: artist.picture.clone(),
+        artists: vec![Link {
+            id: Some(artist.id.clone()),
+            name: artist.name.clone(),
+        }],
+    }
+}
+
 /// Cut off after `lines` lines until it is pressed.
-fn biography(app: &SomeApp, ui: &Ui, lines: usize) -> Div {
+fn biography(app: &SomeApp, ui: &Ui, about: &Biography, lines: usize) -> Div {
     column()
         .relative()
         .w_full()
@@ -131,16 +162,17 @@ fn biography(app: &SomeApp, ui: &Ui, lines: usize) -> Div {
         .gap(rem(8.))
         .rounded(rem(CONTAINER_CORNER))
         .bg(color(ColorRole::SURFACE_CONTAINER))
-        .child(text(
-            TypeRole::TitleMedium,
-            ColorRole::ON_SURFACE,
-            "1.2B views",
-        ))
+        .children(
+            about
+                .views
+                .clone()
+                .map(|views| text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, views)),
+        )
         .child(
             text(
                 TypeRole::BodyMedium,
                 ColorRole::ON_SURFACE_VARIANT,
-                sample::BIOGRAPHY,
+                about.text.clone(),
             )
             .when(!app.is_on("biography"), |words| {
                 words.line_clamp(lines).text_ellipsis()
@@ -148,7 +180,7 @@ fn biography(app: &SomeApp, ui: &Ui, lines: usize) -> Div {
         )
         .child(tap(
             "biography",
-            "About",
+            about.title.clone(),
             all(CONTAINER_CORNER),
             ui.act(|app, _, _| app.toggle("biography")),
         ))

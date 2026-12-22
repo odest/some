@@ -5,7 +5,7 @@ use std::sync::Arc;
 use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
-    music::{self, Collection, Music, Song, Watch},
+    music::{self, ArtistPage, Collection, Music, Song, Watch},
     youtube::{self, ChannelPage, Details, Playlist, Search, Stream, Tab, YouTube},
 };
 
@@ -25,6 +25,8 @@ pub enum Query {
     AllMusic(String),
     /// The songs of an album or a playlist
     Songs(Collection),
+    /// The artist with this ID
+    Artist(String),
     /// The channel with this ID, and one of its lists or the first one it has
     Channel(String, Option<Tab>),
     /// The videos of the playlist with this ID
@@ -48,6 +50,8 @@ pub struct Part {
 pub enum About {
     /// Its list is taken out
     Channel(ChannelPage),
+    /// The top songs are the list, and the shelves are taken out too
+    Artist(ArtistPage),
     Playlist(Playlist),
 }
 
@@ -162,6 +166,18 @@ impl Source for Online {
             (Query::Music(_, kind), Some(next)) => Ok(self.music.search_after(next, *kind)?.into()),
             (Query::Music(words, kind), None) => Ok(self.music.search_for(words, *kind)?.into()),
             (Query::Songs(list), after) => Ok(self.music.songs(list, after)?.into()),
+            (Query::Artist(id), _) => {
+                let mut page = self.music.artist(id)?;
+                let shelves = std::mem::take(&mut page.shelves);
+                let songs = page
+                    .songs
+                    .as_mut()
+                    .map(|top| std::mem::take(&mut top.songs));
+                Ok(Part {
+                    items: songs.into_iter().flatten().map(Media::Song).collect(),
+                    ..Part::from(shelves).about(About::Artist(page))
+                })
+            }
             (Query::Channel(..) | Query::Playlist(_), Some(next)) => {
                 Ok(self.youtube.after(next)?.into())
             }
@@ -217,6 +233,19 @@ impl<T: Into<Media>> From<Page<T>> for Part {
         Self {
             items: page.items.into_iter().map(T::into).collect(),
             next: page.next,
+            ..Self::default()
+        }
+    }
+}
+
+impl From<Vec<music::Shelf>> for Part {
+    fn from(shelves: Vec<music::Shelf>) -> Self {
+        let shelf = |shelf: music::Shelf| Shelf {
+            title: shelf.title,
+            items: shelf.items.into_iter().map(Media::from).collect(),
+        };
+        Self {
+            shelves: shelves.into_iter().map(shelf).collect(),
             ..Self::default()
         }
     }

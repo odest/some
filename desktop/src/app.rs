@@ -25,7 +25,7 @@ use crate::{
     dimens::*,
     feeds::{Feeds, away},
     film::{self, Film, Left},
-    media::{Items, Media},
+    media::{self, Items, Media},
     pictures::{self, logo},
     sample, screens,
     source::Services,
@@ -494,9 +494,12 @@ impl SomeApp {
     pub fn run(&mut self, item: &Item, cx: &mut Context<Self>) {
         match item.media() {
             Media::Song(song) => match item.then.clone() {
-                Then::Radio => self.play_song(song.clone(), cx),
-                Then::Rest(from) => self.play_songs(&item.items, item.index, from, cx),
+                Then::Radio | Then::Sound => self.play_song(song.clone(), cx),
+                Then::Rest(from) => self.play_from(&item.items, item.index, from, cx),
             },
+            Media::Video(video) if matches!(item.then, Then::Sound) => {
+                self.play_song(media::sound_of(video), cx)
+            }
             Media::Video(video) => self.play_video(video.clone(), cx),
             media => {
                 if let Some(page) = media.page() {
@@ -1286,6 +1289,7 @@ mod tests {
     use super::*;
     use crate::actions::Action;
     use core::prelude::v1::test;
+    use some_core::music::{Link, Watch};
 
     /// The app in a window with an open rail.
     fn open(cx: &mut TestAppContext) -> (Entity<SomeApp>, &mut VisualTestContext) {
@@ -1365,13 +1369,13 @@ mod tests {
         app.update(cx, |app, cx| {
             assert_eq!(
                 (app.playing_song(), app.deck.queue.len()),
-                (Some("song-0"), 20)
+                (Some("song-0"), 24)
             );
             app.act(Action::Next, Items::new(vec![album]), cx);
         });
         cx.run_until_parked();
         app.read_with(cx, |app, _| {
-            assert_eq!((app.deck.queue.at(), app.deck.queue.len()), (0, 40));
+            assert_eq!((app.deck.queue.at(), app.deck.queue.len()), (0, 48));
         });
     }
 
@@ -1656,6 +1660,61 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn an_album_leads_to_those_it_is_by(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut album = sample::a_collection(0);
+        show(&app, Page::Collection(album.clone()), cx);
+        click(cx, "collection-artist");
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages.last(), Some(&Page::Artist(sample::an_artist(0))));
+        });
+        // Of more than one a menu lets one be picked.
+        album.id = "by two".into();
+        album.artists.push(Link {
+            id: Some("artist-1".into()),
+            name: "Another".into(),
+        });
+        show(&app, Page::Collection(album.clone()), cx);
+        click(cx, "collection-artist");
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.open_menu, Some("collection-artist"));
+            assert_eq!(app.pages.last(), Some(&Page::Collection(album)));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn an_artists_page_plays_songs(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        show(&app, Page::Artist(sample::an_artist(0)), cx);
+        let queue = |app: &SomeApp| {
+            let song = app.playing_song().map(str::to_owned);
+            (song, app.deck.queue.at(), app.deck.queue.len())
+        };
+        click(cx, "artist-song-1");
+        app.read_with(cx, |app, _| {
+            // The others of the most played, and no radio.
+            assert_eq!(queue(app), (Some("song-1".into()), 1, 5));
+        });
+        app.update(cx, |app, cx| {
+            app.play_watch(Watch::radio("song-7"), cx);
+        });
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!(queue(app), (Some("song-0".into()), 0, 19));
+        });
+        // A music video plays as a song, with songs like it after it.
+        app.update(cx, |app, cx| {
+            let video = Item::new("artist-shelf-2", 0, &sample::videos(8)).then(Then::Sound);
+            app.run(&video, cx);
+        });
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.player, Some(Player::Music));
+            assert_eq!(queue(app), (Some("video-0".into()), 0, 21));
+        });
     }
 
     #[gpui_kit::test]

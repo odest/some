@@ -173,6 +173,26 @@ impl Media {
     }
 }
 
+/// The song that `video`, a music video, is of.
+pub fn sound_of(video: &Video) -> Song {
+    Song {
+        id: video.id.clone(),
+        title: video.title.clone(),
+        artists: video
+            .channel
+            .iter()
+            .map(|name| Link {
+                id: video.channel_id.clone(),
+                name: name.clone(),
+            })
+            .collect(),
+        album: None,
+        cover: video.thumbnail.clone(),
+        seconds: video.seconds,
+        file: None,
+    }
+}
+
 /// The page of an artist who is only known by a link.
 pub fn artist_page(link: &Link) -> Option<Page> {
     Some(Page::Artist(Artist {
