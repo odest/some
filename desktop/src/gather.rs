@@ -13,7 +13,6 @@ use crate::{
     deck::queued,
     feeds::away,
     media::{Items, Media},
-    sample,
     source::{Part, Query, Source},
 };
 
@@ -51,11 +50,8 @@ impl SomeApp {
     /// while the rest follows. In a random order it has to be there whole first.
     pub fn play_list(&mut self, list: &Media, shuffle: bool, cx: &mut Context<Self>) {
         let Some(query) = list.query() else {
-            let items = match list {
-                Media::Own(own) if own.videos => sample::videos(16),
-                _ => sample::songs(24),
-            };
-            return self.play_all(&items, shuffle, cx);
+            let Media::Own(own) = list else { return };
+            return self.play_all(&self.kept_items(own.kept), shuffle, cx);
         };
         // Its page may have it already.
         let known = self.feeds.known(&query);
@@ -202,6 +198,9 @@ impl SomeApp {
         for media in items.iter() {
             match media {
                 Media::Song(_) => lists.push((None, None, vec![media.clone()])),
+                Media::Own(own) => {
+                    lists.push((None, None, self.kept_items(own.kept).to_vec()));
+                }
                 Media::Music(list) => {
                     let query = Query::Songs(list.clone());
                     let known = self.feeds.known(&query);

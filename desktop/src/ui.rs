@@ -34,6 +34,7 @@ use gpui_kit_material::prelude::ContextMenuHandle;
 use crate::{
     app::{Page, SomeApp},
     dimens::*,
+    library::Library,
     media::{Items, Media},
 };
 
@@ -66,6 +67,8 @@ pub struct Ui {
     pub window: Size<Pixels>,
     /// What is selected on the page, while something is.
     pub selection: Option<Rc<Selection>>,
+    /// What the user keeps, which decides what can be done with it.
+    pub library: Rc<Library>,
     /// The page's width, in dp.
     pub width: f32,
     /// The page's height, in dp.
@@ -87,6 +90,7 @@ impl Ui {
             playing: None,
             window: Size::default(),
             selection: None,
+            library: Rc::default(),
             width: 0.,
             height: 0.,
         }

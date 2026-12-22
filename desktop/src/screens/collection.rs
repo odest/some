@@ -91,8 +91,9 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
                 .chain(count.map(detail))
                 .collect(),
             actions: play_actions(
+                true,
                 |shuffle| ui.play_list(&list, shuffle),
-                [save_button(app, ui)],
+                [save_button(ui, &list)],
             ),
             wide_cover: false,
         },
@@ -168,8 +169,9 @@ pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
                 .chain(count.map(detail))
                 .collect(),
             actions: play_actions(
+                true,
                 |shuffle| ui.play_list(&list, shuffle),
-                [save_button(app, ui)],
+                [save_button(ui, &list)],
             ),
             wide_cover: !playlist.square,
         },
@@ -197,5 +199,8 @@ pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
 /// What a row says about a video that isn't on its channel's page.
 pub fn video_words(media: &Media) -> impl Iterator<Item = SharedString> + use<> {
     let channel = media.channel().map(|channel| channel.name);
-    channel.into_iter().chain(media.video().map(media::details))
+    // A video that was kept says nothing that changes by the day.
+    let details = media.video().map(media::details);
+    let details = details.filter(|details| !details.is_empty());
+    channel.into_iter().chain(details)
 }

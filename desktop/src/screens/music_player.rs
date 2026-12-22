@@ -454,13 +454,16 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
 
 /// What can be done with the playing song.
 fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
+    let itself = app.deck.items();
     let item = |action: Action| {
-        MaterialMenuItem::new(action.label())
+        let action = action.fitting(&itself, &ui.library)?;
+        let item = MaterialMenuItem::new(action.label())
             .leading(menu_icon(icon(action.symbol())))
             .on_click(ui.act(move |app, _, cx| {
                 let song = app.deck.items();
                 app.act(action, song, cx);
-            }))
+            }));
+        Some(item)
     };
     let song = app.deck.queue.current().map(|song| &song.media);
     let artists = song.map(Media::artists).unwrap_or_default();
@@ -487,9 +490,9 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
         actions
             .iter()
             .copied()
-            .map(item)
+            .filter_map(item)
             .chain(artists)
-            .chain(share.then(|| item(Action::Share))),
+            .chain(share.then(|| item(Action::Share)).flatten()),
     )
 }
 
@@ -659,16 +662,17 @@ fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 fn like_button(app: &SomeApp, ui: &Ui) -> IconButton {
-    let liked = app.is_on("liked");
-    let (symbol, label) = if liked {
-        (filled("favorite"), "Remove like")
+    let song = app.deck.items();
+    let liked = ui.library.likes(&song);
+    let (action, symbol) = if liked {
+        (Action::Unlike, filled("favorite"))
     } else {
-        (icon("favorite"), "Like")
+        (Action::Like, icon("favorite"))
     };
-    IconButton::new("like", symbol, label)
+    IconButton::new("like", symbol, action.label())
         .toggle(true)
         .selected(liked)
-        .on_click(ui.act(|app, _, _| app.toggle("liked")))
+        .on_click(ui.act(move |app, _, cx| app.act(action, song.clone(), cx)))
 }
 
 fn seek(app: &SomeApp, playing: &Playing) -> Div {

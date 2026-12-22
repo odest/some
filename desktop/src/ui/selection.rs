@@ -151,20 +151,20 @@ impl Selection {
 
 impl Select {
     /// What can be done with the selected items.
-    fn actions(self) -> Vec<Action> {
+    fn actions(self) -> &'static [Action] {
         use Action::*;
         match self {
-            Self::Songs => vec![Like, Next, Queue, Add, AsVideo, Share],
-            Self::Videos => vec![Like, Later, Add, AsMusic, Share],
-            Self::DeviceSongs => vec![Like, Next, Queue, Add],
-            Self::DeviceVideos => vec![Like, Add],
-            Self::LikedSongs => vec![Next, Queue, Add, AsMusic, Share],
-            Self::PlaylistSongs => vec![Like, Next, Queue, Add, AsMusic, Share],
-            Self::LikedVideos => vec![Later, Add, AsVideo, Share],
-            Self::WatchLater => vec![Like, Add, AsVideo, Share],
-            Self::PlaylistVideos => vec![Like, Later, Add, AsVideo, Share],
-            Self::Saved => vec![Share],
-            Self::Subscriptions => vec![],
+            Self::Songs => &[Like, Next, Queue, Add, AsVideo, Share],
+            Self::Videos => &[Like, Later, Add, AsMusic, Share],
+            Self::DeviceSongs => &[Like, Next, Queue, Add],
+            Self::DeviceVideos => &[Like, Add],
+            Self::LikedSongs => &[Next, Queue, Add, AsMusic, Share],
+            Self::PlaylistSongs => &[Like, Next, Queue, Add, AsMusic, Share],
+            Self::LikedVideos => &[Later, Add, AsVideo, Share],
+            Self::WatchLater => &[Like, Add, AsVideo, Share],
+            Self::PlaylistVideos => &[Like, Later, Add, AsVideo, Share],
+            Self::Saved => &[Share],
+            Self::Subscriptions => &[],
         }
     }
 
@@ -194,7 +194,11 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
             }
         })
     };
-    let actions = selection.select.actions();
+    let picked = selection.picked();
+    let actions = selection.select.actions().iter();
+    let actions: Vec<Action> = actions
+        .filter_map(|action| action.fitting(&picked, &ui.library))
+        .collect();
     let inline = wide || actions.len() <= 1;
     let primary = selection.select.primary();
     let symbol = match primary {
@@ -248,16 +252,18 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
             }))
         })
         .child(
-            IconButton::new(
-                "primary-action",
-                if danger {
-                    icon(symbol).color(color(ColorRole::ERROR))
-                } else {
-                    icon(symbol)
-                },
-                primary.label(),
-            )
-            .on_click(end(primary)),
+            div().debug_selector(|| "primary-action".into()).child(
+                IconButton::new(
+                    "primary-action",
+                    if danger {
+                        icon(symbol).color(color(ColorRole::ERROR))
+                    } else {
+                        icon(symbol)
+                    },
+                    primary.label(),
+                )
+                .on_click(end(primary)),
+            ),
         );
     if inline {
         return bar;

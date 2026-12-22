@@ -9,6 +9,7 @@ mod dimens;
 mod feeds;
 mod film;
 mod gather;
+mod library;
 mod logging;
 mod media;
 mod pictures;

@@ -7,7 +7,7 @@ use some_core::youtube::Video;
 use super::*;
 use crate::{
     media::{self, By, Items, Kind, Media},
-    pictures::shape,
+    pictures::{Form, picture, shape},
     words,
 };
 
@@ -137,17 +137,19 @@ pub enum Face {
     Picture(Option<String>),
     /// The same for a square cover, which is shown whole in a wide room
     Square(Option<String>),
-    /// One of the app's own collections.
+    /// The first four songs of a playlist
+    Mosaic(Vec<Option<String>>),
+    /// One of the app's own collections, or an empty one
     Icon(&'static str),
-    /// Makes a playlist.
-    Create,
+    /// A symbol in a dashed outline, where something could be
+    Room(&'static str),
 }
 
 impl Face {
     /// The picture of `media`, or the symbol of one of the app's own lists.
     pub fn of(media: &Media) -> Self {
         match media {
-            Media::Own(own) => own.kept.face(own.cover.as_deref()),
+            Media::Own(own) => own.kept.face(&own.covers),
             Media::Videos(list) if list.square => Self::Square(list.thumbnail.clone()),
             _ => Self::Picture(media.picture().map(str::to_owned)),
         }
@@ -244,9 +246,10 @@ impl Cover {
             Face::Picture(url) | Face::Square(url) => div()
                 .size_full()
                 .child(cover(url.as_deref(), self.corner).size_full()),
+            Face::Mosaic(urls) => mosaic(urls, self.corner),
             Face::Icon(name) => symbol(name, 64., ColorRole::ON_PRIMARY_CONTAINER)
                 .bg(color(ColorRole::PRIMARY_CONTAINER)),
-            Face::Create => symbol("add", 24., ColorRole::ON_SURFACE_VARIANT)
+            Face::Room(name) => symbol(name, 24., ColorRole::ON_SURFACE_VARIANT)
                 .relative()
                 .child(dashed_outline(self.corner)),
         };
@@ -268,6 +271,45 @@ impl Cover {
                     .children(badges)
                     .when(checked, |face| face.child(checked_overlay(self.corner))),
             )
+    }
+}
+
+/// Four square pictures in two rows, in corners of `corner` dp.
+fn mosaic(urls: &[Option<String>], corner: f32) -> Div {
+    let quarter = |index: usize| {
+        let round = |at: usize| if at == index { corner } else { 0. };
+        let corners = Corners {
+            top_left: round(0),
+            top_right: round(1),
+            bottom_left: round(2),
+            bottom_right: round(3),
+        };
+        let url = urls.get(index).and_then(Option::as_deref);
+        div().size_full().child(picture(url, Form::Plain, corners))
+    };
+    div()
+        .size_full()
+        .grid()
+        .grid_cols(2)
+        .grid_rows(2)
+        .children((0..4).map(quarter))
+}
+
+/// The cover a row starts with, `side` dp large.
+pub fn row_cover(face: &Face, side: f32) -> Div {
+    const CORNER: f32 = 12.;
+    let ground = div().size(rem(side)).flex_shrink_0();
+    match face {
+        Face::Picture(url) | Face::Square(url) => cover(url.as_deref(), CORNER).size(rem(side)),
+        Face::Mosaic(urls) => ground.child(mosaic(urls, CORNER)),
+        Face::Icon(name) => ground
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(rem(CORNER))
+            .bg(color(ColorRole::PRIMARY_CONTAINER))
+            .child(glyph(icon(name), 24., ColorRole::ON_PRIMARY_CONTAINER)),
+        Face::Room(_) => ground.relative().child(dashed_outline(CORNER)),
     }
 }
 

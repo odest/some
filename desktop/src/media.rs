@@ -39,10 +39,9 @@ pub struct Own {
     pub title: SharedString,
     /// How many songs it has, or whose album it is.
     pub details: SharedString,
-    /// Whether it holds videos rather than songs.
-    pub videos: bool,
     pub count: usize,
-    pub cover: Option<String>,
+    /// The pictures its cover is made of: none, one, or four.
+    pub covers: Vec<Option<String>>,
 }
 
 /// What an item is, which decides its menu.
@@ -97,7 +96,7 @@ impl Media {
             Self::Videos(playlist) => playlist.thumbnail.as_deref(),
             Self::Channel(channel) => channel.avatar.as_deref(),
             Self::Artist(artist) => artist.picture.as_deref(),
-            Self::Own(own) => own.cover.as_deref(),
+            Self::Own(own) => own.covers.first()?.as_deref(),
         }
     }
 
@@ -111,7 +110,7 @@ impl Media {
             Self::Videos(_) => Kind::Videos,
             Self::Channel(_) => Kind::Channel,
             Self::Artist(_) => Kind::Artist,
-            Self::Own(own) if own.videos => Kind::OwnVideos,
+            Self::Own(own) if own.kept.holds_videos() => Kind::OwnVideos,
             Self::Own(_) => Kind::OwnMusic,
         }
     }

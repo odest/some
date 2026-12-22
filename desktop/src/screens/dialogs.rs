@@ -4,13 +4,14 @@ use gpui_kit_material::prelude::*;
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
+    media::Media,
     sample,
     ui::*,
     words,
 };
 
 /// The open dialog, if one is.
-pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
+pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
     let close = ui.on(|app, _: &(), _, _| app.dialog = None);
     let base = MaterialDialog::new("dialog")
         .modal(app.dialog.is_some())
@@ -34,19 +35,24 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
                     .w_full(),
             ))
             .action(button("cancel", "Cancel"))
-            .action(button("name-done", action))
+            .action(
+                material_button("name-done", ButtonVariant::Text)
+                    .child(action)
+                    .disabled(app.typed_name(cx).is_none())
+                    .on_click(ui.act(|app, _, cx| app.finish_name(cx))),
+            )
     };
     match app.dialog {
         None => base,
-        Some(Dialog::NewPlaylist) => name("New playlist", "Create"),
-        Some(Dialog::RenamePlaylist) => name("Rename playlist", "Save"),
-        Some(Dialog::DeletePlaylist) => confirm(
+        Some(Dialog::NewPlaylist { .. }) => name("New playlist", "Create"),
+        Some(Dialog::RenamePlaylist(_)) => name("Rename playlist", "Save"),
+        Some(Dialog::DeletePlaylist(kept)) => confirm(
             ui,
             "delete",
-            format!("Delete {}?", sample::collection(0)),
+            format!("Delete {}?", app.library.title(kept)),
             "Only the playlist is deleted. What was in it stays where it was.",
             "Delete",
-            |app, _| app.back(),
+            move |app, _| app.delete_playlist(kept),
         ),
         Some(Dialog::DeleteFiles) => confirm(
             ui,
@@ -142,28 +148,46 @@ fn body(content: impl IntoElement) -> Div {
     div().w_full().px(rem(24.)).child(content)
 }
 
+/// The playlists the items asked about can be put in, or taken out of.
 fn playlists(app: &SomeApp, ui: &Ui) -> Div {
-    const PLAYLISTS: [&str; 4] = ["in-0", "in-1", "in-2", "in-3"];
-    segments(PLAYLISTS.len() + 1, |index, corners| {
+    let videos = matches!(app.subject.first(), Some(Media::Video(_)));
+    let lists = app.library.playlists(videos);
+    // The latest first, as in the library.
+    let lists: Vec<&Media> = lists.iter().rev().collect();
+    segments(lists.len() + 1, |index, corners| {
         let Some(at) = index.checked_sub(1) else {
-            return icon_row("new-playlist", "add", "Create playlist")
-                .corners(corners)
-                .on_click(ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)));
+            let new = icon_row("new-playlist", "add", "Create playlist").corners(corners);
+            return new.on_click(ui.act(move |app, window, cx| {
+                let items = app.subject.clone();
+                app.ask_name(Dialog::NewPlaylist { videos }, items, "".into(), window, cx);
+            }));
         };
-        let playlist = PLAYLISTS[at];
-        let added = app.is_on(playlist);
+        let Media::Own(own) = lists[at] else {
+            return div();
+        };
+        let kept = own.kept;
+        let has_all = app.library.holds(kept, &app.subject);
+        let count = if videos {
+            words::videos(own.count as u64)
+        } else {
+            own.details.to_string()
+        };
         let row = Row::new(
-            playlist,
-            sample::collection(at),
-            cover(Some(sample::PICTURE), 12.).size(rem(ROW_COVER)),
+            ("into-playlist", at),
+            own.title.clone(),
+            row_cover(&Face::of(lists[at]), ROW_COVER),
         )
-        .details("24 songs")
+        .details(count)
         .corners(corners)
-        .selected(added);
-        match ending(added, false, None) {
+        .selected(has_all);
+        match ending(has_all, false, None) {
             Some(check) => row.ending(check),
             None => row,
         }
-        .on_click(ui.act(move |app, _, _| app.toggle(playlist)))
+        .on_click(ui.act(move |app, _, _| {
+            app.dialog = None;
+            let items = std::mem::take(&mut app.subject);
+            app.keep(kept, &items, !has_all);
+        }))
     })
 }

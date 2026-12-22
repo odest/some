@@ -559,25 +559,20 @@ pub fn found() -> Items {
     })
 }
 
-/// The playlists in the library, the app's own first.
-pub fn own(videos: bool, count: usize) -> Items {
-    items(count, |index| {
-        let (title, kept) = match (videos, index) {
-            (true, 0) => ("Liked videos", Kept::LikedVideos),
-            (true, 1) => ("Watch later", Kept::WatchLater),
-            (false, 0) => ("Liked songs", Kept::LikedSongs),
-            (true, _) => (collection(index + 1), Kept::Videos(index + 1)),
-            (false, _) => (collection(index + 1), Kept::Songs(index + 1)),
-        };
-        Media::Own(Own {
-            kept,
-            title: title.into(),
-            details: words::songs(11 + 7 * index).into(),
-            videos,
-            count: 11 + 7 * index,
-            cover: some_picture(),
-        })
-    })
+/// Fills the library with what a user could keep.
+#[cfg(any(test, feature = "capture"))]
+pub fn keep(app: &mut SomeApp) {
+    app.keep(Kept::LikedSongs, &songs(18), true);
+    app.keep(Kept::LikedVideos, &videos(16), true);
+    app.keep(Kept::WatchLater, &videos(5), true);
+    app.save(&collections(1, 18), true);
+    app.save(&playlists(1, 18), true);
+    for index in 0..16 {
+        let count = [24, 2, 0, 11][index % 4];
+        let name = collection(index);
+        app.make_playlist(false, name.into(), &songs(count));
+        app.make_playlist(true, name.into(), &videos(count));
+    }
 }
 
 /// The albums (1), artists (2), or folders (3) of the songs on the computer.
@@ -597,9 +592,8 @@ pub fn device_groups(kind: usize, count: usize) -> Items {
             kept,
             title: title.into(),
             details: details.into(),
-            videos: false,
             count: songs,
-            cover: some_picture(),
+            covers: vec![some_picture()],
         })
     })
 }

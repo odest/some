@@ -3,7 +3,8 @@
 use gpui_kit::*;
 
 use crate::{
-    app::{Dialog, SomeApp},
+    app::{Dialog, Kept, Page, SomeApp},
+    library::Library,
     media::{Items, Media},
 };
 
@@ -45,6 +46,21 @@ impl Action {
             Self::Share => "share",
             Self::Delete => "delete",
             Self::Unsubscribe => "person_remove",
+        }
+    }
+
+    /// What it is for `items`: the other way around where it is done already, and nothing where it
+    /// can't be done.
+    pub fn fitting(self, items: &[Media], library: &Library) -> Option<Self> {
+        let is_live = |media: &Media| media.video().is_some_and(|video| video.live);
+        match self {
+            Self::Like if library.likes(items) => Some(Self::Unlike),
+            // A live stream is gone once it ends.
+            Self::Later | Self::Add if items.iter().any(is_live) => None,
+            Self::AsMusic | Self::AsVideo if items.iter().all(is_live) => None,
+            Self::Later if library.holds(Kept::WatchLater, items) => Some(Self::NotLater),
+            Self::Save if library.has_saved(items) => Some(Self::Forget),
+            action => Some(action),
         }
     }
 
@@ -90,21 +106,46 @@ impl SomeApp {
     /// Does `action` with `items`.
     pub fn act(&mut self, action: Action, items: Items, cx: &mut Context<Self>) {
         self.open_menu = None;
-        match action {
-            Action::Add => self.ask(Dialog::AddToPlaylist),
-            Action::Delete => self.ask(Dialog::DeleteFiles),
-            Action::Unsubscribe => self.ask_about(Dialog::Unsubscribe, items),
-            Action::Share => self.share(&items, cx),
-            Action::Like => self.say("Liked", cx),
-            Action::Later => self.say("Saved to Watch later", cx),
-            Action::Next => self.enqueue(items, true, cx),
-            Action::Queue => self.enqueue(items, false, cx),
-            Action::AsMusic | Action::AsVideo => self.say("Downloading", cx),
-            Action::Save => self.say("Saved", cx),
-            Action::Unlike | Action::NotLater | Action::Remove | Action::Forget => {
-                self.say("Removed", cx)
+        let done = match action {
+            Action::Add => return self.ask_about(Dialog::AddToPlaylist, items),
+            Action::Delete => return self.ask_about(Dialog::DeleteFiles, items),
+            Action::Unsubscribe => return self.ask_about(Dialog::Unsubscribe, items),
+            Action::Share => return self.share(&items, cx),
+            Action::Next => return self.enqueue(items, true, cx),
+            Action::Queue => return self.enqueue(items, false, cx),
+            Action::AsMusic | Action::AsVideo => "Downloading",
+            Action::Like => {
+                self.like(&items, true);
+                "Liked"
             }
-        }
+            Action::Unlike => {
+                self.like(&items, false);
+                "Removed"
+            }
+            Action::Later => {
+                self.keep(Kept::WatchLater, &items, true);
+                "Saved to Watch later"
+            }
+            Action::NotLater => {
+                self.keep(Kept::WatchLater, &items, false);
+                "Removed"
+            }
+            Action::Save => {
+                self.save(&items, true);
+                "Saved"
+            }
+            Action::Forget => {
+                self.save(&items, false);
+                "Removed"
+            }
+            Action::Remove => {
+                if let Some(Page::Kept(kept)) = self.pages.last() {
+                    self.keep(*kept, &items, false);
+                }
+                "Removed"
+            }
+        };
+        self.say(done, cx);
     }
 
     /// Copies the links of `items`, one on each line.

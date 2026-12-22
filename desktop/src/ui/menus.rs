@@ -12,17 +12,30 @@ pub fn menu_icon(icon: Icon) -> Icon {
     glyph(icon, 20., ColorRole::ON_SURFACE_VARIANT)
 }
 
-/// What a menu offers for `media`, in the mobile app's order.
-pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
+/// What the menu of `of` offers, in the mobile app's order.
+fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
+    let media = of.media();
+    let in_playlist = matches!(
+        of.select,
+        Some(Select::PlaylistSongs | Select::PlaylistVideos)
+    );
     let item = |symbol: &'static str, label: &'static str| {
         MaterialMenuItem::new(label).leading(menu_icon(icon(symbol)))
     };
+    let itself = Items::new(vec![media.clone()]);
     let one = |action: Action| {
-        let items = Items::new(vec![media.clone()]);
-        item(action.symbol(), action.label())
-            .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)))
+        let action = action.fitting(&itself, &ui.library)?;
+        let items = itself.clone();
+        Some(
+            item(action.symbol(), action.label())
+                .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx))),
+        )
     };
-    let all = |actions: &[Action]| actions.iter().copied().map(one).collect::<Vec<_>>();
+    let all = |actions: &[Action]| {
+        let actions = actions.iter().copied();
+        let actions = actions.filter(|action| *action != Action::Remove || in_playlist);
+        actions.filter_map(one).collect::<Vec<_>>()
+    };
     let artists = || {
         let named = |page: Page| {
             MaterialMenuItem::new(format!("Go to {}", page.name()))
@@ -39,14 +52,14 @@ pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
     let shuffle = || item("shuffle", "Shuffle").on_click(ui.play_list(media, true));
     use Action::*;
     match media.kind() {
-        Kind::Song => all(&[Like, Next, Queue, Add, AsMusic, AsVideo])
+        Kind::Song => all(&[Like, Next, Queue, Add, Remove, AsMusic, AsVideo])
             .into_iter()
             .chain(artists())
-            .chain([one(Share)])
+            .chain(one(Share))
             .collect(),
-        Kind::LocalSong => all(&[Like, Next, Queue, Add, Delete]),
-        Kind::Video => all(&[Like, Later, Add, AsVideo, AsMusic, Share]),
-        Kind::LocalVideo => all(&[Like, Add, Delete]),
+        Kind::LocalSong => all(&[Like, Next, Queue, Add, Remove, Delete]),
+        Kind::Video => all(&[Like, Later, Add, Remove, AsVideo, AsMusic, Share]),
+        Kind::LocalVideo => all(&[Like, Add, Remove, Delete]),
         Kind::Music => [play_all(), shuffle()]
             .into_iter()
             .chain(all(&[Next, Queue]))
@@ -72,19 +85,8 @@ pub fn item_menu(ui: &Ui, item: &Item) -> impl IntoElement + use<> {
     let handle = ui.menu_handle(item);
     let (ui, item) = (ui.clone(), item.clone());
     MaterialContextMenu::new((item.id(), "menu"), move |_, _| {
-        let mut items = media_items(&ui, item.media());
-        if let Some(select) = item.select {
-            if matches!(select, Select::PlaylistSongs | Select::PlaylistVideos) {
-                let after_add = if item.kind() == Kind::Song { 4 } else { 3 };
-                let action = Action::Remove;
-                let removed = Items::new(vec![item.media().clone()]);
-                items.insert(
-                    after_add,
-                    MaterialMenuItem::new(action.label())
-                        .leading(menu_icon(icon(action.symbol())))
-                        .on_click(ui.act(move |app, _, cx| app.act(action, removed.clone(), cx))),
-                );
-            }
+        let mut items = media_items(&ui, &item);
+        if item.select.is_some() {
             let from = item.clone();
             // Before sharing it, or deleting what is on the computer.
             items.insert(

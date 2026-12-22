@@ -7,8 +7,9 @@ use gpui_kit_material::{
     prelude::*,
 };
 
-use super::{Media, Ui, tip};
+use super::{Items, Media, Ui, tip};
 use crate::{
+    actions::Action,
     app::Section,
     dimens::*,
     pictures::{Form, picture, shape},
@@ -608,8 +609,10 @@ fn shaped_icon(shape: ShapeKind, symbol: &'static str) -> Div {
         )))
 }
 
-/// Play all and Shuffle, whose handlers `play` makes, with `others` beside them.
+/// Play all and Shuffle, whose handlers `play` makes, with `others` beside them. They can be
+/// pressed while there `is_something` to play.
 pub fn play_actions<H: Fn(&ClickEvent, &mut Window, &mut App) + 'static>(
+    is_something: bool,
     play: impl Fn(bool) -> H,
     others: impl IntoIterator<Item = IconButton>,
 ) -> Div {
@@ -621,10 +624,13 @@ pub fn play_actions<H: Fn(&ClickEvent, &mut Window, &mut App) + 'static>(
             primary_button("play-all", ButtonVariant::Filled)
                 .icon(filled("play_arrow"))
                 .child("Play all")
+                .disabled(!is_something)
                 .on_click(play(false)),
         )
         .child(label(
-            big_icon_button("shuffle", icon("shuffle"), "Shuffle").on_click(play(true)),
+            big_icon_button("shuffle", icon("shuffle"), "Shuffle")
+                .disabled(!is_something)
+                .on_click(play(true)),
             "shuffle",
             "Shuffle",
         ))
@@ -643,16 +649,17 @@ pub fn big_icon_button(id: &'static str, symbol: Icon, label: &'static str) -> I
         .button_size(ButtonSize::Medium)
 }
 
-/// Keeps a collection in the library, or takes it out.
-pub fn save_button(app: &crate::app::SomeApp, ui: &Ui) -> IconButton {
-    let saved = app.is_on("collection-saved");
-    let (symbol, label) = if saved {
-        (filled("bookmark"), "Remove from saved")
+/// Saves `list`, an album or a playlist, or forgets it.
+pub fn save_button(ui: &Ui, list: &Media) -> IconButton {
+    let items = Items::new(vec![list.clone()]);
+    let saved = ui.library.has_saved(&items);
+    let (action, symbol) = if saved {
+        (Action::Forget, filled("bookmark"))
     } else {
-        (icon("bookmark"), "Save")
+        (Action::Save, icon("bookmark"))
     };
-    big_icon_button("save", symbol, label)
+    big_icon_button("save", symbol, action.label())
         .toggle(true)
         .selected(saved)
-        .on_click(ui.act(|app, _, _| app.toggle("collection-saved")))
+        .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)))
 }

@@ -188,7 +188,10 @@ impl Film {
 
     /// The video, to do something with it.
     pub fn media_items(&self) -> Items {
-        Items::new(vec![media::Media::Video(self.video.clone())])
+        Items::new(vec![media::Media::Video(Video {
+            live: self.is_live(),
+            ..self.video.clone()
+        })])
     }
 
     pub fn is_live(&self) -> bool {

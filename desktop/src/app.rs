@@ -25,6 +25,7 @@ use crate::{
     dimens::*,
     feeds::{Feeds, away},
     film::{self, Film, Left},
+    library::Library,
     media::{self, Items, Media},
     pictures::{self, logo},
     sample, screens,
@@ -120,22 +121,43 @@ pub enum Kept {
     LikedSongs,
     LikedVideos,
     WatchLater,
-    Songs(usize),
-    Videos(usize),
+    /// The user's own playlist of songs with this ID
+    Songs(u64),
+    /// The same of videos
+    Videos(u64),
     Album(usize),
     Artist(usize),
     Folder(usize),
 }
 
 impl Kept {
-    /// What its cover shows: a symbol for one of the app's own lists, and otherwise the picture
-    /// at `cover`.
-    pub fn face(self, cover: Option<&str>) -> Face {
+    /// What its cover shows: a symbol for one of the app's own lists and for what is empty, and
+    /// otherwise the pictures at `covers`.
+    pub fn face(self, covers: &[Option<String>]) -> Face {
         match self {
             Self::LikedSongs | Self::LikedVideos => Face::Icon("favorite"),
             Self::WatchLater => Face::Icon("schedule"),
             Self::Folder(_) => Face::Icon("folder"),
-            _ => Face::Picture(cover.map(str::to_owned)),
+            Self::Videos(_) if covers.is_empty() => Face::Icon("playlist_play"),
+            _ if covers.is_empty() => Face::Icon("queue_music"),
+            _ => match covers {
+                [one] => Face::Picture(one.clone()),
+                covers => Face::Mosaic(covers.to_vec()),
+            },
+        }
+    }
+
+    /// Whether it is a list of videos rather than of songs.
+    pub fn holds_videos(self) -> bool {
+        matches!(self, Self::LikedVideos | Self::WatchLater | Self::Videos(_))
+    }
+
+    /// The list `media` goes in once it is liked.
+    pub fn likes(media: &Media) -> Option<Self> {
+        match media {
+            Media::Song(_) => Some(Self::LikedSongs),
+            Media::Video(_) => Some(Self::LikedVideos),
+            _ => None,
         }
     }
 }
@@ -160,9 +182,12 @@ pub enum Panel {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Dialog {
-    NewPlaylist,
-    RenamePlaylist,
-    DeletePlaylist,
+    /// Names a playlist of videos, or else of songs, for what it is asked about
+    NewPlaylist {
+        videos: bool,
+    },
+    RenamePlaylist(Kept),
+    DeletePlaylist(Kept),
     AddToPlaylist,
     DeleteFiles,
     Unsubscribe,
@@ -223,6 +248,7 @@ pub struct SomeApp {
     pub services: Services,
     pub feeds: Feeds,
     pub subscriptions: Subscriptions,
+    pub library: Rc<Library>,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -272,6 +298,8 @@ pub struct SomeApp {
     pub dialog: Option<Dialog>,
     /// What the dialog asks about.
     pub subject: Items,
+    /// Whether the dialog that just opened is typed in.
+    naming: bool,
     /// Whether the rail shows labels beside its icons. The window's width decides until the user
     /// does.
     rail_open: Option<bool>,
@@ -311,8 +339,8 @@ impl SomeApp {
         let mut input =
             |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
         let (search, channel_search, name_input) = (input("Search"), input("Search"), input(""));
-        for state in [&search, &channel_search] {
-            // What is typed decides whether the clear button shows.
+        for state in [&search, &channel_search, &name_input] {
+            // What is typed decides what can be pressed beside it.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
         }
         cx.subscribe_in(
@@ -333,6 +361,12 @@ impl SomeApp {
             },
         )
         .detach();
+        cx.subscribe(&name_input, |app, _, event, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                app.finish_name(cx);
+            }
+        })
+        .detach();
         pictures::watch(cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -351,6 +385,7 @@ impl SomeApp {
             suggestions: Vec::new(),
             suggesting: None,
             subscriptions: Subscriptions::new(&services.store),
+            library: Rc::new(Library::new(&services.store)),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -386,6 +421,7 @@ impl SomeApp {
             searching: false,
             dialog: None,
             subject: Items::default(),
+            naming: false,
             rail_open: None,
             mode: Mode::default(),
             channel_tabs: HashMap::new(),
@@ -804,6 +840,44 @@ impl SomeApp {
         self.subject = items;
     }
 
+    /// Asks for the name of a playlist, which is `name` until now.
+    pub fn ask_name(
+        &mut self,
+        dialog: Dialog,
+        items: Items,
+        name: SharedString,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.name_input
+            .update(cx, |input, cx| input.set_value(name, window, cx));
+        self.ask_about(dialog, items);
+        self.naming = true;
+    }
+
+    /// What is typed as a name, unless it is blank.
+    pub fn typed_name(&self, cx: &App) -> Option<SharedString> {
+        let name = self.name_input.read(cx).value();
+        let name = name.trim();
+        (!name.is_empty()).then(|| name.to_owned().into())
+    }
+
+    /// Gives a playlist the name that is typed.
+    pub fn finish_name(&mut self, cx: &mut Context<Self>) {
+        let Some(name) = self.typed_name(cx) else {
+            return;
+        };
+        match self.dialog.take() {
+            Some(Dialog::NewPlaylist { videos }) => {
+                let items = std::mem::take(&mut self.subject);
+                self.make_playlist(videos, name, &items);
+            }
+            Some(Dialog::RenamePlaylist(kept)) => self.rename_playlist(kept, name),
+            other => self.dialog = other,
+        }
+        cx.notify();
+    }
+
     /// Shows `message` at the bottom for a moment.
     pub fn say(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.message = Some(message.into());
@@ -1153,6 +1227,7 @@ impl Render for SomeApp {
         ui.quiet = self.dialog.is_some() || menu || self.searching || under_rail || under_queue;
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
+        ui.library = self.library.clone();
         ui.depth = self.pages.len();
         ui.window = window.viewport_size();
         let page_ui = ui.sized(width - rail_width - edge - side, height - bar - foot);
@@ -1265,6 +1340,13 @@ impl Render for SomeApp {
         )
         .absolute();
 
+        if std::mem::take(&mut self.naming) {
+            let field = self.name_input.read(cx).focus_handle(cx);
+            // After the dialog, which takes the keyboard as it opens.
+            window.defer(cx, move |window, cx| {
+                window.defer(cx, move |window, cx| window.focus(&field, cx));
+            });
+        }
         self.load_feeds(cx);
         self.watch_subscriptions(cx);
         type_role(div(), TypeRole::BodyMedium)
@@ -1303,7 +1385,7 @@ impl Render for SomeApp {
             )
             .children(player)
             .child(screens::video_player::panel(self, &ui))
-            .child(screens::dialogs::dialog(self, &ui))
+            .child(screens::dialogs::dialog(self, &ui, cx))
             // A press outside an open menu closes it, and shouldn't open what lies there too.
             .when(menu, |root| {
                 root.child(div().absolute().inset_0().occlude())
@@ -1343,6 +1425,7 @@ mod tests {
         app.update(cx, |app, cx| {
             app.searches = sample::searches();
             sample::subscribe(app, cx);
+            sample::keep(app);
         });
         cx.run_until_parked();
         (app, cx)
@@ -2168,6 +2251,133 @@ mod tests {
         assert_eq!(order(cx), Order::by(Sort::Title));
     }
 
+    /// The songs or the videos in `kept`, by their IDs.
+    fn kept(app: &Entity<SomeApp>, cx: &mut VisualTestContext, kept: Kept) -> Vec<String> {
+        app.read_with(cx, |app, _| {
+            let items = app.kept_items(kept);
+            items.iter().map(|item| item.id().to_owned()).collect()
+        })
+    }
+
+    #[gpui_kit::test]
+    fn a_new_playlist_is_named_and_gets_what_it_is_for(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let songs = sample::songs(2);
+        app.update(cx, |app, cx| {
+            app.act(Action::Add, songs, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "new-playlist");
+        // Its field has the keyboard at once.
+        cx.simulate_input("  Morning ");
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.dialog, None);
+            let lists = app.library.playlists(false);
+            assert_eq!(
+                lists.last().map(|list| list.title()),
+                Some("Morning".into())
+            );
+        });
+        let made = Kept::Songs(33);
+        assert_eq!(kept(&app, cx, made), ["song-0", "song-1"]);
+        // It is the first in the list the next time, and takes them out again.
+        app.update(cx, |app, cx| {
+            app.act(Action::Add, sample::songs(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "into-playlist-0");
+        assert_eq!(kept(&app, cx, made), ["song-1"]);
+        assert_eq!(app.read_with(cx, |app, _| app.dialog), None);
+    }
+
+    #[gpui_kit::test]
+    fn a_blank_name_makes_no_playlist(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update_in(cx, |app, window, cx| {
+            let dialog = Dialog::NewPlaylist { videos: true };
+            app.ask_name(dialog, Items::default(), "".into(), window, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_input(" ");
+        cx.simulate_keystrokes("enter");
+        app.read_with(cx, |app, _| {
+            assert!(app.dialog.is_some());
+            assert_eq!(app.library.playlists(true).len(), 16);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_deleted_playlists_page_closes(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let list = Kept::Videos(2);
+        app.update_in(cx, |app, window, cx| {
+            app.open(Page::Playlists);
+            app.open(Page::Kept(list));
+            app.ask_name(
+                Dialog::RenamePlaylist(list),
+                Items::default(),
+                "Old".into(),
+                window,
+                cx,
+            );
+            app.finish_name(cx);
+            assert_eq!(app.library.title(list), "Old");
+            app.delete_playlist(list);
+            assert_eq!(app.pages, [Page::Playlists]);
+            assert_eq!(app.library.items(list), None);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn what_is_selected_leaves_its_list(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let list = Kept::Songs(1);
+        app.update(cx, |app, cx| {
+            app.open(Page::Kept(list));
+            let songs = app.kept_items(list);
+            let item = |index| Item::new("kept-song", index, &songs).of(Select::PlaylistSongs);
+            app.selection = Selection::start(&item(1));
+            app.select(&item(3), Modifiers::shift(), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "primary-action");
+        let left = kept(&app, cx, list);
+        assert_eq!(left.len(), 21);
+        assert_eq!(left[..2], ["song-0", "song-4"]);
+        assert!(app.read_with(cx, |app, _| app.selection.is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn what_is_liked_is_offered_to_be_unliked(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let liked = Kept::LikedSongs;
+        app.update(cx, |app, cx| {
+            let songs = sample::songs(20);
+            let action = Action::Like.fitting(&songs[..2], &app.library);
+            assert_eq!(action, Some(Action::Unlike));
+            // Not all of them are, so the others join them.
+            let some = Items::new(songs[17..].to_vec());
+            assert_eq!(
+                Action::Like.fitting(&some, &app.library),
+                Some(Action::Like)
+            );
+            app.act(Action::Like, some, cx);
+            app.act(Action::Unlike, Items::new(songs[..18].to_vec()), cx);
+            let mut stream = sample::a_video(1);
+            stream.live = true;
+            let stream = [Media::Video(stream)];
+            assert_eq!(Action::Later.fitting(&stream, &app.library), None);
+        });
+        // The one liked last comes first.
+        assert_eq!(kept(&app, cx, liked), ["song-19", "song-18"]);
+    }
+
     #[gpui_kit::test]
     fn the_wheel_glides_and_notches_add_up(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
@@ -2295,7 +2505,8 @@ mod tests {
                     Some(Page::Saved),
                     Some(Page::Kept(Kept::LikedSongs)),
                     Some(Page::Kept(Kept::WatchLater)),
-                    Some(Page::Kept(Kept::Videos(0))),
+                    Some(Page::Kept(Kept::Songs(1))),
+                    Some(Page::Kept(Kept::Videos(6))),
                     Some(Page::Kept(Kept::Folder(0))),
                 ] {
                     app.update(cx, |app, cx| {

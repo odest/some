@@ -17,6 +17,7 @@ use some_core::{
 };
 
 use crate::{
+    actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
     media::{Items, Media},
     sample,
@@ -103,6 +104,7 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         app.mode = shot.mode;
                         if !shot.show.starts_with("real") {
                             sample::subscribe(app, cx);
+                            sample::keep(app);
                         }
                     });
                 });
@@ -112,8 +114,6 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         draw(time / 16, cx).await;
                         continue;
                     }
-                    if state == "close-window" {
-                        // As the user does, which ends the app.
                     if let Some(at) = state.strip_prefix("click:") {
                         let (x, y) = at.split_once('/').expect("a place, as 640/360");
                         let place = |at: &str| px(at.parse().expect("a number"));
@@ -121,6 +121,8 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         let _ = cx.update(|window, cx| click(at, window, cx));
                         continue;
                     }
+                    if state == "close-window" {
+                        // As the user does, which ends the app.
                         let _ = cx.update(|window, _| window.remove_window());
                         return;
                     }
@@ -168,6 +170,7 @@ fn time(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                     app.update(cx, |app, cx| {
                         *app = SomeApp::new(sample::services(), window, cx);
                         sample::subscribe(app, cx);
+                        sample::keep(app);
                         for state in state.split('+') {
                             show(app, state, window, cx);
                         }
@@ -246,7 +249,9 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "saved" => app.open(Page::Saved),
         "liked-songs" => app.open(Page::Kept(Kept::LikedSongs)),
         "watch-later" => app.open(Page::Kept(Kept::WatchLater)),
-        "own-playlist" => app.open(Page::Kept(Kept::Videos(3))),
+        "own-playlist" => app.open(Page::Kept(Kept::Videos(2))),
+        "own-songs" => app.open(Page::Kept(Kept::Songs(1))),
+        "empty-playlist" => app.open(Page::Kept(Kept::Songs(5))),
         "albums" => app.pick("library-kind", 1),
         "artists" => app.pick("library-kind", 2),
         "folders" => app.pick("library-kind", 3),
@@ -309,9 +314,18 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.open_player();
         }
         "no-queue" => app.queue_open = false,
-        "new-playlist" => app.ask(Dialog::NewPlaylist),
-        "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
+        "new-playlist" => {
+            let dialog = Dialog::NewPlaylist { videos: false };
+            app.ask_name(dialog, Items::default(), "".into(), window, cx);
+        }
+        "rename-playlist" => {
+            let dialog = Dialog::RenamePlaylist(Kept::Songs(1));
+            app.ask_name(dialog, Items::default(), "Example mix".into(), window, cx);
+        }
+        "add-to-playlist" => app.ask_about(Dialog::AddToPlaylist, sample::songs(2)),
         "unsubscribe" => app.ask_about(Dialog::Unsubscribe, sample::channels(1)),
+        "like" => app.act(Action::Like, playing(app), cx),
+        "later" => app.act(Action::Later, playing(app), cx),
         "refresh" => app.refresh(cx),
         "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
         "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),
@@ -403,20 +417,6 @@ fn number<T: std::str::FromStr>(words: &str) -> T {
     number.unwrap_or_else(|| panic!("{words} isn't a number"))
 }
 
-/// A video that is only known by its id, as from a link.
-fn a_video(id: &str) -> Video {
-    Video {
-        id: id.into(),
-        thumbnail: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
-        ..Video::default()
-    }
-}
-
-/// A song and a list that are only known by their ids too.
-fn a_song(id: &str) -> Song {
-    Song {
-        id: id.into(),
-        title: id.into(),
 /// Presses what is at `position`, as the user does.
 fn click(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let (button, modifiers) = (MouseButton::Left, Modifiers::default());
@@ -452,6 +452,20 @@ fn playing(app: &SomeApp) -> Items {
     }
 }
 
+/// A video that is only known by its id, as from a link.
+fn a_video(id: &str) -> Video {
+    Video {
+        id: id.into(),
+        thumbnail: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
+        ..Video::default()
+    }
+}
+
+/// A song and a list that are only known by their ids too.
+fn a_song(id: &str) -> Song {
+    Song {
+        id: id.into(),
+        title: id.into(),
         artists: Vec::new(),
         album: None,
         cover: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),

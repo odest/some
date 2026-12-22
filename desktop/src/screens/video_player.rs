@@ -860,9 +860,15 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         height = fit(196.);
     }
     let width = height * 16. / 9.;
+    let itself = app.film.media_items();
     let act = |id: &'static str, label: &'static str, action: Action| {
-        let press = ui.act(move |app, _, cx| app.act(action, app.film.media_items(), cx));
-        (id, action.symbol(), label, press)
+        let fitting = action.fitting(&itself, &ui.library)?;
+        // Once it is done, the button undoes it.
+        let done = fitting != action;
+        let symbol = action.symbol();
+        let symbol = if done { filled(symbol) } else { icon(symbol) };
+        let press = ui.act(move |app, _, cx| app.act(fitting, app.film.media_items(), cx));
+        Some((id, symbol, label, done, press))
     };
     let buttons = [
         act("like-video", "Like", Action::Like),
@@ -872,23 +878,34 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
     ];
     // Only the first keeps its label where they would run out of room.
     let labels = if width >= 860. { 4 } else { 1 };
-    let buttons = buttons
-        .into_iter()
-        .enumerate()
-        .map(|(index, (id, symbol, label, press))| {
+    let buttons = buttons.into_iter().flatten().enumerate().map(
+        |(index, (id, symbol, label, done, press))| {
             if index < labels {
-                material_button(id, ButtonVariant::Tonal)
-                    .icon(icon(symbol))
+                let variant = if done {
+                    ButtonVariant::Filled
+                } else {
+                    ButtonVariant::Tonal
+                };
+                let button = material_button(id, variant)
+                    .icon(symbol)
                     .child(label)
-                    .on_click(press)
+                    .on_click(press);
+                div()
+                    .debug_selector(|| id.into())
+                    .child(button)
                     .into_any_element()
             } else {
-                let button = IconButton::new(id, icon(symbol), label)
-                    .variant(IconButtonVariant::Tonal)
+                let button = IconButton::new(id, symbol, label)
+                    .variant(if done {
+                        IconButtonVariant::Filled
+                    } else {
+                        IconButtonVariant::Tonal
+                    })
                     .on_click(press);
                 tip(button, id, label).into_any_element()
             }
-        });
+        },
+    );
     let download = menu_button(
         ui,
         "download-video",
@@ -1008,7 +1025,11 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
 fn options(app: &SomeApp, ui: &Ui, with_actions: bool) -> Div {
     let settings = settings(app);
     use Action::*;
-    let actions = [Like, Later, Add, AsVideo, AsMusic, Share];
+    let itself = app.film.media_items();
+    let actions = [Like, Later, Add, AsVideo, AsMusic, Share].into_iter();
+    let actions: Vec<_> = actions
+        .filter_map(|action| action.fitting(&itself, &ui.library))
+        .collect();
     column()
         .w_full()
         .gap(rem(16.))
@@ -1286,6 +1307,20 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
             .on_click(ui.act(move |app, _, cx| act(app, cx)));
         tip(button, id, label).placement(gpui_base::Placement::Right)
     };
+    let short = app.film.media_items();
+    let liked = ui.library.likes(&short);
+    let (action, symbol) = if liked {
+        (Action::Unlike, filled("favorite"))
+    } else {
+        (Action::Like, icon("favorite"))
+    };
+    let like = IconButton::new("like-short", symbol, action.label())
+        .variant(IconButtonVariant::Tonal)
+        .button_size(ButtonSize::Medium)
+        .toggle(true)
+        .selected(liked)
+        .on_click(ui.act(move |app, _, cx| app.act(action, short.clone(), cx)));
+    let like = tip(like, "like-short", action.label()).placement(gpui_base::Placement::Right);
     let buttons = column()
         .h_full()
         .justify_between()
@@ -1308,9 +1343,7 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
         .child(
             column()
                 .gap(rem(8.))
-                .child(button("like-short", "favorite", "Like", |app, cx| {
-                    app.act(Action::Like, app.film.media_items(), cx)
-                }))
+                .child(like)
                 .child(button(
                     "add-short",
                     "library_add",

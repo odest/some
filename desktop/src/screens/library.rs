@@ -46,18 +46,23 @@ const fn lists(key: &'static str) -> Listing {
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
+    let saved = saved(app, video);
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(titled(
             "Playlists",
             Some(show_all("all-playlists", ui.open(Page::Playlists))),
-            shelf(ui, "library-playlists", video, &own(video, 9), true),
+            shelf(ui, "library-playlists", video, &playlists(app, video), true),
         ))
-        .child(titled(
-            "Saved",
-            Some(show_all("all-saved", ui.open(Page::Saved))),
-            shelf(ui, "library-saved", video, &saved(video, 8), false),
-        ))
+        .child(if saved.is_empty() {
+            titled("Saved", None, nothing_saved(video))
+        } else {
+            titled(
+                "Saved",
+                Some(show_all("all-saved", ui.open(Page::Saved))),
+                shelf(ui, "library-saved", video, &saved, false),
+            )
+        })
         .child(on_device(app, ui));
     let key = if video {
         "library-video"
@@ -67,32 +72,68 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     scroll_page(ui, key, FULL_WIDTH, 0., content)
 }
 
-fn own(video: bool, count: usize) -> Items {
-    sample::own(video, count)
+fn playlists_listing(video: bool) -> &'static Listing {
+    if video {
+        &VIDEO_PLAYLISTS
+    } else {
+        &MUSIC_PLAYLISTS
+    }
 }
 
-fn saved(video: bool, count: usize) -> Items {
-    if video {
-        sample::playlists(1, count)
+fn saved_listing(video: bool) -> &'static Listing {
+    if video { &SAVED_VIDEOS } else { &SAVED_MUSIC }
+}
+
+/// The app's own lists, and then the user's playlists in their order.
+fn playlists(app: &SomeApp, video: bool) -> Items {
+    let own = app.library.playlists(video);
+    let own = app.views.sorted(playlists_listing(video), &own);
+    let pinned = app.library.pinned(video);
+    Items::new(pinned.into_iter().chain(own.iter().cloned()).collect())
+}
+
+fn saved(app: &SomeApp, video: bool) -> Items {
+    app.views
+        .sorted(saved_listing(video), app.library.saved(video))
+}
+
+/// What the shelf of saved lists shows before there are any.
+fn nothing_saved(video: bool) -> Div {
+    let face = Face::Room("bookmark");
+    let (cover, width) = if video {
+        (Cover::wide(face), VIDEO_WIDTH)
     } else {
-        sample::collections(1, count)
-    }
+        (Cover::square(face), COLLECTION_WIDTH)
+    };
+    let message = "What you save shows up here.";
+    column()
+        .w(rem(width))
+        .gap(rem(8.))
+        .child(cover.draw(false, None))
+        .child(text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, message).px(rem(4.)))
 }
 
 pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
-    let order = if video {
-        &VIDEO_PLAYLISTS
-    } else {
-        &MUSIC_PLAYLISTS
-    };
-    all_page(app, ui, "Playlists", order, &own(video, COUNT - 1), true)
+    let lists = playlists(app, video);
+    all_page(app, ui, "Playlists", playlists_listing(video), &lists, true)
 }
 
 pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
-    let order = if video { &SAVED_VIDEOS } else { &SAVED_MUSIC };
-    all_page(app, ui, "Saved", order, &saved(video, COUNT), false)
+    let lists = saved(app, video);
+    if lists.is_empty() {
+        let message = "What you save shows up here.";
+        let blank = empty_state(
+            ShapeKind::SoftBurst,
+            "bookmark",
+            "Nothing here yet",
+            message,
+        );
+        let bar = page_bar(ui, "Saved", None, None);
+        return under_bar(bar, scroll_page(ui, "Saved", FULL_WIDTH, 0., blank));
+    }
+    all_page(app, ui, "Saved", saved_listing(video), &lists, false)
 }
 
 /// How an item of `lists` is told apart, which the tile that makes a playlist comes before.
@@ -164,7 +205,7 @@ fn list_tile(ui: &Ui, item: &Item, video: bool) -> Div {
         Cover::square(face)
     };
     let (videos, details) = match item.media() {
-        Media::Own(own) if own.videos => (Some(own.count as u64), None),
+        Media::Own(own) if own.kept.holds_videos() => (Some(own.count as u64), None),
         Media::Own(own) => (None, Some(own.details.to_string())),
         Media::Videos(playlist) => (playlist.videos, playlist.channel.clone()),
         Media::Music(collection) => (None, collection.details.clone()),
@@ -182,10 +223,10 @@ fn create_tile(ui: &Ui, video: bool) -> Div {
         // In line with the covers beside it.
         Cover {
             below_stack: true,
-            ..Cover::wide(Face::Create)
+            ..Cover::wide(Face::Room("add"))
         }
     } else {
-        Cover::square(Face::Create)
+        Cover::square(Face::Room("add"))
     };
     column()
         .relative()
@@ -232,7 +273,12 @@ fn create_tap(ui: &Ui, corner: f32) -> impl IntoElement {
         "create-playlist",
         CREATE,
         all(corner),
-        ui.act(|app, _, _| app.ask(Dialog::NewPlaylist)),
+        ui.act(|app, window, cx| {
+            let dialog = Dialog::NewPlaylist {
+                videos: app.section == Section::Video,
+            };
+            app.ask_name(dialog, Items::default(), "".into(), window, cx);
+        }),
     )
 }
 
@@ -338,16 +384,10 @@ fn device_groups(app: &SomeApp, ui: &Ui, kind: usize, grid: bool) -> Div {
             let Media::Own(group) = &groups[index] else {
                 return div();
             };
-            let leading = match group.kept.face(group.cover.as_deref()) {
-                _ if is_artist => avatar(group.cover.as_deref(), &group.title, DENSE_COVER),
-                Face::Picture(url) => cover(url.as_deref(), 12.).size(rem(DENSE_COVER)),
-                _ => row()
-                    .size(rem(DENSE_COVER))
-                    .flex_shrink_0()
-                    .justify_center()
-                    .rounded(rem(12.))
-                    .bg(color(ColorRole::PRIMARY_CONTAINER))
-                    .child(glyph(icon("folder"), 24., ColorRole::ON_PRIMARY_CONTAINER)),
+            let leading = if is_artist {
+                avatar(groups[index].picture(), &group.title, DENSE_COVER)
+            } else {
+                row_cover(&Face::of(&groups[index]), DENSE_COVER)
             };
             Row::new((list, index), group.title.clone(), leading)
                 .details(group.details.clone())
@@ -374,7 +414,7 @@ fn device_groups(app: &SomeApp, ui: &Ui, kind: usize, grid: bool) -> Div {
                 .items_center()
                 .gap(rem(8.))
                 .pb(rem(4.))
-                .child(avatar(group.cover.as_deref(), &group.title, side))
+                .child(avatar(groups[index].picture(), &group.title, side))
                 .child(
                     column()
                         .w_full()
