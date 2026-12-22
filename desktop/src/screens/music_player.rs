@@ -74,7 +74,7 @@ impl Playing {
                 .w(rem((height * 16. / 9.).floor()))
                 .h(rem(height))
         } else {
-            avatar(picture, &self.id, height)
+            art(picture, &self.id, "music_note", height)
         }
     }
 }
@@ -572,11 +572,20 @@ fn song_picture(app: &SomeApp) -> Option<&str> {
 /// The cover, which draws back while the song is paused.
 fn song_cover(app: &SomeApp, side: f32) -> Div {
     let drawn = if app.playing { side } else { side * 0.88 };
+    let picture = song_picture(app);
+    let symbol = picture.is_none().then(|| stand_in("music_note", drawn));
     row()
         .size(rem(side))
         .flex_shrink_0()
         .justify_center()
-        .child(cover(song_picture(app), CONTAINER_CORNER).size(rem(drawn)))
+        .child(
+            cover(picture, CONTAINER_CORNER)
+                .size(rem(drawn))
+                .flex()
+                .items_center()
+                .justify_center()
+                .children(symbol),
+        )
 }
 
 fn stacked(app: &SomeApp, ui: &Ui) -> Div {

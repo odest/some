@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::youtube::Video;
+use some_core::{music::Song, youtube::Video};
 
 use super::*;
 use crate::{
@@ -139,18 +139,19 @@ pub enum Face {
     Square(Option<String>),
     /// The first four songs of a playlist
     Mosaic(Vec<Option<String>>),
-    /// One of the app's own collections, or an empty one
+    /// One of the app's own collections, or something without a picture
     Icon(&'static str),
     /// A symbol in a dashed outline, where something could be
     Room(&'static str),
 }
 
 impl Face {
-    /// The picture of `media`, or the symbol of one of the app's own lists.
+    /// The picture of `media`, or a symbol for one of the app's own lists and for a song without one.
     pub fn of(media: &Media) -> Self {
         match media {
             Media::Own(own) => own.kept.face(&own.covers),
             Media::Videos(list) if list.square => Self::Square(list.thumbnail.clone()),
+            Media::Song(Song { cover: None, .. }) => Self::Icon("music_note"),
             _ => Self::Picture(media.picture().map(str::to_owned)),
         }
     }

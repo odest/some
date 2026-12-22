@@ -144,18 +144,41 @@ pub fn all(corner: f32) -> Corners<Pixels> {
     Corners::all(px(corner))
 }
 
-/// The picture at `url` in the shape of what has this `id`, `side` dp large.
+/// The picture at `url` in the shape of what has this `id`, `side` dp large, or `symbol` in that
+/// shape if it has no picture.
+pub fn art(url: Option<&str>, id: &str, symbol: &'static str, side: f32) -> Div {
+    row()
+        .relative()
+        .size(rem(side))
+        .flex_shrink_0()
+        .justify_center()
+        .child(div().absolute().inset_0().child(picture(
+            url,
+            Form::Shape(shape(id)),
+            Corners::all(0.),
+        )))
+        .when(url.is_none(), |art| art.child(stand_in(symbol, side)))
+}
+
+/// `symbol` for a picture `side` dp large that there is none of.
+pub fn stand_in(symbol: &'static str, side: f32) -> Icon {
+    let size = (side * 0.45).round();
+    glyph(filled(symbol), size, ColorRole::ON_SURFACE_VARIANT)
+}
+
+/// The picture of a channel or an artist.
 pub fn avatar(url: Option<&str>, id: &str, side: f32) -> Div {
-    div().size(rem(side)).flex_shrink_0().child(picture(
-        url,
-        Form::Shape(shape(id)),
-        Corners::all(0.),
-    ))
+    art(url, id, "person", side)
 }
 
 /// The picture of `media` in its own shape, `side` dp large.
 pub fn shaped(media: &Media, side: f32) -> Div {
-    avatar(media.picture(), media.id(), side)
+    let symbol = match media {
+        Media::Channel(_) | Media::Artist(_) => "person",
+        Media::Song(_) => "music_note",
+        _ => "queue_music",
+    };
+    art(media.picture(), media.id(), symbol, side)
 }
 
 /// The picture at `url` in a rounded rectangle, sized by the caller.

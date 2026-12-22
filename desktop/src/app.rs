@@ -132,8 +132,8 @@ pub enum Kept {
 }
 
 impl Kept {
-    /// What its cover shows: a symbol for one of the app's own lists and for what is empty, and
-    /// otherwise the pictures at `covers`.
+    /// What its cover shows: a symbol for one of the app's own lists and for what has no picture,
+    /// and otherwise the pictures at `covers`.
     pub fn face(self, covers: &[Option<String>]) -> Face {
         match self {
             Self::LikedSongs | Self::LikedVideos => Face::Icon("favorite"),
@@ -144,6 +144,11 @@ impl Kept {
             _ => match covers {
                 [one] => Face::Picture(one.clone()),
                 covers => Face::Mosaic(covers.to_vec()),
+                [None] => Face::Icon(match self {
+                    Self::Album(_) => "album",
+                    Self::Artist(_) => "person",
+                    _ => "queue_music",
+                }),
             },
         }
     }
