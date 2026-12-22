@@ -65,9 +65,15 @@ impl Storyboard {
         })
     }
 
-    /// The size of a whole page, in pixels. The last one can be shorter.
-    pub fn page_size(&self) -> (u32, u32) {
-        (self.columns * self.width, self.rows * self.height)
+    /// The size of a page, in pixels. The last one is only as large as its frames need.
+    pub fn page_size(&self, page: usize) -> (u32, u32) {
+        let on_page = self.columns * self.rows;
+        let left = self.count.saturating_sub(page as u32 * on_page);
+        let frames = left.clamp(1, on_page);
+        (
+            frames.min(self.columns) * self.width,
+            frames.div_ceil(self.columns) * self.height,
+        )
     }
 
     /// The frame that stands for a time in seconds, or the first or last one outside the video.
@@ -97,7 +103,17 @@ mod tests {
             board.pages[6],
             "https://i.ytimg.com/sb/ID/storyboard3_L2/M6.jpg?sqp=a&sigh=rs$c"
         );
-        assert_eq!(board.page_size(), (800, 450));
+        assert_eq!(board.page_size(0), (800, 450));
+        // 156 frames leave six for the seventh page.
+        assert_eq!(board.page_size(6), (800, 180));
+        assert_eq!(
+            Storyboard {
+                count: 153,
+                ..board
+            }
+            .page_size(6),
+            (480, 90)
+        );
     }
 
     #[test]
