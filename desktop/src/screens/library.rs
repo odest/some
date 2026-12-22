@@ -82,7 +82,7 @@ fn all_page(
     build: fn(Section, &Ui, usize) -> Entry,
 ) -> Div {
     let min = match app.section {
-        Section::Video => VIDEO_CARD_MIN,
+        Section::Video => two_at_least(ui, VIDEO_CARD_MIN),
         Section::Music => COLLECTION_GRID_MIN,
     };
     let bar = page_bar(

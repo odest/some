@@ -120,15 +120,21 @@ fn shorts(ui: &Ui) -> Div {
 }
 
 fn playlists(ui: &Ui, tab: usize) -> Div {
-    card_grid(ui, "channel-playlist", 200., 12, |index, _| {
-        cover_tile(
-            ui,
-            Item::new("channel-playlist", index, Kind::Videos).of(Select::Saved, 12),
-            Cover::stack(Face::Art),
-            [count_badge(8 + 3 * index)],
-            sample::collection(tab + index),
-            None,
-            move |app, _| app.open(Page::VideoPlaylist(index)),
-        )
-    })
+    card_grid(
+        ui,
+        "channel-playlist",
+        two_at_least(ui, 200.),
+        12,
+        |index, _| {
+            cover_tile(
+                ui,
+                Item::new("channel-playlist", index, Kind::Videos).of(Select::Saved, 12),
+                Cover::stack(Face::Art),
+                [count_badge(8 + 3 * index)],
+                sample::collection(tab + index),
+                None,
+                move |app, _| app.open(Page::VideoPlaylist(index)),
+            )
+        },
+    )
 }

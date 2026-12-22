@@ -258,8 +258,8 @@ fn video_results(app: &SomeApp, ui: &Ui) -> Div {
             Page::VideoPlaylist(index),
         )
     };
-    let grid = |list: &'static str, count: usize, draw: &dyn Fn(usize) -> Div| {
-        card_grid(ui, list, VIDEO_CARD_MIN, count, |index, _| draw(index))
+    let grid = |list: &'static str, min: f32, count: usize, draw: &dyn Fn(usize) -> Div| {
+        card_grid(ui, list, min, count, |index, _| draw(index))
     };
     column()
         .w_full()
@@ -271,13 +271,18 @@ fn video_results(app: &SomeApp, ui: &Ui) -> Div {
                 .w_full()
                 .gap(rem(ITEM_GAP))
                 .children((0..12).map(channel)),
-            3 => grid("found-playlist", 12, &playlist),
+            3 => grid(
+                "found-playlist",
+                two_at_least(ui, VIDEO_CARD_MIN),
+                12,
+                &playlist,
+            ),
             // The channel of that name first, and then the rest in one grid.
             _ => column()
                 .w_full()
                 .gap(rem(GROUP_GAP))
                 .child(channel(0))
-                .child(grid("found", 18, &|index| match index {
+                .child(grid("found", VIDEO_CARD_MIN, 18, &|index| match index {
                     3 | 8 | 13 => playlist(index),
                     _ => video_card(ui, Item::new("found", index, Kind::Video), false),
                 })),

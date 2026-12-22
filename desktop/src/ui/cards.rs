@@ -49,6 +49,11 @@ pub fn card_columns(width: f32, min: f32) -> usize {
     (((width + CARD_GAP) / (min + CARD_GAP)) as usize).max(1)
 }
 
+/// `min` for a grid of collections, or less where only one of their large cards would fit a row.
+pub fn two_at_least(ui: &Ui, min: f32) -> f32 {
+    min.min(card_width(ui.content(), 2))
+}
+
 /// How wide each of `columns` cards is in `width` dp.
 pub fn card_width(width: f32, columns: usize) -> f32 {
     (width + CARD_GAP) / columns as f32 - CARD_GAP
@@ -63,6 +68,8 @@ pub fn card_grid(
     count: usize,
     draw: impl Fn(usize, f32) -> Div,
 ) -> Div {
+    // One large card would fill a wide window's page, which is not that high.
+    let min = if ui.wide { two_at_least(ui, min) } else { min };
     let columns = card_columns(ui.content(), min);
     let width = card_width(ui.content(), columns);
     div()
