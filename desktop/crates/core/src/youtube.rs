@@ -2,7 +2,9 @@
 
 mod items;
 mod search;
+mod storyboard;
 mod suggest;
+mod watch;
 
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +12,8 @@ use crate::Http;
 use crate::innertube::InnerTube;
 
 pub use search::Search;
+pub use storyboard::{Frame, Storyboard};
+pub use watch::{Chapter, Details, Stream};
 
 /// A video or live stream, as lists show it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

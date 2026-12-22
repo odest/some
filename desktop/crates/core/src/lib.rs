@@ -5,6 +5,7 @@
 //! for waiting.
 
 mod error;
+pub mod hls;
 mod http;
 mod innertube;
 mod json;
