@@ -1,15 +1,17 @@
 //! What Windows knows about its user.
 
-use std::cmp::Ordering;
+use std::{cmp::Ordering, ffi::CString};
 
 use windows::{
     Win32::Globalization::{
         CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
         GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
-        NORM_LINGUISTIC_CASING,
+        NORM_LINGUISTIC_CASING, UErrorCode, uloc_getDisplayLanguage, uloc_getDisplayName,
     },
-    core::{PCWSTR, PWSTR},
+    core::{PCSTR, PCWSTR, PWSTR},
 };
+
+use crate::language;
 
 /// The text in a buffer Windows filled, up to its first zero.
 fn text(buffer: &[u16]) -> String {
@@ -50,6 +52,27 @@ pub fn language() -> String {
     }
 }
 
+/// What the language of `code`, such as "tr" or "en-US", is called in the language of the app, with
+/// its region if `whole`.
+pub fn language_name(code: &str, whole: bool) -> Option<String> {
+    let code = CString::new(code).ok()?;
+    let app = if language::is_turkish() { c"tr" } else { c"en" };
+    let [code, app] = [code.as_c_str(), app].map(|text| PCSTR(text.as_ptr().cast()));
+    let mut buffer = [0; 128];
+    let size = buffer.len() as i32;
+    let mut status = UErrorCode(0);
+    let ask = if whole {
+        uloc_getDisplayName
+    } else {
+        uloc_getDisplayLanguage
+    };
+    // SAFETY: the texts end with a zero, and the buffer's length goes along.
+    unsafe { ask(code, app, buffer.as_mut_ptr(), size, &mut status) };
+    // Below zero are only remarks.
+    let name = text(&buffer);
+    (status.0 <= 0 && !name.is_empty()).then_some(name)
+}
+
 /// Compares text as the user's language orders it, whether in capitals or not.
 pub fn compare(one: &str, other: &str) -> Ordering {
     let [one, other] = [one, other].map(|text| text.encode_utf16().collect::<Vec<u16>>());
@@ -72,6 +95,15 @@ mod tests {
     fn windows_answers_in_codes() {
         assert_eq!(region().len(), 2);
         assert!((2..=3).contains(&language().len()));
+    }
+
+    #[test]
+    fn languages_have_names() {
+        let name = |code, whole| language_name(code, whole).unwrap();
+        assert_eq!(name("tr", false), "Turkish");
+        assert_eq!(name("pt-BR", false), "Portuguese");
+        assert_eq!(name("pt-BR", true), "Portuguese (Brazil)");
+        assert_eq!(name("deu", false), "German");
     }
 
     #[test]

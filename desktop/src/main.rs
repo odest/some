@@ -26,6 +26,7 @@ mod source;
 mod subscriptions;
 mod system;
 mod theme;
+mod tracks;
 mod ui;
 mod views;
 mod words;

@@ -12,7 +12,7 @@ use gpui_kit::{prelude::*, *};
 use serde::{Deserialize, Serialize};
 use some_core::{
     Store,
-    hls::{Quality, Sound, Tracks},
+    hls::{Quality, Tracks},
     youtube::{Chapter, Details, Stream, Video},
 };
 
@@ -411,15 +411,6 @@ fn at_most(tracks: &Tracks, lines: u32) -> usize {
     let list = &tracks.qualities;
     let best = list.iter().position(|quality| quality.lines() <= lines);
     best.unwrap_or(list.len().saturating_sub(1))
-}
-
-/// What a sound track is called in the options.
-pub fn sound_name(sound: &Sound) -> String {
-    if sound.original {
-        format!("{} · {}", sound.name, t("Original"))
-    } else {
-        sound.name.clone()
-    }
 }
 
 /// A slider for the seek bar, which goes from 0 to 100.

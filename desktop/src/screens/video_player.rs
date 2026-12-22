@@ -10,9 +10,10 @@ use crate::{
     actions::Action,
     app::{Panel, Player, SomeApp},
     dimens::*,
-    film::{Phase, SPEEDS, STEP, sound_name},
+    film::{Phase, SPEEDS, STEP},
     media::{self, By, Media},
     pictures::{Form, picture},
+    tracks::{About, names},
     ui::*,
     words,
 };
@@ -525,6 +526,30 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
             pick: |app, index, _| app.pick_speed(SPEEDS[index]),
         });
     }
+    let sounds = |about: Vec<About>, picked: usize, pick| {
+        (about.len() > 1).then(|| Setting {
+            panel: Panel::Audio,
+            symbol: "graphic_eq",
+            title: t("Audio"),
+            choices: names(&about).into_iter().map(Into::into).collect(),
+            picked,
+            pick,
+        })
+    };
+    let subtitles = |about: Vec<About>, picked: Option<usize>, pick| {
+        (!about.is_empty()).then(|| Setting {
+            panel: Panel::Subtitles,
+            symbol: "subtitles",
+            title: t("Subtitles"),
+            choices: [t("Off").to_owned()]
+                .into_iter()
+                .chain(names(&about))
+                .map(Into::into)
+                .collect(),
+            picked: picked.map_or(0, |track| track + 1),
+            pick,
+        })
+    };
     let Some(tracks) = film.tracks() else {
         return settings;
     };
@@ -547,36 +572,25 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
             pick: |app, index, cx| app.pick_quality(index.checked_sub(1), cx),
         });
     }
-    if tracks.sounds.len() > 1 {
-        settings.push(Setting {
-            panel: Panel::Audio,
-            symbol: "graphic_eq",
-            title: t("Audio"),
-            choices: tracks
-                .sounds
-                .iter()
-                .map(sound_name)
-                .map(Into::into)
-                .collect(),
-            picked: film.sound,
-            pick: |app, index, cx| app.pick_sound(index, cx),
-        });
-    }
-    if !tracks.subtitles.is_empty() {
-        let names = tracks.subtitles.iter().map(|track| track.name.clone());
-        settings.push(Setting {
-            panel: Panel::Subtitles,
-            symbol: "subtitles",
-            title: t("Subtitles"),
-            choices: [t("Off").to_owned()]
-                .into_iter()
-                .chain(names)
-                .map(Into::into)
-                .collect(),
-            picked: film.subtitles.map_or(0, |track| track + 1),
-            pick: |app, index, cx| app.pick_subtitles(index.checked_sub(1), cx),
-        });
-    }
+    let about = tracks.sounds.iter().map(|sound| About {
+        language: sound.language.clone(),
+        title: Some(sound.name.clone()),
+        original: sound.original,
+        channels: None,
+    });
+    settings.extend(sounds(about.collect(), film.sound, |app, index, cx| {
+        app.pick_sound(index, cx)
+    }));
+    let about = tracks.subtitles.iter().map(|subtitles| About {
+        language: Some(subtitles.language.clone()),
+        title: Some(subtitles.name.clone()),
+        ..About::default()
+    });
+    settings.extend(subtitles(
+        about.collect(),
+        film.subtitles,
+        |app, index, cx| app.pick_subtitles(index.checked_sub(1), cx),
+    ));
     settings
 }
 
