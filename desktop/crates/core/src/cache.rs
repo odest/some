@@ -41,7 +41,8 @@ impl FileCache {
         let write = || -> io::Result<()> {
             fs::create_dir_all(&self.folder)?;
             // Under another name first, so that a half written file is never read.
-            let part = path.with_extension(format!("{:?}", std::thread::current().id()));
+            let writer = (std::process::id(), std::thread::current().id());
+            let part = path.with_extension(format!("{writer:?}"));
             fs::write(&part, bytes)?;
             fs::rename(part, &path)
         };
