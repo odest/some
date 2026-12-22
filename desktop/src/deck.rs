@@ -1,6 +1,7 @@
 //! The music: loading the queue's song, playing it, and what comes after it.
 
 use std::{
+    collections::HashSet,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -8,7 +9,7 @@ use std::{
 use gpui_base::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::{prelude::*, *};
 use some_core::{
-    Error, Page, Result,
+    Error, Result,
     music::{Collection, Song, Watch},
 };
 
@@ -26,8 +27,6 @@ use crate::{
 const ADDRESS_LASTS: Duration = Duration::from_secs(5 * 3600);
 /// How many of those are kept.
 const MOST_ADDRESSES: usize = 16;
-/// The most songs of an album or a playlist that are queued.
-const MOST_SONGS: usize = 200;
 /// How few songs are left when more of the radio is asked for.
 const RADIO_LEFT: usize = 3;
 /// How far into a song the button to the one before goes back to its start instead.
@@ -53,9 +52,7 @@ pub struct Deck {
     tried_at: f64,
     radio: Option<Radio>,
     /// Asks for songs that join the queue
-    joining: Option<Task<()>>,
-    /// Asks for songs that are to be played or queued
-    gathering: Option<Task<()>>,
+    pub joining: Option<Task<()>>,
     /// Where the songs' sound is, by their IDs, and when that was asked. The last one is first.
     addresses: Vec<(String, Instant, String)>,
     player: Option<Player>,
@@ -77,7 +74,6 @@ impl Default for Deck {
             tried_at: 0.,
             radio: None,
             joining: None,
-            gathering: None,
             addresses: Vec::new(),
             player: None,
             changes: None,
@@ -134,6 +130,16 @@ impl Deck {
         Some(known.2.clone())
     }
 
+    /// Puts `items`, the next part of the list that plays, at the end of the queue, of which it has
+    /// up to `most`. Says whether there is room for more, and more to expect.
+    pub fn join(&mut self, items: Vec<Media>, from: &Option<Rc<Collection>>, most: usize) -> bool {
+        let mut songs = self.queue.without_known(queued(items, from));
+        songs.truncate(most.saturating_sub(self.queue.len()));
+        let more = !songs.is_empty() && self.queue.len() + songs.len() < most;
+        self.queue.append(songs);
+        more
+    }
+
     fn remember(&mut self, id: String, address: String) {
         self.addresses.retain(|(known, ..)| *known != id);
         self.addresses.insert(0, (id, Instant::now(), address));
@@ -148,27 +154,17 @@ fn sound(source: &dyn Source, id: &str) -> Result<String> {
     address.ok_or_else(|| Error::Unavailable("it has no sound of its own".into()))
 }
 
-/// The songs of `list` from the start, all of them or the first [`MOST_SONGS`].
-fn whole(source: &dyn Source, list: &Collection) -> Result<Vec<Song>> {
-    let mut page = source.songs(list, None)?;
-    let mut songs = std::mem::take(&mut page.items);
-    while songs.len() < MOST_SONGS
-        && let Some(next) = &page.next
-    {
-        page = source.songs(list, Some(next))?;
-        if page.items.is_empty() {
-            break;
-        }
-        songs.append(&mut page.items);
-    }
-    songs.truncate(MOST_SONGS);
-    Ok(songs)
-}
-
-fn queued(songs: Vec<Song>, from: &Option<Rc<Collection>>) -> Vec<Queued> {
-    let mut known = std::collections::HashSet::new();
+/// The songs among `items`, each of them once, to be queued.
+pub fn queued(
+    items: impl IntoIterator<Item = Media>,
+    from: &Option<Rc<Collection>>,
+) -> Vec<Queued> {
+    let mut known = HashSet::new();
+    let songs = items.into_iter().filter_map(|media| match media {
+        Media::Song(song) => Some(song),
+        _ => None,
+    });
     songs
-        .into_iter()
         .filter(|song| known.insert(song.id.clone()))
         .map(|song| Queued::new(song, from.clone()))
         .collect()
@@ -218,8 +214,7 @@ impl SomeApp {
     ) {
         let from = from.map(Rc::new);
         let before = items.iter().take(index).filter_map(Media::song).count();
-        let songs = items.iter().filter_map(Media::song).cloned().collect();
-        self.start_queue(queued(songs, &from), before, cx);
+        self.start_queue(queued(items.to_vec(), &from), before, cx);
     }
 
     /// Puts `songs` in place of the queue and plays the one at `index`.
@@ -229,81 +224,9 @@ impl SomeApp {
         }
         self.deck.radio = None;
         self.deck.joining = None;
-        self.deck.gathering = None;
         self.deck.queue.replace(songs, index);
         self.play(Open::Music, cx);
         self.open_song(cx);
-    }
-
-    /// Plays the album or the playlist `list`: its first part as soon as it is there, while the
-    /// rest follows. In a random order it has to be there whole first.
-    pub fn play_collection(&mut self, list: Collection, shuffle: bool, cx: &mut Context<Self>) {
-        let source = self.services.source.clone();
-        self.deck.gathering = Some(cx.spawn(async move |app, cx| {
-            let asked = list.clone();
-            let answer = away(cx, move || {
-                if shuffle {
-                    let mut items = whole(&*source, &asked)?;
-                    fastrand::shuffle(&mut items);
-                    Ok(Page { items, next: None })
-                } else {
-                    source.songs(&asked, None)
-                }
-            });
-            let answer = answer.await;
-            let _ = app.update(cx, |app, cx| {
-                match answer {
-                    Ok(page) if !page.items.is_empty() => {
-                        let from = Some(Rc::new(list.clone()));
-                        app.start_queue(queued(page.items, &from), 0, cx);
-                        if let Some(next) = page.next {
-                            app.join_rest(list, next, cx);
-                        }
-                    }
-                    answer => app.failed_to_gather(answer.err(), cx),
-                }
-                cx.notify();
-            });
-        }));
-    }
-
-    fn failed_to_gather(&mut self, error: Option<Error>, cx: &mut Context<Self>) {
-        if let Some(error) = error {
-            log::warn!("couldn't get the songs: {error}");
-        }
-        self.say("Couldn't load it. Check your connection and try again.", cx);
-    }
-
-    /// Adds the songs of `list` that follow `next`, a part at a time.
-    fn join_rest(&mut self, list: Collection, next: String, cx: &mut Context<Self>) {
-        let source = self.services.source.clone();
-        let from = Some(Rc::new(list.clone()));
-        self.deck.joining = Some(cx.spawn(async move |app, cx| {
-            let mut next = Some(next);
-            while let Some(after) = next {
-                let (source, asked) = (source.clone(), list.clone());
-                let page = match away(cx, move || source.songs(&asked, Some(&after))).await {
-                    Ok(page) => page,
-                    // What is there still plays.
-                    Err(error) => {
-                        return log::warn!("couldn't get the rest of the songs: {error}");
-                    }
-                };
-                next = page.next;
-                let more = app.update(cx, |app, cx| {
-                    let queue = &mut app.deck.queue;
-                    let mut songs = queue.without_known(page.items);
-                    songs.truncate(MOST_SONGS.saturating_sub(queue.len()));
-                    let more = !songs.is_empty() && queue.len() + songs.len() < MOST_SONGS;
-                    queue.append(queued(songs, &from));
-                    cx.notify();
-                    more
-                });
-                if !matches!(more, Ok(true)) {
-                    break;
-                }
-            }
-        }));
     }
 
     /// Asks for more of the radio once few songs are left.
@@ -323,8 +246,9 @@ impl SomeApp {
                 app.deck.joining = None;
                 match answer {
                     Ok(page) => {
-                        let songs = app.deck.queue.without_known(page.items);
-                        app.deck.queue.append(queued(songs, &None));
+                        let songs = queued(page.items.into_iter().map(Media::Song), &None);
+                        let songs = app.deck.queue.without_known(songs);
+                        app.deck.queue.append(songs);
                         app.deck.radio = page.next.map(|next| Radio {
                             watch: app
                                 .deck
@@ -344,54 +268,8 @@ impl SomeApp {
         }));
     }
 
-    /// Puts `items`, which are songs or lists of them, after the current song or at the end.
-    pub fn enqueue(&mut self, items: Items, next: bool, cx: &mut Context<Self>) {
-        let done = if next {
-            "Playing next"
-        } else {
-            "Added to queue"
-        };
-        if items.iter().all(|media| media.song().is_some()) {
-            let songs = items.iter().filter_map(Media::song).cloned().collect();
-            self.enqueue_songs(queued(songs, &None), next, cx);
-            return self.say(done, cx);
-        }
-        let source = self.services.source.clone();
-        let items: Vec<Media> = items.to_vec();
-        self.deck.gathering = Some(cx.spawn(async move |app, cx| {
-            let answer = away(cx, move || {
-                let mut lists = Vec::new();
-                for media in items {
-                    match media {
-                        Media::Song(song) => lists.push((None, vec![song])),
-                        Media::Music(list) => {
-                            let songs = whole(&*source, &list)?;
-                            lists.push((Some(list), songs));
-                        }
-                        _ => {}
-                    }
-                }
-                Ok(lists)
-            });
-            let answer: Result<Vec<(Option<Collection>, Vec<Song>)>> = answer.await;
-            let _ = app.update(cx, |app, cx| {
-                match answer {
-                    Ok(lists) => {
-                        let songs = lists
-                            .into_iter()
-                            .flat_map(|(from, songs)| queued(songs, &from.map(Rc::new)))
-                            .collect();
-                        app.enqueue_songs(songs, next, cx);
-                        app.say(done, cx);
-                    }
-                    Err(error) => app.failed_to_gather(Some(error), cx),
-                }
-                cx.notify();
-            });
-        }));
-    }
-
-    fn enqueue_songs(&mut self, songs: Vec<Queued>, next: bool, cx: &mut Context<Self>) {
+    /// Puts `songs` after the current song or at the end, or plays them if nothing does.
+    pub fn enqueue_songs(&mut self, songs: Vec<Queued>, next: bool, cx: &mut Context<Self>) {
         if self.deck.queue.is_empty() {
             self.start_queue(songs, 0, cx);
         } else if next {

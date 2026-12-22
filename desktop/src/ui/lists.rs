@@ -10,13 +10,20 @@ use crate::{
     source::Query,
 };
 
-/// The list for `query`: `draw` draws what is there. Before that it says that it is loading, or
-/// what went wrong, as `failed` puts it.
+/// What a list says in place of its items.
+pub struct Blank {
+    /// The title once it couldn't be loaded.
+    pub failed: &'static str,
+    /// The icon, the title, and a line of help once there is nothing in it.
+    pub empty: (&'static str, &'static str, &'static str),
+}
+
+/// The list for `query`: `draw` draws what is there. Until then it says how that goes.
 pub fn feed(
     ui: &Ui,
     query: &Query,
     feed: &Feed,
-    failed: &'static str,
+    blank: &Blank,
     draw: impl FnOnce(&Items) -> Div,
 ) -> Div {
     if !feed.items.is_empty() || !feed.shelves.is_empty() {
@@ -28,16 +35,14 @@ pub fn feed(
         State::Failed => empty_state(
             ShapeKind::SoftBurst,
             "cloud_off",
-            failed,
+            blank.failed,
             "Check your connection and try again.",
         )
         .child(retry_button(ui, query).mt(rem(16.))),
-        State::Ready => empty_state(
-            ShapeKind::SoftBurst,
-            "search_off",
-            "No results",
-            "Try different words.",
-        ),
+        State::Ready => {
+            let (symbol, title, message) = blank.empty;
+            empty_state(ShapeKind::SoftBurst, symbol, title, message)
+        }
     }
 }
 

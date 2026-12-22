@@ -11,7 +11,6 @@ use super::{Media, Ui, tip};
 use crate::{
     app::Section,
     dimens::*,
-    media::Items,
     pictures::{Form, picture, shape},
 };
 
@@ -267,7 +266,7 @@ pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
 }
 
 /// What a page is about, such as an album: its cover, name, and buttons.
-pub struct About {
+pub struct Subject {
     pub title: SharedString,
     pub picture: Option<String>,
     /// Lines under the title.
@@ -283,7 +282,7 @@ pub struct About {
 pub fn detail_page(
     ui: &Ui,
     key: impl Into<SharedString>,
-    about: About,
+    about: Subject,
     cover: impl Fn(f32) -> Div,
     tools: Vec<AnyElement>,
     list: impl FnOnce(&Ui) -> Div,
@@ -608,8 +607,11 @@ fn shaped_icon(shape: ShapeKind, symbol: &'static str) -> Div {
         )))
 }
 
-/// Play all and Shuffle for `items`, with `others` beside them.
-pub fn play_actions(ui: &Ui, items: &Items, others: impl IntoIterator<Item = IconButton>) -> Div {
+/// Play all and Shuffle, whose handlers `play` makes, with `others` beside them.
+pub fn play_actions<H: Fn(&ClickEvent, &mut Window, &mut App) + 'static>(
+    play: impl Fn(bool) -> H,
+    others: impl IntoIterator<Item = IconButton>,
+) -> Div {
     let label = |button: IconButton, id: &'static str, label: &'static str| tip(button, id, label);
     row()
         .flex_wrap()
@@ -618,11 +620,10 @@ pub fn play_actions(ui: &Ui, items: &Items, others: impl IntoIterator<Item = Ico
             primary_button("play-all", ButtonVariant::Filled)
                 .icon(filled("play_arrow"))
                 .child("Play all")
-                .on_click(ui.play_all(items, false)),
+                .on_click(play(false)),
         )
         .child(label(
-            big_icon_button("shuffle", icon("shuffle"), "Shuffle")
-                .on_click(ui.play_all(items, true)),
+            big_icon_button("shuffle", icon("shuffle"), "Shuffle").on_click(play(true)),
             "shuffle",
             "Shuffle",
         ))

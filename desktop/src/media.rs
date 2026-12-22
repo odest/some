@@ -10,6 +10,7 @@ use some_core::{
 
 use crate::{
     app::{Kept, Page},
+    source::Query,
     words,
 };
 
@@ -115,6 +116,15 @@ impl Media {
         }
     }
 
+    /// What asks for what is in it, for a list on YouTube.
+    pub fn query(&self) -> Option<Query> {
+        match self {
+            Self::Music(collection) => Some(Query::Songs(collection.clone())),
+            Self::Videos(playlist) => Some(Query::Playlist(playlist.id.clone())),
+            _ => None,
+        }
+    }
+
     /// The page it opens, unless it plays.
     pub fn page(&self) -> Option<Page> {
         match self {
@@ -155,7 +165,9 @@ impl Media {
     pub fn channel(&self) -> Option<By> {
         match self {
             Self::Video(video) => By::new(&video.channel, &video.channel_id, &video.avatar),
-            Self::Videos(playlist) => By::new(&playlist.channel, &playlist.channel_id, &None),
+            Self::Videos(playlist) => {
+                By::new(&playlist.channel, &playlist.channel_id, &playlist.avatar)
+            }
             _ => None,
         }
     }

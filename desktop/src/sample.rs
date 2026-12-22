@@ -17,7 +17,7 @@ use some_core::{
 };
 
 #[cfg(any(test, feature = "capture"))]
-use crate::source::{Part, Query, Services, Shelf, Source};
+use crate::source::{About, Part, Query, Services, Shelf, Source};
 use crate::{
     app::Kept,
     media::{Items, Media, Own},
@@ -39,7 +39,7 @@ pub fn services() -> Services {
 
 #[cfg(any(test, feature = "capture"))]
 impl Source for Samples {
-    fn part(&self, query: &Query, _: Option<&str>) -> some_core::Result<Part> {
+    fn part(&self, query: &Query, after: Option<&str>) -> some_core::Result<Part> {
         use some_core::music::Search as Kind;
         use some_core::youtube::Search;
         let of = |kind| match kind {
@@ -69,7 +69,27 @@ impl Source for Samples {
                     ]
                     .map(shelf)
                     .into(),
-                    next: None,
+                    ..Part::default()
+                });
+            }
+            Query::Songs(_) => songs(20),
+            // In two parts.
+            Query::Playlist(_) if after.is_some() => {
+                let videos = (16..24).map(|index| Media::Video(a_video(index)));
+                return Ok(Part {
+                    items: videos.collect(),
+                    ..Part::default()
+                });
+            }
+            Query::Playlist(id) => {
+                return Ok(Part {
+                    about: Some(About::Playlist(Playlist {
+                        avatar: some_picture(),
+                        ..a_playlist(number_in(id))
+                    })),
+                    items: videos(16).to_vec(),
+                    next: Some("the rest".into()),
+                    ..Part::default()
                 });
             }
             Query::Videos(_, Search::All) => found(),
@@ -153,19 +173,24 @@ impl Source for Samples {
         Ok("WEBVTT\n".into())
     }
 
-    fn songs(&self, _: &Collection, _: Option<&str>) -> some_core::Result<Page<Song>> {
+    fn queue(&self, watch: &Watch, _: Option<&str>) -> some_core::Result<Page<Song>> {
+        let songs = (0..20).map(a_song);
         Ok(Page {
-            items: (0..20).map(a_song).collect(),
+            items: songs
+                .filter(|song| Some(&song.id) != watch.song.as_ref())
+                .collect(),
             next: None,
         })
     }
+}
 
-    fn queue(&self, watch: &Watch, _: Option<&str>) -> some_core::Result<Page<Song>> {
-        let mut page = self.songs(&a_collection(0), None)?;
-        page.items
-            .retain(|song| Some(&song.id) != watch.song.as_ref());
-        Ok(page)
-    }
+/// The number at the end of a made-up ID.
+#[cfg(any(test, feature = "capture"))]
+fn number_in(id: &str) -> usize {
+    let number = id.rsplit('-').next();
+    number
+        .and_then(|number| number.parse().ok())
+        .unwrap_or_default()
 }
 
 /// Past searches.
@@ -325,6 +350,7 @@ pub fn a_playlist(index: usize) -> Playlist {
         square: false,
         channel: Some(channel(index).into()),
         channel_id: Some(format!("channel-{index}")),
+        avatar: None,
         videos: Some(12 + 5 * index as u64),
         mix: false,
     }

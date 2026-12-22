@@ -49,7 +49,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     if matches!(kept, Kept::Songs(_) | Kept::Videos(_)) {
         tools.push(playlist_options(app, ui).into_any_element());
     }
-    let about = About {
+    let about = Subject {
         title: title.into(),
         picture: picture.map(str::to_owned),
         details: vec![detail(if videos {
@@ -57,7 +57,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
         } else {
             words::songs(items.len())
         })],
-        actions: play_actions(ui, &items, []),
+        actions: play_actions(|shuffle| ui.play_all(&items, shuffle), []),
         wide_cover: videos,
     };
     let cover = |width: f32| match (kept, kept.face(picture)) {

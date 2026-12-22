@@ -13,7 +13,7 @@ use gpui_kit::*;
 use some_core::{
     Store,
     music::{Collection, Song},
-    youtube::Video,
+    youtube::{Playlist, Video},
 };
 
 use crate::{
@@ -259,13 +259,14 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "close-player" => app.close_player(),
         "live-edge" => app.go_live(cx),
         "status" => eprintln!(
-            "{}: {:?} {:?} of {:.0} s, {:?}, at {:.1} Mbit/s",
+            "{}: {:?} {:?} of {:.0} s, {:?}, at {:.1} Mbit/s, {} more",
             app.film.video.id,
             app.film.phase,
             app.film.status,
             app.film.length(),
             app.film.playing_quality().map(|quality| quality.name()),
             app.rate / 1e6,
+            app.film.rest.len(),
         ),
         "chapters" => app.panel = Some(Panel::Chapters),
         "full" => app.full = true,
@@ -296,8 +297,11 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             }
             Some(("play", id)) => app.play_video(a_video(id), cx),
             Some(("play-song", id)) => app.play_song(a_song(id), cx),
-            Some(("play-list", id)) => app.play_collection(a_list(id), false, cx),
-            Some(("shuffle-list", id)) => app.play_collection(a_list(id), true, cx),
+            Some(("play-list", id)) => app.play_list(&Media::Music(a_list(id)), false, cx),
+            Some(("shuffle-list", id)) => app.play_list(&Media::Music(a_list(id)), true, cx),
+            Some(("play-videos", id)) => app.play_list(&Media::Videos(videos(id)), false, cx),
+            Some(("shuffle-videos", id)) => app.play_list(&Media::Videos(videos(id)), true, cx),
+            Some(("open-playlist", id)) => app.open(Page::VideoPlaylist(videos(id))),
             Some(("next-list", id)) => {
                 let list = Items::new(vec![Media::Music(a_list(id))]);
                 app.enqueue(list, true, cx);
@@ -356,6 +360,14 @@ fn a_list(id: &str) -> Collection {
         details: None,
         cover: None,
         artists: Vec::new(),
+    }
+}
+
+fn videos(id: &str) -> Playlist {
+    Playlist {
+        id: id.into(),
+        title: id.into(),
+        ..Playlist::default()
     }
 }
 

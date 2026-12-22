@@ -30,6 +30,11 @@ pub const FILTERS: [&str; 2] = ["video-filters", "music-filters"];
 /// The keys of the results' scroll positions, in the same order.
 pub const RESULTS: [&str; 2] = ["video-results", "music-results"];
 
+const BLANK: Blank = Blank {
+    failed: "Couldn't search",
+    empty: ("search_off", "No results", "Try different words."),
+};
+
 pub fn results_key(app: &SomeApp) -> &'static str {
     match app.section {
         Section::Video => RESULTS[0],
@@ -224,24 +229,18 @@ fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
         .w_full()
         .gap(rem(16.))
         .child(chips(ui, FILTERS[0], Some(filter), &VIDEO_FILTERS))
-        .child(feed(
-            ui,
-            &query,
-            &found,
-            "Couldn't search",
-            |found| match filter {
-                1 => video_grid(ui, "found-videos", found),
-                2 => channel_cards(app, ui, found),
-                3 => {
-                    let min = two_at_least(ui, VIDEO_CARD_MIN);
-                    cover_card_grid(ui, "found-playlist", min, 0..found.len(), |index| {
-                        let item = Item::new("found-playlist", index, found);
-                        playlist_card(ui, &item.of(Select::Saved))
-                    })
-                }
-                _ => everything(app, ui, found),
-            },
-        ))
+        .child(feed(ui, &query, &found, &BLANK, |found| match filter {
+            1 => video_grid(ui, "found-videos", found),
+            2 => channel_cards(app, ui, found),
+            3 => {
+                let min = two_at_least(ui, VIDEO_CARD_MIN);
+                cover_card_grid(ui, "found-playlist", min, 0..found.len(), |index| {
+                    let item = Item::new("found-playlist", index, found);
+                    playlist_card(ui, &item.of(Select::Saved))
+                })
+            }
+            _ => everything(app, ui, found),
+        }))
 }
 
 /// Channels across the page, one under the other.
@@ -361,16 +360,10 @@ fn music_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
         .w_full()
         .gap(rem(16.))
         .child(chips(ui, FILTERS[1], Some(filter), &labels))
-        .child(feed(
-            ui,
-            &query,
-            &found,
-            "Couldn't search",
-            |items| match kind {
-                Some(kind) => music_of(ui, kind, items),
-                None => all_music(ui, &found),
-            },
-        ))
+        .child(feed(ui, &query, &found, &BLANK, |items| match kind {
+            Some(kind) => music_of(ui, kind, items),
+            None => all_music(ui, &found),
+        }))
 }
 
 /// All that was found of one `kind`.

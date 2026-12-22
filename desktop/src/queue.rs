@@ -143,10 +143,10 @@ impl Queue {
     }
 
     /// Those of `songs` that aren't in it yet: lists and radios can bring some twice.
-    pub fn without_known(&self, songs: Vec<Song>) -> Vec<Song> {
+    pub fn without_known(&self, songs: Vec<Queued>) -> Vec<Queued> {
         let queued = self.songs.iter().map(|queued| queued.media.id().to_owned());
         let mut known: HashSet<String> = queued.collect();
-        let new = |song: &Song| known.insert(song.id.clone());
+        let new = |song: &Queued| known.insert(song.media.id().to_owned());
         songs.into_iter().filter(new).collect()
     }
 
@@ -281,17 +281,8 @@ mod tests {
     #[test]
     fn what_is_queued_already_is_told_apart() {
         let queue = queue("abc", 0);
-        let new = |ids: &str| {
-            songs(ids)
-                .iter()
-                .map(|q| q.media.song().unwrap().clone())
-                .collect()
-        };
-        let left: Vec<String> = queue
-            .without_known(new("bxxc"))
-            .into_iter()
-            .map(|song| song.id)
-            .collect();
+        let left = queue.without_known(songs("bxxc"));
+        let left: Vec<&str> = left.iter().map(|song| song.media.id()).collect();
         assert_eq!(left, ["x"]);
     }
 }

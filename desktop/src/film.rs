@@ -96,7 +96,7 @@ pub struct Film {
     /// Where it starts, or `None` for its beginning
     start: Option<f64>,
     /// The videos that play after it
-    rest: Vec<Video>,
+    pub rest: Vec<Video>,
     /// Which of the qualities the user picked, or `None` for the one that suits the connection
     pub quality: Option<usize>,
     /// Which of the qualities plays
@@ -320,6 +320,19 @@ impl Film {
     /// Notes that the pointer moved over it.
     pub fn point(&self) {
         self.pointed.set(Instant::now());
+    }
+
+    /// Plays `items`, the next part of the playlist that plays, after its others, of which it has
+    /// up to `most`. Says whether there is room for more, and more to expect.
+    pub fn join(&mut self, items: Vec<media::Media>, most: usize) -> bool {
+        let before = self.rest.len();
+        let videos = items.into_iter().filter_map(|media| match media {
+            media::Media::Video(video) => Some(video),
+            _ => None,
+        });
+        self.rest.extend(videos);
+        self.rest.truncate(most);
+        self.rest.len() > before && self.rest.len() < most
     }
 
     /// Whether the pointer has rested for so long that the controls are in the way.

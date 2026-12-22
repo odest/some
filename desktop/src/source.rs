@@ -6,7 +6,7 @@ use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
     music::{self, Collection, Music, Song, Watch},
-    youtube::{self, Details, Search, Stream, YouTube},
+    youtube::{self, Details, Playlist, Search, Stream, YouTube},
 };
 
 use crate::{
@@ -23,15 +23,26 @@ pub enum Query {
     Music(String, music::Search),
     /// What it finds of every kind: the best match, and a shelf of each kind
     AllMusic(String),
+    /// The songs of an album or a playlist
+    Songs(Collection),
+    /// The videos of the playlist with this ID
+    Playlist(String),
 }
 
 /// Part of a list, and what to ask for the next part with.
 #[derive(Default)]
 pub struct Part {
+    /// What the list is of, which comes with its start
+    pub about: Option<About>,
     pub items: Vec<Media>,
     /// The rest of a page that isn't one list
     pub shelves: Vec<Shelf<Vec<Media>>>,
     pub next: Option<String>,
+}
+
+/// What a page says beside its list.
+pub enum About {
+    Playlist(Playlist),
 }
 
 /// Items under a title.
@@ -39,6 +50,15 @@ pub struct Part {
 pub struct Shelf<I = Items> {
     pub title: String,
     pub items: I,
+}
+
+impl Part {
+    fn about(self, about: About) -> Self {
+        Self {
+            about: Some(about),
+            ..self
+        }
+    }
 }
 
 /// Answers what the app asks for. The calls block until the answer is there.
@@ -57,9 +77,6 @@ pub trait Source: Send + Sync {
 
     /// The text of `subtitles`, as WebVTT.
     fn subtitles(&self, subtitles: &Subtitles) -> Result<String>;
-
-    /// The start of the songs in `list`, or what follows `after` in it.
-    fn songs(&self, list: &Collection, after: Option<&str>) -> Result<Page<Song>>;
 
     /// The start of what YouTube Music plays for `watch`, or what follows `after` in it.
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>>;
@@ -117,6 +134,12 @@ impl Source for Online {
             (Query::Videos(words, kind), None) => Ok(self.youtube.search(words, *kind)?.into()),
             (Query::Music(_, kind), Some(next)) => Ok(self.music.search_after(next, *kind)?.into()),
             (Query::Music(words, kind), None) => Ok(self.music.search_for(words, *kind)?.into()),
+            (Query::Songs(list), after) => Ok(self.music.songs(list, after)?.into()),
+            (Query::Playlist(_), Some(next)) => Ok(self.youtube.after(next)?.into()),
+            (Query::Playlist(id), None) => {
+                let page = self.youtube.playlist(id)?;
+                Ok(Part::from(page.list).about(About::Playlist(page.playlist)))
+            }
             (Query::AllMusic(words), _) => {
                 let found = self.music.search(words)?;
                 let shelf = |(kind, items): (_, Vec<music::Item>)| Shelf {
@@ -126,7 +149,7 @@ impl Source for Online {
                 Ok(Part {
                     items: found.best.into_iter().map(Media::from).collect(),
                     shelves: found.groups.into_iter().map(shelf).collect(),
-                    next: None,
+                    ..Part::default()
                 })
             }
         }
@@ -148,10 +171,6 @@ impl Source for Online {
         self.youtube.subtitles(subtitles)
     }
 
-    fn songs(&self, list: &Collection, after: Option<&str>) -> Result<Page<Song>> {
-        self.music.songs(list, after)
-    }
-
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {
         self.music.queue(watch, after)
     }
@@ -161,9 +180,15 @@ impl<T: Into<Media>> From<Page<T>> for Part {
     fn from(page: Page<T>) -> Self {
         Self {
             items: page.items.into_iter().map(T::into).collect(),
-            shelves: Vec::new(),
             next: page.next,
+            ..Self::default()
         }
+    }
+}
+
+impl From<Song> for Media {
+    fn from(song: Song) -> Self {
+        Self::Song(song)
     }
 }
 

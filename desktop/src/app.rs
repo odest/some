@@ -25,7 +25,7 @@ use crate::{
     dimens::*,
     feeds::{Feeds, away},
     film::{self, Film, Left},
-    media::{Items, Kind, Media},
+    media::{Items, Media},
     pictures::{self, logo},
     sample, screens,
     source::Services,
@@ -230,6 +230,10 @@ pub struct SomeApp {
     pub queue_open: bool,
     /// Whether the queue was open before the player opened, which shows it beside itself.
     queue_was_open: bool,
+    /// Asks for songs or videos that are to be played or queued
+    pub gathering: Option<Task<()>>,
+    /// Asks for the rest of the playlist whose videos play
+    pub joining: Option<Task<()>>,
     /// The songs that play, one after the other.
     pub deck: Deck,
     /// The video or the Short that is open.
@@ -345,6 +349,8 @@ impl SomeApp {
             playing: true,
             queue_open: false,
             queue_was_open: false,
+            gathering: None,
+            joining: None,
             deck: Deck::default(),
             film: Film::new(sample::a_video(1)),
             ahead: Vec::new(),
@@ -518,20 +524,10 @@ impl SomeApp {
         }
     }
 
-    /// Plays what is in the album or the playlist `list`.
-    pub fn play_list(&mut self, list: &Media, shuffle: bool, cx: &mut Context<Self>) {
-        if let Media::Music(list) = list {
-            return self.play_collection(list.clone(), shuffle, cx);
-        }
-        let items = match list.kind() {
-            Kind::Videos | Kind::OwnVideos => sample::videos(16),
-            _ => sample::songs(24),
-        };
-        self.play_all(&items, shuffle, cx);
-    }
-
     /// Opens `player` and plays what it has, in place of the music or the video that played.
     pub fn play(&mut self, player: Player, cx: &mut Context<Self>) {
+        self.gathering = None;
+        self.joining = None;
         if player != Player::Music {
             self.play_music(false, cx);
         } else if self.has_film() {
@@ -1371,6 +1367,23 @@ mod tests {
         app.read_with(cx, |app, _| {
             assert_eq!((app.deck.queue.at(), app.deck.queue.len()), (0, 40));
         });
+    }
+
+    #[gpui_kit::test]
+    fn a_playlist_plays_to_its_end(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let playlist = Media::Videos(sample::a_playlist(1));
+        for shuffle in [false, true] {
+            app.update(cx, |app, cx| app.play_list(&playlist, shuffle, cx));
+            cx.run_until_parked();
+            app.update(cx, |app, cx| {
+                assert_eq!((app.player, app.film.rest.len()), (Some(Player::Video), 23));
+                assert!(shuffle || app.film.video.id == "video-0");
+                // Another video takes the place of all of it.
+                app.play_video(sample::a_video(1), cx);
+                assert!(app.film.rest.is_empty());
+            });
+        }
     }
 
     #[gpui_kit::test]

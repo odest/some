@@ -119,6 +119,8 @@ fn grid(
 pub enum Face {
     /// The picture at this address
     Picture(Option<String>),
+    /// The same for a square cover, which is shown whole in a wide room
+    Square(Option<String>),
     /// One of the app's own collections.
     Icon(&'static str),
     /// Makes a playlist.
@@ -130,6 +132,7 @@ impl Face {
     pub fn of(media: &Media) -> Self {
         match media {
             Media::Own(own) => own.kept.face(own.cover.as_deref()),
+            Media::Videos(list) if list.square => Self::Square(list.thumbnail.clone()),
             _ => Self::Picture(media.picture().map(str::to_owned)),
         }
     }
@@ -216,7 +219,13 @@ impl Cover {
                 ))
         };
         let face = match &self.face {
-            Face::Picture(url) => div()
+            Face::Square(url) if self.aspect > 1. => row()
+                .size_full()
+                .justify_center()
+                .rounded(rem(self.corner))
+                .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
+                .child(cover(url.as_deref(), 0.).h_full().aspect_ratio(1.)),
+            Face::Picture(url) | Face::Square(url) => div()
                 .size_full()
                 .child(cover(url.as_deref(), self.corner).size_full()),
             Face::Icon(name) => symbol(name, 64., ColorRole::ON_PRIMARY_CONTAINER)

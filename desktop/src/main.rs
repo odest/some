@@ -8,6 +8,7 @@ mod deck;
 mod dimens;
 mod feeds;
 mod film;
+mod gather;
 mod logging;
 mod media;
 mod pictures;

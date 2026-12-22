@@ -10,6 +10,7 @@ use crate::{
     dimens::*,
     media::{self, By, Items, Media},
     sample,
+    source::{About, Query},
     ui::*,
     words,
 };
@@ -30,7 +31,7 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
     detail_page(
         ui,
         "collection",
-        About {
+        Subject {
             title: collection.title.clone().into(),
             picture: collection.cover.clone(),
             details: collection
@@ -40,7 +41,10 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
                 .chain([words::songs(songs.len())])
                 .map(detail)
                 .collect(),
-            actions: play_actions(ui, &songs, [save_button(app, ui)]),
+            actions: play_actions(
+                |shuffle| ui.play_all(&songs, shuffle),
+                [save_button(app, ui)],
+            ),
             wide_cover: false,
         },
         |_| {
@@ -81,32 +85,57 @@ fn author(ui: &Ui, channel: &By) -> AnyElement {
 
 pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
     const LIST: &str = "playlist-video";
-    let videos = sample::videos(16);
-    let channel = Media::Videos(playlist.clone()).channel();
+    const BLANK: Blank = Blank {
+        failed: "Couldn't load the playlist",
+        empty: (
+            "video_library",
+            "Nothing here yet",
+            "There is no video in this playlist that can be shown.",
+        ),
+    };
+    let query = Query::Playlist(playlist.id.clone());
+    let found = app.feeds.get(&query);
+    // The list it was opened from may say less about it than its own page.
+    let playlist = match found.about.as_deref() {
+        Some(About::Playlist(playlist)) => playlist,
+        _ => playlist,
+    };
+    let list = Media::Videos(playlist.clone());
+    let count = playlist.videos.map(words::videos);
     detail_page(
         ui,
         "video-playlist",
-        About {
+        Subject {
             title: playlist.title.clone().into(),
             picture: playlist.thumbnail.clone(),
-            details: channel
+            details: list
+                .channel()
                 .map(|channel| author(ui, &channel))
                 .into_iter()
-                .chain([detail(words::videos(videos.len() as u64))])
+                .chain(count.map(detail))
                 .collect(),
-            actions: play_actions(ui, &videos, [save_button(app, ui)]),
-            wide_cover: true,
+            actions: play_actions(
+                |shuffle| ui.play_list(&list, shuffle),
+                [save_button(app, ui)],
+            ),
+            wide_cover: !playlist.square,
         },
         |_| {
-            Cover::wide(Face::Picture(playlist.thumbnail.clone()))
-                .corner(COVER_CORNER)
-                .draw(false, None)
+            let face = Face::of(&list);
+            let cover = if playlist.square {
+                Cover::square(face).corner(CONTAINER_CORNER)
+            } else {
+                Cover::wide(face).corner(COVER_CORNER)
+            };
+            cover.draw(false, None)
         },
         vec![],
         |ui| {
-            long_list(ui, LIST, videos.len(), |index, corners| {
-                let item = Item::new(LIST, index, &videos).of(Select::Videos);
-                video_row(ui, &item, corners, video_words(item.media()))
+            feed(ui, &query, &found, &BLANK, |videos| {
+                long_list(ui, LIST, videos.len(), |index, corners| {
+                    let item = Item::new(LIST, index, videos).of(Select::Videos);
+                    video_row(ui, &item, corners, video_words(item.media()))
+                })
             })
         },
     )

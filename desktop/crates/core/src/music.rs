@@ -14,7 +14,7 @@ pub use queue::Watch;
 pub use search::{Found, Search};
 
 /// An artist or an album by its name, with the page it leads to if it has one.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Link {
     pub id: Option<String>,
     pub name: String,
@@ -37,7 +37,7 @@ pub struct Song {
 }
 
 /// An album or a playlist of songs.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Collection {
     /// The ID of the playlist its songs are in, which an album has too.
     pub id: String,

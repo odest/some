@@ -13,7 +13,7 @@ use some_core::Result;
 use crate::{
     app::SomeApp,
     media::{Items, Media},
-    source::{Part, Query, Shelf},
+    source::{About, Part, Query, Shelf},
 };
 
 /// How many lists are kept to show them at once when their page comes back.
@@ -31,6 +31,8 @@ pub enum State {
 /// A list as far as it is there.
 #[derive(Clone)]
 pub struct Feed {
+    /// What the list is of, for a page that says something about it.
+    pub about: Option<Rc<About>>,
     pub items: Items,
     pub shelves: Rc<Vec<Shelf>>,
     /// How it is with the part asked for last.
@@ -40,6 +42,7 @@ pub struct Feed {
 }
 
 struct Entry {
+    about: Option<Rc<About>>,
     items: Items,
     shelves: Rc<Vec<Shelf>>,
     state: State,
@@ -54,6 +57,7 @@ struct Entry {
 impl Default for Entry {
     fn default() -> Self {
         Self {
+            about: None,
             items: Items::default(),
             shelves: Rc::default(),
             state: State::Loading,
@@ -86,11 +90,23 @@ impl Feeds {
         let entry = entries.entry(query.clone()).or_default();
         entry.drawn = self.frame;
         Feed {
+            about: entry.about.clone(),
             items: entry.items.clone(),
             shelves: entry.shelves.clone(),
             state: entry.state,
             more: entry.next.is_some(),
         }
+    }
+
+    /// The list for `query` as far as it is there, to go on from there without asking again.
+    pub fn known(&self, query: &Query) -> Option<Part> {
+        let entries = self.entries.borrow();
+        let entry = entries.get(query).filter(|entry| !entry.items.is_empty())?;
+        Some(Part {
+            items: entry.items.to_vec(),
+            next: entry.next.clone(),
+            ..Part::default()
+        })
     }
 
     /// Puts `answer` at the end of the list for `query`.
@@ -107,6 +123,9 @@ impl Feeds {
                 return;
             }
         };
+        if let Some(about) = part.about {
+            entry.about = Some(Rc::new(about));
+        }
         // Parts can overlap.
         let mut known: HashSet<String> = entry
             .items
@@ -212,8 +231,8 @@ mod tests {
             items: videos
                 .map(|index| Media::Video(sample::a_video(index)))
                 .collect(),
-            shelves: Vec::new(),
             next: next.map(str::to_owned),
+            ..Part::default()
         })
     }
 
