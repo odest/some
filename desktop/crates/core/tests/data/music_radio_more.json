@@ -1,0 +1,265 @@
+{
+ "contents": {
+  "singleColumnMusicWatchNextResultsRenderer": {
+   "tabbedRenderer": {
+    "watchNextTabbedResultsRenderer": {
+     "tabs": [
+      {
+       "tabRenderer": {
+        "title": "Up next",
+        "content": {
+         "musicQueueRenderer": {}
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "continuationContents": {
+  "playlistPanelContinuation": {
+   "contents": [
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "Sweater Weather"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "The Neighbourhood",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UC1cnYMXqKdazz-gDPKaDFyg",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "18M views"
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "167K likes"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://i.ytimg.com/vi/AkXdmOfc0mc/hqdefault.jpg?sqp=-oaymwEWCJADEOEBIAQqCggAEOADGC0guwJIWg&rs=AMzJL3lhviYNfc6Ry6obB0KSniQPQWTL2w",
+         "width": 400,
+         "height": 225
+        },
+        {
+         "url": "https://i.ytimg.com/vi/AkXdmOfc0mc/hq720.jpg?sqp=-oaymwEKCKAGEMIDIABIWg&rs=AMzJL3m9W5SD_4XcshRK6oyGsMa7MxHxtQ",
+         "width": 800,
+         "height": 450
+        },
+        {
+         "url": "https://i.ytimg.com/vi/AkXdmOfc0mc/hq720.jpg?sqp=-oaymwEKCNUGEN8DIABIWg&rs=AMzJL3kn925OBXPk0o6ga19GfwlVHsAJCw",
+         "width": 853,
+         "height": 479
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "4:00"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "AkXdmOfc0mc",
+        "playlistId": "RDAMVMkhnokW3Mw24",
+        "index": 1,
+        "params": "OAHyAQIIAQ%3D%3D",
+        "playerParams": "8AUBygYQMjg5RjRBNDZERjBBMzBEMrAIAg%3D%3D",
+        "playlistSetVideoId": "289F4A46DF0A30D2",
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_OMV"
+         }
+        }
+       }
+      },
+      "videoId": "AkXdmOfc0mc",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "The Neighbourhood"
+        }
+       ]
+      },
+      "playlistSetVideoId": "289F4A46DF0A30D2",
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "AkXdmOfc0mc"
+        },
+        "queueInsertPosition": "INSERT_AT_END",
+        "params": "Q0FJJTNE"
+       }
+      }
+     }
+    },
+    {
+     "playlistPanelVideoRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "Loser"
+        }
+       ]
+      },
+      "longBylineText": {
+       "runs": [
+        {
+         "text": "Tame Impala",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "UCGz-eguN8tcic5kUG4s1ZgA",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ARTIST"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "Deadbeat",
+         "navigationEndpoint": {
+          "browseEndpoint": {
+           "browseId": "MPREb_YhRdWFSgBWD",
+           "browseEndpointContextSupportedConfigs": {
+            "browseEndpointContextMusicConfig": {
+             "pageType": "MUSIC_PAGE_TYPE_ALBUM"
+            }
+           }
+          }
+         }
+        },
+        {
+         "text": " • "
+        },
+        {
+         "text": "2025"
+        }
+       ]
+      },
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.googleusercontent.com/qHqGMmCC4LahCshElRTm8kuJQu4IyDClDx__HiqqydFVMUi2JOfEyZpqootNb1WswJwapw8c8SCmOMuMiQ=w60-h60-l90-rj",
+         "width": 60,
+         "height": 60
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/qHqGMmCC4LahCshElRTm8kuJQu4IyDClDx__HiqqydFVMUi2JOfEyZpqootNb1WswJwapw8c8SCmOMuMiQ=w120-h120-l90-rj",
+         "width": 120,
+         "height": 120
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/qHqGMmCC4LahCshElRTm8kuJQu4IyDClDx__HiqqydFVMUi2JOfEyZpqootNb1WswJwapw8c8SCmOMuMiQ=w180-h180-l90-rj",
+         "width": 180,
+         "height": 180
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/qHqGMmCC4LahCshElRTm8kuJQu4IyDClDx__HiqqydFVMUi2JOfEyZpqootNb1WswJwapw8c8SCmOMuMiQ=w226-h226-l90-rj",
+         "width": 226,
+         "height": 226
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/qHqGMmCC4LahCshElRTm8kuJQu4IyDClDx__HiqqydFVMUi2JOfEyZpqootNb1WswJwapw8c8SCmOMuMiQ=w302-h302-l90-rj",
+         "width": 302,
+         "height": 302
+        },
+        {
+         "url": "https://yt3.googleusercontent.com/qHqGMmCC4LahCshElRTm8kuJQu4IyDClDx__HiqqydFVMUi2JOfEyZpqootNb1WswJwapw8c8SCmOMuMiQ=w544-h544-l90-rj",
+         "width": 544,
+         "height": 544
+        }
+       ]
+      },
+      "lengthText": {
+       "runs": [
+        {
+         "text": "3:44"
+        }
+       ]
+      },
+      "selected": false,
+      "navigationEndpoint": {
+       "watchEndpoint": {
+        "videoId": "MX7FSAnRPug",
+        "playlistId": "RDAMVMkhnokW3Mw24",
+        "index": 2,
+        "params": "OAHyAQIIAQ%3D%3D",
+        "playerParams": "8AUBygYQMDE3MjA4RkFBODUyMzNGObAIAg%3D%3D",
+        "playlistSetVideoId": "017208FAA85233F9",
+        "watchEndpointMusicSupportedConfigs": {
+         "watchEndpointMusicConfig": {
+          "hasPersistentPlaylistPanel": true,
+          "musicVideoType": "MUSIC_VIDEO_TYPE_ATV"
+         }
+        }
+       }
+      },
+      "videoId": "MX7FSAnRPug",
+      "shortBylineText": {
+       "runs": [
+        {
+         "text": "Tame Impala"
+        }
+       ]
+      },
+      "playlistSetVideoId": "017208FAA85233F9",
+      "canReorder": true,
+      "queueNavigationEndpoint": {
+       "queueAddEndpoint": {
+        "queueTarget": {
+         "videoId": "MX7FSAnRPug"
+        },
+        "queueInsertPosition": "INSERT_AT_END",
+        "params": "Q0FJJTNE"
+       }
+      }
+     }
+    }
+   ],
+   "playlistId": "RDAMVMkhnokW3Mw24",
+   "isInfinite": true,
+   "continuations": [
+    {
+     "nextRadioContinuationData": {
+      "continuation": "CDISOxILVVJ6T0dGX1FHbHMiEVJEQU1WTWtobm9rVzNNdzI0MgR3QUVCODH6ARBENjI1QUI0MDI5NEQzODFEGAo%3D"
+     }
+    }
+   ],
+   "numItemsToShow": 25
+  }
+ }
+}

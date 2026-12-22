@@ -1,5 +1,6 @@
 //! YouTube Music, as it answers anyone who isn't signed in.
 
+mod queue;
 mod rows;
 mod search;
 
@@ -9,6 +10,7 @@ use crate::innertube::InnerTube;
 use crate::youtube::{Playlist, Video};
 use crate::{File, Http};
 
+pub use queue::Watch;
 pub use search::{Found, Search};
 
 /// An artist or an album by its name, with the page it leads to if it has one.

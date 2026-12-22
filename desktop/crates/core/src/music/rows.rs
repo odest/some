@@ -314,3 +314,19 @@ pub(super) fn card(card: &Value) -> Option<Item> {
         }
     }
 }
+
+/// A song as a queue lists it, whose byline reads like "Artist • Album • 2023".
+pub(super) fn queued(entry: &Value) -> Option<Song> {
+    let byline = Byline::read(entry.list("longBylineText.runs"));
+    Some(Song {
+        id: entry.string("videoId")?,
+        title: entry.words("title")?,
+        artists: byline.artists(),
+        album: byline.album(),
+        cover: entry.picture("thumbnail.thumbnails").map(|image| image.url),
+        seconds: entry
+            .words("lengthText")
+            .and_then(|text| numbers::length(&text)),
+        file: None,
+    })
+}
