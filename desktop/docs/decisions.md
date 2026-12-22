@@ -78,6 +78,21 @@ the end of its section.
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.
 
+## Files on the computer
+
+- **They are looked for in the folders of Windows' Music and Videos libraries and in Downloads.** The
+  phone asks Android's index of media for all there is, which Windows has nothing like. Whoever keeps
+  media elsewhere adds the folder to the library in the Explorer.
+- **They are looked for again when the library is opened or the window is come back to**, and only files
+  that changed are read again. What they say is kept in the folder for caches.
+- **`lofty` reads what songs say, and Windows what videos say.** Windows gives a wrong length for MP3
+  files with a cover in them, and it takes longer. It is asked about the few songs `lofty` can't read.
+- **Thumbnails of videos come from Windows**, which keeps them for the Explorer too. mpv makes those it
+  can't: it has nothing for HEVC until that is installed from the Store.
+- **Files that are only in OneDrive show by their name.** Reading them would download them.
+- **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
+  phone deletes for good as well.
+
 ## Requests
 
 - **YouTube is asked in English (`hl=en`)** and the app words counts and dates itself. YouTube only
