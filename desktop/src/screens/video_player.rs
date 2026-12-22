@@ -3,28 +3,19 @@ use gpui_kit_material::{
     motion::{self, MotionToken},
     prelude::*,
 };
+use some_core::youtube::Storyboard;
 
 use super::music_player::play_symbol;
 use crate::{
-    app::{Dialog, Panel, SomeApp},
+    actions::Action,
+    app::{Panel, Player, SomeApp},
     dimens::*,
+    film::{Phase, SPEEDS, STEP, sound_name},
     media::{self, By, Media},
+    pictures::{Form, picture},
     ui::*,
+    words,
 };
-
-/// The chapters of the example video: where they start in percent of its length, when that is,
-/// and their names.
-const CHAPTERS: [(f32, &str, &str); 5] = [
-    (0., "0:00", "Introduction"),
-    (14., "1:48", "The example so far"),
-    (38., "4:55", "A longer example chapter title"),
-    (61., "7:54", "What comes next"),
-    (87., "11:16", "Closing words"),
-];
-/// The example video's length, in seconds.
-const LENGTH: f32 = 777.;
-/// A part a sponsor paid for, in percent.
-const SPONSOR: (f32, f32) = (46., 55.);
 
 fn white_text(role: TypeRole, content: impl Into<SharedString>) -> Div {
     type_role(div(), role)
@@ -39,7 +30,7 @@ fn picture_button(
     id: &'static str,
     symbol: &'static str,
     label: &'static str,
-    act: impl Fn(&mut SomeApp) + 'static,
+    act: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
 ) -> Div {
     row()
         .relative()
@@ -49,7 +40,12 @@ fn picture_button(
         .rounded_full()
         .hover(|button| button.bg(white().opacity(0.1)))
         .child(icon(symbol).size(rem(24.)).color(white()))
-        .child(tap(id, label, all(24.), ui.act(move |app, _, _| act(app))))
+        .child(tap(
+            id,
+            label,
+            all(24.),
+            ui.act(move |app, _, cx| act(app, cx)),
+        ))
 }
 
 fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> IconButton {
@@ -58,16 +54,171 @@ fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> IconButton
         .variant(variant)
         .button_size(ButtonSize::Large)
         .width(IconButtonWidth::Wide)
-        .on_click(ui.act(|app, _, _| app.playing = !app.playing))
+        .on_click(ui.act(|app, _, cx| app.toggle_play(cx)))
+}
+
+/// The video itself in corners of `corner` dp, or the picture for it until it is there. A click
+/// pauses it, and it plays faster while it is held down.
+fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
+    let film = &app.film;
+    let owner = ui.app.clone();
+    let shown = ui.app.clone();
+    // Asks for frames of the size they are drawn in, and follows the pointer whatever it is over.
+    let watcher = canvas(
+        move |bounds, window, cx| {
+            let scale = window.scale_factor();
+            let pixels = |length: Pixels| (f32::from(length) * scale).round() as u32;
+            if let Some(app) = shown.upgrade() {
+                let size = (pixels(bounds.size.width), pixels(bounds.size.height));
+                app.read(cx).film.draw_in(size);
+            }
+        },
+        move |bounds, _, window, _| {
+            window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                if phase == DispatchPhase::Capture && bounds.contains(&event.position) {
+                    let _ = owner.update(cx, |app, cx| {
+                        let rested = app.film.is_watched();
+                        app.film.point();
+                        if rested {
+                            cx.notify();
+                        }
+                    });
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0();
+    let picture = match film.frame.clone() {
+        Some(frame) => frame_view(frame, corner).into_any_element(),
+        None => row()
+            .size_full()
+            .justify_center()
+            .child(poster)
+            .into_any_element(),
+    };
+    div()
+        .absolute()
+        .inset_0()
+        .rounded(rem(corner))
+        .when(film.is_seen(), |screen| screen.bg(black()))
+        .child(picture)
+        .child(watcher)
+        .child(
+            div()
+                .id("stage")
+                .debug_selector(|| "stage".into())
+                .absolute()
+                .inset_0()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    ui.on(|app, _: &MouseDownEvent, _, cx| app.hold_film(cx)),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    ui.on(|app, _: &MouseUpEvent, _, _| app.let_go_of_film()),
+                )
+                .on_mouse_up_out(
+                    MouseButton::Left,
+                    ui.on(|app, _: &MouseUpEvent, _, _| app.let_go_of_film()),
+                )
+                .on_click(ui.act(|app, _, cx| {
+                    // Not the end of holding it down.
+                    if !app.film.was_held() {
+                        app.toggle_play(cx);
+                    }
+                })),
+        )
+        .children(film.is_held().then(|| {
+            row()
+                .absolute()
+                .top(rem(TITLE_BAR + 16.))
+                .left_0()
+                .right_0()
+                .justify_center()
+                .child(
+                    row()
+                        .h(rem(32.))
+                        .px(rem(12.))
+                        .gap(rem(4.))
+                        .rounded_full()
+                        .bg(black().opacity(0.6))
+                        .child(white_text(TypeRole::LabelLarge, "2x"))
+                        .child(filled("fast_forward").size(rem(20.)).color(white())),
+                )
+        }))
+}
+
+#[cfg(windows)]
+fn frame_view(frame: crate::film::Picture, corner: f32) -> impl IntoElement {
+    surface(frame).size_full().rounded(rem(corner))
+}
+
+#[cfg(not(windows))]
+fn frame_view(_: crate::film::Picture, _: f32) -> impl IntoElement {
+    div()
+}
+
+/// The picture for the video, as large as the video itself will be in `width` and `height` dp.
+fn poster(app: &SomeApp, width: f32, height: f32, corner: f32) -> Div {
+    let width = width.min(height * 16. / 9.);
+    cover(app.film.video.thumbnail.as_deref(), corner)
+        .w(rem(width))
+        .h(rem(width * 9. / 16.))
+}
+
+/// What stands in the middle of the picture while nothing can be watched: that it loads, or why
+/// it doesn't play.
+fn notice(app: &SomeApp, ui: &Ui) -> Option<Div> {
+    let film = &app.film;
+    let middle = || {
+        column()
+            .absolute()
+            .inset_0()
+            .items_center()
+            .justify_center()
+    };
+    if film.phase == Phase::Failed {
+        let retry = material_button("retry-video", ButtonVariant::Tonal)
+            .child("Retry")
+            .on_click(ui.act(|app, _, cx| app.retry_film(cx)));
+        return Some(
+            middle()
+                .p(rem(24.))
+                .gap(rem(8.))
+                .text_center()
+                .bg(black().opacity(0.6))
+                .child(white_text(
+                    TypeRole::TitleMedium,
+                    "Couldn't load this video",
+                ))
+                .child(
+                    white_text(
+                        TypeRole::BodyMedium,
+                        "It may have been removed or restricted, or your connection may have dropped.",
+                    )
+                    .max_w(rem(400.)),
+                )
+                .child(actions().pt(rem(8.)).child(retry)),
+        );
+    }
+    let waiting = film.is_waiting() && app.playing;
+    waiting
+        .then(|| middle().child(LoadingIndicator::new("video-loading", "Loading").contained(true)))
+}
+
+/// Whether the controls show wherever the pointer is.
+fn keeps_controls(app: &SomeApp) -> bool {
+    !app.playing || app.panel.is_some() || app.film.scrub.is_some()
 }
 
 /// The full-window player of a phone's layout.
-pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let skip = |id: &'static str, symbol: &'static str, label: &'static str| {
+pub fn player(app: &SomeApp, ui: &Ui) -> Div {
+    let skip = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
         IconButton::new(id, filled(symbol), label)
             .variant(IconButtonVariant::Tonal)
             .button_size(ButtonSize::Medium)
-            .on_click(ui.act(|_, _, _| {}))
+            .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)))
     };
     let top = row()
         .absolute()
@@ -81,10 +232,10 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             "close-video",
             "arrow_back",
             "Back",
-            |app| app.player_open = false,
+            |app, _| app.close_player(),
         ))
         .child(
-            white_text(TypeRole::TitleMedium, app.video.title.clone())
+            white_text(TypeRole::TitleMedium, app.film.video.title.clone())
                 .flex_1()
                 .truncate(),
         )
@@ -93,26 +244,43 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             "video-options",
             "more_vert",
             "Options",
-            |app| app.panel = Some(Panel::Options),
+            |app, _| app.panel = Some(Panel::Options),
         ));
+    let notice = notice(app, ui);
+    let middle = notice.is_none().then(|| {
+        actions()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(rem(24.))
+            .child(skip("replay", "replay_10", "Back 10 seconds", -STEP))
+            .child(play_button(app, ui, IconButtonVariant::Filled))
+            .child(skip("forward", "forward_10", "Forward 10 seconds", STEP))
+    });
+    let failed = app.film.phase == Phase::Failed;
+    let controls = div()
+        .size_full()
+        // Under the controls, and out of the way of what is under it.
+        .bg(black().opacity(0.5))
+        .child(top)
+        .children(middle)
+        .when(!failed, |controls| controls.child(timeline(app, ui)));
+    let shown = keeps_controls(app) || !app.film.is_watched() || failed;
     div()
         .relative()
         .size_full()
         .bg(black())
-        .child(cover(app.video.thumbnail.as_deref(), 0.).size_full())
-        .child(div().absolute().inset_0().bg(black().opacity(0.5)))
-        .child(top)
-        .child(
-            row()
-                .absolute()
-                .inset_0()
-                .justify_center()
-                .gap(rem(24.))
-                .child(skip("replay", "replay_10", "Back 10 seconds"))
-                .child(play_button(app, ui, IconButtonVariant::Filled))
-                .child(skip("forward", "forward_10", "Forward 10 seconds")),
-        )
-        .child(timeline(app, ui, cx))
+        .child(screen(app, ui, poster(app, ui.width, ui.height, 0.), 0.))
+        // The buttons lie over it.
+        .when(!shown, |player| player.children(self::notice(app, ui)))
+        .when(shown, |player| {
+            let whole = keeps_controls(app) || failed;
+            player
+                .children(notice)
+                .child(reveal(move || controls).always(whole))
+        })
         .when(app.skipped, |player| {
             // Above the timeline.
             player.child(
@@ -125,59 +293,162 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         })
 }
 
+/// The seconds the video is in, in minutes and hours.
+fn elapsed(app: &SomeApp) -> String {
+    words::length(app.film.time() as u64)
+}
+
+fn whole_length(app: &SomeApp) -> String {
+    words::length(app.film.length().round() as u64)
+}
+
+/// Says that the stream is live, and goes to what happens now. Its dot is red while that is what
+/// shows.
+pub fn live_button(app: &SomeApp, ui: &Ui, ink: Hsla) -> Div {
+    let now = app.film.is_at_edge();
+    let dot = if now {
+        color(ColorRole::ERROR).into()
+    } else {
+        ink.opacity(0.6)
+    };
+    row()
+        .relative()
+        .h(rem(40.))
+        .px(rem(12.))
+        .gap(rem(6.))
+        .flex_shrink_0()
+        .child(div().size(rem(8.)).rounded_full().bg(dot))
+        .child(
+            type_role(div(), TypeRole::LabelLarge)
+                .text_color(if now { ink } else { ink.opacity(0.6) })
+                .child("LIVE"),
+        )
+        .child(tap(
+            "go-live",
+            "Go to live",
+            all(20.),
+            ui.act(|app, _, cx| app.go_live(cx)),
+        ))
+}
+
+/// The name of the chapter the video is in, which opens all of them.
+fn chapter_button(app: &SomeApp, ui: &Ui) -> Option<Div> {
+    let chapter = app.film.chapters().get(app.film.chapter())?;
+    Some(
+        row()
+            .relative()
+            .min_w_0()
+            .h(rem(40.))
+            .child(white_text(TypeRole::LabelLarge, chapter.title.clone()).truncate())
+            .child(icon("keyboard_arrow_right").size(rem(20.)).color(white()))
+            .child(tap(
+                "chapters",
+                "Chapters",
+                all(20.),
+                ui.act(|app, _, _| app.panel = Some(Panel::Chapters)),
+            )),
+    )
+}
+
 /// The chapter's name over the seek bar, with the times at its ends.
-fn timeline(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let at = position(&app.video_position, cx);
-    let chapter = CHAPTERS[chapter_at(at)].2;
+fn timeline(app: &SomeApp, ui: &Ui) -> Div {
     let time = |time: String| white_text(TypeRole::LabelLarge, time).flex_shrink_0();
-    column()
+    let end = if app.film.is_live() {
+        live_button(app, ui, white())
+    } else {
+        time(whole_length(app))
+    };
+    actions()
         .absolute()
         .bottom(rem(16.))
         .left_0()
         .w_full()
         .px(rem(16.))
-        .child(
-            row().child(
-                row()
-                    .relative()
-                    .h(rem(40.))
-                    .pr(rem(8.))
-                    .child(white_text(TypeRole::LabelLarge, chapter))
-                    .child(icon("keyboard_arrow_right").size(rem(20.)).color(white()))
-                    .child(tap(
-                        "chapters",
-                        "Chapters",
-                        all(20.),
-                        ui.act(|app, _, _| app.panel = Some(Panel::Chapters)),
-                    )),
-            ),
-        )
+        .child(row().children(chapter_button(app, ui).map(|button| button.pr(rem(8.)))))
         .child(
             row()
                 .w_full()
                 .gap(rem(12.))
-                .child(time(time_at(at, LENGTH)))
-                .child(chapters_bar(app, cx))
-                .child(time(time_at(100., LENGTH))),
+                .child(time(elapsed(app)))
+                .child(chapters_bar(app))
+                .child(end),
         )
 }
 
-fn chapter_at(position: f32) -> usize {
-    CHAPTERS
-        .iter()
-        .rposition(|(start, ..)| *start <= position)
-        .unwrap_or(0)
-}
-
-/// The seek bar, cut at the chapters and with the sponsored part marked.
-fn chapters_bar(app: &SomeApp, cx: &App) -> Div {
+/// The seek bar, cut at the chapters, with the frame it is dragged to over it.
+fn chapters_bar(app: &SomeApp) -> Div {
+    let film = &app.film;
+    let chapters = film.chapters().iter();
+    let mut starts: Vec<f32> = chapters
+        .map(|chapter| film.percent(chapter.start as f64))
+        .collect();
+    if starts.first().is_none_or(|start| *start > 0.) {
+        starts.insert(0, 0.);
+    }
+    let board = film
+        .stream
+        .as_ref()
+        .and_then(|stream| stream.storyboard.as_ref());
+    let preview = film
+        .scrub
+        .and_then(|at| Some(above(at, storyboard_frame(board?, film.time()))));
     seek_bar(
         &app.video_position,
-        CHAPTERS.map(|(start, ..)| start),
-        Some(SPONSOR),
+        film.at(),
+        starts,
+        None,
         white().opacity(0.3),
-        cx,
     )
+    .children(preview)
+}
+
+/// How wide the frame over the seek bar is.
+const PREVIEW: f32 = 160.;
+
+/// The small frame that stands for `second`, cut out of the page of frames it is on.
+fn storyboard_frame(board: &Storyboard, second: f64) -> (f32, Div) {
+    let frame = board.at(second);
+    let scale = PREVIEW / board.width as f32;
+    let height = board.height as f32 * scale;
+    let (width_of_page, height_of_page) = board.page_size(frame.page);
+    let page = board.pages.get(frame.page).map(String::as_str);
+    let page = div()
+        .absolute()
+        .left(rem(-(frame.x as f32 * scale)))
+        .top(rem(-(frame.y as f32 * scale)))
+        .w(rem(width_of_page as f32 * scale))
+        .h(rem(height_of_page as f32 * scale))
+        .child(picture(page, Form::Whole, 0.));
+    let frame = div()
+        .relative()
+        .w(rem(PREVIEW))
+        .h(rem(height))
+        .overflow_hidden()
+        .bg(black())
+        .child(page);
+    (height, frame)
+}
+
+/// `item`, which is as high as the number with it, over the point `at` percent along its parent,
+/// and within its ends.
+fn above(at: f32, (height, item): (f32, Div)) -> Canvas<AnyElement> {
+    const GAP: f32 = 8.;
+    canvas(
+        move |bounds, window, cx| {
+            let rems = window.rem_size();
+            let width = rem(PREVIEW).to_pixels(rems);
+            let room = (bounds.size.width - width).max(px(0.));
+            let left = (bounds.size.width * (at / 100.) - width / 2.).clamp(px(0.), room);
+            let top = rem(height + GAP).to_pixels(rems);
+            let mut item = item.into_any_element();
+            let space = size(width, top).into();
+            item.prepaint_as_root(bounds.origin + point(left, -top), space, window, cx);
+            item
+        },
+        |_, mut item, window, cx| item.paint(window, cx),
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// Says what was skipped, and offers it back.
@@ -216,52 +487,131 @@ fn skip_notice(ui: &Ui) -> Div {
     )
 }
 
-const SPEEDS: [&str; 8] = [
-    "0.25x", "0.5x", "0.75x", "Normal", "1.25x", "1.5x", "1.75x", "2x",
-];
-const QUALITIES: [&str; 7] = ["Auto", "2160p", "1440p", "1080p60", "720p", "480p", "360p"];
-const AUDIO: [&str; 2] = ["Original", "English"];
-const SUBTITLES: [&str; 3] = ["Off", "English", "Turkish"];
+/// `rate` as it is put in the options.
+fn speed_name(speed: f32) -> SharedString {
+    if speed == 1. {
+        "Normal".into()
+    } else {
+        format!("{speed}x").into()
+    }
+}
+
+/// One setting of the video: what it can be, and which of that it is.
+struct Setting {
+    panel: Panel,
+    symbol: &'static str,
+    title: &'static str,
+    choices: Vec<SharedString>,
+    picked: usize,
+    pick: fn(&mut SomeApp, usize, &mut Context<SomeApp>),
+}
+
+/// The settings this video has a choice in.
+fn settings(app: &SomeApp) -> Vec<Setting> {
+    let film = &app.film;
+    let mut settings = Vec::new();
+    // What happens now can't be played faster than it happens.
+    if !film.is_live() {
+        settings.push(Setting {
+            panel: Panel::Speed,
+            symbol: "speed",
+            title: "Playback speed",
+            choices: SPEEDS.map(speed_name).into(),
+            picked: SPEEDS
+                .iter()
+                .position(|speed| *speed == film.speed)
+                .unwrap_or(2),
+            pick: |app, index, _| app.pick_speed(SPEEDS[index]),
+        });
+    }
+    let Some(tracks) = film.tracks() else {
+        return settings;
+    };
+    if tracks.qualities.len() > 1 {
+        let auto = match film.playing_quality() {
+            Some(quality) if film.quality.is_none() => format!("Auto ({})", quality.name()),
+            _ => "Auto".into(),
+        };
+        let qualities = tracks.qualities.iter().map(|quality| quality.name());
+        settings.push(Setting {
+            panel: Panel::Quality,
+            symbol: "high_quality",
+            title: "Quality",
+            choices: [auto]
+                .into_iter()
+                .chain(qualities)
+                .map(Into::into)
+                .collect(),
+            picked: film.quality.map_or(0, |quality| quality + 1),
+            pick: |app, index, cx| app.pick_quality(index.checked_sub(1), cx),
+        });
+    }
+    if tracks.sounds.len() > 1 {
+        settings.push(Setting {
+            panel: Panel::Audio,
+            symbol: "graphic_eq",
+            title: "Audio",
+            choices: tracks
+                .sounds
+                .iter()
+                .map(sound_name)
+                .map(Into::into)
+                .collect(),
+            picked: film.sound,
+            pick: |app, index, cx| app.pick_sound(index, cx),
+        });
+    }
+    if !tracks.subtitles.is_empty() {
+        let names = tracks.subtitles.iter().map(|track| track.name.clone());
+        settings.push(Setting {
+            panel: Panel::Subtitles,
+            symbol: "subtitles",
+            title: "Subtitles",
+            choices: ["Off".to_owned()]
+                .into_iter()
+                .chain(names)
+                .map(Into::into)
+                .collect(),
+            picked: film.subtitles.map_or(0, |track| track + 1),
+            pick: |app, index, cx| app.pick_subtitles(index.checked_sub(1), cx),
+        });
+    }
+    settings
+}
 
 /// The options that are open, or the chapters: their title and what they list. `actions` puts
 /// what can be done with the video under its settings.
-fn panel_content(
-    app: &SomeApp,
-    ui: &Ui,
-    panel: Panel,
-    actions: bool,
-    cx: &App,
-) -> (&'static str, Div) {
-    let choices = |group: &'static str, options: &'static [&'static str], first: usize| {
-        let picked = app.picked(group).unwrap_or(first);
-        segments(options.len(), |index, corners| {
-            let selected = index == picked;
-            icon_row(
-                (group, index),
-                if selected {
-                    "radio_button_checked"
-                } else {
-                    "radio_button_unchecked"
-                },
-                options[index],
-            )
-            .title_role(TypeRole::BodyLarge)
-            .corners(corners)
-            .selected(selected)
-            .on_click(ui.act(move |app, _, _| {
-                app.pick(group, index);
-                app.panel = Some(Panel::Options);
-            }))
-        })
-    };
+fn panel_content(app: &SomeApp, ui: &Ui, panel: Panel, actions: bool) -> (&'static str, Div) {
     match panel {
-        Panel::Options => ("Options", options(app, ui, actions)),
-        Panel::Speed => ("Playback speed", choices("speed", &SPEEDS, 3)),
-        Panel::Quality => ("Quality", choices("video-quality", &QUALITIES, 0)),
-        Panel::Audio => ("Audio", choices("audio", &AUDIO, 0)),
-        Panel::Subtitles => ("Subtitles", choices("subtitles", &SUBTITLES, 0)),
-        Panel::Chapters => ("Chapters", chapters(app, ui, cx)),
+        Panel::Options => return ("Options", options(app, ui, actions)),
+        Panel::Chapters => return ("Chapters", chapters(app, ui)),
+        _ => {}
     }
+    let mut settings = settings(app).into_iter();
+    let Some(setting) = settings.find(|setting| setting.panel == panel) else {
+        return ("Options", options(app, ui, actions));
+    };
+    let content = segments(setting.choices.len(), |index, corners| {
+        let selected = index == setting.picked;
+        let pick = setting.pick;
+        icon_row(
+            (setting.title, index),
+            if selected {
+                "radio_button_checked"
+            } else {
+                "radio_button_unchecked"
+            },
+            setting.choices[index].clone(),
+        )
+        .title_role(TypeRole::BodyLarge)
+        .corners(corners)
+        .selected(selected)
+        .on_click(ui.act(move |app, _, cx| {
+            pick(app, index, cx);
+            app.panel = Some(Panel::Options);
+        }))
+    });
+    (setting.title, content)
 }
 
 fn panel_bar(ui: &Ui, panel: Panel, title: &'static str) -> Div {
@@ -283,7 +633,7 @@ fn panel_bar(ui: &Ui, panel: Panel, title: &'static str) -> Div {
 }
 
 /// The player's options, or its chapters, over a phone's layout.
-pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
+pub fn panel(app: &SomeApp, ui: &Ui) -> MaterialSideSheet {
     let shut = ui.on(|app, _: &(), _, _| app.panel = None);
     let sheet = MaterialSideSheet::new("video-panel")
         .open(!ui.wide && app.player_open && app.panel.is_some())
@@ -294,7 +644,7 @@ pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
     let Some(panel) = app.panel.filter(|_| !ui.wide) else {
         return sheet;
     };
-    let (title, content) = panel_content(app, ui, panel, true, cx);
+    let (title, content) = panel_content(app, ui, panel, true);
     sheet.child(
         column()
             .size_full()
@@ -310,16 +660,9 @@ pub fn panel(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialSideSheet {
 }
 
 /// The same on a wide window: a card over the player's corner, above the button that opened it.
-fn panel_card(
-    app: &SomeApp,
-    ui: &Ui,
-    room: f32,
-    actions: bool,
-    bottom: f32,
-    cx: &App,
-) -> Option<Div> {
+fn panel_card(app: &SomeApp, ui: &Ui, room: f32, actions: bool, bottom: f32) -> Option<Div> {
     let panel = app.panel?;
-    let (title, content) = panel_content(app, ui, panel, actions, cx);
+    let (title, content) = panel_content(app, ui, panel, actions);
     let card = column()
         .id("panel-card")
         .absolute()
@@ -354,55 +697,53 @@ fn panel_card(
 /// From the picture's foot to a panel over it, which leaves the controls clear.
 const PANEL_FOOT: f32 = 72.;
 
-/// The picture with its controls over its foot, which show under the pointer and while it is
-/// paused. `height` is how high it is drawn.
-fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
-    let button =
-        |id: &'static str, symbol: &'static str, label: &'static str, act: fn(&mut SomeApp)| {
-            tip(picture_button(ui, id, symbol, label, act), id, label)
-                .placement(gpui_base::Placement::Top)
-        };
+/// The video with its controls over its foot, which show while the pointer moves over it and while
+/// it is paused. `height` is how high it is drawn.
+fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
+    let button = |id: &'static str,
+                  symbol: &'static str,
+                  label: &'static str,
+                  act: fn(&mut SomeApp, &mut Context<SomeApp>)| {
+        tip(picture_button(ui, id, symbol, label, act), id, label)
+            .placement(gpui_base::Placement::Top)
+    };
     let (symbol, label) = play_symbol(app);
-    let at = position(&app.video_position, cx);
     let full = app.full;
+    let corner = if full { 0. } else { COVER_CORNER };
+    let time = |time: String| {
+        white_text(TypeRole::LabelLarge, time)
+            .flex_shrink_0()
+            .px(rem(8.))
+    };
     let foot = row()
         .w_full()
         .gap(rem(4.))
-        .child(button("play-video", symbol, label, |app| {
-            app.playing = !app.playing
+        .child(button("play-video", symbol, label, |app, cx| {
+            app.toggle_play(cx)
         }))
-        .child(button("replay", "replay_10", "Back 10 seconds", |_| {}))
+        .child(button(
+            "replay",
+            "replay_10",
+            "Back 10 seconds",
+            |app, cx| app.step(-STEP, cx),
+        ))
         .child(button(
             "forward",
             "forward_10",
             "Forward 10 seconds",
-            |_| {},
+            |app, cx| app.step(STEP, cx),
         ))
-        .child(
-            white_text(
-                TypeRole::LabelLarge,
-                format!("{} / {}", time_at(at, LENGTH), time_at(100., LENGTH)),
-            )
-            .flex_shrink_0()
-            .px(rem(8.)),
-        )
-        .child(
-            row()
-                .relative()
-                .min_w_0()
-                .h(rem(40.))
-                .px(rem(12.))
-                .child(white_text(TypeRole::LabelLarge, CHAPTERS[chapter_at(at)].2).truncate())
-                .child(icon("keyboard_arrow_right").size(rem(20.)).color(white()))
-                .child(tap(
-                    "chapters",
-                    "Chapters",
-                    all(20.),
-                    ui.act(|app, _, _| app.panel = Some(Panel::Chapters)),
-                )),
-        )
+        .map(|foot| {
+            if app.film.is_live() {
+                foot.child(time(elapsed(app)))
+                    .child(live_button(app, ui, white()))
+            } else {
+                foot.child(time(format!("{} / {}", elapsed(app), whole_length(app))))
+            }
+        })
+        .children(chapter_button(app, ui).map(|button| button.px(rem(12.))))
         .child(div().flex_1())
-        .child(button("video-options", "settings", "Options", |app| {
+        .child(button("video-options", "settings", "Options", |app, _| {
             app.panel = Some(Panel::Options)
         }))
         .child(if full {
@@ -410,10 +751,10 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
                 "full-window",
                 "fullscreen_exit",
                 "Leave full window",
-                |app| app.full = false,
+                |app, _| app.full = false,
             )
         } else {
-            button("full-window", "fullscreen", "Full window", |app| {
+            button("full-window", "fullscreen", "Full window", |app, _| {
                 app.full = true
             })
         });
@@ -430,34 +771,29 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
                     div()
                         .w_full()
                         .px(rem(4.))
-                        .child(row().child(chapters_bar(app, cx))),
+                        .child(row().child(chapters_bar(app))),
                 ),
             )
             .child(actions().w_full().child(foot)),
     );
-    let shown = !app.playing || app.panel.is_some();
+    let failed = app.film.phase == Phase::Failed;
+    let shown = !failed && (keeps_controls(app) || !app.film.is_watched());
     div()
         .relative()
         .w_full()
         .h(rem(height))
         .flex_shrink_0()
         .when(full, |stage| stage.bg(black()))
-        .child(
-            cover(
-                app.video.thumbnail.as_deref(),
-                if full { 0. } else { COVER_CORNER },
-            )
-            .size_full(),
-        )
-        .child(
-            div()
-                .id("stage")
-                .debug_selector(|| "stage".into())
-                .absolute()
-                .inset_0()
-                .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
-        )
-        .child(reveal(move || controls).always(shown))
+        .child(screen(
+            app,
+            ui,
+            poster(app, ui.width, height, corner),
+            corner,
+        ))
+        .children(notice(app, ui).map(|notice| notice.rounded(rem(corner))))
+        .when(shown, |stage| {
+            stage.child(reveal(move || controls).always(keeps_controls(app)))
+        })
         .when(app.skipped, |stage| {
             // In the corner that stays where it is while the window changes its size.
             stage.child(
@@ -468,12 +804,12 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
         })
         .when(full, |stage| {
             // Below the window's buttons.
-            stage.children(panel_card(app, ui, height - TOP_BAR, true, PANEL_FOOT, cx))
+            stage.children(panel_card(app, ui, height - TOP_BAR, true, PANEL_FOOT))
         })
 }
 
 /// The video over the whole of a wide window.
-pub fn full(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+pub fn full(app: &SomeApp, ui: &Ui) -> Div {
     let top = row()
         .absolute()
         .top_0()
@@ -487,30 +823,30 @@ pub fn full(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             "leave-full",
             "arrow_back",
             "Back",
-            |app| app.full = false,
+            |app, _| app.full = false,
         )))
         .child(
-            white_text(TypeRole::TitleMedium, app.video.title.clone())
+            white_text(TypeRole::TitleMedium, app.film.video.title.clone())
                 .flex_1()
                 .truncate(),
         );
     div()
         .size_full()
         .bg(black())
-        .child(stage(app, ui, ui.height, cx))
+        .child(stage(app, ui, ui.height))
         .child(top)
 }
 
 /// The page of the playing video on a wide window: the picture, what it is, and what can be done
 /// with it, with the chapters beside them where there is room.
-pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
     /// The width from which the chapters lie beside the video.
     const BESIDE: f32 = 860.;
     /// The width from which the buttons lie beside the channel rather than under it.
     const ONE_ROW: f32 = 480.;
     /// The height under which a panel over the picture would show too little of itself.
     const PANEL_ROOM: f32 = 480.;
-    let two = ui.width >= BESIDE;
+    let two = ui.width >= BESIDE && !app.film.chapters().is_empty();
     let gap = 24.;
     let width = if two {
         ui.width - SIDE_PANE - 2. * gap
@@ -524,22 +860,15 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         height = fit(196.);
     }
     let width = height * 16. / 9.;
-    let act =
-        |id: &'static str, symbol: &'static str, label: &'static str, message: &'static str| {
-            let press = ui.act(move |app, _, cx| {
-                if message.is_empty() {
-                    app.ask(Dialog::AddToPlaylist);
-                } else {
-                    app.say(message, cx);
-                }
-            });
-            (id, symbol, label, press)
-        };
+    let act = |id: &'static str, label: &'static str, action: Action| {
+        let press = ui.act(move |app, _, cx| app.act(action, app.film.media_items(), cx));
+        (id, action.symbol(), label, press)
+    };
     let buttons = [
-        act("like-video", "favorite", "Like", "Liked"),
-        act("later", "schedule", "Watch later", "Saved to Watch later"),
-        act("add-video", "library_add", "Add to playlist", ""),
-        act("share-video", "share", "Share", "Link copied"),
+        act("like-video", "Like", Action::Like),
+        act("later", "Watch later", Action::Later),
+        act("add-video", "Add to playlist", Action::Add),
+        act("share-video", "Share", Action::Share),
     ];
     // Only the first keeps its label where they would run out of room.
     let labels = if width >= 860. { 4 } else { 1 };
@@ -566,17 +895,13 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         icon("download"),
         "Download",
         app.open_menu == Some("download-video"),
-        [
-            ("smart_display", "Download as video"),
-            ("music_note", "Download as music"),
-        ]
-        .map(|(symbol, label)| {
-            MaterialMenuItem::new(label)
-                .leading(menu_icon(icon(symbol)))
-                .on_click(ui.act(|app, _, cx| app.say("Downloading", cx)))
+        [Action::AsVideo, Action::AsMusic].map(|action| {
+            MaterialMenuItem::new(action.label())
+                .leading(menu_icon(icon(action.symbol())))
+                .on_click(ui.act(move |app, _, cx| app.act(action, app.film.media_items(), cx)))
         }),
     );
-    let by = Media::Video(app.video.clone()).channel();
+    let by = Media::Video(app.film.video.clone()).channel();
     let by = by.as_ref();
     let channel = row()
         .relative()
@@ -598,7 +923,7 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .child(line(
                     TypeRole::BodySmall,
                     ColorRole::ON_SURFACE_VARIANT,
-                    media::details(&app.video),
+                    media::details(&app.film.video),
                 )),
         )
         .children(by.and_then(By::page).map(|page| {
@@ -615,7 +940,7 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .child(line(
             TypeRole::HeadlineSmall,
             ColorRole::ON_SURFACE,
-            app.video.title.clone(),
+            app.film.video.title.clone(),
         ))
         .map(|words| {
             let channel = row().min_w_0().ml(rem(-4.)).child(channel);
@@ -637,7 +962,7 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .flex_shrink_0()
         .h_full()
         .gap(rem(16.))
-        .child(stage(app, ui, height, cx))
+        .child(stage(app, ui, height))
         .child(words);
     let side = two.then(|| {
         column()
@@ -648,7 +973,7 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             .child(scroll_area(
                 ui,
                 "watch-chapters",
-                chapters(app, ui, cx).pb(rem(gap)),
+                chapters(app, ui).pb(rem(gap)),
             ))
     });
     // Over the page rather than the picture alone, so that a small video doesn't cut it short.
@@ -657,8 +982,13 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     } else {
         ui.height - gap - height + PANEL_FOOT
     };
+    let end = if two {
+        ui.width - gap - width
+    } else {
+        (ui.width - width) / 2.
+    };
     let panel = (!app.full)
-        .then(|| panel_card(app, ui, ui.height, false, panel_foot, cx))
+        .then(|| panel_card(app, ui, ui.height, false, panel_foot))
         .flatten();
     div()
         .size_full()
@@ -668,79 +998,49 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .pl(rem(gap))
         .pr(rem(if two { 12. } else { gap }))
         .pt(rem(gap))
+        .when(!two, |page| page.justify_center())
         .child(main)
         .children(side)
         // Its card is by the right edge of what holds it: the picture's.
-        .children(panel.map(|panel| {
-            div()
-                .absolute()
-                .inset_0()
-                .right(rem(ui.width - gap - width))
-                .child(panel)
-        }))
+        .children(panel.map(|panel| div().absolute().inset_0().right(rem(end)).child(panel)))
 }
 
 fn options(app: &SomeApp, ui: &Ui, with_actions: bool) -> Div {
-    let settings = [
-        ("speed", "Playback speed", &SPEEDS[..], 3, Panel::Speed),
-        (
-            "video-quality",
-            "Quality",
-            &QUALITIES[..],
-            0,
-            Panel::Quality,
-        ),
-        ("audio", "Audio", &AUDIO[..], 0, Panel::Audio),
-        (
-            "subtitles",
-            "Subtitles",
-            &SUBTITLES[..],
-            0,
-            Panel::Subtitles,
-        ),
-    ];
-    let symbols = ["speed", "high_quality", "graphic_eq", "subtitles"];
-    let actions = [
-        ("favorite", "Like", "Liked"),
-        ("schedule", "Save to Watch later", "Saved to Watch later"),
-        ("library_add", "Add to playlist", ""),
-        ("smart_display", "Download as video", "Downloading"),
-        ("music_note", "Download as music", "Downloading"),
-        ("share", "Share", "Link copied"),
-    ];
+    let settings = settings(app);
+    use Action::*;
+    let actions = [Like, Later, Add, AsVideo, AsMusic, Share];
     column()
         .w_full()
         .gap(rem(16.))
         .child(segments(settings.len(), |index, corners| {
-            let (group, title, options, first, panel) = settings[index];
-            icon_row(("option", index), symbols[index], title)
+            let setting = &settings[index];
+            let panel = setting.panel;
+            icon_row(("option", index), setting.symbol, setting.title)
                 .title_role(TypeRole::BodyLarge)
-                .details(options[app.picked(group).unwrap_or(first)])
+                .details(setting.choices[setting.picked].clone())
                 .corners(corners)
                 .on_click(ui.act(move |app, _, _| app.panel = Some(panel)))
         }))
         .children(with_actions.then(|| {
             segments(actions.len(), |index, corners| {
-                let (symbol, title, message) = actions[index];
-                icon_row(("action", index), symbol, title)
+                let action = actions[index];
+                icon_row(("action", index), action.symbol(), action.label())
                     .title_role(TypeRole::BodyLarge)
                     .corners(corners)
                     .on_click(ui.act(move |app, _, cx| {
                         app.panel = None;
-                        if message.is_empty() {
-                            app.ask(Dialog::AddToPlaylist);
-                        } else {
-                            app.say(message, cx);
-                        }
+                        app.act(action, app.film.media_items(), cx);
                     }))
             })
         }))
 }
 
-fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let current = chapter_at(position(&app.video_position, cx));
-    segments(CHAPTERS.len(), |index, corners| {
-        let (start, time, title) = CHAPTERS[index];
+fn chapters(app: &SomeApp, ui: &Ui) -> Div {
+    let film = &app.film;
+    let current = film.chapter();
+    segments(film.chapters().len(), |index, corners| {
+        let chapter = &film.chapters()[index];
+        let start = chapter.start as f64;
         let playing = index == current;
         let (pill, ink) = if playing {
             (ColorRole::PRIMARY, ColorRole::ON_PRIMARY)
@@ -750,7 +1050,8 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 ColorRole::ON_SURFACE_VARIANT,
             )
         };
-        let frame = cover(app.video.thumbnail.as_deref(), 12.)
+        let picture = chapter.thumbnail.as_deref();
+        let frame = cover(picture.or(film.video.thumbnail.as_deref()), 12.)
             .w(rem(96.))
             .h(rem(54.))
             .when(playing, |frame| {
@@ -764,7 +1065,7 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                         .child(icon("graphic_eq").size(rem(24.)).color(white())),
                 )
             });
-        Row::new(("chapter", index), title, frame)
+        Row::new(("chapter", index), chapter.title.clone(), frame)
             .title_lines(2)
             // The playing one stands out from the group with round corners all around.
             .corners(if playing {
@@ -779,11 +1080,14 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                     .py(rem(4.))
                     .rounded_full()
                     .bg(color(pill))
-                    .child(text(TypeRole::LabelMedium, ink, time)),
+                    .child(text(
+                        TypeRole::LabelMedium,
+                        ink,
+                        words::length(chapter.start),
+                    )),
             )
-            .on_click(ui.act(move |app, window, cx| {
-                app.video_position
-                    .update(cx, |at, cx| at.set_value(start, window, cx));
+            .on_click(ui.act(move |app, _, cx| {
+                app.seek(start, cx);
                 app.panel = None;
             }))
     })
@@ -814,7 +1118,7 @@ fn shorts_pager(
         .absolute()
         .inset_0()
         .overflow_hidden()
-        .on_scroll(ui.on(|app, event: &ScrollEvent, _, _| app.scroll_shorts(event.delta)))
+        .on_scroll(ui.on(|app, event: &ScrollEvent, _, cx| app.scroll_shorts(event.delta, cx)))
         .children(shown.map(|index| {
             row()
                 .absolute()
@@ -832,66 +1136,88 @@ fn short(app: &SomeApp, ui: &Ui, index: usize, height: f32) -> Div {
     let Some(video) = app.shorts.get(index).and_then(Media::video) else {
         return div();
     };
-    let picture = video.thumbnail.as_deref();
-    div()
-        .relative()
-        .w(rem(height * 9. / 16.))
-        .h(rem(height))
-        .flex_shrink_0()
-        .child(cover(picture, if ui.wide { CONTAINER_CORNER } else { 0. }).size_full())
+    let corner = if ui.wide { CONTAINER_CORNER } else { 0. };
+    let width = height * 9. / 16.;
+    let poster = || {
+        cover(video.thumbnail.as_deref(), corner)
+            .w(rem(width))
+            .h(rem(height))
+    };
+    let film = &app.film;
+    let open = index == app.short && app.player == Some(Player::Shorts);
+    // What the list didn't say of it is known once it is open.
+    let video = if open { &film.video } else { video };
+    let waits = open && (film.is_waiting() || film.phase == Phase::Failed);
+    let progress = if open { film.at() / 100. } else { 0. };
+    let foot = column()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right_0()
+        .h(rem(160.))
+        .justify_end()
+        .when(ui.wide, |foot| foot.rounded_b(rem(CONTAINER_CORNER)))
+        .bg(image_shade())
         .child(
             column()
-                .absolute()
-                .bottom_0()
-                .left_0()
-                .right_0()
-                .h(rem(160.))
-                .justify_end()
-                .when(ui.wide, |foot| foot.rounded_b(rem(CONTAINER_CORNER)))
-                .bg(image_shade())
+                .w_full()
+                .px(rem(if ui.wide { 20. } else { 12. }))
+                .pb(rem(12.))
+                .gap(rem(4.))
                 .child(
-                    column()
-                        .w_full()
-                        .px(rem(if ui.wide { 20. } else { 12. }))
-                        .pb(rem(12.))
-                        .gap(rem(4.))
-                        .child(
-                            white_text(
-                                TypeRole::TitleSmall,
-                                video.channel.clone().unwrap_or_default(),
-                            )
-                            .truncate(),
-                        )
-                        .child(
-                            white_text(TypeRole::BodyMedium, video.title.clone())
-                                .line_clamp(2)
-                                .text_ellipsis(),
-                        ),
+                    white_text(
+                        TypeRole::TitleSmall,
+                        video.channel.clone().unwrap_or_default(),
+                    )
+                    .truncate(),
                 )
                 .child(
-                    div()
-                        .h(rem(4.))
-                        // Clear of the round corners.
-                        .when(ui.wide, |bar| bar.mx(rem(20.)).mb(rem(12.)).rounded_full())
-                        .bg(white().opacity(0.3))
-                        .child(div().w(relative(0.4)).h_full().rounded_full().bg(white())),
+                    white_text(TypeRole::BodyMedium, video.title.clone())
+                        .line_clamp(2)
+                        .text_ellipsis(),
                 ),
         )
         .child(
             div()
-                .absolute()
-                .inset_0()
-                .id(("short", index))
-                .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
-        )
-        .when(!app.playing && index == app.short, |short| {
-            short.child(
+                .h(rem(4.))
+                // Clear of the round corners.
+                .when(ui.wide, |bar| bar.mx(rem(20.)).mb(rem(12.)).rounded_full())
+                .bg(white().opacity(0.3))
+                .child(
+                    div()
+                        .w(relative(progress))
+                        .h_full()
+                        .rounded_full()
+                        .bg(white()),
+                ),
+        );
+    // While it plays only the video shows, unless the pointer moves over it. The ones beside it keep
+    // what they are called.
+    let whole = !open || !app.playing || waits;
+    let shown = whole || !film.is_watched();
+    div()
+        .relative()
+        .w(rem(width))
+        .h(rem(height))
+        .flex_shrink_0()
+        .child(if open {
+            screen(app, ui, poster(), corner)
+        } else {
+            poster()
+        })
+        .when(shown, |short| {
+            short.child(reveal(move || div().size_full().child(foot)).always(whole))
+        })
+        .when(open, |short| {
+            let notice = notice(app, ui).map(|notice| notice.rounded(rem(corner)));
+            let paused = (!app.playing && notice.is_none()).then(|| {
                 row()
                     .absolute()
                     .inset_0()
                     .justify_center()
-                    .child(play_button(app, ui, IconButtonVariant::Tonal)),
-            )
+                    .child(play_button(app, ui, IconButtonVariant::Tonal))
+            });
+            short.children(notice).children(paused)
         })
 }
 
@@ -930,14 +1256,14 @@ pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
                     "close-short",
                     "arrow_back",
                     "Back",
-                    |app| app.player_open = false,
+                    |app, _| app.close_player(),
                 ))
                 .child(picture_button(
                     ui,
                     "short-options",
                     "more_vert",
                     "Options",
-                    |app| app.panel = Some(Panel::Options),
+                    |app, _| app.panel = Some(Panel::Options),
                 )),
         )
 }
@@ -970,29 +1296,29 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
                     "previous-short",
                     "keyboard_arrow_up",
                     "Previous",
-                    |app, _| app.turn_short(-1),
+                    |app, cx| app.turn_short(-1, cx),
                 ))
                 .child(button(
                     "next-short",
                     "keyboard_arrow_down",
                     "Next",
-                    |app, _| app.turn_short(1),
+                    |app, cx| app.turn_short(1, cx),
                 )),
         )
         .child(
             column()
                 .gap(rem(8.))
                 .child(button("like-short", "favorite", "Like", |app, cx| {
-                    app.say("Liked", cx)
+                    app.act(Action::Like, app.film.media_items(), cx)
                 }))
                 .child(button(
                     "add-short",
                     "library_add",
                     "Add to playlist",
-                    |app, _| app.ask(Dialog::AddToPlaylist),
+                    |app, cx| app.act(Action::Add, app.film.media_items(), cx),
                 ))
                 .child(button("share-short", "share", "Share", |app, cx| {
-                    app.say("Link copied", cx)
+                    app.act(Action::Share, app.film.media_items(), cx)
                 }))
                 .child(button("short-options", "more_vert", "Options", |app, _| {
                     app.panel = Some(Panel::Options)
@@ -1011,5 +1337,5 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
                 .ml(rem(height * 9. / 32. + 16.))
                 .child(buttons),
         )
-        .children(panel_card(app, ui, ui.height, true, MARGIN, cx))
+        .children(panel_card(app, ui, ui.height, true, MARGIN))
 }

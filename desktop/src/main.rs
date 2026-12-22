@@ -6,6 +6,7 @@ mod app;
 mod capture;
 mod dimens;
 mod feeds;
+mod film;
 mod logging;
 mod media;
 mod pictures;

@@ -9,6 +9,12 @@ use some_core::{
 };
 
 #[cfg(any(test, feature = "capture"))]
+use some_core::{
+    hls::{Subtitles, Tracks},
+    youtube::{Chapter, Details, Stream},
+};
+
+#[cfg(any(test, feature = "capture"))]
 use crate::source::{Part, Query, Services, Source};
 use crate::{
     app::Kept,
@@ -25,6 +31,7 @@ pub fn services() -> Services {
     Services {
         source: std::sync::Arc::new(Samples),
         store: some_core::Store::default(),
+        plays: false,
     }
 }
 
@@ -47,6 +54,71 @@ impl Source for Samples {
     fn suggestions(&self, words: &str) -> some_core::Result<Vec<String>> {
         let ends = ["", " example", " live", " playlist", " remix"];
         Ok(ends.map(|end| format!("{words}{end}")).into())
+    }
+
+    fn stream(&self, id: &str) -> some_core::Result<Stream> {
+        let sound = |name: &str, language: &str| {
+            format!(
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"
+            )
+        };
+        let subtitles = |name: &str, language: &str| {
+            format!(
+                "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"vtt\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"
+            )
+        };
+        let qualities = [(2160, 60), (1080, 60), (720, 30), (480, 30), (360, 30)].map(
+            |(lines, rate)| {
+                format!(
+                    "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"avc1.4D401F\",RESOLUTION={}x{lines},FRAME-RATE={rate},AUDIO=\"234\"\nq\n",
+                    lines * 3_000,
+                    lines * 16 / 9,
+                )
+            },
+        );
+        let list = [
+            sound("English (US) - original", "en-US"),
+            sound("Türkçe - dubbed-auto", "tr"),
+            subtitles("English", "en"),
+            subtitles("Türkçe", "tr"),
+        ]
+        .concat()
+            + &qualities.concat();
+        let live = id.starts_with("stream");
+        Ok(Stream {
+            id: id.into(),
+            title: "Example video title".into(),
+            channel: None,
+            channel_id: None,
+            live,
+            seconds: (!live).then_some(777),
+            storyboard: None,
+            tracks: Tracks::read(&list),
+        })
+    }
+
+    fn details(&self, _: &str) -> some_core::Result<Details> {
+        let chapters = [
+            (0, "Introduction"),
+            (108, "The example so far"),
+            (295, "A longer example chapter title"),
+            (474, "What comes next"),
+            (676, "Closing words"),
+        ];
+        Ok(Details {
+            chapters: chapters
+                .map(|(start, title)| Chapter {
+                    title: title.into(),
+                    start,
+                    thumbnail: some_picture(),
+                })
+                .into(),
+            ..Details::default()
+        })
+    }
+
+    fn subtitles(&self, _: &Subtitles) -> some_core::Result<String> {
+        Ok("WEBVTT\n".into())
     }
 }
 

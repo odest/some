@@ -4,10 +4,12 @@ use gpui_kit_material::{
     prelude::*,
 };
 
+use super::video_player::live_button;
 use crate::{
     actions::Action,
     app::{Page, Player, SomeApp},
     dimens::*,
+    film::STEP,
     media::{Items, Media, artists},
     sample,
     ui::*,
@@ -22,15 +24,17 @@ struct Playing {
     id: String,
     title: SharedString,
     details: SharedString,
-    /// In seconds
-    length: f32,
+    /// How far it is, in percent
+    at: f32,
+    /// How far it is and how long, in seconds
+    time: f64,
+    length: f64,
 }
 
 impl Playing {
-    fn of(app: &SomeApp) -> Self {
+    fn of(app: &SomeApp, cx: &App) -> Self {
         let video = match app.player {
-            Some(Player::Video) => Some(&app.video),
-            Some(Player::Shorts) => app.shorts.get(app.short).and_then(Media::video),
+            Some(Player::Video | Player::Shorts) => Some(&app.film.video),
             _ => None,
         };
         if let Some(video) = video {
@@ -40,10 +44,14 @@ impl Playing {
                 id: video.id.clone(),
                 title: video.title.clone().into(),
                 details: video.channel.clone().unwrap_or_default().into(),
-                length: video.seconds.unwrap_or(0) as f32,
+                at: app.film.at(),
+                time: app.film.time(),
+                length: app.film.length(),
             };
         }
         let song = app.song();
+        let length = song.and_then(|song| song.seconds).unwrap_or(0) as f64;
+        let at = position(&app.music_position, cx);
         Self {
             video: false,
             picture: song.and_then(|song| song.cover.clone()),
@@ -53,7 +61,9 @@ impl Playing {
                 .unwrap_or_default()
                 .into(),
             details: song.map(artists).unwrap_or_default(),
-            length: song.and_then(|song| song.seconds).unwrap_or(0) as f32,
+            at,
+            time: f64::from(at) / 100. * length,
+            length,
         }
     }
 
@@ -71,9 +81,9 @@ impl Playing {
 }
 
 /// What is playing on a phone's layout, floating over the page. A click opens its player.
-pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
+pub fn mini(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let ink = ColorRole::ON_PRIMARY_CONTAINER;
-    let playing = Playing::of(app);
+    let playing = Playing::of(app, cx);
     let details = column()
         .flex_1()
         .min_w_0()
@@ -106,19 +116,19 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
                 ))
                 .child(playing.art(48.))
                 .child(details)
-                .child(actions().child(play_ring(app, ui))),
+                .child(actions().child(play_ring(app, ui, playing.at / 100.))),
         )
 }
 
 /// The play button inside the progress of what plays.
-fn play_ring(app: &SomeApp, ui: &Ui) -> Div {
+fn play_ring(app: &SomeApp, ui: &Ui, progress: f32) -> Div {
     let (symbol, label) = play_symbol(app);
     const RING: f32 = 48.;
     const BUTTON: f32 = 36.;
     div()
         .relative()
         .size(rem(RING))
-        .child(wavy_ring(0.38, app.playing).absolute().inset_0())
+        .child(wavy_ring(progress, app.playing).absolute().inset_0())
         .child(
             row().absolute().inset_0().justify_center().child(
                 row()
@@ -132,13 +142,13 @@ fn play_ring(app: &SomeApp, ui: &Ui) -> Div {
                         "mini-play",
                         label,
                         all(BUTTON / 2.),
-                        ui.act(|app, _, _| app.playing = !app.playing),
+                        ui.act(|app, _, cx| app.toggle_play(cx)),
                     )),
             ),
         )
 }
 
-/// How far the song is, as an arc that is wavy while it plays, on a thin track.
+/// How far what plays is, as an arc that is wavy while it plays, on a thin track.
 fn wavy_ring(progress: f32, playing: bool) -> Canvas<()> {
     const STROKE: f32 = 3.;
     /// The room around the arc, in turns.
@@ -170,8 +180,12 @@ fn wavy_ring(progress: f32, playing: bool) -> Canvas<()> {
                     window.paint_path(path, ink);
                 }
             };
-            arc(progress + GAP, 1. - GAP, 0., track);
-            arc(0., progress, height, ink);
+            if progress + GAP < 1. - GAP {
+                arc(progress + GAP, 1. - GAP, 0., track);
+            }
+            if progress > 0. {
+                arc(0., progress, height, ink);
+            }
         },
     )
 }
@@ -190,8 +204,9 @@ const TOP_BAR: f32 = 64.;
 
 /// What is playing and its controls, along the foot of a wide window.
 pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let playing = Playing::of(app);
-    let (video, length) = (playing.video, playing.length);
+    let playing = Playing::of(app, cx);
+    let video = playing.video;
+    let (at, elapsed, length) = (playing.at, playing.time, playing.length);
     // The controls are in the middle, with the time under them, where there is room for it.
     let roomy = ui.width >= SIDE_PANE_FITS;
     let ink = ColorRole::ON_SURFACE;
@@ -232,14 +247,15 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         tipped(id, label, button)
     };
     // A video goes back and forward by a little, as in its player.
-    let step = |id: &'static str, symbol: &'static str, label: &'static str| {
-        let button = IconButton::new(id, icon(symbol), label).on_click(ui.act(|_, _, _| {}));
+    let step = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
+        let button = IconButton::new(id, icon(symbol), label)
+            .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)));
         tipped(id, label, button)
     };
     let (before, after) = if video {
         (
-            step("replay", "replay_10", "Back 10 seconds"),
-            step("forward", "forward_10", "Forward 10 seconds"),
+            step("replay", "replay_10", "Back 10 seconds", -STEP),
+            step("forward", "forward_10", "Forward 10 seconds", STEP),
         )
     } else {
         (
@@ -252,7 +268,7 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         IconButton::new("play", filled(symbol), label)
             .variant(IconButtonVariant::Filled)
             .width(IconButtonWidth::Wide)
-            .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
+            .on_click(ui.act(|app, _, cx| app.toggle_play(cx))),
     );
     let controls = row()
         .flex_shrink_0()
@@ -266,7 +282,7 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .when(roomy && !video, |controls| {
             controls.child(toggle("repeat", "repeat", "Repeat all"))
         });
-    let position = if video {
+    let slider = if video {
         &app.video_position
     } else {
         &app.music_position
@@ -311,10 +327,9 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                     .top(rem(-4.))
                     .left(rem(16.))
                     .right(rem(16.))
-                    .child(seek_bar(position, [0.], None, track, cx)),
+                    .child(seek_bar(slider, at, [0.], None, track)),
             );
     }
-    let at = crate::ui::position(position, cx);
     let time = |time: String| {
         text(TypeRole::LabelMedium, ColorRole::ON_SURFACE_VARIANT, time)
             .w(rem(40.))
@@ -338,22 +353,26 @@ pub fn bar(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 row()
                     .w_full()
                     .gap(rem(8.))
-                    .child(time(time_at(at, length)).text_right())
-                    .child(seek_bar(position, [0.], None, track, cx))
-                    .child(time(time_at(100., length))),
+                    .child(time(words::length(elapsed as u64)).text_right())
+                    .child(seek_bar(slider, at, [0.], None, track))
+                    .child(if video && app.film.is_live() {
+                        live_button(app, ui, color(ColorRole::ON_SURFACE).into())
+                    } else {
+                        time(words::length(length.round() as u64))
+                    }),
             ),
     )
     .child(row().flex_1().min_w_0().justify_end().child(end))
 }
 
 /// The playing song large over the page of a wide window. Its controls stay in the bar under it.
-pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
+pub fn now_playing(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let side = (ui.height - PAGE_BAR - 136.)
         .min(ui.width - 96.)
         .clamp(120., 560.);
     let shut = IconButton::new("collapse", icon("keyboard_arrow_down"), "Minimize player")
         .on_click(ui.act(|app, _, _| app.close_player()));
-    let playing = Playing::of(app);
+    let playing = Playing::of(app, cx);
     let page = app.queue.get(app.song).and_then(Media::artist);
     let artist = row().justify_center().child(
         div()
@@ -418,9 +437,9 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
     /// The height from which the cover has room above the controls.
     const TALL: f32 = 600.;
     let stage = if ui.height < TALL {
-        short_stage(app, ui)
+        short_stage(app, ui, cx)
     } else {
-        stacked(app, ui)
+        stacked(app, ui, cx)
     };
     div()
         .relative()
@@ -534,13 +553,13 @@ fn song_cover(app: &SomeApp, side: f32) -> Div {
         .child(cover(song_picture(app), CONTAINER_CORNER).size(rem(drawn)))
 }
 
-fn stacked(app: &SomeApp, ui: &Ui) -> Div {
+fn stacked(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     /// The room the like button, the title, the seek bar, and the transport controls take.
     const DETAILS: f32 = 300.;
     let side = (ui.height - TITLE_BAR - TOP_BAR - DETAILS - QUEUE_PEEK - 40.)
         .min(ui.width - 48.)
         .clamp(96., 500.);
-    let playing = Playing::of(app);
+    let playing = Playing::of(app, cx);
     column()
         .w_full()
         .flex_1()
@@ -584,11 +603,11 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 /// The player in a window too short for a cover above the controls: a small one beside the title.
-fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
+fn short_stage(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let side = (ui.height - TITLE_BAR - TOP_BAR - QUEUE_PEEK - 180.)
         .min(ui.width * 0.26)
         .clamp(72., 160.);
-    let playing = Playing::of(app);
+    let playing = Playing::of(app, cx);
     column()
         .w_full()
         .flex_1()
@@ -689,7 +708,7 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
                         } else {
                             ButtonSize::Large
                         })
-                        .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
+                        .on_click(ui.act(|app, _, cx| app.toggle_play(cx))),
                 )
                 .child(skip("next", "skip_next", "Next")),
         )

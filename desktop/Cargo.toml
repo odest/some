@@ -24,6 +24,7 @@ gpui-kit-material = { version = "0.7", default-features = false, features = ["fu
 # The one icon style the app and the components use. All of them would add 34 MB to the program.
 gpui-material-symbols = { version = "0.6", default-features = false, features = ["gpui-kit", "rounded"] }
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+serde = { version = "1", features = ["derive"] }
 some-core = { path = "crates/core" }
 async-channel = "2"
 blocking = "1"

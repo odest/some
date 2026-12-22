@@ -11,27 +11,20 @@ pub fn position(state: &Entity<SliderState>, cx: &App) -> f32 {
     }
 }
 
-/// `at` percent of `length` seconds, in minutes and seconds.
-pub fn time_at(at: f32, length: f32) -> String {
-    let seconds = (at / 100. * length) as u32;
-    format!("{}:{:02}", seconds / 60, seconds % 60)
-}
-
-/// A thin track on `ground`, cut where its `parts` start, with `mark` standing out. The library's
-/// slider lies over it unseen and does the seeking.
+/// A thin track on `ground` that is full up to `at` percent, cut where its `parts` start, with
+/// `mark` standing out. The library's slider lies over it unseen and does the seeking.
 pub fn seek_bar(
     state: &Entity<SliderState>,
+    at: f32,
     parts: impl IntoIterator<Item = f32>,
     mark: Option<(f32, f32)>,
     ground: Hsla,
-    cx: &App,
 ) -> Div {
     const HEIGHT: f32 = 24.;
     const TRACK: f32 = 4.;
     const THUMB: f32 = 16.;
     /// Half the room around the thumb, in percent.
     const CLEAR: f32 = 0.5;
-    let at = position(state, cx);
     let pill = |from: f32, to: f32, ink: Hsla| {
         div()
             .absolute()

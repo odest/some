@@ -4,16 +4,17 @@
 //!
 //! `some home.png,1280x840,dark,home+music,0 player.png,420x800,light,music-player,0`
 //!
-//! What starts with `real` asks YouTube: `found.png,1280x840,dark,real+find:big_buck_bunny+wait:5000,0`
+//! What starts with `real` asks YouTube: `found.png,1280x840,dark,real+find:big_buck_bunny+wait:5000,0`.
+//! What it keeps goes to the folder `SOME_STORE`, if there is one. It plays too: `video.png,1280x840,dark,real+play:aqz-KE-bpKQ+wait:5000+seek:300+wait:3000,0`
 
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::*;
-use some_core::Store;
+use some_core::{Store, youtube::Video};
 
 use crate::{
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
-    media::Items,
+    media::{Items, Media},
     sample,
     source::Services,
     theme::Mode,
@@ -71,7 +72,10 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         // What YouTube itself answers, or made-up content.
                         let services = if shot.show.starts_with("real") {
                             Services {
-                                store: Store::default(),
+                                store: std::env::var_os("SOME_STORE")
+                                    .map_or_else(Store::default, |folder| {
+                                        Store::new(folder.into())
+                                    }),
                                 ..Services::new()
                             }
                         } else {
@@ -86,6 +90,11 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         let time: usize = time.parse().expect("milliseconds");
                         draw(time / 16, cx).await;
                         continue;
+                    }
+                    if state == "close-window" {
+                        // As the user does, which ends the app.
+                        let _ = cx.update(|window, _| window.remove_window());
+                        return;
                     }
                     let _ = cx.update(|window, cx| {
                         app.update(cx, |app, cx| {
@@ -217,11 +226,25 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "music-player" => app.play_all(&sample::songs(20), false, cx),
         "video-player" => app.play_video(sample::a_video(1), cx),
         "shorts-player" => app.play_short(&Item::new("short", 0, &sample::shorts(16)), cx),
-        "paused" => app.playing = false,
+        "paused" => app.toggle_play(cx),
         "queue" => app.queue_open = true,
         "play-song" => app.play_songs(&sample::songs(24), 2, cx),
         "options" => app.panel = Some(Panel::Options),
         "speed" => app.panel = Some(Panel::Speed),
+        "quality" => app.panel = Some(Panel::Quality),
+        "audio" => app.panel = Some(Panel::Audio),
+        "subtitles" => app.panel = Some(Panel::Subtitles),
+        "close-player" => app.close_player(),
+        "live-edge" => app.go_live(cx),
+        "status" => eprintln!(
+            "{}: {:?} {:?} of {:.0} s, {:?}, at {:.1} Mbit/s",
+            app.film.video.id,
+            app.film.phase,
+            app.film.status,
+            app.film.length(),
+            app.film.playing_quality().map(|quality| quality.name()),
+            app.rate / 1e6,
+        ),
         "chapters" => app.panel = Some(Panel::Chapters),
         "recognition" => app.ask(Dialog::Recognition),
         "found" => app.pick("recognition", 2),
@@ -248,9 +271,36 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 });
                 app.suggest(cx);
             }
+            Some(("play", id)) => app.play_video(a_video(id), cx),
+            // Shorts, with / between their ids.
+            Some(("play-shorts", ids)) => {
+                let shorts = ids.split('/').map(|id| Media::Video(a_video(id)));
+                app.play_short(&Item::new("short", 0, &Items::new(shorts.collect())), cx);
+            }
+            Some(("turn", step)) => app.turn_short(number(step), cx),
+            Some(("seek", second)) => app.seek(number(second), cx),
+            Some(("drag", percent)) => app.film.scrub = Some(number(percent)),
+            Some(("set-speed", speed)) => app.pick_speed(number(speed)),
+            Some(("set-quality", index)) => app.pick_quality(Some(number(index)), cx),
+            Some(("set-sound", index)) => app.pick_sound(number(index), cx),
+            Some(("set-subtitles", index)) => app.pick_subtitles(Some(number(index)), cx),
             Some(("scroll", distance)) => app.scroll_all(px(distance.parse().expect("a distance"))),
             _ => panic!("unknown screen {state}"),
         },
+    }
+}
+
+fn number<T: std::str::FromStr>(words: &str) -> T {
+    let number = words.parse().ok();
+    number.unwrap_or_else(|| panic!("{words} isn't a number"))
+}
+
+/// A video that is only known by its id, as from a link.
+fn a_video(id: &str) -> Video {
+    Video {
+        id: id.into(),
+        thumbnail: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
+        ..Video::default()
     }
 }
 

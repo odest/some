@@ -43,7 +43,7 @@ type Menus = Rc<RefCell<HashMap<(usize, &'static str, usize), ContextMenuHandle>
 /// Where a screen is being drawn, and how what it draws reaches the app.
 #[derive(Clone)]
 pub struct Ui {
-    app: WeakEntity<SomeApp>,
+    pub app: WeakEntity<SomeApp>,
     /// The scroll position of every list, by how many pages were open over the tab and its key.
     scrolls: Rc<RefCell<HashMap<(usize, SharedString), Scroller>>>,
     /// The page that was drawn last.

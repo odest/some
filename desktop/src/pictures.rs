@@ -40,6 +40,8 @@ pub enum Form {
     Shape(ShapeKind),
     /// Behind a page's content
     Blurred,
+    /// All of it as it is, however it is drawn
+    Whole,
 }
 
 /// A picture prepared for one size.
@@ -283,6 +285,7 @@ fn render(source: RgbaImage, form: Form, (width, height): (u32, u32)) -> RenderI
         Form::Shape(shape) => cut(fill(&source, width, height), shape),
         // It is stretched back over the whole page, which a blur hides.
         Form::Blurred => imageops::blur(&fill(&source, 240, 240), 6.),
+        Form::Whole => source,
     };
     to_image(pixels)
 }
@@ -479,7 +482,7 @@ pub fn picture(url: Option<&str>, form: Form, corner: f32) -> impl IntoElement +
                         window.paint_path(path, ground);
                     }
                 }
-                (None, Form::Blurred) => {}
+                (None, Form::Blurred | Form::Whole) => {}
             }
         },
     )

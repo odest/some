@@ -6940,6 +6940,7 @@ dependencies = [
  "gpui-material-symbols",
  "image",
  "log",
+ "serde",
  "some-core",
  "windows 0.62.2",
  "winresource",

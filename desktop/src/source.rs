@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use some_core::{
     Http, Result, Store,
-    youtube::{self, Search, YouTube},
+    hls::Subtitles,
+    youtube::{self, Details, Search, Stream, YouTube},
 };
 
 use crate::{media::Media, system};
@@ -30,6 +31,15 @@ pub trait Source: Send + Sync {
 
     /// What others search for that starts with `words`.
     fn suggestions(&self, words: &str) -> Result<Vec<String>>;
+
+    /// The video `id`, ready to play.
+    fn stream(&self, id: &str) -> Result<Stream>;
+
+    /// What is around the video `id`.
+    fn details(&self, id: &str) -> Result<Details>;
+
+    /// The text of `subtitles`, as WebVTT.
+    fn subtitles(&self, subtitles: &Subtitles) -> Result<String>;
 }
 
 /// What the app works with outside itself.
@@ -37,6 +47,8 @@ pub trait Source: Send + Sync {
 pub struct Services {
     pub source: Arc<dyn Source>,
     pub store: Store,
+    /// Whether anything is really played, rather than only shown
+    pub plays: bool,
 }
 
 impl Services {
@@ -49,6 +61,7 @@ impl Services {
         Self {
             source: Arc::new(Online::new()),
             store: store.unwrap_or_default(),
+            plays: true,
         }
     }
 }
@@ -83,6 +96,18 @@ impl Source for Online {
 
     fn suggestions(&self, words: &str) -> Result<Vec<String>> {
         self.youtube.suggestions(words, &self.language)
+    }
+
+    fn stream(&self, id: &str) -> Result<Stream> {
+        self.youtube.stream(id)
+    }
+
+    fn details(&self, id: &str) -> Result<Details> {
+        self.youtube.details(id)
+    }
+
+    fn subtitles(&self, subtitles: &Subtitles) -> Result<String> {
+        self.youtube.subtitles(subtitles)
     }
 }
 

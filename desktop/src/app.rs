@@ -23,6 +23,7 @@ use some_core::{
 use crate::{
     dimens::*,
     feeds::{Feeds, away},
+    film::{self, Film, Left},
     media::{Items, Kind, Media},
     pictures::{self, logo},
     sample, screens,
@@ -235,7 +236,19 @@ pub struct SomeApp {
     pub song: usize,
     /// The ID of the song that plays, once one was picked.
     now: Option<SharedString>,
-    pub video: Video,
+    /// The video or the Short that is open.
+    pub film: Film,
+    /// The Shorts that may be opened next.
+    pub ahead: Vec<film::Asked>,
+    /// Where videos were left, the last one first.
+    pub positions: Vec<Left>,
+    /// The connection's speed, in bits a second.
+    pub rate: f64,
+    /// How many lines the screen has.
+    pub lines: u32,
+    /// The graphics card the window is drawn with, if anything is really played.
+    pub adapter: Option<String>,
+    pub window: AnyWindowHandle,
     pub shorts: Items,
     /// Which Short plays.
     pub short: usize,
@@ -250,7 +263,6 @@ pub struct SomeApp {
     pub panel: Option<Panel>,
     /// Says that a part of the video was just skipped.
     pub skipped: bool,
-    skipped_timer: Option<Task<()>>,
     pub selection: Option<Selection>,
     pub dialog: Option<Dialog>,
     /// Whether the rail shows labels beside its icons. The window's width decides until the user
@@ -325,6 +337,13 @@ impl SomeApp {
         // What had the focus is gone, such as with its page.
         cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
             .detach();
+        cx.on_release(|app, _| app.keep_position()).detach();
+        let (positions, rate) = film::known(&services.store);
+        let lines = window.display(cx).map_or(1080, |display| {
+            (f32::from(display.bounds().size.height) * window.scale_factor()) as u32
+        });
+        let adapter = window.gpu_specs().filter(|_| services.plays);
+        let adapter = adapter.map(|specs| specs.device_name);
         Self {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
@@ -342,7 +361,13 @@ impl SomeApp {
             queue: sample::songs(20),
             song: 0,
             now: None,
-            video: sample::a_video(1),
+            film: Film::new(sample::a_video(1)),
+            ahead: Vec::new(),
+            positions,
+            rate,
+            lines,
+            adapter,
+            window: window.window_handle(),
             shorts: Items::default(),
             short: 0,
             shorts_opened: 0,
@@ -351,7 +376,6 @@ impl SomeApp {
             width: design_width(window),
             panel: None,
             skipped: false,
-            skipped_timer: None,
             selection: None,
             query: None,
             searching: false,
@@ -367,7 +391,7 @@ impl SomeApp {
             channel_search,
             name_input,
             music_position: position(38., cx),
-            video_position: position(24., cx),
+            video_position: film::seek_slider(cx),
             focus,
             ui: Ui::new(cx.weak_entity()),
         }
@@ -490,8 +514,8 @@ impl SomeApp {
     }
 
     pub fn play_video(&mut self, video: Video, cx: &mut Context<Self>) {
-        self.video = video;
         self.play(Player::Video, cx);
+        self.open_film(video, Vec::new(), false, cx);
     }
 
     /// Plays the songs among `items`, starting with the one at `index`.
@@ -507,7 +531,13 @@ impl SomeApp {
     pub fn play_all(&mut self, items: &Items, _shuffle: bool, cx: &mut Context<Self>) {
         match items.first() {
             Some(Media::Song(_)) => self.play_songs(items, 0, cx),
-            Some(Media::Video(video)) => self.play_video(video.clone(), cx),
+            Some(Media::Video(_)) => {
+                let mut videos = items.iter().filter_map(Media::video).cloned();
+                if let Some(first) = videos.next() {
+                    self.play(Player::Video, cx);
+                    self.open_film(first, videos.collect(), false, cx);
+                }
+            }
             _ => {}
         }
     }
@@ -522,7 +552,10 @@ impl SomeApp {
     }
 
     /// Opens `player` and plays what it has.
-    fn play(&mut self, player: Player, cx: &mut Context<Self>) {
+    fn play(&mut self, player: Player, _: &mut Context<Self>) {
+        if player == Player::Music && self.has_film() {
+            self.leave_film();
+        }
         self.player = Some(player);
         self.playing = true;
         self.panel = None;
@@ -532,16 +565,15 @@ impl SomeApp {
             self.open_player();
         }
         self.dialog = None;
-        self.skipped = player == Player::Video && self.is_on("sponsorblock");
-        self.skipped_timer = self.skipped.then(|| {
-            cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(Duration::from_secs(6)).await;
-                let _ = this.update(cx, |app, cx| {
-                    app.skipped = false;
-                    cx.notify();
-                });
-            })
-        });
+        self.skipped = false;
+    }
+
+    /// Plays or pauses what is open.
+    pub fn toggle_play(&mut self, cx: &mut Context<Self>) {
+        self.playing = !self.playing;
+        if self.has_film() {
+            self.play_film(self.playing, cx);
+        }
     }
 
     /// Plays the Short `item`, with the others of its list above and below it.
@@ -550,20 +582,28 @@ impl SomeApp {
         self.short = item.index;
         self.shorts_opened += 1;
         self.play(Player::Shorts, cx);
+        self.open_short(cx);
+    }
+
+    fn open_short(&mut self, cx: &mut Context<Self>) {
+        if let Some(video) = self.shorts.get(self.short).and_then(Media::video) {
+            self.open_film(video.clone(), Vec::new(), true, cx);
+        }
     }
 
     /// Goes to the next Short, or the one before with a `step` of -1.
-    pub fn turn_short(&mut self, step: isize) {
+    pub fn turn_short(&mut self, step: isize, cx: &mut Context<Self>) {
         let next = self.short.checked_add_signed(step);
         if let Some(short) = next.filter(|short| *short < self.shorts.len()) {
             self.short = short;
             self.playing = true;
+            self.open_short(cx);
         }
     }
 
-    pub fn scroll_shorts(&mut self, delta: ScrollDelta) {
+    pub fn scroll_shorts(&mut self, delta: ScrollDelta, cx: &mut Context<Self>) {
         if let Some(step) = self.shorts_wheel.turn(delta, Instant::now()) {
-            self.turn_short(step);
+            self.turn_short(step, cx);
         }
     }
 
@@ -723,9 +763,11 @@ impl SomeApp {
             }
             _ if held.modified() || !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
-            "space" => self.playing = !self.playing,
-            "down" | "pagedown" if shorts => self.turn_short(1),
-            "up" | "pageup" if shorts => self.turn_short(-1),
+            "space" => self.toggle_play(cx),
+            "down" | "pagedown" if shorts => self.turn_short(1, cx),
+            "up" | "pageup" if shorts => self.turn_short(-1, cx),
+            "left" if video => self.step(-film::STEP, cx),
+            "right" if video => self.step(film::STEP, cx),
             "f" if video && self.is_wide() => self.full = !self.full,
             _ => return,
         }
@@ -799,7 +841,7 @@ impl SomeApp {
 
     /// Whether a video or a Short is the page.
     fn shows_video(&self) -> bool {
-        self.player_open && matches!(self.player, Some(Player::Video | Player::Shorts))
+        self.player_open && self.has_film()
     }
 
     /// The rail of a wide window, and how much of its width it takes from the page. Opened in a
@@ -902,8 +944,8 @@ impl SomeApp {
             return self.page(ui, window, cx);
         };
         let player = match player {
-            Player::Music => screens::music_player::now_playing(self, ui),
-            Player::Video => screens::video_player::watch(self, ui, cx),
+            Player::Music => screens::music_player::now_playing(self, ui, cx),
+            Player::Video => screens::video_player::watch(self, ui),
             Player::Shorts => screens::video_player::shorts_page(self, ui, window, cx),
         };
         div().size_full().relative().child(
@@ -975,7 +1017,7 @@ impl SomeApp {
                 div()
                     .absolute()
                     .inset_0()
-                    .child(screens::video_player::full(self, &ui, cx))
+                    .child(screens::video_player::full(self, &ui))
             });
             return (video, self.full);
         }
@@ -994,7 +1036,7 @@ impl SomeApp {
         let ui = ui.sized(width, height);
         let content = match player {
             Player::Music => screens::music_player::player(self, &ui, window, cx),
-            Player::Video => screens::video_player::player(self, &ui, cx),
+            Player::Video => screens::video_player::player(self, &ui),
             Player::Shorts => screens::video_player::shorts(self, &ui, window, cx),
         };
         let layer = div()
@@ -1061,6 +1103,9 @@ impl Render for SomeApp {
         let width = design_width(window);
         let height = f32::from(window.viewport_size().height);
         self.width = width;
+        if !self.shows_video() {
+            self.film.hide();
+        }
         let wide = self.is_wide();
         let bar = if wide { TOP_BAR } else { TITLE_BAR };
         // A video has its controls on it.
@@ -1109,7 +1154,7 @@ impl Render for SomeApp {
                 self.page(&page_ui, window, cx)
             };
             let rail = wide.then(|| self.rail(width, &ui, window, cx));
-            let mini = (!wide).then(|| screens::music_player::mini(self, &page_ui));
+            let mini = (!wide).then(|| screens::music_player::mini(self, &page_ui, cx));
             let queue = queue.then(|| {
                 let ui = ui.sized(SIDE_PANE, page_ui.height);
                 let queue = screens::music_player::queue_pane(self, &ui);
@@ -1243,7 +1288,7 @@ impl Render for SomeApp {
                     }),
             )
             .children(player)
-            .child(screens::video_player::panel(self, &ui, cx))
+            .child(screens::video_player::panel(self, &ui))
             .child(screens::dialogs::dialog(self, &ui))
             // A press outside an open menu closes it, and shouldn't open what lies there too.
             .when(menu, |root| {
