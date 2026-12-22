@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UCsXVk37bltHxD1rDPwtNM8Q"/>
+ <id>yt:channel:sXVk37bltHxD1rDPwtNM8Q</id>
+ <yt:channelId>sXVk37bltHxD1rDPwtNM8Q</yt:channelId>
+ <title>Kurzgesagt – In a Nutshell</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q"/>
+ <author>
+  <name>Kurzgesagt – In a Nutshell</name>
+  <uri>https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q</uri>
+ </author>
+ <published>2013-07-09T20:17:20+00:00</published>
+ <entry>
+  <id>yt:video:h_eoe--f5Jk</id>
+  <yt:videoId>h_eoe--f5Jk</yt:videoId>
+  <yt:channelId>UCsXVk37bltHxD1rDPwtNM8Q</yt:channelId>
+  <title>The Most Terrifying Virus on Earth</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=h_eoe--f5Jk"/>
+  <author>
+   <name>Kurzgesagt – In a Nutshell</name>
+   <uri>https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q</uri>
+  </author>
+  <published>2026-12-15T15:00:07+00:00</published>
+  <updated>2026-12-19T23:08:19+00:00</updated>
+  <media:group>
+   <media:title>The Most Terrifying Virus on Earth</media:title>
+   <media:content url="https://www.youtube.com/v/h_eoe--f5Jk?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/h_eoe--f5Jk/hqdefault.jpg" width="480" height="360"/>
+   <media:description>About it</media:description>
+   <media:community>
+    <media:starRating count="150384" average="5.00" min="1" max="5"/>
+    <media:statistics views="8933405"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:_ak28Nr7JAU</id>
+  <yt:videoId>_ak28Nr7JAU</yt:videoId>
+  <yt:channelId>UCsXVk37bltHxD1rDPwtNM8Q</yt:channelId>
+  <title>Could You Have Two Hearts?</title>
+  <link rel="alternate" href="https://www.youtube.com/shorts/_ak28Nr7JAU"/>
+  <author>
+   <name>Kurzgesagt – In a Nutshell</name>
+   <uri>https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q</uri>
+  </author>
+  <published>2026-12-07T15:00:03+00:00</published>
+  <updated>2026-12-11T01:38:05+00:00</updated>
+  <media:group>
+   <media:title>Could You Have Two Hearts?</media:title>
+   <media:content url="https://www.youtube.com/v/_ak28Nr7JAU?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/_ak28Nr7JAU/hqdefault.jpg" width="480" height="360"/>
+   <media:description>About it</media:description>
+   <media:community>
+    <media:starRating count="57866" average="5.00" min="1" max="5"/>
+    <media:statistics views="1411880"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:_Jm620Z6wyo</id>
+  <yt:videoId>_Jm620Z6wyo</yt:videoId>
+  <yt:channelId>UCsXVk37bltHxD1rDPwtNM8Q</yt:channelId>
+  <title>This AI Company Has No Shame</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=_Jm620Z6wyo"/>
+  <author>
+   <name>Kurzgesagt – In a Nutshell</name>
+   <uri>https://www.youtube.com/channel/UCsXVk37bltHxD1rDPwtNM8Q</uri>
+  </author>
+  <published>2026-12-03T15:00:01+00:00</published>
+  <updated>2026-12-14T21:50:26+00:00</updated>
+  <media:group>
+   <media:title>This AI Company Has No Shame</media:title>
+   <media:content url="https://www.youtube.com/v/_Jm620Z6wyo?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/_Jm620Z6wyo/hqdefault.jpg" width="480" height="360"/>
+   <media:description>About it</media:description>
+   <media:community>
+    <media:starRating count="412088" average="5.00" min="1" max="5"/>
+    <media:statistics views="11628496"/>
+   </media:community>
+  </media:group>
+ </entry>
+</feed>

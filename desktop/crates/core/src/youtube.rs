@@ -1,6 +1,7 @@
 //! YouTube, as it answers anyone who isn't signed in.
 
 mod channel;
+mod feed;
 mod items;
 mod live;
 mod playlist;
@@ -16,6 +17,7 @@ use crate::innertube::InnerTube;
 use crate::{File, Http};
 
 pub use channel::{ChannelPage, Tab};
+pub use feed::Newest;
 pub use playlist::PlaylistPage;
 pub use search::Search;
 pub use storyboard::{Frame, Storyboard};

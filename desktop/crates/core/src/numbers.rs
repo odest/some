@@ -68,6 +68,28 @@ pub(crate) fn published(text: &str, now: i64) -> Option<i64> {
     Some(now - amount * seconds)
 }
 
+/// The seconds since 1970 of a date such as "2026-11-24T17:49:58+00:00".
+pub(crate) fn date(text: &str) -> Option<i64> {
+    let number = |range: std::ops::Range<usize>| text.get(range)?.parse::<i64>().ok();
+    let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
+    let (hour, minute, second) = (number(11..13)?, number(14..16)?, number(17..19)?);
+    let ahead = match text.get(19..20)? {
+        "Z" => 0,
+        sign => {
+            let ahead = number(20..22)? * HOUR + number(23..25)? * MINUTE;
+            if sign == "-" { -ahead } else { ahead }
+        }
+    };
+    // Counted in years that start in March, so that a leap day is the last of its year.
+    let year = if month > 2 { year } else { year - 1 };
+    let leap_days = year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400);
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    // How many days there are from the first of such years to 1970.
+    const TO_1970: i64 = 719_468;
+    let days = 365 * year + leap_days + day_of_year - TO_1970;
+    Some(days * DAY + hour * HOUR + minute * MINUTE + second - ahead)
+}
+
 /// Seconds since 1970.
 pub(crate) fn now() -> i64 {
     std::time::SystemTime::now()
@@ -110,5 +132,14 @@ mod tests {
         assert_eq!(published("Streamed 3 weeks ago", now), Some(now - 21 * DAY));
         assert_eq!(published("11 months ago", now), Some(now - 330 * DAY));
         assert_eq!(published("Premieres tomorrow", now), None);
+    }
+
+    #[test]
+    fn dates_are_read_in_their_time_zone() {
+        assert_eq!(date("1970-01-01T00:00:00+00:00"), Some(0));
+        assert_eq!(date("2026-11-24T17:49:58+00:00"), Some(1_795_542_598));
+        assert_eq!(date("2024-02-29T23:30:00-01:00"), Some(1_709_253_000));
+        assert_eq!(date("2024-03-01T00:30:00Z"), Some(1_709_253_000));
+        assert_eq!(date("yesterday"), None);
     }
 }

@@ -6922,6 +6922,7 @@ name = "some-core"
 version = "0.1.0"
 dependencies = [
  "log",
+ "roxmltree",
  "serde",
  "serde_json",
  "ureq",
