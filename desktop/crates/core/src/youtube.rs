@@ -35,6 +35,9 @@ pub struct Video {
     pub views: Option<u64>,
     /// When it was uploaded, in seconds since 1970, as near as YouTube's "2 days ago" tells.
     pub published: Option<i64>,
+    /// What YouTube Music says of it in place of the two, such as "1.2M views", in its language.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remark: Option<String>,
     /// Where it is, for one on this computer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<File>,

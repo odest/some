@@ -20,6 +20,8 @@ const BROWSER_AGENT: &str =
 pub(crate) enum Client {
     /// youtube.com
     Web,
+    /// music.youtube.com
+    Music,
     /// The YouTube app for visionOS
     VisionOs,
 }
@@ -30,6 +32,11 @@ impl Client {
             Self::Web => json!({
                 "clientName": "WEB",
                 "clientVersion": "2.20260805.01.00",
+                "platform": "DESKTOP",
+            }),
+            Self::Music => json!({
+                "clientName": "WEB_REMIX",
+                "clientVersion": "1.20260804.16.00",
                 "platform": "DESKTOP",
             }),
             Self::VisionOs => json!({
@@ -50,6 +57,9 @@ impl Client {
             Self::Web => {
                 format!("https://www.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false")
             }
+            Self::Music => {
+                format!("https://music.youtube.com/youtubei/v1/{endpoint}?prettyPrint=false")
+            }
             // The visitor comes from youtube.com, the rest from the host the app uses.
             Self::VisionOs if endpoint == "visitor_id" => {
                 "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false".into()
@@ -68,6 +78,13 @@ impl Client {
                 ("Referer", "https://www.youtube.com"),
                 ("X-YouTube-Client-Name", "1"),
                 ("X-YouTube-Client-Version", "2.20260805.01.00"),
+            ],
+            Self::Music => &[
+                ("User-Agent", BROWSER_AGENT),
+                ("Origin", "https://music.youtube.com"),
+                ("Referer", "https://music.youtube.com/"),
+                ("X-YouTube-Client-Name", "67"),
+                ("X-YouTube-Client-Version", "1.20260804.16.00"),
             ],
             Self::VisionOs => &[
                 ("User-Agent", VISIONOS_AGENT),
@@ -107,7 +124,8 @@ impl InnerTube {
         self.shared.region.read().unwrap().clone()
     }
 
-    /// The answer of `endpoint` to `fields`, asked as `client` in `language`.
+    /// The answer of `endpoint` to `fields`, asked as `client` in `language`. Fields that are null
+    /// aren't sent.
     pub fn ask(
         &self,
         client: Client,
@@ -167,7 +185,7 @@ impl InnerTube {
             }),
         );
         if let Value::Object(fields) = fields {
-            body.extend(fields);
+            body.extend(fields.into_iter().filter(|(_, value)| !value.is_null()));
         }
         self.http.post(
             &client.address(endpoint),

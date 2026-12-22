@@ -164,6 +164,7 @@ pub fn a_video(index: usize) -> Video {
         seconds: Some(number(&[777, 304, 4_846, 511, 1_450, 225], index)),
         views: Some(number(&[23_000, 1_300_000, 108_000, 4_200, 560_000], index)),
         published: Some(words::now() - AGES[index % AGES.len()]),
+        remark: None,
         file: None,
     }
 }
