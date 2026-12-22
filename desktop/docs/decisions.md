@@ -14,6 +14,14 @@ the end of its section.
 - **Tests read recorded answers** in `crates/core/tests/data`, cut down to what is read and without
   anything about who asked. Tests that ask YouTube itself are ignored by default:
   `cargo test -p some-core -- --ignored` runs them.
+- **A page asks for its list by drawing it.** `Feeds` answers with what is there and asks for the rest
+  after the frame, in one place for every page. Lists stay for half an hour, so going back is instant.
+- **Everything outside the app is behind the `Source` trait.** Tests and screenshots run on made-up
+  content and never ask YouTube. `sample.rs` is there for them only; the app itself is to end up without it.
+- **What the user keeps is one JSON file per list**, written by a thread of its own and replaced as a
+  whole, so a crash can't leave half a file. The lists are small, and a database would add more than it saves.
+- **Pictures are decoded at the size they are drawn in**, away from the interface's thread, and only
+  while something draws them.
 
 ## Playback
 
