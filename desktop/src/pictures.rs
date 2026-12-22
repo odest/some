@@ -476,8 +476,8 @@ pub fn logo() -> Img {
 }
 
 /// The picture at `url` filling the element it is put in, cropped rather than stretched, in corners
-/// of `corner` dp. A plain ground of the same form shows until it is there.
-pub fn picture(url: Option<&str>, form: Form, corner: f32) -> impl IntoElement + use<> {
+/// of `corners` dp. A plain ground of the same form shows until it is there.
+pub fn picture(url: Option<&str>, form: Form, corners: Corners<f32>) -> impl IntoElement + use<> {
     let key: Option<Key> = url.map(|url| (url.into(), form));
     let ground = color(ColorRole::SURFACE_CONTAINER_HIGHEST);
     canvas(
@@ -492,7 +492,7 @@ pub fn picture(url: Option<&str>, form: Form, corner: f32) -> impl IntoElement +
             store().get(&key, size)
         },
         move |bounds, image, window, _| {
-            let radii = Corners::all(rem(corner).to_pixels(window.rem_size()));
+            let radii = corners.map(|corner| rem(*corner).to_pixels(window.rem_size()));
             let radii = radii.clamp_radii_for_quad_size(bounds.size);
             match (image, form) {
                 (Some(image), _) => {

@@ -418,7 +418,7 @@ fn storyboard_frame(board: &Storyboard, second: f64) -> (f32, Div) {
         .top(rem(-(frame.y as f32 * scale)))
         .w(rem(width_of_page as f32 * scale))
         .h(rem(height_of_page as f32 * scale))
-        .child(picture(page, Form::Whole, 0.));
+        .child(picture(page, Form::Whole, Corners::all(0.)));
     let frame = div()
         .relative()
         .w(rem(PREVIEW))

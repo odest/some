@@ -144,10 +144,11 @@ pub fn all(corner: f32) -> Corners<Pixels> {
 
 /// The picture at `url` in the shape of what has this `id`, `side` dp large.
 pub fn avatar(url: Option<&str>, id: &str, side: f32) -> Div {
-    div()
-        .size(rem(side))
-        .flex_shrink_0()
-        .child(picture(url, Form::Shape(shape(id)), 0.))
+    div().size(rem(side)).flex_shrink_0().child(picture(
+        url,
+        Form::Shape(shape(id)),
+        Corners::all(0.),
+    ))
 }
 
 /// The picture of `media` in its own shape, `side` dp large.
@@ -165,7 +166,7 @@ pub fn cover(url: Option<&str>, corner: f32) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .child(picture(url, Form::Plain, corner)),
+                .child(picture(url, Form::Plain, Corners::all(corner))),
         )
 }
 
@@ -441,7 +442,7 @@ pub fn backdrop(url: Option<&str>, width: f32, height: f32) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .child(picture(url, Form::Blurred, 0.)),
+                .child(picture(url, Form::Blurred, Corners::all(0.))),
         )
         .child(
             div()
