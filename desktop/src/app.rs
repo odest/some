@@ -672,16 +672,16 @@ impl SomeApp {
         let start = row()
             .flex_1()
             .min_w_0()
-            // The button over the rail's icons.
+            // The first of them over the rail's icons.
             .pl(rem(12.))
             .gap(rem(8.))
-            .child(title_bar_control(div()).child(menu))
-            .child(title_bar_control(div()).child(tip(back, "back", "Back")))
             .when(width >= EXPANDED, |start| {
                 start
                     .child(picture(Art::Logo).size(rem(24.)).flex_shrink_0())
-                    .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some"))
-            });
+                    .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
+            })
+            .child(title_bar_control(div()).child(menu))
+            .child(title_bar_control(div()).child(tip(back, "back", "Back")));
         let field = (width * 0.4).clamp(200., 520.);
         row()
             .size_full()
