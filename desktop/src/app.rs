@@ -628,9 +628,23 @@ impl SomeApp {
     fn rail(&self, width: f32, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         let open = self.rail_open(width);
         let page = self.pages.last().copied();
-        let bar = rail(ui, self.tab, page, open, window, cx);
-        if !open || width >= EXPANDED {
+        let bar_width = motion::token_value(
+            "rail-width",
+            if open { RAIL_OPEN_WIDTH } else { RAIL_WIDTH },
+            MotionToken::FastSpatial,
+            window,
+            cx,
+        )
+        // The spring swings past the end, which would shake the icons.
+        .max(RAIL_WIDTH);
+        let bar = rail(ui, self.tab, page, open, bar_width);
+        if width >= EXPANDED {
             return div().h_full().flex_shrink_0().child(bar);
+        }
+        // Over the page until it has closed all the way, or it would push the page as it closes.
+        let shown = ((bar_width - RAIL_WIDTH) / (RAIL_OPEN_WIDTH - RAIL_WIDTH)).clamp(0., 1.);
+        if !open && shown < 0.01 {
+            return div().w(rem(RAIL_WIDTH)).h_full().flex_shrink_0().child(bar);
         }
         div().w(rem(RAIL_WIDTH)).h_full().flex_shrink_0().child(
             deferred(
@@ -640,13 +654,13 @@ impl SomeApp {
                     .left_0()
                     .w(rem(width))
                     .h_full()
-                    .occlude()
+                    .when(open, |layer| layer.occlude())
                     .child(
                         div()
                             .id("rail-scrim")
                             .absolute()
                             .inset_0()
-                            .bg(black().opacity(0.32))
+                            .bg(black().opacity(0.32 * shown))
                             .on_click(ui.act(|app, _, _| app.rail_open = None)),
                     )
                     .child(
@@ -1109,6 +1123,35 @@ mod tests {
             assert!(!app.playing, "the button pauses");
             assert!(!app.player_open, "and the bar under it isn't pressed");
         });
+    }
+
+    #[gpui_kit::test]
+    fn a_rail_over_the_page_closes_without_moving_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(760.), px(840.)));
+        app.update(cx, |app, cx| {
+            app.rail_open = Some(true);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|_, cx| cx.set_reduce_motion(false));
+        let page = cx.debug_bounds("music_note").expect("the page's switcher");
+        cx.simulate_click(point(px(700.), px(600.)), Modifiers::default());
+        let mut widths = Vec::new();
+        for _ in 0..60 {
+            cx.executor().advance_clock(Duration::from_millis(16));
+            app.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("music_note"), Some(page));
+            widths.push(f32::from(
+                cx.debug_bounds("rail").expect("the rail").size.width,
+            ));
+        }
+        assert!(app.read_with(cx, |app, _| !app.rail_open(760.)));
+        assert!(
+            widths.iter().any(|width| (120.0..200.).contains(width)),
+            "it closes in steps: {widths:?}"
+        );
     }
 
     #[gpui_kit::test]

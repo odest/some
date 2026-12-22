@@ -1,8 +1,5 @@
 use gpui_kit::{prelude::*, *};
-use gpui_kit_material::{
-    motion::{self, MotionToken},
-    prelude::*,
-};
+use gpui_kit_material::prelude::*;
 
 use super::*;
 use crate::{
@@ -16,21 +13,9 @@ pub const RAIL_OPEN_WIDTH: f32 = 240.;
 /// The app's tabs down the side of the window: icons over their labels, and beside them once
 /// `open`, with the library's lists and the subscriptions under them. The search isn't here: a
 /// wide window has it at the top.
-pub fn rail(
-    ui: &Ui,
-    selected: Tab,
-    page: Option<Page>,
-    open: bool,
-    window: &mut Window,
-    cx: &mut App,
-) -> Stateful<Div> {
-    let width = motion::token_value(
-        "rail-width",
-        if open { RAIL_OPEN_WIDTH } else { RAIL_WIDTH },
-        MotionToken::FastSpatial,
-        window,
-        cx,
-    );
+pub fn rail(ui: &Ui, selected: Tab, page: Option<Page>, open: bool, width: f32) -> Stateful<Div> {
+    // A closing rail keeps its labels until it is about as narrow as without them.
+    let open = open || width > RAIL_WIDTH + 40.;
     let is_shortcut = open && page.is_some_and(|page| SHORTCUTS.iter().any(|(at, ..)| *at == page));
     let item = |(tab, key, label, symbol): (Tab, &'static str, &'static str, &'static str)| {
         let selected = tab == selected && !is_shortcut;
@@ -84,6 +69,7 @@ pub fn rail(
     });
     column()
         .id("rail")
+        .debug_selector(|| "rail".into())
         .role(Role::Navigation)
         .aria_label("Navigation")
         .relative()
