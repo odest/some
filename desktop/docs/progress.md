@@ -33,12 +33,14 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - The library: liked songs and videos, Watch later, playlists of the user's own, and saved albums and
   playlists, from menus, selections, both players, and the pages. The order and the layout of every list
   is remembered. Tried by saving a real album, a playlist, and a video, and opening the app again.
+- Settings: the theme, the language, and the quality videos start in, which are kept. The app speaks
+  English and Turkish. Tried by picking 480p and English, opening the app again, and playing a real
+  video, and by looking at every page in Turkish at both window sizes.
 
 ## Next
 
-1. Settings with the app in Turkish
-2. Local music and video
-3. Downloads, SponsorBlock
+1. Local music and video
+2. Downloads, SponsorBlock
 
 Song recognition isn't part of the desktop app.
 
