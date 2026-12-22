@@ -15,6 +15,7 @@ pub mod music;
 mod numbers;
 mod page;
 mod store;
+mod subscriptions;
 pub mod youtube;
 
 pub use cache::FileCache;
@@ -23,3 +24,4 @@ pub use files::File;
 pub use http::Http;
 pub use page::Page;
 pub use store::Store;
+pub use subscriptions::{Subscription, read_subscriptions, write_subscriptions};

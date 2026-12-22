@@ -14,3 +14,5 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Windows' own TLS, so no C library is built for it and the certificates Windows trusts are trusted.
 ureq = { version = "3.6", default-features = false, features = ["gzip", "native-tls-no-default"] }
+# A Google Takeout with the user's subscriptions is a zip.
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
