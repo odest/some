@@ -219,10 +219,13 @@ pub fn long_list(
     count: usize,
     build: impl Fn(usize, Corners<Pixels>) -> Div,
 ) -> Div {
-    column().w_full().gap(rem(SEGMENT_GAP)).children(
-        (0..count)
-            .map(|index| ui.lazy(list, 0, index, None, || build(index, segment(index, count)))),
-    )
+    const ROWS: usize = 20;
+    ui.blocks(list, 0, 0..count, ROWS, SEGMENT_GAP, |indices| {
+        column().w_full().gap(rem(SEGMENT_GAP)).children(
+            indices
+                .map(|index| ui.lazy(list, 0, index, None, || build(index, segment(index, count)))),
+        )
+    })
 }
 
 /// What a row ends with: a check once selected, a mark while its song plays, or a length.

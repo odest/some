@@ -51,7 +51,7 @@ pub struct Ui {
     /// How many pages are open over the tab.
     pub depth: usize,
     /// Where the lists' items are.
-    places: Places,
+    places: Rc<RefCell<Places>>,
     /// The menus of the items that have been drawn, for their buttons to open.
     menus: Menus,
     /// Whether the window is wider than a phone, and laid out for a pointer.
@@ -79,7 +79,7 @@ impl Ui {
             scrolls: Rc::default(),
             page: Rc::default(),
             depth: 0,
-            places: Places::default(),
+            places: Rc::default(),
             menus: Rc::default(),
             wide: false,
             has_mini: false,
@@ -242,7 +242,7 @@ impl Ui {
     /// there starts at its top.
     pub fn forget_scroll(&self, depth: usize) {
         self.scrolls.borrow_mut().retain(|(at, _), _| *at < depth);
-        self.places.borrow_mut().retain(|(at, ..), _| *at < depth);
+        self.places.borrow_mut().forget(depth);
         self.menus.borrow_mut().retain(|(at, ..), _| *at < depth);
     }
 

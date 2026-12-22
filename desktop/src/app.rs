@@ -2121,6 +2121,33 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_long_list_is_only_drawn_where_it_shows(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.play_songs(&sample::songs(500), 0, None, cx);
+            app.queue_open = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("queued-0").is_some());
+        assert!(cx.debug_bounds("queued-250").is_none());
+        for (place, song) in [(0.5, "queued-250"), (1., "queued-499")] {
+            // Its length is a guess until its end was near.
+            for _ in 0..3 {
+                app.update(cx, |app, cx| {
+                    let list = app.ui.scroll("queue").handle;
+                    list.set_offset(point(px(0.), -list.max_offset().y * place));
+                    cx.notify();
+                });
+                cx.run_until_parked();
+                cx.update(|window, cx| window.simulate_next_frame(cx));
+                cx.run_until_parked();
+            }
+            assert!(cx.debug_bounds(song).is_some(), "{song} is there");
+        }
+    }
+
+    #[gpui_kit::test]
     fn every_page_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         for (width, height) in [

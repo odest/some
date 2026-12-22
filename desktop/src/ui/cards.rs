@@ -98,20 +98,24 @@ fn grid(
     (gap_x, gap_y): (f32, f32),
     draw: impl Fn(usize, f32) -> Div,
 ) -> Div {
+    const ROWS: usize = 4;
     // One large card would fill a wide window's page, which is not that high.
     let min = if ui.wide { two_at_least(ui, min) } else { min };
     let columns = card_columns(ui.content(), min);
     let width = card_width(ui.content(), columns);
-    div()
-        .w_full()
-        .grid()
-        .grid_cols(columns as u16)
-        .gap_x(rem(gap_x))
-        .gap_y(rem(gap_y))
-        .children(
-            indices
-                .map(|index| ui.lazy(list, columns, index, None, || draw(index, width).min_w_0())),
-        )
+    ui.blocks(list, columns, indices, ROWS, gap_y, |indices| {
+        div()
+            .w_full()
+            .grid()
+            .grid_cols(columns as u16)
+            .gap_x(rem(gap_x))
+            .gap_y(rem(gap_y))
+            .children(
+                indices.map(|index| {
+                    ui.lazy(list, columns, index, None, || draw(index, width).min_w_0())
+                }),
+            )
+    })
 }
 
 /// What a cover shows.
