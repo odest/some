@@ -118,7 +118,16 @@ pub fn player(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .child(skip("forward", "forward_10", "Forward 10 seconds")),
         )
         .child(timeline(app, ui, cx))
-        .when(app.skipped, |player| player.child(skip_notice(ui)))
+        .when(app.skipped, |player| {
+            // Above the timeline.
+            player.child(
+                skip_notice(ui)
+                    .bottom(rem(104.))
+                    .left_0()
+                    .right_0()
+                    .justify_center(),
+            )
+        })
 }
 
 /// The chapter's name over the seek bar, with the times at its ends.
@@ -178,44 +187,38 @@ fn chapters_bar(app: &SomeApp, cx: &App) -> Div {
 
 /// Says what was skipped, and offers it back.
 fn skip_notice(ui: &Ui) -> Div {
-    row()
-        .absolute()
-        .bottom(rem(104.))
-        .left_0()
-        .right_0()
-        .justify_center()
-        .child(
-            row()
-                .occlude()
-                .pl(rem(16.))
-                .pr(rem(4.))
-                .h(rem(48.))
-                .gap(rem(8.))
-                .rounded_full()
-                .bg(color(ColorRole::INVERSE_SURFACE))
-                .child(text(
-                    TypeRole::LabelLarge,
-                    ColorRole::INVERSE_ON_SURFACE,
-                    "Sponsor skipped",
-                ))
-                .child(
-                    row()
-                        .relative()
-                        .h(rem(40.))
-                        .px(rem(12.))
-                        .child(text(
-                            TypeRole::LabelLarge,
-                            ColorRole::INVERSE_PRIMARY,
-                            "Undo",
-                        ))
-                        .child(tap(
-                            "undo-skip",
-                            "Undo",
-                            all(20.),
-                            ui.act(|app, _, _| app.skipped = false),
-                        )),
-                ),
-        )
+    row().absolute().child(
+        row()
+            .occlude()
+            .pl(rem(16.))
+            .pr(rem(4.))
+            .h(rem(48.))
+            .gap(rem(8.))
+            .rounded_full()
+            .bg(color(ColorRole::INVERSE_SURFACE))
+            .child(text(
+                TypeRole::LabelLarge,
+                ColorRole::INVERSE_ON_SURFACE,
+                "Sponsor skipped",
+            ))
+            .child(
+                row()
+                    .relative()
+                    .h(rem(40.))
+                    .px(rem(12.))
+                    .child(text(
+                        TypeRole::LabelLarge,
+                        ColorRole::INVERSE_PRIMARY,
+                        "Undo",
+                    ))
+                    .child(tap(
+                        "undo-skip",
+                        "Undo",
+                        all(20.),
+                        ui.act(|app, _, _| app.skipped = false),
+                    )),
+            ),
+    )
 }
 
 const SPEEDS: [&str; 8] = [
@@ -457,7 +460,14 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32, cx: &App) -> Div {
                 .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
         )
         .child(reveal(move || controls).always(shown))
-        .when(app.skipped, |stage| stage.child(skip_notice(ui)))
+        .when(app.skipped, |stage| {
+            // In the corner that stays where it is while the window changes its size.
+            stage.child(
+                skip_notice(ui)
+                    .top(rem(if full { TOP_BAR } else { 16. }))
+                    .left(rem(16.)),
+            )
+        })
         .children(panel_card(app, ui, height, full, 72., cx))
 }
 
