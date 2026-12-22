@@ -384,7 +384,7 @@ pub fn detail_page(
     ground.child(scroll_page(ui, key, FULL_WIDTH, 24., content))
 }
 
-/// The bar at the top of a page: its title, `middle` beside it, and `end` at its end. The page
+/// The bar at the top of a page: its title, `middle` in its middle, and `end` at its end. The page
 /// scrolls under it.
 pub fn page_bar(
     ui: &Ui,
@@ -396,6 +396,8 @@ pub fn page_bar(
         .truncate()
         .min_w_0();
     let selecting = ui.selection.is_some();
+    // On a phone's layout the navigation names the page already.
+    let titled = ui.wide || middle.is_none();
     row()
         .w_full()
         .h(rem(PAGE_BAR))
@@ -404,11 +406,15 @@ pub fn page_bar(
         .gap(rem(16.))
         // The selection's toolbar takes its place.
         .when(selecting, |bar| bar.invisible())
-        // On a phone's layout the navigation names the page already.
-        .when(ui.wide || middle.is_none(), |bar| bar.child(title))
-        .when(!ui.wide && middle.is_some(), |bar| bar.justify_center())
+        // As much room on both sides keeps the middle there.
+        .child(
+            row()
+                .flex_1()
+                .min_w_0()
+                .when(titled, |side| side.child(title)),
+        )
         .children(middle)
-        .when_some(end, |bar, end| bar.child(div().flex_1()).child(end))
+        .child(row().flex_1().justify_end().children(end))
 }
 
 /// `bar` over `page`, which fills the rest.
