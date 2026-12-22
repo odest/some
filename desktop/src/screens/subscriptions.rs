@@ -55,6 +55,10 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             "No results",
             "Try different words.",
         )
+    } else if !ui.wide {
+        long_list(ui, "subscription", found.len(), |at, corners| {
+            channel_row(ui, found[at], corners)
+        })
     } else {
         card_grid(ui, "subscription", 340., found.len(), |at, _| {
             channel_row(ui, found[at], all(DENSE_CORNER))
