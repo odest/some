@@ -193,6 +193,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "found" => app.pick("recognition", 2),
         "full" => app.full = true,
         "now" => app.now_playing(),
+        "no-queue" => app.queue_open = false,
         "new-playlist" => app.ask(Dialog::NewPlaylist),
         "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
         "unsubscribe" => app.ask(Dialog::Unsubscribe),

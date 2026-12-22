@@ -394,9 +394,10 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
 
 /// The full-window player of a phone's layout, over a blurred cover.
 pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
-    // A short window has the cover beside the controls instead of above them.
-    let stage = if ui.height < 560. && ui.width >= MEDIUM {
-        side_by_side(app, ui)
+    /// The height from which the cover has room above the controls.
+    const TALL: f32 = 600.;
+    let stage = if ui.height < TALL {
+        short_stage(app, ui)
     } else {
         stacked(app, ui)
     };
@@ -560,27 +561,28 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
         )
 }
 
-fn side_by_side(app: &SomeApp, ui: &Ui) -> Div {
-    let side = (ui.height - TITLE_BAR - TOP_BAR - QUEUE_PEEK - 16.)
-        .min(ui.width / 2. - 64.)
-        .clamp(96., 500.);
-    row()
+/// The player in a window too short for a cover above the controls: a small one beside the title.
+fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
+    let side = (ui.height - TITLE_BAR - TOP_BAR - QUEUE_PEEK - 180.)
+        .min(ui.width * 0.26)
+        .clamp(72., 160.);
+    column()
         .w_full()
         .flex_1()
         .min_h_0()
+        .items_center()
         .justify_center()
-        .gap(rem(48.))
-        .px(rem(32.))
-        .child(song_cover(app, side))
+        .px(rem(24.))
         .child(
             column()
-                .flex_1()
-                .min_w_0()
+                .w_full()
                 .max_w(rem(500.))
-                .gap(rem(8.))
+                .gap(rem(16.))
                 .child(
                     row()
                         .w_full()
+                        .gap(rem(16.))
+                        .child(song_cover(app, side))
                         .child(
                             column()
                                 .flex_1()
