@@ -4,6 +4,7 @@
 //! Calls that reach the network block until the answer is there, so they belong on a thread made
 //! for waiting.
 
+mod cache;
 mod error;
 pub mod hls;
 mod http;
@@ -12,5 +13,6 @@ mod json;
 mod numbers;
 pub mod youtube;
 
+pub use cache::FileCache;
 pub use error::{Error, Result};
 pub use http::Http;
