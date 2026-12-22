@@ -111,7 +111,7 @@ impl<'a> Byline<'a> {
 }
 
 /// The largest of a row's pictures.
-fn picture(value: &Value) -> Option<String> {
+pub(super) fn picture(value: &Value) -> Option<String> {
     Some(
         value
             .picture("musicThumbnailRenderer.thumbnail.thumbnails")?
@@ -312,6 +312,31 @@ pub(super) fn card(card: &Value) -> Option<Item> {
             }))
         }
     }
+}
+
+/// A cover with its lines under it, as shelves have them. What plays where it is pressed is a video.
+pub(super) fn tile(tile: &Value) -> Option<Item> {
+    let title = tile.words("title")?;
+    let byline = Byline::read(tile.list("subtitle.runs"));
+    let cover = picture(tile.at("thumbnailRenderer"));
+    if is_artist(tile) {
+        return Some(Item::Artist(Artist {
+            id: browse_id(tile)?,
+            name: title,
+            details: byline.words(),
+            picture: cover,
+        }));
+    }
+    if let Some(id) = tile.string("navigationEndpoint.watchEndpoint.videoId") {
+        return Some(Item::Video(video(id, title, &byline, cover)));
+    }
+    Some(Item::Collection(Collection {
+        id: play_button(tile.at("thumbnailOverlay")).string("watchPlaylistEndpoint.playlistId")?,
+        title,
+        details: byline.words(),
+        cover,
+        artists: linked(&byline),
+    }))
 }
 
 /// A song as a queue lists it, whose byline reads like "Artist • Album • 2023".
