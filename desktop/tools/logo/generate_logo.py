@@ -2,8 +2,9 @@
 
 The same logo as the mobile app's, whose tools/logo/generate_logo.py it is drawn after: a disc
 split into four inflated quarter "balloons", the letters S, O, M, E. A phone puts the icon on a
-background and cuts that to its own shape. Windows shows an icon as it is, so here the disc fills
-it, and what lies behind shows around the letters and through their seams.
+background and cuts that to its own shape. Windows shows an icon as it is, and a pinned one is the
+same on a dark and a light taskbar. So here the letters lie on a slightly larger dark disc: it
+outlines them on a light taskbar, and is lost in a dark one.
 
 Writes:
   assets/icon.ico         the program's icon: taskbar, window switcher, Explorer
@@ -27,7 +28,7 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
 # ---- palette: M3 tonal pair (container / on-container), "Lime" ----
 COLOUR = "#C8F07A"
-ON_LIGHT = "#122000"
+DARK = "#122000"
 
 # What Windows asks for at 100% to 400% scaling. It scales the next larger one down for the rest.
 ICO_SIZES = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256]
@@ -38,6 +39,8 @@ H = 0.033          # half gap between quarters
 SQUEEZE = 0.13     # corner radius of each inflated quarter
 SEAM = 0.05        # seam width
 ARC_RES = 48
+
+RIM = 0.03         # how far the dark disc reaches past the letters, in units of the icon's side
 
 # ---- small sizes, in pixels ----
 MIN_LINE = 1.0     # the thinnest gap or seam
@@ -116,18 +119,42 @@ def polygons(g):
     return list(g.geoms) if hasattr(g, "geoms") else [g]
 
 
-def render(size, colour=COLOUR, drawn_for=None, supersample=16):
-    """The logo `size` pixels large, with the detail of one `drawn_for` pixels large."""
-    big = size * supersample
-    middle = big / 2
-    mask = Image.new("L", (big, big), 0)
+def disc(size, supersample=16):
+    """The alpha of a disc `size` pixels large."""
+    mask = Image.new("L", (size * supersample,) * 2, 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, mask.width - 1, mask.height - 1), fill=255)
+    return mask.resize((size, size), Image.BOX)
+
+
+def letters(size, radius, drawn_for=None, supersample=16):
+    """The alpha of the logo, `radius` pixels large, in the middle of `size` pixels.
+
+    It has the detail of a logo of the radius `drawn_for`.
+    """
+    middle, scale = size * supersample / 2, radius * supersample
+    mask = Image.new("L", (size * supersample,) * 2, 0)
     draw = ImageDraw.Draw(mask)
-    for p in polygons(logo((drawn_for or size) / 2)):
-        draw.polygon([(middle + x * middle, middle + y * middle) for x, y in p.exterior.coords], fill=255)
+    for p in polygons(logo(drawn_for or radius)):
+        draw.polygon([(middle + x * scale, middle + y * scale) for x, y in p.exterior.coords], fill=255)
         for ring in p.interiors:
-            draw.polygon([(middle + x * middle, middle + y * middle) for x, y in ring.coords], fill=0)
+            draw.polygon([(middle + x * scale, middle + y * scale) for x, y in ring.coords], fill=0)
+    return mask.resize((size, size), Image.BOX)
+
+
+def icon(size):
+    """The logo on its dark disc."""
+    # In whole pixels, which keeps it sharp.
+    rim = max(1, round(RIM * size))
+    img = Image.new("RGB", (size, size), DARK)
+    img.paste(COLOUR, (0, 0, size, size), letters(size, size / 2 - rim))
+    img.putalpha(disc(size))
+    return img
+
+
+def bare(size, colour):
+    """The logo alone. It shows at about half its size."""
     img = Image.new("RGB", (size, size), colour)
-    img.putalpha(mask.resize((size, size), Image.BOX))
+    img.putalpha(letters(size, size / 2, drawn_for=size / 4))
     return img
 
 
@@ -154,12 +181,11 @@ def main():
     parser.add_argument("--preview", type=Path, help="also write a PNG of every size here")
     args = parser.parse_args()
 
-    icons = [render(size) for size in ICO_SIZES]
+    icons = [icon(size) for size in ICO_SIZES]
     icons[-1].save(ASSETS / "icon.ico", append_images=icons[:-1],
                    sizes=[(size, size) for size in ICO_SIZES])
-    # It shows at about half its size.
-    for name, colour in (("logo.png", COLOUR), ("logo-light.png", ON_LIGHT)):
-        render(LOGO_SIZE, colour, drawn_for=LOGO_SIZE // 2).save(ASSETS / name)
+    for name, colour in (("logo.png", COLOUR), ("logo-light.png", DARK)):
+        bare(LOGO_SIZE, colour).save(ASSETS / name)
     if args.preview:
         preview(icons).save(args.preview)
     print("Icon and logo written.")
