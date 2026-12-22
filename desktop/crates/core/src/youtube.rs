@@ -64,7 +64,7 @@ pub struct Channel {
 }
 
 /// A playlist, which may be a podcast, or a mix YouTube puts together from a video.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Playlist {
     pub id: String,
     pub title: String,
