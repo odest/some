@@ -33,6 +33,27 @@ the end of its section.
   as the default for these, so the core reads which one is the original from its name.
 - **The stream and what surrounds it are two requests.** The stream is all that playing needs. The
   channel, views, date, and chapters come from a second, slower one that runs beside it.
+- **libmpv is loaded when it is first needed**, from beside the program. Linking against it would keep
+  the whole app from starting without it. It is 120 MB, so it isn't in the repository:
+  `scripts/get-libmpv.ps1` fetches it. It has to be from 15 October 2026 or later, when mpv learned to
+  draw with Direct3D 11 for others.
+- **mpv runs on a thread of its own** and is only sent commands it answers later. The interface never
+  waits for it. A frame is handed to the window once the graphics card has finished it; the window
+  would wait for the card otherwise.
+- **The list goes to mpv as text (`memory://`)**, so no file is written for each video. FFmpeg doesn't
+  recognize an HLS list without a name, so its format is named. Without that mpv takes it for a playlist
+  and plays the picture without the sound.
+- **The picture is drawn as large as the player is**, in the screen's pixels, and not at all while
+  nobody sees it. While the window's size changes the last size is stretched for a moment.
+- **Auto picks the sharpest quality the connection carries**, by YouTube's peak rate and what came in
+  lately, and nothing sharper than the screen shows. It goes down when the video runs out twice or
+  waits for six seconds. It goes up only from below 720p, since a change breaks off for a moment.
+- **It goes on by itself after the connection broke off**, up to six times with longer and longer
+  waits. FFmpeg skips the parts it can't get and would show the end, so the player notes where parts
+  are missing, and the video is opened again once it gets there.
+- **Where videos were left is kept for the last 200**, as on the phone: from five seconds on, and not
+  for live streams, Shorts, or what was played to its end.
+- **What can be done with items is in `actions.rs`**, once for menus, buttons, and selections.
 
 ## Requests
 
