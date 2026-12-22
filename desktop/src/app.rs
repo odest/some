@@ -841,20 +841,24 @@ impl Render for SomeApp {
             let mini = (!wide).then(|| screens::music_player::mini(self, &page_ui));
             let queue = queue.then(|| {
                 let ui = ui.sized(SIDE_PANE, page_ui.height);
-                let pane = pane(screens::music_player::queue_pane(self, &ui), true);
+                let queue = screens::music_player::queue_pane(self, &ui);
                 if docked {
+                    let pane = pane(queue, true);
                     div().w(rem(SIDE_PANE)).h_full().flex_shrink_0().child(pane)
                 } else {
                     div()
                         .absolute()
-                        .top_0()
-                        .right(rem(PANE_GAP))
+                        .top(rem(FLOATING_GAP))
+                        .bottom(rem(FLOATING_GAP))
+                        .right(rem(PANE_GAP + FLOATING_GAP))
                         .w(rem(SIDE_PANE))
-                        .h_full()
                         .occlude()
+                        // Ends what scrolls before the round corners.
+                        .pb(rem(12.))
                         .rounded(rem(CONTAINER_CORNER))
                         .shadow_lg()
-                        .child(pane)
+                        .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
+                        .child(queue)
                 }
             });
             div()

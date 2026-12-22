@@ -46,6 +46,8 @@ pub const SIDE_PANE: f32 = 360.;
 pub const SIDE_PANE_FITS: f32 = 960.;
 /// Between the panes, and between them and the window's edge.
 pub const PANE_GAP: f32 = 8.;
+/// Around what floats over a pane.
+pub const FLOATING_GAP: f32 = 12.;
 /// The room a phone layout's mini player takes at the bottom of the pane, with its margins.
 pub const MINI_PLAYER_AREA: f32 = 64. + 2. * ITEM_GAP;
 /// The bar with what is playing and its controls, along the window's foot.
