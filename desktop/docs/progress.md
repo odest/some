@@ -26,19 +26,24 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Artists with their top songs, Shuffle, Mix, and shelves; albums and playlists of songs; the home page
   of music with its moods and what is new. Tried with real pages at both window sizes, and by playing
   Shuffle, Mix, and a list of 148 songs.
+- Subscriptions: from a channel's page, a search, or a file of Google Takeout; their newest videos and
+  Shorts on Home, their page with search and order, writing them to a file, and removing them. Tried
+  with twelve real channels, one of which is gone, and without a network. F5, Ctrl+R, or a second press
+  on the open tab refreshes a page.
 
 ## Next
 
-1. The home page of videos with subscriptions
-2. Subscriptions, library, history, settings
-3. Local music and video
-4. Downloads, SponsorBlock
+1. Library, settings
+2. Local music and video
+3. Downloads, SponsorBlock
 
 Song recognition isn't part of the desktop app.
 
 ## Known limits
 
 - Videos made for children don't play: YouTube refuses them to the client whose address plays.
+- The videos on Home show no length: the feeds YouTube has of channels don't say it. The phone's don't
+  show it either.
 - The pointer doesn't go away over a playing video. GPUI has no way to hide it.
 
 ## Stuck

@@ -82,3 +82,9 @@ the end of its section.
   first part and nothing for the next.
 - **Covers are asked for in the size they are drawn in.** Google's picture servers scale them by a part
   of the address. Only a few sizes are used, so that a cover is seldom fetched twice.
+- **What subscriptions uploaded comes from the channels' RSS feeds.** They are a tenth of the size of a
+  channel's page and need no key. YouTube makes them anew every 15 minutes, so a channel isn't asked
+  sooner. Eight are asked at once, and what came is kept even if the rest is broken off. Pictures aren't
+  in the feeds: they come from the channels' pages, once in 30 days.
+- **What can be asked for again is in the folder for caches**, the pictures and what subscriptions
+  uploaded, and what the user made is in the one for the app's data.
