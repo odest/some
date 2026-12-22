@@ -166,7 +166,6 @@ pub enum Dialog {
     Unsubscribe,
     RemoveSubscriptions,
     ClearHistory,
-    Recognition,
 }
 
 /// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.

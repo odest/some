@@ -585,25 +585,25 @@ pub fn empty_state(
         .items_center()
         .gap(rem(8.))
         .py(rem(48.))
-        .child(shaped_icon("empty-shape", shape, symbol, 128.).mb(rem(16.)))
+        .child(shaped_icon(shape, symbol).mb(rem(16.)))
         .child(text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title).text_center())
         .child(text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, message).text_center())
 }
 
-/// An icon on a shape `side` dp large.
-pub fn shaped_icon(id: &'static str, shape: ShapeKind, symbol: &'static str, side: f32) -> Div {
+fn shaped_icon(shape: ShapeKind, symbol: &'static str) -> Div {
+    const SIDE: f32 = 128.;
     div()
         .relative()
-        .size(rem(side))
+        .size(rem(SIDE))
         .flex_shrink_0()
         .child(
-            MaterialShape::new(id, shape)
-                .size(side)
+            MaterialShape::new("empty-shape", shape)
+                .size(SIDE)
                 .color(ColorRole::PRIMARY_CONTAINER),
         )
         .child(row().absolute().inset_0().justify_center().child(glyph(
             icon(symbol),
-            side * 0.375,
+            SIDE * 0.375,
             ColorRole::ON_PRIMARY_CONTAINER,
         )))
 }

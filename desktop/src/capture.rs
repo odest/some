@@ -268,8 +268,6 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.rate / 1e6,
         ),
         "chapters" => app.panel = Some(Panel::Chapters),
-        "recognition" => app.ask(Dialog::Recognition),
-        "found" => app.pick("recognition", 2),
         "full" => app.full = true,
         "now" => {
             app.play_songs(&sample::songs(20), 0, Some(sample::a_collection(1)), cx);

@@ -28,11 +28,9 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let found = Items::new(found);
     let clear = (!query.is_empty()).then(|| {
         let state = app.channel_search.clone();
-        IconButton::new("clear-channels", icon("close"), "Clear")
-            .on_click(ui.act(move |_, window, cx| {
-                state.update(cx, |state, cx| state.set_value("", window, cx))
-            }))
-            .into_any_element()
+        IconButton::new("clear-channels", icon("close"), "Clear").on_click(ui.act(
+            move |_, window, cx| state.update(cx, |state, cx| state.set_value("", window, cx)),
+        ))
     });
     let field = search_field(
         &app.channel_search,

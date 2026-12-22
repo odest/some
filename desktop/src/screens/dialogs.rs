@@ -111,9 +111,6 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
             .width(400.)
             .headline("Add to playlist")
             .content(body(playlists(app, ui))),
-        Some(Dialog::Recognition) => base
-            .label("Identify music")
-            .content(body(recognition(app, ui))),
     }
 }
 
@@ -146,103 +143,4 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
         }
         .on_click(ui.act(move |app, _, _| app.toggle(playlist)))
     })
-}
-
-/// Listening to the music in the room, and what it turned out to be. Pressing the shape goes on
-/// to the next state.
-fn recognition(app: &SomeApp, ui: &Ui) -> Div {
-    let state = app.picked("recognition").unwrap_or(0) % 4;
-    let shape = |id: &'static str, shape, symbol| {
-        shaped_icon(id, shape, symbol, 160.).child(tap(
-            "recognition-shape",
-            "Identify music",
-            all(80.),
-            ui.act(move |app, _, _| app.pick("recognition", state + 1)),
-        ))
-    };
-    let (art, title, details) = match state {
-        0 => (
-            shape("listening", ShapeKind::Cookie9Sided, "graphic_eq"),
-            "Listening…",
-            "Keep your microphone near the music.",
-        ),
-        1 => (
-            shape("identifying", ShapeKind::Cookie9Sided, "graphic_eq"),
-            "Identifying…",
-            "Looking for a match.",
-        ),
-        2 => (
-            avatar(Some(sample::PICTURE), "song-1", 128.),
-            sample::song(1),
-            sample::artist(1),
-        ),
-        _ => (
-            shape("not-found", ShapeKind::SoftBurst, "music_off"),
-            "No match found",
-            "Move closer to the music and try again.",
-        ),
-    };
-    let button = |id: &'static str, variant, symbol, label: &'static str| {
-        material_button(id, variant)
-            .button_size(ButtonSize::Medium)
-            .w_full()
-            .icon(icon(symbol))
-            .child(label)
-    };
-    let found = || {
-        column()
-            .w_full()
-            .gap(rem(ITEM_GAP))
-            .child(
-                button("play-found", ButtonVariant::Filled, "play_arrow", "Play")
-                    .on_click(ui.play_all(&sample::songs(2), false)),
-            )
-            .child(
-                button(
-                    "download-found",
-                    ButtonVariant::Tonal,
-                    "music_note",
-                    "Download as music",
-                )
-                .on_click(ui.act(|app, _, cx| {
-                    app.dialog = None;
-                    app.say("Downloading", cx);
-                })),
-            )
-            .child(
-                button(
-                    "search-found",
-                    ButtonVariant::Tonal,
-                    "search",
-                    "Search for it",
-                )
-                .on_click(ui.act(|app, window, cx| {
-                    app.dialog = None;
-                    app.search_for(sample::song(1), window, cx);
-                })),
-            )
-    };
-    column()
-        .w_full()
-        .items_center()
-        .gap(rem(24.))
-        .child(art)
-        .child(
-            column()
-                .w_full()
-                .items_center()
-                .gap(rem(4.))
-                .child(text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title).text_center())
-                .child(
-                    text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, details)
-                        .text_center(),
-                ),
-        )
-        .when(state == 2, |sheet| sheet.child(found()))
-        .when(state == 3, |sheet| {
-            sheet.child(
-                button("retry", ButtonVariant::Filled, "refresh", "Retry")
-                    .on_click(ui.act(|app, _, _| app.pick("recognition", 0))),
-            )
-        })
 }

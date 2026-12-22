@@ -4,7 +4,7 @@ use gpui_kit_material::prelude::*;
 use some_core::{music, youtube::Search};
 
 use crate::{
-    app::{Dialog, Section, SomeApp},
+    app::{Section, SomeApp},
     dimens::*,
     feeds::Feed,
     media::{Items, Kind, Media, artists},
@@ -43,26 +43,12 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     }
     // A wide window has the search in its own bar.
     let bar = (!ui.wide).then(|| {
-        row()
+        let clear = app.query.is_some().then(|| clear_button(ui));
+        div()
             .w_full()
             .px(rem(ui.inset()))
             .pt(rem(ITEM_GAP))
-            .gap(rem(ITEM_GAP))
-            .child(
-                div().flex_1().min_w_0().child(search_field(
-                    &app.search,
-                    search_icon(),
-                    app.query
-                        .is_some()
-                        .then(|| clear_button(ui).into_any_element()),
-                )),
-            )
-            .child(
-                IconButton::new("recognize", icon("graphic_eq"), "Identify music")
-                    .variant(IconButtonVariant::Tonal)
-                    .button_size(ButtonSize::Medium)
-                    .on_click(ui.act(|app, _, _| app.ask(Dialog::Recognition))),
-            )
+            .child(search_field(&app.search, search_icon(), clear))
     });
     let Some(query) = &app.query else {
         return column()
@@ -102,7 +88,7 @@ fn clear_button(ui: &Ui) -> IconButton {
 pub fn search_field(
     state: &Entity<InputState>,
     leading: impl IntoElement,
-    trailing: Option<AnyElement>,
+    trailing: Option<IconButton>,
 ) -> SearchField {
     let field = SearchField::new(state).leading(leading);
     match trailing {
@@ -163,11 +149,7 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
 fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let back = IconButton::new("close-search", icon("arrow_back"), "Back")
         .on_click(ui.act(|app, window, cx| app.close_search(window, cx)));
-    let end = if app.search.read(cx).value().is_empty() {
-        recognize_button(ui).into_any_element()
-    } else {
-        clear_button(ui).into_any_element()
-    };
+    let clear = (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui));
     column()
         .size_full()
         .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
@@ -177,7 +159,7 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .py(rem(ITEM_GAP))
                 .border_b_1()
                 .border_color(color(ColorRole::OUTLINE))
-                .child(search_field(&app.search, back, Some(end))),
+                .child(search_field(&app.search, back, clear)),
         )
         .child(div().flex_1().min_h_0().child(scroll_page(
             ui,
@@ -188,17 +170,11 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         )))
 }
 
-fn recognize_button(ui: &Ui) -> IconButton {
-    IconButton::new("recognize", icon("graphic_eq"), "Identify music")
-        .on_click(ui.act(|app, _, _| app.ask(Dialog::Recognition)))
-}
-
 /// The search in a wide window's own bar, `width` dp wide. While it is open the past searches
 /// and suggestions lie under it.
 pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
     const LIST_MIN_WIDTH: f32 = 360.;
-    let clear =
-        (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui).into_any_element());
+    let clear = (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui));
     let shut = ui.on(|app, event: &MouseDownEvent, window, cx| {
         // The field over it is a part of the open search.
         if f32::from(event.position.y) > TOP_BAR {
@@ -227,23 +203,11 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
         )
         .with_priority(1)
     });
-    row()
-        .gap(rem(4.))
-        .child(
-            title_bar_control(div())
-                .relative()
-                .w(rem(width))
-                .child(
-                    search_field(&app.search, search_icon(), clear)
-                        .density(SearchFieldDensity::Dense),
-                )
-                .children(list),
-        )
-        .child(title_bar_control(div()).child(tip(
-            recognize_button(ui),
-            "recognize",
-            "Identify music",
-        )))
+    title_bar_control(div())
+        .relative()
+        .w(rem(width))
+        .child(search_field(&app.search, search_icon(), clear).density(SearchFieldDensity::Dense))
+        .children(list)
 }
 
 fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
