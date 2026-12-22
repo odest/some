@@ -503,13 +503,19 @@ pub fn video_card(ui: &Ui, item: &Item, channel: bool) -> Div {
     let media = item.media();
     let video = media.video();
     let details = video.map(media::details).unwrap_or_default();
+    // A channel without a picture is only named, as music videos' are.
+    let (channel, details) = match media.channel().filter(|_| channel) {
+        Some(by) if by.picture.is_none() && details.is_empty() => (None, by.name),
+        Some(by) if by.picture.is_none() => (None, format!("{} · {details}", by.name).into()),
+        channel => (channel, details),
+    };
     cover_card(
         ui,
         item,
         Cover::wide(Face::of(media)),
         video.and_then(video_badge),
         CardText {
-            channel: media.channel().filter(|_| channel),
+            channel,
             live: video.is_some_and(|video| video.live),
             ..CardText::new(media.title(), details)
         },
