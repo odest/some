@@ -1,0 +1,1083 @@
+{
+ "contents": {
+  "twoColumnSearchResultsRenderer": {
+   "primaryContents": {
+    "sectionListRenderer": {
+     "contents": [
+      {
+       "itemSectionRenderer": {
+        "contents": [
+         {
+          "videoRenderer": {
+           "videoId": "rFZHOHl-L8A",
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/rFZHOHl-L8A/hq720.jpg?v=6ad62bed&sqp=-oaymwEcCOgCEMoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDN3Yy-Dw3B9x_HYcTaGXq7gEVppA",
+              "width": 360,
+              "height": 202
+             },
+             {
+              "url": "https://i.ytimg.com/vi/rFZHOHl-L8A/hq720.jpg?v=6ad62bed&sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCdekX1ygqqUJynjbliA5ayfR7tlw",
+              "width": 720,
+              "height": 404
+             }
+            ]
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "lofi hip hop radio 📚 beats to relax/study to"
+             }
+            ]
+           },
+           "longBylineText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+               }
+              }
+             }
+            ]
+           },
+           "viewCountText": {
+            "runs": [
+             {
+              "text": "13,253"
+             },
+             {
+              "text": " watching"
+             }
+            ]
+           },
+           "navigationEndpoint": {
+            "watchEndpoint": {
+             "videoId": "rFZHOHl-L8A",
+             "params": "qgMXbG9maSBoaXAgaG9wIHJhZGlvIGxpdmW6Aw8SDVJEckZaSE9IbC1MOEG6AwsIjdq436yk67yKAboDCwjtkeypxIXV1p8BugMkEiJQTFhJY2xMdmZFVFMwR0ZiTmJScHdDZ2gxQ0d3TzZoTHJ2ugMLCLyTi6XB4uG10gG6AwsInq_ZkIXXmJqVAboDCgj2_I3SiIbpnyS6AwsI057K87WIgO_iAboDCwje2tnCqN6qs9UBugMLCITc1rHJlJy3zQG6AwoItIjDlZqVyq5iugMLCJ_igsD8r5GKzAG6AwsI5vHclMn1vIjjAboDCwitgsT6z82QzKABugMKCIy1hpGQ9OKoCLoDCgjO9K-c0fi3iW66AwsIj-eL96bvyc3oAboDCwjGq5HK1sCe"
+            }
+           },
+           "badges": [
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "LIVE"
+              },
+              "style": "BADGE_STYLE_TYPE_LIVE_NOW",
+              "label": "LIVE"
+             }
+            },
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "OUTLINE_BAG"
+              },
+              "style": "BADGE_STYLE_TYPE_SIMPLE",
+              "label": "28 products"
+             }
+            }
+           ],
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "AUDIO_BADGE"
+              },
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST",
+              "tooltip": "Official Artist Channel"
+             }
+            }
+           ],
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+               }
+              }
+             }
+            ]
+           },
+           "shortBylineText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+               }
+              }
+             }
+            ]
+           },
+           "showActionMenu": false,
+           "shortViewCountText": {
+            "runs": [
+             {
+              "text": "13K"
+             },
+             {
+              "text": " watching"
+             }
+            ]
+           },
+           "channelThumbnailSupportedRenderers": {
+            "channelThumbnailWithLinkRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s88-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "UCSJ4gkVC6NrvII8umztf0Ow"
+              }
+             }
+            }
+           },
+           "thumbnailOverlays": [
+            {
+             "thumbnailOverlayLoadingPreviewRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Keep hovering to play"
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "searchVideoResultEntityKey": "EgtyRlpIT0hsLUw4QSDnAigB",
+           "avatar": {
+            "decoratedAvatarViewModel": {
+             "avatar": {
+              "avatarViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s88-c-k-c0x00ffffff-no-rj",
+                  "width": 68,
+                  "height": 68
+                 }
+                ]
+               },
+               "avatarImageSize": "AVATAR_SIZE_M"
+              }
+             },
+             "a11yLabel": "Go to channel Lofi Girl"
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/rFZHOHl-L8A/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLAS4sdAx_q-ebgHFcCHbFQdz3A_LA",
+                  "width": 480,
+                  "height": 270
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "MIX"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "Mix",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "backgroundColor": {
+                      "lightTheme": 3355443,
+                      "darkTheme": 3355443
+                     }
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                }
+               ],
+               "backgroundColor": {
+                "lightTheme": 4144959,
+                "darkTheme": 4144959
+               }
+              }
+             },
+             "stackColor": {
+              "lightTheme": 10066329,
+              "darkTheme": 9211020
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "Mix - lofi hip hop radio 📚 beats to relax/study to"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Lofi Hip Hop, Fire Sounds, Gajendra Verma, and more"
+                   }
+                  },
+                  {
+                   "text": {
+                    "content": "Playlist"
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "lofi hip hop radio 📚 beats to relax/study to · 0:00",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 55,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "watchEndpoint": {
+                         "videoId": "rFZHOHl-L8A",
+                         "playlistId": "RDrFZHOHl-L8A",
+                         "params": "wAEB"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "RDrFZHOHl-L8A",
+           "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+          }
+         },
+         {
+          "videoRenderer": {
+           "videoId": "inmtIsvuLQ0",
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://i.ytimg.com/vi/inmtIsvuLQ0/hq720.jpg?sqp=-oaymwEcCOgCEMoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBb6xx-VVl3S6e48QVu8X7drj4IQA",
+              "width": 360,
+              "height": 202
+             },
+             {
+              "url": "https://i.ytimg.com/vi/inmtIsvuLQ0/hq720.jpg?sqp=-oaymwEcCNAFEJQDSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBBOpNq6YAixsE6-F2dDJeGfXVo6w",
+              "width": 720,
+              "height": 404
+             }
+            ]
+           },
+           "title": {
+            "runs": [
+             {
+              "text": "cozy winter music ❄️ lofi beats to study / relax to"
+             }
+            ]
+           },
+           "longBylineText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+               }
+              }
+             }
+            ]
+           },
+           "publishedTimeText": {
+            "simpleText": "8 days ago"
+           },
+           "lengthText": {
+            "simpleText": "1:05:48"
+           },
+           "viewCountText": {
+            "simpleText": "601,140 views"
+           },
+           "navigationEndpoint": {
+            "watchEndpoint": {
+             "videoId": "inmtIsvuLQ0",
+             "playlistId": "RDinmtIsvuLQ0",
+             "params": "wAEBqgMXbG9maSBoaXAgaG9wIHJhZGlvIGxpdmW6AwsIwN_4y4fnkausAboDDxINUkRyRlpIT0hsLUw4QboDCwjtkeypxIXV1p8BugMkEiJQTFhJY2xMdmZFVFMwR0ZiTmJScHdDZ2gxQ0d3TzZoTHJ2ugMLCLyTi6XB4uG10gG6AwsInq_ZkIXXmJqVAboDCgj2_I3SiIbpnyS6AwsI057K87WIgO_iAboDCwje2tnCqN6qs9UBugMLCITc1rHJlJy3zQG6AwoItIjDlZqVyq5iugMLCJ_igsD8r5GKzAG6AwsI5vHclMn1vIjjAboDCwitgsT6z82QzKABugMKCIy1hpGQ9OKoCLoDCgjO9K-c0fi3iW66AwsIj-eL96bvyc3oAboDCwjGq5HK"
+            }
+           },
+           "badges": [
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "OUTLINE_BAG"
+              },
+              "style": "BADGE_STYLE_TYPE_SIMPLE",
+              "label": "2 products"
+             }
+            }
+           ],
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "AUDIO_BADGE"
+              },
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST",
+              "tooltip": "Official Artist Channel"
+             }
+            }
+           ],
+           "ownerText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+               }
+              }
+             }
+            ]
+           },
+           "shortBylineText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/channel/UCSJ4gkVC6NrvII8umztf0Ow"
+               }
+              }
+             }
+            ]
+           },
+           "showActionMenu": false,
+           "shortViewCountText": {
+            "simpleText": "601K views"
+           },
+           "channelThumbnailSupportedRenderers": {
+            "channelThumbnailWithLinkRenderer": {
+             "thumbnail": {
+              "thumbnails": [
+               {
+                "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s88-c-k-c0x00ffffff-no-rj",
+                "width": 68,
+                "height": 68
+               }
+              ]
+             },
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "UCSJ4gkVC6NrvII8umztf0Ow"
+              }
+             }
+            }
+           },
+           "thumbnailOverlays": [
+            {
+             "thumbnailOverlayResumePlaybackRenderer": {
+              "percentDurationWatched": 0,
+              "videoPlaybackPositionToggleEntityKey": "Egtpbm10SXN2dUxRMCDpAigB"
+             }
+            },
+            {
+             "thumbnailOverlayTimeStatusRenderer": {
+              "text": {
+               "simpleText": "1:05:48"
+              },
+              "style": "DEFAULT",
+              "icon": {
+               "iconType": "MUSIC"
+              }
+             }
+            },
+            {
+             "thumbnailOverlayLoadingPreviewRenderer": {
+              "text": {
+               "runs": [
+                {
+                 "text": "Keep hovering to play"
+                }
+               ]
+              }
+             }
+            }
+           ],
+           "searchVideoResultEntityKey": "Egtpbm10SXN2dUxRMCDnAigB",
+           "avatar": {
+            "decoratedAvatarViewModel": {
+             "avatar": {
+              "avatarViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s88-c-k-c0x00ffffff-no-rj",
+                  "width": 68,
+                  "height": 68
+                 }
+                ]
+               },
+               "avatarImageSize": "AVATAR_SIZE_M"
+              }
+             },
+             "a11yLabel": "Go to channel Lofi Girl"
+            }
+           }
+          }
+         },
+         {
+          "lockupViewModel": {
+           "contentImage": {
+            "collectionThumbnailViewModel": {
+             "primaryThumbnail": {
+              "thumbnailViewModel": {
+               "image": {
+                "sources": [
+                 {
+                  "url": "https://i.ytimg.com/vi/zW5wpJY1rgQ/hq720.jpg?sqp=-oaymwExCOgCEMoBSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYdSA3KH8wDw==&rs=AOn4CLC9ZMli3okSau5CzNQUKGnkdaYelw",
+                  "width": 360,
+                  "height": 202
+                 },
+                 {
+                  "url": "https://i.ytimg.com/vi/zW5wpJY1rgQ/hq720.jpg?sqp=-oaymwExCNAFEJQDSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYdSA3KH8wDw==&rs=AOn4CLDAh50E2mNiS0S3TjCWrGhC1SEr5w",
+                  "width": 720,
+                  "height": 404
+                 }
+                ]
+               },
+               "overlays": [
+                {
+                 "thumbnailOverlayBadgeViewModel": {
+                  "thumbnailBadges": [
+                   {
+                    "thumbnailBadgeViewModel": {
+                     "icon": {
+                      "sources": [
+                       {
+                        "clientResource": {
+                         "imageName": "PLAYLISTS"
+                        }
+                       }
+                      ]
+                     },
+                     "text": "6 videos",
+                     "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                     "backgroundColor": {
+                      "lightTheme": 3085875,
+                      "darkTheme": 3085875
+                     }
+                    }
+                   }
+                  ],
+                  "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                 }
+                }
+               ],
+               "backgroundColor": {
+                "lightTheme": 5384025,
+                "darkTheme": 5384025
+               }
+              }
+             },
+             "stackColor": {
+              "lightTheme": 9595801,
+              "darkTheme": 9402003
+             }
+            }
+           },
+           "metadata": {
+            "lockupMetadataViewModel": {
+             "title": {
+              "content": "ＣＨＩＬＬ  ＤＲＩＶＥ 🚗 Lofi Beats To Focus To ~ 24/7 lofi hip hop radio [ Beats To Relax / Study To / Deep Focus ]"
+             },
+             "metadata": {
+              "contentMetadataViewModel": {
+               "metadataRows": [
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Mimi Lofi Chill",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 15,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "browseEndpoint": {
+                         "browseId": "UCq9J_CUURRfbP7vm4VN_3xg",
+                         "canonicalBaseUrl": "/@mimilofichill"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  },
+                  {
+                   "text": {
+                    "content": "Playlist",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 8,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "browseEndpoint": {
+                         "browseId": "UCq9J_CUURRfbP7vm4VN_3xg",
+                         "canonicalBaseUrl": "/@mimilofichill"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ],
+                 "lockupContentMetadataRowExtension": {
+                  "contentType": "METADATA_ROW_CONTENT_TYPE_BYLINE"
+                 }
+                },
+                {
+                 "isSpacerRow": true
+                },
+                {
+                 "metadataParts": [
+                  {
+                   "text": {
+                    "content": "Ｎｉｇｈｔ Ｄｒｉｖｅ ~ lofi hip hop mix ~ beats to chill / drive to · 24:37:03",
+                    "commandRuns": [
+                     {
+                      "startIndex": 0,
+                      "length": 90,
+                      "onTap": {
+                       "innertubeCommand": {
+                        "watchEndpoint": {
+                         "videoId": "zW5wpJY1rgQ",
+                         "playlistId": "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv"
+                        }
+                       }
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 ]
+                }
+               ],
+               "delimiter": " • "
+              }
+             }
+            }
+           },
+           "contentId": "PLXIclLvfETS0GFbNbRpwCgh1CGwO6hLrv",
+           "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+          }
+         },
+         {
+          "channelRenderer": {
+           "channelId": "UCSJ4gkVC6NrvII8umztf0Ow",
+           "title": {
+            "simpleText": "Lofi Girl"
+           },
+           "navigationEndpoint": {
+            "browseEndpoint": {
+             "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+             "canonicalBaseUrl": "/@LofiGirl"
+            }
+           },
+           "thumbnail": {
+            "thumbnails": [
+             {
+              "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s88-c-k-c0x00ffffff-no-rj-mo",
+              "width": 88,
+              "height": 88
+             },
+             {
+              "url": "https://yt3.ggpht.com/REcZL_LGu0DaDaC-G7VIbN0uE_5l-i_dw6ZvOETRnY3pRhUmfkOq6C1MLephPZkV4VSzQAhEi_4=s176-c-k-c0x00ffffff-no-rj-mo",
+              "width": 176,
+              "height": 176
+             }
+            ]
+           },
+           "descriptionSnippet": {
+            "runs": [
+             {
+              "text": "Lofi",
+              "bold": true
+             },
+             {
+              "text": " House is now available!"
+             }
+            ]
+           },
+           "shortBylineText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/@LofiGirl"
+               }
+              }
+             }
+            ]
+           },
+           "videoCountText": {
+            "simpleText": "15.8M subscribers"
+           },
+           "ownerBadges": [
+            {
+             "metadataBadgeRenderer": {
+              "icon": {
+               "iconType": "AUDIO_BADGE"
+              },
+              "style": "BADGE_STYLE_TYPE_VERIFIED_ARTIST",
+              "tooltip": "Official Artist Channel"
+             }
+            }
+           ],
+           "subscriberCountText": {
+            "simpleText": "@LofiGirl"
+           },
+           "longBylineText": {
+            "runs": [
+             {
+              "text": "Lofi Girl",
+              "navigationEndpoint": {
+               "browseEndpoint": {
+                "browseId": "UCSJ4gkVC6NrvII8umztf0Ow",
+                "canonicalBaseUrl": "/@LofiGirl"
+               }
+              }
+             }
+            ]
+           }
+          }
+         },
+         {
+          "gridShelfViewModel": {
+           "contents": [
+            {
+             "shortsLockupViewModel": {
+              "entityId": "shorts-shelf-item-I9aD4wV_tF4",
+              "onTap": {
+               "innertubeCommand": {
+                "reelWatchEndpoint": {
+                 "videoId": "I9aD4wV_tF4",
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/I9aD4wV_tF4/frame0.jpg",
+                    "width": 1080,
+                    "height": 1920
+                   }
+                  ],
+                  "isOriginalAspectRatio": true
+                 },
+                 "params": "CBQwAko0ChkiF2xvZmkgaGlwIGhvcCByYWRpbyBsaXZlEhdsb2ZpIGhpcCBob3AgcmFkaW8gbGl2ZboBGFVDN29TbEdCSGgwTmxhUGpoenRpbDVldw%3D%3D",
+                 "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC"
+                }
+               }
+              },
+              "badge": {
+               "badgeViewModel": {
+                "badgeText": "New",
+                "badgeStyle": "BADGE_OVERLAY_WHITE"
+               }
+              },
+              "indexInCollection": 0,
+              "menuOnTapA11yLabel": "More actions",
+              "overlayMetadata": {
+               "primaryText": {
+                "content": "🔴 LIVE NOW — Lofi Radio 24/7 🎧 Join us!"
+               },
+               "secondRow": {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "58 views · 1d ago"
+                  }
+                 }
+                ]
+               }
+              },
+              "thumbnailViewModel": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/I9aD4wV_tF4/oar2.jpg?sqp=-oaymwEdCJUDENAFSFWQAgHyq4qpAwwIARUAAIhCcAHAAQY=&rs=AOn4CLBInHhUrDyz55U6zezmczixfXcbKA",
+                   "width": 405,
+                   "height": 720
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/I9aD4wV_tF4/oar2.jpg?sqp=-oaymwEgCJUDEOAESFWQAgHyq4qpAw8IARUAAIhCcAHAAQbIAQE=&rs=AOn4CLCm3AZXhfiJ3iGhDk_IaGzOJ1BrlA",
+                   "width": 405,
+                   "height": 608
+                  }
+                 ]
+                }
+               }
+              },
+              "stackedFrameData": {},
+              "titleTruncationStyle": "SHORTS_LOCKUP_TITLE_TRUNCATION_STYLE_UNKNOWN"
+             }
+            },
+            {
+             "shortsLockupViewModel": {
+              "entityId": "shorts-shelf-item-9xZYJoiySJE",
+              "onTap": {
+               "innertubeCommand": {
+                "reelWatchEndpoint": {
+                 "videoId": "9xZYJoiySJE",
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/9xZYJoiySJE/frame0.jpg",
+                    "width": 1080,
+                    "height": 1920
+                   }
+                  ],
+                  "isOriginalAspectRatio": true
+                 },
+                 "params": "CBQwAko0ChkiF2xvZmkgaGlwIGhvcCByYWRpbyBsaXZlEhdsb2ZpIGhpcCBob3AgcmFkaW8gbGl2ZboBGFVDa0g4YzRrNW5PWHBIRVNuUjJHd1M4Zw%3D%3D",
+                 "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC"
+                }
+               }
+              },
+              "badge": {
+               "badgeViewModel": {
+                "badgeText": "New",
+                "badgeStyle": "BADGE_OVERLAY_WHITE"
+               }
+              },
+              "indexInCollection": 0,
+              "menuOnTapA11yLabel": "More actions",
+              "overlayMetadata": {
+               "primaryText": {
+                "content": "24/7 Hip Hop Instrumental Beats 🔴 Live Radio | Chill Trap, Lofi & Rap Beats for Study, Work Relaxing"
+               },
+               "secondRow": {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "67 views · 1d ago"
+                  }
+                 }
+                ]
+               }
+              },
+              "thumbnailViewModel": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi_webp/9xZYJoiySJE/sardefault.webp",
+                   "width": 270,
+                   "height": 480
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/9xZYJoiySJE/sardefault.jpg?sqp=-oaymwEgCI4CEJUDSFWQAgHyq4qpAw8IARUAAIhCcAHAAQbIAQE=&rs=AOn4CLCKB-IiBk_icKFx5Jn5KavildP3cw",
+                   "width": 270,
+                   "height": 405
+                  }
+                 ]
+                }
+               }
+              },
+              "stackedFrameData": {},
+              "titleTruncationStyle": "SHORTS_LOCKUP_TITLE_TRUNCATION_STYLE_UNKNOWN"
+             }
+            }
+           ],
+           "header": {
+            "sectionHeaderViewModel": {
+             "headline": {
+              "content": "Shorts"
+             },
+             "leadingAccessory": {
+              "image": {
+               "sources": [
+                {
+                 "clientResource": {
+                  "imageName": "YOUTUBE_SHORTS_BRAND_24"
+                 }
+                }
+               ]
+              }
+             }
+            }
+           },
+           "contentAspectRatio": "GRID_SHELF_CONTENT_ASPECT_RATIO_TWO_BY_THREE",
+           "enableVerticalExpansion": true,
+           "showMoreButton": {
+            "buttonViewModel": {
+             "iconName": "EXPAND",
+             "title": "Show more",
+             "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+             "type": "BUTTON_VIEW_MODEL_TYPE_OUTLINE",
+             "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+             "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+             "iconPosition": "BUTTON_VIEW_MODEL_ICON_POSITION_TRAILING"
+            }
+           },
+           "showLessButton": {
+            "buttonViewModel": {
+             "iconName": "COLLAPSE",
+             "title": "Show less",
+             "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+             "type": "BUTTON_VIEW_MODEL_TYPE_OUTLINE",
+             "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+             "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+             "iconPosition": "BUTTON_VIEW_MODEL_ICON_POSITION_TRAILING"
+            }
+           },
+           "minCollapsedItemCount": 10
+          }
+         },
+         {
+          "gridShelfViewModel": {
+           "contents": [
+            {
+             "shortsLockupViewModel": {
+              "entityId": "shorts-shelf-item-dMyr91cwB4I",
+              "onTap": {
+               "innertubeCommand": {
+                "reelWatchEndpoint": {
+                 "videoId": "dMyr91cwB4I",
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/dMyr91cwB4I/frame0.jpg",
+                    "width": 1080,
+                    "height": 1920
+                   }
+                  ],
+                  "isOriginalAspectRatio": true
+                 },
+                 "params": "CBQwAko0ChkiF2xvZmkgaGlwIGhvcCByYWRpbyBsaXZlEhdsb2ZpIGhpcCBob3AgcmFkaW8gbGl2ZboBGFVDX1Q0SnVqQUpibTFmd3NWQzl3Q2hqUQ%3D%3D",
+                 "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC"
+                }
+               }
+              },
+              "badge": {
+               "badgeViewModel": {
+                "badgeText": "New",
+                "badgeStyle": "BADGE_OVERLAY_WHITE"
+               }
+              },
+              "indexInCollection": 0,
+              "menuOnTapA11yLabel": "More actions",
+              "overlayMetadata": {
+               "primaryText": {
+                "content": "New Chill Lofi Beat + Cozy Visuals — Full 24/7 Stream Live! #lofi #shorts"
+               },
+               "secondRow": {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "34 views · 1d ago"
+                  }
+                 }
+                ]
+               }
+              },
+              "thumbnailViewModel": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/dMyr91cwB4I/oardefault.jpg?sqp=-oaymwEdCJUDENAFSFWQAgHyq4qpAwwIARUAAIhCcAHAAQY=&rs=AOn4CLDR7z9Zl09sLroDVXCVS-zxfPEPwA",
+                   "width": 405,
+                   "height": 720
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/dMyr91cwB4I/oardefault.jpg?sqp=-oaymwEgCJUDEOAESFWQAgHyq4qpAw8IARUAAIhCcAHAAQbIAQE=&rs=AOn4CLDP_Rg-T2QdFEj0L_B5y5mzXoAjpw",
+                   "width": 405,
+                   "height": 608
+                  }
+                 ]
+                }
+               }
+              },
+              "stackedFrameData": {},
+              "titleTruncationStyle": "SHORTS_LOCKUP_TITLE_TRUNCATION_STYLE_UNKNOWN"
+             }
+            },
+            {
+             "shortsLockupViewModel": {
+              "entityId": "shorts-shelf-item-vCxGMKtyAHE",
+              "onTap": {
+               "innertubeCommand": {
+                "reelWatchEndpoint": {
+                 "videoId": "vCxGMKtyAHE",
+                 "thumbnail": {
+                  "thumbnails": [
+                   {
+                    "url": "https://i.ytimg.com/vi/vCxGMKtyAHE/frame0.jpg",
+                    "width": 1080,
+                    "height": 1920
+                   }
+                  ],
+                  "isOriginalAspectRatio": true
+                 },
+                 "params": "CBQwAko0ChkiF2xvZmkgaGlwIGhvcCByYWRpbyBsaXZlEhdsb2ZpIGhpcCBob3AgcmFkaW8gbGl2ZboBGFVDMFV2OXh4dE4tRlR5X2x1bHRWekxLUQ%3D%3D",
+                 "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC"
+                }
+               }
+              },
+              "indexInCollection": 0,
+              "menuOnTapA11yLabel": "More actions",
+              "overlayMetadata": {
+               "primaryText": {
+                "content": "🎧 Lofi Hip-Hop Radio 🌙 24/7 Live | Chill Beats for Study, Work & Relax"
+               },
+               "secondRow": {
+                "metadataParts": [
+                 {
+                  "text": {
+                   "content": "1.3K views · 1y ago"
+                  }
+                 }
+                ]
+               }
+              },
+              "thumbnailViewModel": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/vCxGMKtyAHE/oar2.jpg?sqp=-oaymwEdCJUDENAFSFWQAgHyq4qpAwwIARUAAIhCcAHAAQY=&rs=AOn4CLALJsHePZRwF6-2w_6cE_KCsXY6_g",
+                   "width": 405,
+                   "height": 720
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/vCxGMKtyAHE/oar2.jpg?sqp=-oaymwEgCJUDEOAESFWQAgHyq4qpAw8IARUAAIhCcAHAAQbIAQE=&rs=AOn4CLAJ2mrHZtHJg1KP_jog070AjBHYrA",
+                   "width": 405,
+                   "height": 608
+                  }
+                 ]
+                }
+               }
+              },
+              "stackedFrameData": {},
+              "titleTruncationStyle": "SHORTS_LOCKUP_TITLE_TRUNCATION_STYLE_UNKNOWN"
+             }
+            }
+           ],
+           "header": {
+            "sectionHeaderViewModel": {
+             "headline": {
+              "content": "Shorts"
+             },
+             "leadingAccessory": {
+              "image": {
+               "sources": [
+                {
+                 "clientResource": {
+                  "imageName": "YOUTUBE_SHORTS_BRAND_24"
+                 }
+                }
+               ]
+              }
+             }
+            }
+           },
+           "contentAspectRatio": "GRID_SHELF_CONTENT_ASPECT_RATIO_TWO_BY_THREE",
+           "enableVerticalExpansion": true,
+           "showMoreButton": {
+            "buttonViewModel": {
+             "iconName": "EXPAND",
+             "title": "Show more",
+             "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+             "type": "BUTTON_VIEW_MODEL_TYPE_OUTLINE",
+             "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+             "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+             "iconPosition": "BUTTON_VIEW_MODEL_ICON_POSITION_TRAILING"
+            }
+           },
+           "showLessButton": {
+            "buttonViewModel": {
+             "iconName": "COLLAPSE",
+             "title": "Show less",
+             "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+             "type": "BUTTON_VIEW_MODEL_TYPE_OUTLINE",
+             "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+             "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE",
+             "iconPosition": "BUTTON_VIEW_MODEL_ICON_POSITION_TRAILING"
+            }
+           },
+           "minCollapsedItemCount": 10
+          }
+         }
+        ]
+       }
+      },
+      {
+       "continuationItemRenderer": {
+        "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+        "continuationEndpoint": {
+         "continuationCommand": {
+          "token": "EtwDEhdsb2ZpIGhpcCBob3AgcmFkaW8gbGl2ZRrAA1NCU0NBUXR5UmxwSVQwaHNMVXc0UVlJQkRWSkVja1phU0U5SWJDMU1PRUdDQVF0cGJtMTBTWE4yZFV4Uk1JSUJDMjQyTVZWTVJWVTNRMDh3Z2dFaVVFeFlTV05zVEhabVJWUlRNRWRHWWs1aVVuQjNRMmRvTVVOSGQwODJhRXh5ZG9JQkN6QnRkVWhHUWxOcGVXSjNnZ0VMYkZSU2FYVkdTVmRXTlRTQ0FRdEtSQzFyVFVsd1JHWnVXWUlCR0ZWRFUwbzBaMnRXUXpaT2NuWkpTVGgxYlhwMFpqQlBkNElCQ3pSME5FRlJNVFY1YWpGTmdnRUxNVmRoY1RodmFGZGlWalNDQVF0NlZ6VjNj",
+          "request": "CONTINUATION_REQUEST_TYPE_SEARCH"
+         }
+        }
+       }
+      }
+     ],
+     "hideBottomSeparator": true
+    }
+   }
+  }
+ }
+}

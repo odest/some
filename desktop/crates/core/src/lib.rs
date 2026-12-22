@@ -9,6 +9,7 @@ mod http;
 mod innertube;
 mod json;
 mod numbers;
+pub mod youtube;
 
 pub use error::{Error, Result};
 pub use http::Http;
