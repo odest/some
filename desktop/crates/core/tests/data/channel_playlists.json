@@ -1,0 +1,608 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/featured"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EghmZWF0dXJlZPIGBAoCMgA%3D",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Home"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/videos"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EgZ2aWRlb3PyBgQKAjoA",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Videos"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/shorts"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EgZzaG9ydHPyBgUKA5oBAA%3D%3D",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Shorts"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/streams"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EgdzdHJlYW1z8gYECgJ6AA%3D%3D",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Live"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/podcasts"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "Eghwb2RjYXN0c_IGBQoDugEA",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Podcasts"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/playlists"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EglwbGF5bGlzdHPyBgoKCEIGCgIQaCIA",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Playlists",
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "gridRenderer": {
+              "items": [
+               {
+                "lockupViewModel": {
+                 "contentImage": {
+                  "collectionThumbnailViewModel": {
+                   "primaryThumbnail": {
+                    "thumbnailViewModel": {
+                     "image": {
+                      "sources": [
+                       {
+                        "url": "https://i.ytimg.com/vi/WfXW6iY7_Gw/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDT_G5vxJCXy0xQ7mxTLZRWY4Cbnw",
+                        "width": 480,
+                        "height": 270
+                       }
+                      ]
+                     },
+                     "overlays": [
+                      {
+                       "thumbnailOverlayBadgeViewModel": {
+                        "thumbnailBadges": [
+                         {
+                          "thumbnailBadgeViewModel": {
+                           "icon": {
+                            "sources": [
+                             {
+                              "clientResource": {
+                               "imageName": "PLAYLISTS"
+                              }
+                             }
+                            ]
+                           },
+                           "text": "95 videos",
+                           "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                          }
+                         }
+                        ],
+                        "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                       }
+                      },
+                      {}
+                     ]
+                    }
+                   }
+                  }
+                 },
+                 "metadata": {
+                  "lockupMetadataViewModel": {
+                   "title": {
+                    "content": "Blender Conference 2026"
+                   },
+                   "metadata": {
+                    "contentMetadataViewModel": {
+                     "metadataRows": [
+                      {
+                       "metadataParts": [
+                        {
+                         "text": {
+                          "content": "Playlist",
+                          "commandRuns": [
+                           {
+                            "startIndex": 0,
+                            "length": 8,
+                            "onTap": {
+                             "innertubeCommand": {
+                              "commandMetadata": {
+                               "webCommandMetadata": {
+                                "url": "/@BlenderOfficial"
+                               }
+                              },
+                              "browseEndpoint": {
+                               "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+                               "canonicalBaseUrl": "/@BlenderOfficial"
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      },
+                      {
+                       "metadataParts": [
+                        {
+                         "text": {
+                          "content": "View full playlist",
+                          "commandRuns": [
+                           {
+                            "startIndex": 0,
+                            "length": 18,
+                            "onTap": {
+                             "innertubeCommand": {
+                              "commandMetadata": {
+                               "webCommandMetadata": {
+                                "url": "/playlist?list=PLa1F2ddGya_-I9y1nXALrBqrZNdlUE012"
+                               }
+                              },
+                              "browseEndpoint": {
+                               "browseId": "VLPLa1F2ddGya_-I9y1nXALrBqrZNdlUE012"
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      }
+                     ],
+                     "delimiter": " • "
+                    }
+                   },
+                   "menuButton": {
+                    "buttonViewModel": {
+                     "iconName": "MORE_VERT",
+                     "onTap": {
+                      "innertubeCommand": {}
+                     },
+                     "accessibilityText": "More actions",
+                     "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                     "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                     "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                     "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                    }
+                   }
+                  }
+                 },
+                 "contentId": "PLa1F2ddGya_-I9y1nXALrBqrZNdlUE012",
+                 "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+                }
+               },
+               {
+                "lockupViewModel": {
+                 "contentImage": {
+                  "collectionThumbnailViewModel": {
+                   "primaryThumbnail": {
+                    "thumbnailViewModel": {
+                     "image": {
+                      "sources": [
+                       {
+                        "url": "https://i.ytimg.com/vi/JXm0-ilIknE/hqdefault.jpg?sqp=-oaymwExCOADEI4CSFryq4qpAyMIARUAAIhCGAHwAQH4Af4JgALQBYoCDAgAEAEYZSBdKFMwDw==&rs=AOn4CLBAJvVCYx9dpHGXA9U1gCElG9COoQ",
+                        "width": 480,
+                        "height": 270
+                       }
+                      ]
+                     },
+                     "overlays": [
+                      {
+                       "thumbnailOverlayBadgeViewModel": {
+                        "thumbnailBadges": [
+                         {
+                          "thumbnailBadgeViewModel": {
+                           "icon": {
+                            "sources": [
+                             {
+                              "clientResource": {
+                               "imageName": "PLAYLISTS"
+                              }
+                             }
+                            ]
+                           },
+                           "text": "84 videos",
+                           "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT"
+                          }
+                         }
+                        ],
+                        "position": "THUMBNAIL_OVERLAY_BADGE_POSITION_BOTTOM_END"
+                       }
+                      },
+                      {}
+                     ]
+                    }
+                   }
+                  }
+                 },
+                 "metadata": {
+                  "lockupMetadataViewModel": {
+                   "title": {
+                    "content": "Blender Conference 2025"
+                   },
+                   "metadata": {
+                    "contentMetadataViewModel": {
+                     "metadataRows": [
+                      {
+                       "metadataParts": [
+                        {
+                         "text": {
+                          "content": "Playlist",
+                          "commandRuns": [
+                           {
+                            "startIndex": 0,
+                            "length": 8,
+                            "onTap": {
+                             "innertubeCommand": {
+                              "commandMetadata": {
+                               "webCommandMetadata": {
+                                "url": "/@BlenderOfficial"
+                               }
+                              },
+                              "browseEndpoint": {
+                               "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+                               "canonicalBaseUrl": "/@BlenderOfficial"
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      },
+                      {
+                       "metadataParts": [
+                        {
+                         "text": {
+                          "content": "View full playlist",
+                          "commandRuns": [
+                           {
+                            "startIndex": 0,
+                            "length": 18,
+                            "onTap": {
+                             "innertubeCommand": {
+                              "commandMetadata": {
+                               "webCommandMetadata": {
+                                "url": "/playlist?list=PLa1F2ddGya_8u-HEvmfCVuS_OImW8HaLd"
+                               }
+                              },
+                              "browseEndpoint": {
+                               "browseId": "VLPLa1F2ddGya_8u-HEvmfCVuS_OImW8HaLd"
+                              }
+                             }
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       ]
+                      }
+                     ],
+                     "delimiter": " • "
+                    }
+                   },
+                   "menuButton": {
+                    "buttonViewModel": {
+                     "iconName": "MORE_VERT",
+                     "onTap": {
+                      "innertubeCommand": {}
+                     },
+                     "accessibilityText": "More actions",
+                     "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                     "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                     "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                     "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                    }
+                   }
+                  }
+                 },
+                 "contentId": "PLa1F2ddGya_8u-HEvmfCVuS_OImW8HaLd",
+                 "contentType": "LOCKUP_CONTENT_TYPE_PLAYLIST"
+                }
+               },
+               {
+                "continuationItemRenderer": {
+                 "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+                 "continuationEndpoint": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "sendPost": true
+                   }
+                  },
+                  "continuationCommand": {
+                   "token": "4qmFsgJ4EhhVQ1NNT1FlQkoyUkFudUZ1bmduUU94TGcaKkVnbHdiR0Y1YkdsemRITVlBeUFBTUFFNEFlb0RCME5uVGtSUmFsRSUzRJoCL2Jyb3dzZS1mZWVkVUNTTU9RZUJKMlJBbnVGdW5nblFPeExncGxheWxpc3RzMTA0",
+                   "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+                  }
+                 }
+                }
+               }
+              ],
+              "targetId": "browse-feedUCSMOQeBJ2RAnuFungnQOxLgplaylists104"
+             }
+            }
+           ]
+          }
+         }
+        ],
+        "targetId": "browse-feedUCSMOQeBJ2RAnuFungnQOxLgplaylists",
+        "disablePullToRefresh": true
+       }
+      }
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/posts"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EgVwb3N0c_IGBAoCSgA%3D",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Posts"
+     }
+    },
+    {
+     "expandableTabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@BlenderOfficial/search"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCSMOQeBJ2RAnuFungnQOxLg",
+        "params": "EgZzZWFyY2jyBgQKAloA",
+        "canonicalBaseUrl": "/@BlenderOfficial"
+       }
+      },
+      "title": "Search",
+      "selected": false
+     }
+    }
+   ]
+  }
+ },
+ "header": {
+  "pageHeaderRenderer": {
+   "pageTitle": "Blender",
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "Blender",
+        "attachmentRuns": [
+         {
+          "startIndex": 7,
+          "length": 0,
+          "element": {
+           "type": {
+            "imageType": {
+             "image": {
+              "sources": [
+               {
+                "clientResource": {
+                 "imageName": "CHECK_CIRCLE_FILLED"
+                },
+                "width": 24,
+                "height": 24
+               }
+              ]
+             }
+            }
+           },
+           "properties": {}
+          },
+          "alignment": "ALIGNMENT_VERTICAL_CENTER"
+         }
+        ]
+       },
+       "maxLines": 2
+      }
+     },
+     "image": {
+      "decoratedAvatarViewModel": {
+       "avatar": {
+        "avatarViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://yt3.googleusercontent.com/ytc/AIdro_nqhez5E1j4YzrCvzTAAB6z_KDFFZznqWv0x-vfY2gsXdY=s72-c-k-c0x00ffffff-no-rj",
+            "width": 72,
+            "height": 72
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/ytc/AIdro_nqhez5E1j4YzrCvzTAAB6z_KDFFZznqWv0x-vfY2gsXdY=s120-c-k-c0x00ffffff-no-rj",
+            "width": 120,
+            "height": 120
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/ytc/AIdro_nqhez5E1j4YzrCvzTAAB6z_KDFFZznqWv0x-vfY2gsXdY=s160-c-k-c0x00ffffff-no-rj",
+            "width": 160,
+            "height": 160
+           }
+          ]
+         },
+         "avatarImageSize": "AVATAR_SIZE_XL"
+        }
+       }
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "@BlenderOfficial"
+           },
+           "enableTruncation": true
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "1.26M subscribers"
+           },
+           "accessibilityLabel": "1.26 million subscribers"
+          },
+          {
+           "text": {
+            "content": "1.5K videos"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•"
+      }
+     },
+     "description": {},
+     "banner": {
+      "imageBannerViewModel": {
+       "image": {
+        "sources": [
+         {
+          "url": "https://yt3.googleusercontent.com/6pYvl5Jl7MszRRlhjlRuEfil7B1sgt3u4WbCCl7yHPv1LbsSVAcaoGfs3gyrJUM201DQnzrUOA=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1060,
+          "height": 175
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/6pYvl5Jl7MszRRlhjlRuEfil7B1sgt3u4WbCCl7yHPv1LbsSVAcaoGfs3gyrJUM201DQnzrUOA=w1138-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1138,
+          "height": 188
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/6pYvl5Jl7MszRRlhjlRuEfil7B1sgt3u4WbCCl7yHPv1LbsSVAcaoGfs3gyrJUM201DQnzrUOA=w1707-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1707,
+          "height": 283
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/6pYvl5Jl7MszRRlhjlRuEfil7B1sgt3u4WbCCl7yHPv1LbsSVAcaoGfs3gyrJUM201DQnzrUOA=w2120-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2120,
+          "height": 351
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/6pYvl5Jl7MszRRlhjlRuEfil7B1sgt3u4WbCCl7yHPv1LbsSVAcaoGfs3gyrJUM201DQnzrUOA=w2276-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2276,
+          "height": 377
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/6pYvl5Jl7MszRRlhjlRuEfil7B1sgt3u4WbCCl7yHPv1LbsSVAcaoGfs3gyrJUM201DQnzrUOA=w2560-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2560,
+          "height": 424
+         }
+        ]
+       },
+       "style": "IMAGE_BANNER_STYLE_INSET"
+      }
+     }
+    }
+   }
+  }
+ },
+ "metadata": {
+  "channelMetadataRenderer": {
+   "title": "Blender",
+   "description": "Official YouTube channel for Blender, the Free and Open Source 3D Creation Suite.\n\nThe Freedom to Create\n",
+   "rssUrl": "https://www.youtube.com/feeds/videos.xml?channel_id=UCSMOQeBJ2RAnuFungnQOxLg",
+   "externalId": "UCSMOQeBJ2RAnuFungnQOxLg",
+   "ownerUrls": [
+    "http://www.youtube.com/@BlenderOfficial"
+   ],
+   "avatar": {
+    "thumbnails": [
+     {
+      "url": "https://yt3.googleusercontent.com/ytc/AIdro_nqhez5E1j4YzrCvzTAAB6z_KDFFZznqWv0x-vfY2gsXdY=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900
+     }
+    ]
+   },
+   "channelUrl": "https://www.youtube.com/channel/UCSMOQeBJ2RAnuFungnQOxLg",
+   "isFamilySafe": true,
+   "vanityChannelUrl": "http://www.youtube.com/@BlenderOfficial"
+  }
+ }
+}

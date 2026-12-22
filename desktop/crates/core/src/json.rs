@@ -8,6 +8,13 @@ pub(crate) struct Image {
     pub height: u32,
 }
 
+impl Image {
+    /// Whether it is a square cover, give or take a few pixels, rather than a video's frame.
+    pub fn is_square(&self) -> bool {
+        self.width > 0 && self.width.abs_diff(self.height) <= self.width.max(self.height) / 20
+    }
+}
+
 /// Reads YouTube's answers, which nest deeply and leave out what doesn't apply. A path that isn't
 /// there reads as `null`, so only what must be there has to be checked.
 pub(crate) trait Json {
@@ -21,6 +28,8 @@ pub(crate) trait Json {
     fn words(&self, path: &str) -> Option<String>;
     /// The largest of the pictures listed at `path`.
     fn picture(&self, path: &str) -> Option<Image>;
+    /// The smallest of them that is at least `height` high, or the largest.
+    fn picture_from(&self, path: &str, height: u32) -> Option<Image>;
     /// Whether there is anything at `path`.
     fn has(&self, path: &str) -> bool;
 }
@@ -72,24 +81,27 @@ impl Json for Value {
     }
 
     fn picture(&self, path: &str) -> Option<Image> {
-        self.list(path)
-            .iter()
-            .filter_map(|image| {
-                let url = image.string("url")?;
-                // Some addresses come without the scheme.
-                let url = if url.starts_with("//") {
-                    format!("https:{url}")
-                } else {
-                    url
-                };
-                let side = |name| image.at(name).as_u64().unwrap_or(0) as u32;
-                Some(Image {
-                    url,
-                    width: side("width"),
-                    height: side("height"),
-                })
+        self.picture_from(path, u32::MAX)
+    }
+
+    fn picture_from(&self, path: &str, height: u32) -> Option<Image> {
+        let images = self.list(path).iter().rev().filter_map(|image| {
+            let url = image.string("url")?;
+            // Some addresses come without the scheme.
+            let url = if url.starts_with("//") {
+                format!("https:{url}")
+            } else {
+                url
+            };
+            let side = |name| image.at(name).as_u64().unwrap_or(0) as u32;
+            Some(Image {
+                url,
+                width: side("width"),
+                height: side("height"),
             })
-            .max_by_key(|image| image.height)
+        });
+        // The last of those as large, which is the largest where the sizes aren't told.
+        images.min_by_key(|image| (image.height < height, image.height.abs_diff(height)))
     }
 
     fn has(&self, path: &str) -> bool {
@@ -137,6 +149,9 @@ mod tests {
                 height: 6
             })
         );
+        assert_eq!(value.picture_from("", 3).unwrap().height, 3);
+        assert_eq!(value.picture_from("", 4).unwrap().height, 6);
+        assert_eq!(value.picture_from("", 9).unwrap().height, 6);
         assert_eq!(
             json!([{"url": "//a/s"}]).picture("").unwrap().url,
             "https://a/s"

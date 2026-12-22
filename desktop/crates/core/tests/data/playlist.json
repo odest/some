@@ -1,0 +1,1331 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [
+         {
+          "itemSectionRenderer": {
+           "contents": [
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/u4b_KmmUR8Q/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAasxPGxz94jrO5dpDw0nwarU_faQ",
+                   "width": 168,
+                   "height": 94
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/u4b_KmmUR8Q/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBhjF5fIjqs3qdPrPYOLQwrfB0eGA",
+                   "width": 196,
+                   "height": 110
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/u4b_KmmUR8Q/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLA5GAv56Nx_citj264DPg07eWRshg",
+                   "width": 246,
+                   "height": 138
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/u4b_KmmUR8Q/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCiXalDe2CSUhDCPZiaLh2cKJ6T4g",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "text": "1:03",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                      "lottieData": {
+                       "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                       "settings": {
+                        "loop": true,
+                        "autoplay": true
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "thumbnailHoverOverlayToggleActionsViewModel": {
+                   "buttons": [
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "WATCH_LATER",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Watch later",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    },
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "ADD_TO_QUEUE_TAIL",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "signalServiceEndpoint": {
+                           "signal": "CLIENT_SIGNAL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Add to queue",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "Crash Course US History Preview"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel CrashCourse"
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "CrashCourse",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 11,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/@crashcourse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCX6b17PVsYBQ0ip5gyeme-Q",
+                            "canonicalBaseUrl": "/@crashcourse"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 11,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "CHECK_CIRCLE_FILLED"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {}
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "851K views"
+                      }
+                     },
+                     {
+                      "text": {
+                       "content": "6 years ago"
+                      },
+                      "accessibilityLabel": "6 years ago"
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {}
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "u4b_KmmUR8Q",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+             }
+            },
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLCvT1bXrqCutqwwpNIiziRqMe_d2g",
+                   "width": 168,
+                   "height": 94
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBEpbVDB37LTjYI_OXW6QIcxqmv7A",
+                   "width": 196,
+                   "height": 110
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBi-C3OFpJMZ2P93M_X4_Y18qAqtg",
+                   "width": 246,
+                   "height": 138
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAshB3pS7Hfs0xBd3kMamXe3h8esA",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "text": "11:20",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                      "lottieData": {
+                       "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                       "settings": {
+                        "loop": true,
+                        "autoplay": true
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "thumbnailHoverOverlayToggleActionsViewModel": {
+                   "buttons": [
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "WATCH_LATER",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Watch later",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    },
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "ADD_TO_QUEUE_TAIL",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "signalServiceEndpoint": {
+                           "signal": "CLIENT_SIGNAL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Add to queue",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "The Black Legend, Native Americans, and Spaniards: Crash Course US History #1"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel CrashCourse"
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "CrashCourse",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 11,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/@crashcourse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCX6b17PVsYBQ0ip5gyeme-Q",
+                            "canonicalBaseUrl": "/@crashcourse"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 11,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "CHECK_CIRCLE_FILLED"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {}
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "11M views"
+                      }
+                     },
+                     {
+                      "text": {
+                       "content": "13 years ago"
+                      },
+                      "accessibilityLabel": "13 years ago"
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {}
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "6E9WU9TGrec",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+             }
+            },
+            {
+             "lockupViewModel": {
+              "contentImage": {
+               "thumbnailViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://i.ytimg.com/vi/o69TvQqyGdg/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAShCMBjFeU1ig5mszUVFDCVGeRXg",
+                   "width": 168,
+                   "height": 94
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/o69TvQqyGdg/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLC4y7IEpdVBii-axVlj9UI70UvwIA",
+                   "width": 196,
+                   "height": 110
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/o69TvQqyGdg/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLB6ozLdb0bK_w4Y1Q7sKVnLXdTbxQ",
+                   "width": 246,
+                   "height": 138
+                  },
+                  {
+                   "url": "https://i.ytimg.com/vi/o69TvQqyGdg/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDnEWPfuylpxhodxtV3N--SOuv-1w",
+                   "width": 336,
+                   "height": 188
+                  }
+                 ]
+                },
+                "overlays": [
+                 {
+                  "thumbnailBottomOverlayViewModel": {
+                   "badges": [
+                    {
+                     "thumbnailBadgeViewModel": {
+                      "text": "12:26",
+                      "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                      "lottieData": {
+                       "url": "https://www.gstatic.com/youtube/img/lottie/audio_indicator/audio_indicator_v2.json",
+                       "settings": {
+                        "loop": true,
+                        "autoplay": true
+                       }
+                      }
+                     }
+                    }
+                   ]
+                  }
+                 },
+                 {
+                  "thumbnailHoverOverlayToggleActionsViewModel": {
+                   "buttons": [
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "WATCH_LATER",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Watch later",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "playlistEditEndpoint": {
+                           "playlistId": "WL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    },
+                    {
+                     "toggleButtonViewModel": {
+                      "defaultButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "ADD_TO_QUEUE_TAIL",
+                        "onTap": {
+                         "innertubeCommand": {
+                          "commandMetadata": {
+                           "webCommandMetadata": {
+                            "sendPost": true
+                           }
+                          },
+                          "signalServiceEndpoint": {
+                           "signal": "CLIENT_SIGNAL"
+                          }
+                         }
+                        },
+                        "accessibilityText": "Add to queue",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "toggledButtonViewModel": {
+                       "buttonViewModel": {
+                        "iconName": "CHECK",
+                        "accessibilityText": "Added",
+                        "style": "BUTTON_VIEW_MODEL_STYLE_OVERLAY_DARK",
+                        "type": "BUTTON_VIEW_MODEL_TYPE_TONAL",
+                        "buttonSize": "BUTTON_VIEW_MODEL_SIZE_COMPACT",
+                        "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                       }
+                      },
+                      "isToggled": false
+                     }
+                    }
+                   ]
+                  }
+                 }
+                ]
+               }
+              },
+              "metadata": {
+               "lockupMetadataViewModel": {
+                "title": {
+                 "content": "When is Thanksgiving? Colonizing America: Crash Course US History #2"
+                },
+                "image": {
+                 "decoratedAvatarViewModel": {
+                  "avatar": {
+                   "avatarViewModel": {
+                    "image": {
+                     "sources": [
+                      {
+                       "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s68-c-k-c0x00ffffff-no-rj",
+                       "width": 68,
+                       "height": 68
+                      }
+                     ]
+                    },
+                    "avatarImageSize": "AVATAR_SIZE_M"
+                   }
+                  },
+                  "a11yLabel": "Go to channel CrashCourse"
+                 }
+                },
+                "metadata": {
+                 "contentMetadataViewModel": {
+                  "metadataRows": [
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "CrashCourse",
+                       "commandRuns": [
+                        {
+                         "startIndex": 0,
+                         "length": 11,
+                         "onTap": {
+                          "innertubeCommand": {
+                           "commandMetadata": {
+                            "webCommandMetadata": {
+                             "url": "/@crashcourse"
+                            }
+                           },
+                           "browseEndpoint": {
+                            "browseId": "UCX6b17PVsYBQ0ip5gyeme-Q",
+                            "canonicalBaseUrl": "/@crashcourse"
+                           }
+                          }
+                         }
+                        }
+                       ],
+                       "attachmentRuns": [
+                        {
+                         "startIndex": 11,
+                         "length": 0,
+                         "element": {
+                          "type": {
+                           "imageType": {
+                            "image": {
+                             "sources": [
+                              {
+                               "clientResource": {
+                                "imageName": "CHECK_CIRCLE_FILLED"
+                               },
+                               "width": 14,
+                               "height": 14
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "properties": {}
+                         },
+                         "alignment": "ALIGNMENT_VERTICAL_CENTER"
+                        }
+                       ]
+                      }
+                     }
+                    ]
+                   },
+                   {
+                    "metadataParts": [
+                     {
+                      "text": {
+                       "content": "6.4M views"
+                      }
+                     },
+                     {
+                      "text": {
+                       "content": "13 years ago"
+                      },
+                      "accessibilityLabel": "13 years ago"
+                     }
+                    ]
+                   }
+                  ],
+                  "delimiter": " • "
+                 }
+                },
+                "menuButton": {
+                 "buttonViewModel": {
+                  "iconName": "MORE_VERT",
+                  "onTap": {
+                   "innertubeCommand": {}
+                  },
+                  "accessibilityText": "More actions",
+                  "style": "BUTTON_VIEW_MODEL_STYLE_MONO",
+                  "type": "BUTTON_VIEW_MODEL_TYPE_TEXT",
+                  "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+                  "state": "BUTTON_VIEW_MODEL_STATE_ACTIVE"
+                 }
+                }
+               }
+              },
+              "contentId": "o69TvQqyGdg",
+              "contentType": "LOCKUP_CONTENT_TYPE_VIDEO"
+             }
+            }
+           ],
+           "targetId": "PL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s"
+          }
+         },
+         {
+          "continuationItemViewModel": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationCommand": {
+            "innertubeCommand": {
+             "commandMetadata": {
+              "webCommandMetadata": {
+               "sendPost": true
+              }
+             },
+             "continuationCommand": {
+              "token": "4qmFsgJbEiRWTFBMOGRQdXVhTGpYdE13bWVwQmpUU0c1OTNlRzdPYnpPN3MaDGtnRURDTGNMNEFzQpoCJFZMUEw4ZFB1dWFMalh0TXdtZXBCalRTRzU5M2VHN09iek83cw%3D%3D",
+              "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+             }
+            }
+           }
+          }
+         }
+        ],
+        "targetId": "VLPL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s",
+        "sectionListLayoutConfiguration": {
+         "layoutConfiguration": {
+          "responsiveContainerConfiguration": {
+           "responsiveSize": "RESPONSIVE_SIZE_COMPACT",
+           "responsiveMap": [
+            {
+             "containerSize": "CONTAINER_SIZE_NARROW",
+             "containerType": "CONTAINER_TYPE_VERTICAL_LIST",
+             "maxWidth": 599,
+             "minColumnSize": 310,
+             "minColumnCount": 1,
+             "maxColumnCount": 1,
+             "spacingConfiguration": {
+              "columnGap": 12,
+              "rowGap": 12,
+              "containerMarginTop": 12,
+              "containerMarginBottom": 12,
+              "containerMarginStart": 12,
+              "containerMarginEnd": 12
+             },
+             "columnMultiplier": 1,
+             "columnAdder": 0
+            },
+            {
+             "containerSize": "CONTAINER_SIZE_MEDIUM",
+             "containerType": "CONTAINER_TYPE_VERTICAL_LIST",
+             "maxWidth": 1023,
+             "minColumnSize": 310,
+             "minColumnCount": 1,
+             "maxColumnCount": 1,
+             "spacingConfiguration": {
+              "columnGap": 12,
+              "rowGap": 12,
+              "containerMarginTop": 16,
+              "containerMarginBottom": 16,
+              "containerMarginStart": 16,
+              "containerMarginEnd": 16
+             },
+             "columnMultiplier": 1,
+             "columnAdder": 0
+            },
+            {
+             "containerSize": "CONTAINER_SIZE_WIDE",
+             "containerType": "CONTAINER_TYPE_VERTICAL_LIST",
+             "maxWidth": 2047,
+             "minColumnSize": 310,
+             "minColumnCount": 1,
+             "maxColumnCount": 1,
+             "spacingConfiguration": {
+              "columnGap": 12,
+              "rowGap": 12,
+              "containerMarginTop": 16,
+              "containerMarginBottom": 16,
+              "containerMarginStart": 16,
+              "containerMarginEnd": 16
+             },
+             "columnMultiplier": 1,
+             "columnAdder": 0
+            }
+           ]
+          }
+         }
+        },
+        "webComponentHint": {
+         "componentVersion": "WEB_COMPONENT_VERSION_SHARED"
+        }
+       }
+      },
+      "tabIdentifier": "PL"
+     }
+    }
+   ]
+  }
+ },
+ "header": {
+  "pageHeaderRenderer": {
+   "pageTitle": "US History",
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "US History"
+       }
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "avatarStack": {
+            "avatarStackViewModel": {
+             "avatars": [
+              {
+               "avatarViewModel": {
+                "image": {
+                 "sources": [
+                  {
+                   "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s48-c-k-c0x00ffffff-no-rj",
+                   "width": 48,
+                   "height": 48
+                  }
+                 ]
+                },
+                "avatarImageSize": "AVATAR_SIZE_XS"
+               }
+              }
+             ],
+             "text": {
+              "content": "by CrashCourse",
+              "commandRuns": [
+               {
+                "startIndex": 0,
+                "length": 14,
+                "onTap": {
+                 "innertubeCommand": {
+                  "commandMetadata": {
+                   "webCommandMetadata": {
+                    "url": "/@crashcourse"
+                   }
+                  },
+                  "browseEndpoint": {
+                   "browseId": "UCX6b17PVsYBQ0ip5gyeme-Q",
+                   "canonicalBaseUrl": "/@crashcourse"
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           }
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "Playlist"
+           }
+          },
+          {
+           "text": {
+            "content": "49 videos"
+           }
+          },
+          {
+           "text": {
+            "content": "57,379,362 views"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•"
+      }
+     },
+     "description": {},
+     "heroImage": {
+      "contentPreviewImageViewModel": {
+       "image": {
+        "sources": [
+         {
+          "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEWCKgBEF5IWvKriqkDCQgBFQAAiEIYAQ==&rs=AOn4CLCuZGH3YNC8duUd3_VdW-Z2EXn3NQ",
+          "width": 168,
+          "height": 94
+         },
+         {
+          "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEWCMQBEG5IWvKriqkDCQgBFQAAiEIYAQ==&rs=AOn4CLDIma7TBlu2d4d9H5WqZzpG9nb8oA",
+          "width": 196,
+          "height": 110
+         },
+         {
+          "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCPYBEIoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDsrwriDEOYyfe4mHDsi8bdMAQdVQ",
+          "width": 246,
+          "height": 138
+         },
+         {
+          "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCNACELwBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCsm7c3MiXQqksJd4ISXm4HnGziXQ",
+          "width": 336,
+          "height": 188
+         }
+        ]
+       },
+       "style": "CONTENT_PREVIEW_IMAGE_STYLE_HORIZONTAL_RECTANGLE_16_BY_9",
+       "layoutMode": "CONTENT_PREVIEW_IMAGE_LAYOUT_MODE_FULL_WIDTH",
+       "overlays": [
+        {}
+       ]
+      }
+     },
+     "background": {
+      "cinematicContainerViewModel": {
+       "backgroundImageConfig": {
+        "image": {
+         "sources": [
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEWCKgBEF5IWvKriqkDCQgBFQAAiEIYAQ==&rs=AOn4CLCuZGH3YNC8duUd3_VdW-Z2EXn3NQ",
+           "width": 168,
+           "height": 94
+          },
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEWCMQBEG5IWvKriqkDCQgBFQAAiEIYAQ==&rs=AOn4CLDIma7TBlu2d4d9H5WqZzpG9nb8oA",
+           "width": 196,
+           "height": 110
+          },
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCPYBEIoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDsrwriDEOYyfe4mHDsi8bdMAQdVQ",
+           "width": 246,
+           "height": 138
+          },
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCNACELwBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCsm7c3MiXQqksJd4ISXm4HnGziXQ",
+           "width": 336,
+           "height": 188
+          }
+         ]
+        }
+       },
+       "gradientColorConfig": [
+        {
+         "lightThemeColor": 3426048333,
+         "darkThemeColor": 3426048333,
+         "startLocation": 0
+        },
+        {
+         "lightThemeColor": 1278564685,
+         "darkThemeColor": 1278564685,
+         "startLocation": 0.33
+        },
+        {
+         "lightThemeColor": 3426048333,
+         "darkThemeColor": 4279176975,
+         "startLocation": 1
+        }
+       ],
+       "config": {
+        "lightThemeBackgroundColor": 4281686349,
+        "darkThemeBackgroundColor": 4281686349,
+        "colorSourceSizeMultiplier": 2,
+        "applyClientImageBlur": true
+       }
+      }
+     },
+     "hasTopbarAnimation": true,
+     "enableFlexibleActionsButtonsWrapper": false
+    }
+   },
+   "enableSidebarView": true
+  }
+ },
+ "metadata": {
+  "playlistMetadataRenderer": {
+   "title": "US History",
+   "description": "In 48 episodes, John Green will teach you the history of the United States of America! This course is based off of the 2013 AP US History curriculum. By the end of the course, you will be able to:\n\n* Identify the context and causes of historical developments throughout recorded US history\n* Explain the similarities and differences between historical developments\n* Understand the complexity of the American and national identity and values\n* Describe how social structures, politics, power, and culture influence each other and historical developments\n* Contextualize and complicate the common narratives of US history that explain the present"
+  }
+ },
+ "microformat": {
+  "microformatDataRenderer": {
+   "urlCanonical": "http://www.youtube.com/playlist?list=PL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s",
+   "title": "US History",
+   "description": "In 48 episodes, John Green will teach you the history of the United States of America! This course is based off of the 2013 AP US History curriculum. By the ...",
+   "thumbnail": {
+    "thumbnails": [
+     {
+      "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCBvVj6P7ZDFIp9Y91HyJw7u80SNg&days_since_epoch=20809",
+      "width": 480,
+      "height": 270
+     }
+    ]
+   },
+   "siteName": "YouTube",
+   "appName": "YouTube",
+   "ogType": "website",
+   "twitterCardType": "summary",
+   "twitterSiteHandle": "@YouTube",
+   "schemaDotOrgType": "http://schema.org/WebPage",
+   "noindex": false,
+   "unlisted": false
+  }
+ },
+ "sidebar": {
+  "playlistSidebarRenderer": {
+   "items": [
+    {
+     "playlistSidebarPrimaryInfoRenderer": {
+      "thumbnailRenderer": {
+       "playlistVideoThumbnailRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEWCKgBEF5IWvKriqkDCQgBFQAAiEIYAQ==&rs=AOn4CLCuZGH3YNC8duUd3_VdW-Z2EXn3NQ",
+           "width": 168,
+           "height": 94
+          },
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEWCMQBEG5IWvKriqkDCQgBFQAAiEIYAQ==&rs=AOn4CLDIma7TBlu2d4d9H5WqZzpG9nb8oA",
+           "width": 196,
+           "height": 110
+          },
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCPYBEIoBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDsrwriDEOYyfe4mHDsi8bdMAQdVQ",
+           "width": 246,
+           "height": 138
+          },
+          {
+           "url": "https://i.ytimg.com/vi/6E9WU9TGrec/hqdefault.jpg?sqp=-oaymwEXCNACELwBSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLCsm7c3MiXQqksJd4ISXm4HnGziXQ",
+           "width": 336,
+           "height": 188
+          }
+         ]
+        }
+       }
+      },
+      "title": {
+       "runs": [
+        {
+         "text": "US History",
+         "navigationEndpoint": {
+          "commandMetadata": {
+           "webCommandMetadata": {
+            "url": "/watch?v=u4b_KmmUR8Q&list=PL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s&pp=iAQB"
+           }
+          }
+         }
+        }
+       ]
+      },
+      "stats": [
+       {
+        "runs": [
+         {
+          "text": "49"
+         },
+         {
+          "text": " videos"
+         }
+        ]
+       },
+       {
+        "simpleText": "57,379,362 views"
+       },
+       {
+        "runs": [
+         {
+          "text": "Last updated on "
+         },
+         {
+          "text": "Aug 21, 2020"
+         }
+        ]
+       }
+      ],
+      "thumbnailOverlays": [
+       {
+        "thumbnailOverlaySidePanelRenderer": {
+         "text": {
+          "simpleText": "PLAY ALL"
+         },
+         "icon": {
+          "iconType": "PLAY_ALL"
+         }
+        }
+       }
+      ],
+      "navigationEndpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/watch?v=u4b_KmmUR8Q&list=PL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s&pp=iAQB"
+        }
+       }
+      },
+      "description": {
+       "simpleText": "In 48 episodes, John Green will teach you the history of the United States of America! This course is based off of the 2013 AP US History curriculum. By the end of the course, you will be able to:\n\n* Identify the context and causes of historical developments throughout recorded US history\n* Explain the similarities and differences between historical developments\n* Understand the complexity of the American and national identity and values\n* Describe how social structures, politics, power, and culture influence each other and historical developments\n* Contextualize and complicate the common narratives of US history that explain the present"
+      },
+      "showMoreText": {
+       "runs": [
+        {
+         "text": "Show more"
+        }
+       ]
+      }
+     }
+    },
+    {
+     "playlistSidebarSecondaryInfoRenderer": {
+      "videoOwner": {
+       "videoOwnerRenderer": {
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s48-c-k-c0x00ffffff-no-rj",
+           "width": 48,
+           "height": 48
+          },
+          {
+           "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s88-c-k-c0x00ffffff-no-rj",
+           "width": 88,
+           "height": 88
+          },
+          {
+           "url": "https://yt3.ggpht.com/E454zI2spNFZsN_wgJPTHjMsqs1fFqb_qp4PYanWuyaXQJp98wKEV1kIQYlR57epaweO5P8v=s176-c-k-c0x00ffffff-no-rj",
+           "width": 176,
+           "height": 176
+          }
+         ]
+        },
+        "title": {
+         "runs": [
+          {
+           "text": "CrashCourse",
+           "navigationEndpoint": {
+            "commandMetadata": {
+             "webCommandMetadata": {
+              "url": "/@crashcourse"
+             }
+            },
+            "browseEndpoint": {
+             "browseId": "UCX6b17PVsYBQ0ip5gyeme-Q",
+             "canonicalBaseUrl": "/@crashcourse"
+            }
+           }
+          }
+         ]
+        },
+        "navigationEndpoint": {
+         "commandMetadata": {
+          "webCommandMetadata": {
+           "url": "/@crashcourse"
+          }
+         },
+         "browseEndpoint": {
+          "browseId": "UCX6b17PVsYBQ0ip5gyeme-Q",
+          "canonicalBaseUrl": "/@crashcourse"
+         }
+        }
+       }
+      },
+      "button": {
+       "buttonRenderer": {
+        "style": "STYLE_DESTRUCTIVE",
+        "size": "SIZE_DEFAULT",
+        "isDisabled": false,
+        "text": {
+         "runs": [
+          {
+           "text": "Subscribe"
+          }
+         ]
+        },
+        "navigationEndpoint": {
+         "commandMetadata": {
+          "webCommandMetadata": {
+           "ignoreNavigation": true
+          }
+         },
+         "modalEndpoint": {
+          "modal": {
+           "modalWithTitleAndButtonRenderer": {
+            "title": {
+             "simpleText": "Want to subscribe to this channel?"
+            },
+            "content": {
+             "simpleText": "Sign in to subscribe to this channel."
+            },
+            "button": {
+             "buttonRenderer": {
+              "style": "STYLE_MONO_FILLED",
+              "size": "SIZE_DEFAULT",
+              "isDisabled": false,
+              "text": {
+               "simpleText": "Sign in"
+              },
+              "navigationEndpoint": {
+               "commandMetadata": {
+                "webCommandMetadata": {
+                 "url": "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3D%252Fplaylist%253Flist%253DPL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s%26continue_action%3DQVBBeU1haWJVdWY0QjhtblhWV2czMDZxZ1BucnxBTnNnTVlRQ21zbUhLb3pTYjBhdm9sV0NXcjRpYUtQZjZBbXphSEUwOU1IcUdRWEUxNnNvdXJlaXBRNncyRlctYjJnVFN6YldOM1Zpb0lqbGZLUmdRZnFndlZiYU9wb1E1bzJ0LXdwM3V2d3R1M3ZuNWQ4dzBIUTRadlV0YWFHYktxN1RNTndDZGZleG4wN3hzN0JNa2F5ZXZUZnJ0azdJNkxjS3paWVctVl8wTjEyTGVwYWl2eWI1WjBr&hl=en&ec=66429"
+                }
+               },
+               "signInEndpoint": {
+                "nextEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/playlist?list=PL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "VLPL8dPuuaLjXtMwmepBjTSG593eG7ObzO7s"
+                 }
+                },
+                "continueAction": "QVBBeU1haWJVdWY0QjhtblhWV2czMDZxZ1BucnxBTnNnTVlRQ21zbUhLb3pTYjBhdm9sV0NXcjRpYUtQZjZBbXphSEUwOU1IcUdRWEUxNnNvdXJlaXBRNncyRlctYjJnVFN6YldOM1Zpb0lqbGZLUmdRZnFndlZiYU9wb1E1bzJ0LXdwM3V2d3R1M3ZuNWQ4dzBIUTRadlV0YWFHYktxN1RNTndDZGZleG4wN3hzN0JNa2F5ZXZUZnJ0azdJNkxjS3paWVctVl8wTjEyTGVwYWl2eWI1WjBr",
+                "idamTag": "66429"
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

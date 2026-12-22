@@ -268,8 +268,7 @@ fn podcast(id: String, title: String, byline: &Byline, cover: Option<String>) ->
         square: true,
         channel_id: by.as_ref().and_then(|by| by.id.clone()),
         channel: by.map(|by| by.name),
-        videos: None,
-        mix: false,
+        ..Playlist::default()
     }
 }
 

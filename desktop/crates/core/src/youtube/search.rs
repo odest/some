@@ -77,28 +77,16 @@ fn first(answer: &Value, kind: Search) -> Result<Page<Item>> {
 }
 
 fn after(answer: &Value, kind: Search) -> Result<Page<Item>> {
-    let list = answer
-        .list("onResponseReceivedCommands")
-        .iter()
-        .find_map(|command| {
-            command
-                .at("appendContinuationItemsAction.continuationItems")
-                .as_array()
-        })
-        .ok_or_else(|| Error::unreadable("no more search results"))?;
-    Ok(only(kind, items::page(list)))
+    let page =
+        items::following(answer).ok_or_else(|| Error::unreadable("no more search results"))?;
+    Ok(only(kind, page))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::numbers::now;
-    use crate::youtube::{Channel, Playlist, Video};
-
-    fn read(name: &str) -> Value {
-        let path = format!("{}/tests/data/{name}.json", env!("CARGO_MANIFEST_DIR"));
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-    }
+    use crate::youtube::{Channel, Playlist, Video, tests::read};
 
     fn videos(page: &Page<Item>) -> Vec<&Video> {
         page.items

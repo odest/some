@@ -1,6 +1,9 @@
 //! YouTube, as it answers anyone who isn't signed in.
 
+mod channel;
 mod items;
+mod live;
+mod playlist;
 mod search;
 mod storyboard;
 mod subtitles;
@@ -12,6 +15,8 @@ use serde::{Deserialize, Serialize};
 use crate::innertube::InnerTube;
 use crate::{File, Http};
 
+pub use channel::{ChannelPage, Tab};
+pub use playlist::PlaylistPage;
 pub use search::Search;
 pub use storyboard::{Frame, Storyboard};
 pub use watch::{Chapter, Details, Stream};
@@ -44,20 +49,20 @@ pub struct Video {
 }
 
 /// A channel, as search lists it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Channel {
     pub id: String,
     pub name: String,
     pub avatar: Option<String>,
     pub subscribers: Option<u64>,
-    /// The start of its description.
+    /// Its description, of which search only has the start.
     pub about: Option<String>,
     /// Whether YouTube marks it as verified.
     pub verified: bool,
 }
 
 /// A playlist, which may be a podcast, or a mix YouTube puts together from a video.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Playlist {
     pub id: String,
     pub title: String,
@@ -67,6 +72,8 @@ pub struct Playlist {
     /// Who made it, or `None` if YouTube names no one, as for mixes.
     pub channel: Option<String>,
     pub channel_id: Option<String>,
+    /// The channel's picture, which only the playlist's own page has.
+    pub avatar: Option<String>,
     /// `None` if YouTube doesn't say, as for mixes, which have no end.
     pub videos: Option<u64>,
     /// Whether YouTube made it from a video, rather than someone putting it together.
@@ -100,5 +107,16 @@ impl YouTube {
     /// `region` is two letters, such as "TR": what is popular and what may be played differ by it.
     pub fn new(http: Http, region: &str) -> Self {
         Self(InnerTube::new(http, region))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::Value;
+
+    /// The recorded answer `name`.
+    pub fn read(name: &str) -> Value {
+        let path = format!("{}/tests/data/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 }

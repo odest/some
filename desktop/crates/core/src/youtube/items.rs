@@ -4,7 +4,7 @@
 use serde_json::Value;
 
 use super::{Channel, Item, Playlist, Video};
-use crate::json::Json;
+use crate::json::{Image, Json};
 use crate::{Page, numbers};
 
 /// The items of `list`, with the ones YouTube wraps taken out of their wrapping, and what to ask for
@@ -31,7 +31,9 @@ fn read(value: &Value, now: i64, page: &mut Page<Item>) {
         | "playlistVideoRenderer"
         | "compactVideoRenderer" => video(body, now).map(Item::Video),
         "channelRenderer" | "gridChannelRenderer" => channel(body).map(Item::Channel),
+        "playlistRenderer" => playlist(body).map(Item::Playlist),
         "lockupViewModel" => lockup(body, now),
+        "shortsLockupViewModel" => short(body).map(Item::Video),
         "richItemRenderer" => return read(body.at("content"), now, page),
         "itemSectionRenderer" => {
             return body
@@ -52,6 +54,19 @@ fn read(value: &Value, now: i64, page: &mut Page<Item>) {
         _ => None,
     };
     page.items.extend(item);
+}
+
+/// The part of a list that an answer brings which only holds what follows.
+pub(super) fn following(answer: &Value) -> Option<Page<Item>> {
+    ["onResponseReceivedActions", "onResponseReceivedCommands"]
+        .into_iter()
+        .flat_map(|path| answer.list(path))
+        .find_map(|action| {
+            action
+                .at("appendContinuationItemsAction.continuationItems")
+                .as_array()
+        })
+        .map(|list| page(list))
 }
 
 /// What to ask for the next part of a list with.
@@ -135,6 +150,56 @@ fn channel(body: &Value) -> Option<Channel> {
     })
 }
 
+/// How high a playlist's own cover has to be. The largest take megabytes.
+pub(super) const COVER: u32 = 480;
+
+/// The form a channel's courses and releases still have.
+fn playlist(body: &Value) -> Option<Playlist> {
+    let image = [
+        "playlistCustomThumbnailRenderer",
+        "playlistVideoThumbnailRenderer",
+    ]
+    .into_iter()
+    .find_map(|kind| {
+        let path = format!("thumbnailRenderer.{kind}.thumbnail.thumbnails");
+        body.picture_from(&path, COVER)
+    })
+    .or_else(|| body.picture("thumbnails.0.thumbnails"));
+    // "Daft Punk · Album"
+    let maker = body.at("shortBylineText.runs.0");
+    let id = maker.string("navigationEndpoint.browseEndpoint.browseId");
+    Some(Playlist {
+        id: body.string("playlistId")?,
+        title: body.words("title")?,
+        square: image.as_ref().is_some_and(Image::is_square),
+        thumbnail: image.map(|image| image.url),
+        channel: maker.string("text").filter(|_| id.is_some()),
+        channel_id: id,
+        videos: body
+            .words("videoCountText")
+            .or_else(|| body.string("videoCount"))
+            .and_then(|text| numbers::count(&text)),
+        ..Playlist::default()
+    })
+}
+
+/// A Short on a channel's page, which doesn't say when it came out or how long it is.
+fn short(body: &Value) -> Option<Video> {
+    let views = body
+        .words("overlayMetadata.secondRow.metadataParts.0.text")
+        .or_else(|| body.words("overlayMetadata.secondaryText"));
+    Some(Video {
+        id: body.string("onTap.innertubeCommand.reelWatchEndpoint.videoId")?,
+        title: body.words("overlayMetadata.primaryText")?,
+        thumbnail: body
+            .picture("thumbnailViewModel.thumbnailViewModel.image.sources")
+            .or_else(|| body.picture("thumbnail.sources"))
+            .map(|image| image.url),
+        views: views.and_then(|text| numbers::count(&text)),
+        ..Video::default()
+    })
+}
+
 /// The form YouTube is moving all its lists to, which holds its details as lines of words.
 fn lockup(body: &Value, now: i64) -> Option<Item> {
     match body.at("contentType").as_str()? {
@@ -152,7 +217,7 @@ const ROWS: &str =
 const AVATAR: &str = "metadata.lockupMetadataViewModel.image.decoratedAvatarViewModel.avatar.avatarViewModel.image.sources";
 
 /// The channel a part of a line links to.
-fn linked_channel(part: &Value) -> Option<String> {
+pub(super) fn linked_channel(part: &Value) -> Option<String> {
     part.list("text.commandRuns").iter().find_map(|run| {
         run.string("onTap.innertubeCommand.browseEndpoint.browseId")
             .filter(|id| id.starts_with("UC"))
@@ -249,13 +314,12 @@ fn playlist_lockup(body: &Value) -> Option<Playlist> {
     Some(Playlist {
         id,
         title: body.words(TITLE)?,
-        square: image
-            .as_ref()
-            .is_some_and(|image| image.width > 0 && image.width == image.height),
+        square: image.as_ref().is_some_and(Image::is_square),
         thumbnail: image.map(|image| image.url),
         channel,
         channel_id,
         videos,
         mix,
+        ..Playlist::default()
     })
 }

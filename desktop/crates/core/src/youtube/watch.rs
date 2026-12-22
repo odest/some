@@ -179,11 +179,7 @@ fn details(answer: &Value) -> Result<Details> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn read(name: &str) -> Value {
-        let path = format!("{}/tests/data/{name}.json", env!("CARGO_MANIFEST_DIR"));
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-    }
+    use crate::youtube::tests::read;
 
     #[test]
     fn a_video_is_read_from_the_players_answer() {
