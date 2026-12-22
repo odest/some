@@ -910,7 +910,11 @@ impl Render for SomeApp {
         let mut ui = self.ui.sized(width, height);
         ui.wide = wide;
         let menu = self.open_menu.is_some() || ui.has_open_menu(cx);
-        ui.quiet = self.dialog.is_some() || menu || self.searching;
+        // What lies over the page: the open rail and the queue of a narrower window.
+        let under_rail = wide && width < EXPANDED && self.rail_open(width);
+        let pointer = window.mouse_position().x / window.viewport_size().width * width;
+        let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
+        ui.quiet = self.dialog.is_some() || menu || self.searching || under_rail || under_queue;
         ui.playing = self.now;
         ui.selection = self.selection.clone().map(Rc::new);
         ui.depth = self.pages.len();
@@ -1152,6 +1156,32 @@ mod tests {
             widths.iter().any(|width| (120.0..200.).contains(width)),
             "it closes in steps: {widths:?}"
         );
+    }
+
+    #[gpui_kit::test]
+    fn cards_under_the_rail_or_the_queue_ignore_the_pointer(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(760.), px(840.)));
+        cx.run_until_parked();
+        let mut buttons = |x: f32, rail: Option<bool>, queue: bool| {
+            app.update(cx, |app, cx| {
+                app.section = Section::Music;
+                app.rail_open = rail;
+                app.queue_open = queue;
+                cx.notify();
+            });
+            cx.simulate_mouse_move(point(px(x), px(260.)), None, Modifiers::default());
+            app.update(cx, |_, cx| cx.notify());
+            cx.run_until_parked();
+            (0..12).any(|index| {
+                let id = Item::new("quick-picks", index, Kind::Song).id();
+                cx.debug_bounds(format!("{id}-buttons").leak()).is_some()
+            })
+        };
+        assert!(buttons(200., None, false), "a row at the start");
+        assert!(!buttons(200., Some(true), false), "under the rail");
+        assert!(buttons(700., None, false), "a row at the end");
+        assert!(!buttons(700., None, true), "under the queue");
     }
 
     #[gpui_kit::test]
