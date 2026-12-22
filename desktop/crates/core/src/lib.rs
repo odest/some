@@ -6,13 +6,16 @@
 
 mod cache;
 mod error;
+mod files;
 pub mod hls;
 mod http;
 mod innertube;
 mod json;
+pub mod music;
 mod numbers;
 pub mod youtube;
 
 pub use cache::FileCache;
 pub use error::{Error, Result};
+pub use files::File;
 pub use http::Http;

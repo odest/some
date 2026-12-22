@@ -8,8 +8,8 @@ mod watch;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Http;
 use crate::innertube::InnerTube;
+use crate::{File, Http};
 
 pub use search::Search;
 pub use storyboard::{Frame, Storyboard};
@@ -34,6 +34,9 @@ pub struct Video {
     pub views: Option<u64>,
     /// When it was uploaded, in seconds since 1970, as near as YouTube's "2 days ago" tells.
     pub published: Option<i64>,
+    /// Where it is, for one on this computer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<File>,
 }
 
 /// A channel, as search lists it.

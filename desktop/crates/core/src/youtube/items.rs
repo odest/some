@@ -108,6 +108,7 @@ fn video(body: &Value, now: i64) -> Option<Video> {
         seconds: length.filter(|_| !live).and_then(|text| numbers::length(&text)),
         views: body.words("viewCountText").and_then(|text| numbers::count(&text)),
         published: body.words("publishedTimeText").and_then(|text| numbers::published(&text, now)),
+        file: None,
     })
 }
 
@@ -190,6 +191,7 @@ fn video_lockup(body: &Value, now: i64) -> Option<Video> {
             .filter(|_| !live),
         views: None,
         published: None,
+        file: None,
     };
     for (line, row) in body.list(ROWS).iter().enumerate() {
         for part in row.list("metadataParts") {
