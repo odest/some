@@ -1,7 +1,7 @@
 //! The channels someone subscribed to, as Google Takeout writes them down.
 
 use std::collections::HashSet;
-use std::io::{Cursor, Read};
+use std::io::{Read, Seek};
 
 use serde::{Deserialize, Serialize};
 use zip::ZipArchive;
@@ -19,11 +19,17 @@ pub struct Subscription {
 const LARGEST: u64 = 16 * 1024 * 1024;
 
 /// The channels in `file`: a `subscriptions.csv`, or the zip of a Google Takeout that has one.
-pub fn read_subscriptions(file: &[u8]) -> Result<Vec<Subscription>> {
-    let channels = if file.starts_with(b"PK") {
+/// The zip can be large, so only the list is read from it.
+pub fn read_subscriptions(mut file: impl Read + Seek) -> Result<Vec<Subscription>> {
+    let mut start = Vec::new();
+    file.by_ref().take(2).read_to_end(&mut start)?;
+    file.rewind()?;
+    let channels = if start == b"PK" {
         zipped(file)?
     } else {
-        listed(&String::from_utf8_lossy(file))
+        let mut text = Vec::new();
+        file.take(LARGEST).read_to_end(&mut text)?;
+        listed(&String::from_utf8_lossy(&text))
     };
     if channels.is_empty() {
         return Err(Error::unreadable("no subscriptions in the file"));
@@ -32,9 +38,9 @@ pub fn read_subscriptions(file: &[u8]) -> Result<Vec<Subscription>> {
 }
 
 /// The channels in the first list of the zip that has any. Its name differs by language.
-fn zipped(file: &[u8]) -> Result<Vec<Subscription>> {
+fn zipped(file: impl Read + Seek) -> Result<Vec<Subscription>> {
     let unreadable = |error: zip::result::ZipError| Error::unreadable(error.to_string());
-    let mut archive = ZipArchive::new(Cursor::new(file)).map_err(unreadable)?;
+    let mut archive = ZipArchive::new(file).map_err(unreadable)?;
     for index in 0..archive.len() {
         let entry = archive.by_index(index).map_err(unreadable)?;
         let is_list = |name: &str| name.to_lowercase().ends_with(".csv");
@@ -94,7 +100,7 @@ pub fn write_subscriptions(channels: &[Subscription]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
+    use std::io::{Cursor, Write};
 
     use zip::{ZipWriter, write::SimpleFileOptions};
 
@@ -109,7 +115,7 @@ UC1JTQBa5QxZCpXrFSkMxmPw,http://www.youtube.com/channel/UC1JTQBa5QxZCpXrFSkMxmPw
 
     #[test]
     fn a_takeouts_list_is_read() {
-        let channels = read_subscriptions(LIST.as_bytes()).unwrap();
+        let channels = read_subscriptions(Cursor::new(LIST)).unwrap();
         let names: Vec<&str> = channels
             .iter()
             .map(|channel| channel.name.as_str())
@@ -118,7 +124,7 @@ UC1JTQBa5QxZCpXrFSkMxmPw,http://www.youtube.com/channel/UC1JTQBa5QxZCpXrFSkMxmPw
         assert_eq!(channels[0].id, "UC1JTQBa5QxZCpXrFSkMxmPw");
         // And what is written is read the same way.
         let written = write_subscriptions(&channels);
-        assert_eq!(read_subscriptions(written.as_bytes()).unwrap(), channels);
+        assert_eq!(read_subscriptions(Cursor::new(written)).unwrap(), channels);
     }
 
     #[test]
@@ -136,14 +142,15 @@ UC1JTQBa5QxZCpXrFSkMxmPw,http://www.youtube.com/channel/UC1JTQBa5QxZCpXrFSkMxmPw
             zip.start_file(name, SimpleFileOptions::default()).unwrap();
             zip.write_all(text.as_bytes()).unwrap();
         }
-        let zip = zip.finish().unwrap().into_inner();
-        assert_eq!(read_subscriptions(&zip).unwrap().len(), 2);
+        // From its start again.
+        let zip = Cursor::new(zip.finish().unwrap().into_inner());
+        assert_eq!(read_subscriptions(zip).unwrap().len(), 2);
     }
 
     #[test]
     fn other_files_are_refused() {
         for file in [&b"a,b,c\n1,2,3\n"[..], b"", b"PK not a zip"] {
-            assert!(read_subscriptions(file).is_err());
+            assert!(read_subscriptions(Cursor::new(file)).is_err());
         }
     }
 }
