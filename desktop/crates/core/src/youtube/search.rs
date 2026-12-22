@@ -1,9 +1,9 @@
 use serde_json::{Value, json};
 
-use super::{Item, Page, YouTube, items};
+use super::{Item, YouTube, items};
 use crate::innertube::Client;
 use crate::json::Json;
-use crate::{Error, Result};
+use crate::{Error, Page, Result};
 
 /// What a search looks for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

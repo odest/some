@@ -89,13 +89,6 @@ impl Item {
     }
 }
 
-/// Part of a list, and what to ask for the next part with.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Page<T> {
-    pub items: Vec<T>,
-    pub next: Option<String>,
-}
-
 /// Gets videos, channels, and playlists from YouTube. Copies share their connections.
 #[derive(Clone)]
 pub struct YouTube(InnerTube);

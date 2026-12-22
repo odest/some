@@ -13,6 +13,7 @@ mod innertube;
 mod json;
 pub mod music;
 mod numbers;
+mod page;
 mod store;
 pub mod youtube;
 
@@ -20,4 +21,5 @@ pub use cache::FileCache;
 pub use error::{Error, Result};
 pub use files::File;
 pub use http::Http;
+pub use page::Page;
 pub use store::Store;

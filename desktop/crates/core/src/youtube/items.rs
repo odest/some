@@ -3,9 +3,9 @@
 
 use serde_json::Value;
 
-use super::{Channel, Item, Page, Playlist, Video};
+use super::{Channel, Item, Playlist, Video};
 use crate::json::Json;
-use crate::numbers;
+use crate::{Page, numbers};
 
 /// The items of `list`, with the ones YouTube wraps taken out of their wrapping, and what to ask for
 /// the rest with. What it can't read, such as an ad or a premiere yet to start, is left out.
@@ -108,7 +108,7 @@ fn video(body: &Value, now: i64) -> Option<Video> {
         seconds: length.filter(|_| !live).and_then(|text| numbers::length(&text)),
         views: body.words("viewCountText").and_then(|text| numbers::count(&text)),
         published: body.words("publishedTimeText").and_then(|text| numbers::published(&text, now)),
-        file: None,
+        ..Video::default()
     })
 }
 
@@ -189,9 +189,7 @@ fn video_lockup(body: &Value, now: i64) -> Option<Video> {
             .iter()
             .find_map(|badge| numbers::length(&badge.words("text")?))
             .filter(|_| !live),
-        views: None,
-        published: None,
-        file: None,
+        ..Video::default()
     };
     for (line, row) in body.list(ROWS).iter().enumerate() {
         for part in row.list("metadataParts") {
