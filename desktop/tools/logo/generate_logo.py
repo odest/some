@@ -1,13 +1,14 @@
 """Generate the desktop app's icon from code.
 
 The same logo as the mobile app's, whose tools/logo/generate_logo.py it is drawn after: a disc
-split into four inflated quarter "balloons", the letters S, O, M, E. A phone cuts the icon to its
-own shape and wants room around the logo for that. Windows shows an icon as it is, so here it has
-its rounded plate and a larger disc, and each size is drawn for itself.
+split into four inflated quarter "balloons", the letters S, O, M, E. A phone puts the icon on a
+background and cuts that to its own shape. Windows shows an icon as it is, so here the disc fills
+it, and what lies behind shows around the letters and through their seams.
 
 Writes:
-  assets/icon.ico   the program's icon: taskbar, window switcher, Explorer
-  assets/logo.png   the logo in the title bar
+  assets/icon.ico         the program's icon: taskbar, window switcher, Explorer
+  assets/logo.png         the logo in the title bar, for the dark theme
+  assets/logo-light.png   the same for the light theme
 
 Usage (from the repository root):
   pip install shapely pillow
@@ -25,16 +26,12 @@ from shapely.ops import unary_union
 ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
 # ---- palette: M3 tonal pair (container / on-container), "Lime" ----
-BACKGROUND = "#C8F07A"
-LETTERS = "#122000"
+COLOUR = "#C8F07A"
+ON_LIGHT = "#122000"
 
 # What Windows asks for at 100% to 400% scaling. It scales the next larger one down for the rest.
 ICO_SIZES = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256]
 LOGO_SIZE = 64
-
-# ---- the plate, in units of the icon's side ----
-PLATE_CORNER = 0.22
-DISC = 0.40        # the disc's radius
 
 # ---- geometry, in units of the disc radius; y grows downward ----
 H = 0.033          # half gap between quarters
@@ -43,9 +40,8 @@ SEAM = 0.05        # seam width
 ARC_RES = 48
 
 # ---- small sizes, in pixels ----
-MIN_SEAM = 1.0
-MIN_GAP = 2.0      # the gaps cross in the middle, between two pixels, so they are sharp at two
-SEAMS_FROM_RADIUS = 12
+MIN_LINE = 1.0     # the thinnest gap or seam
+SEAMS_FROM_RADIUS = 10
 
 # seams: (start, control, end) of a quadratic curve; a start outside the
 # balloon makes the seam run in from the edge
@@ -102,11 +98,11 @@ def o_ring(width):
 def logo(radius):
     """The logo's four letters on the unit disc, for a disc `radius` pixels large.
 
-    Lines thinner than a pixel only blur, so the gaps widen as the icon shrinks, and the smallest
-    icons leave the seams out.
+    Lines thinner than a pixel only blur, so they never get thinner, and the smallest icon
+    leaves the seams out.
     """
-    gap = max(H, MIN_GAP / 2 / radius)
-    width = max(SEAM, MIN_SEAM / radius)
+    gap = max(H, MIN_LINE / 2 / radius)
+    width = max(SEAM, MIN_LINE / radius)
     s, o, m, e = balloon(-1, -1, gap), balloon(1, -1, gap), balloon(-1, 1, gap), balloon(1, 1, gap)
     if radius >= SEAMS_FROM_RADIUS:
         s = s.difference(unary_union([seam(points, width) for points in SEAMS["S"]]))
@@ -120,22 +116,18 @@ def polygons(g):
     return list(g.geoms) if hasattr(g, "geoms") else [g]
 
 
-def render(size, drawn_for=None, supersample=8):
-    """The icon `size` pixels large, with the detail of one `drawn_for` pixels large."""
-    letters = logo((drawn_for or size) * DISC)
+def render(size, colour=COLOUR, drawn_for=None, supersample=16):
+    """The logo `size` pixels large, with the detail of one `drawn_for` pixels large."""
     big = size * supersample
-    scale, centre = big * DISC, big / 2
-    plate = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(plate).rounded_rectangle((0, 0, big - 1, big - 1), big * PLATE_CORNER, fill=255)
+    middle = big / 2
     mask = Image.new("L", (big, big), 0)
     draw = ImageDraw.Draw(mask)
-    for p in polygons(letters):
-        draw.polygon([(centre + x * scale, centre + y * scale) for x, y in p.exterior.coords], fill=255)
+    for p in polygons(logo((drawn_for or size) / 2)):
+        draw.polygon([(middle + x * middle, middle + y * middle) for x, y in p.exterior.coords], fill=255)
         for ring in p.interiors:
-            draw.polygon([(centre + x * scale, centre + y * scale) for x, y in ring.coords], fill=0)
-    img = Image.new("RGB", (size, size), BACKGROUND)
-    img.paste(LETTERS, (0, 0, size, size), mask.resize((size, size), Image.BOX))
-    img.putalpha(plate.resize((size, size), Image.BOX))
+            draw.polygon([(middle + x * middle, middle + y * middle) for x, y in ring.coords], fill=0)
+    img = Image.new("RGB", (size, size), colour)
+    img.putalpha(mask.resize((size, size), Image.BOX))
     return img
 
 
@@ -166,7 +158,8 @@ def main():
     icons[-1].save(ASSETS / "icon.ico", append_images=icons[:-1],
                    sizes=[(size, size) for size in ICO_SIZES])
     # It shows at about half its size.
-    render(LOGO_SIZE, drawn_for=LOGO_SIZE // 2).save(ASSETS / "logo.png")
+    for name, colour in (("logo.png", COLOUR), ("logo-light.png", ON_LIGHT)):
+        render(LOGO_SIZE, colour, drawn_for=LOGO_SIZE // 2).save(ASSETS / name)
     if args.preview:
         preview(icons).save(args.preview)
     print("Icon and logo written.")

@@ -16,7 +16,7 @@ use gpui_kit_material::{
 };
 
 use crate::{
-    art::{Art, picture},
+    art::logo,
     dimens::*,
     screens,
     theme::{self, Mode},
@@ -677,7 +677,7 @@ impl SomeApp {
             .gap(rem(8.))
             .when(width >= EXPANDED, |start| {
                 start
-                    .child(picture(Art::Logo).size(rem(24.)).flex_shrink_0())
+                    .child(logo().size(rem(24.)).flex_shrink_0())
                     .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
             })
             .child(title_bar_control(div()).child(menu))
@@ -976,7 +976,7 @@ impl Render for SomeApp {
                             .h_full()
                             .gap(rem(8.))
                             .children(back)
-                            .child(picture(Art::Logo).size(rem(20.)))
+                            .child(logo().size(rem(20.)))
                             .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some")),
                     )
                 }),

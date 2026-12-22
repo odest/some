@@ -8,11 +8,12 @@ use std::{
 };
 
 use gpui_kit::{prelude::*, *};
-use gpui_kit_material::prelude::ShapeKind;
+use gpui_kit_material::prelude::*;
 use image::{Frame, RgbaImage, imageops};
 
 const PLACEHOLDER: &[u8] = include_bytes!("../assets/placeholder.webp");
 const LOGO: &[u8] = include_bytes!("../assets/logo.png");
+const LOGO_ON_LIGHT: &[u8] = include_bytes!("../assets/logo-light.png");
 
 /// Curves become this many straight lines when a shape is cut out.
 const CURVE_STEPS: usize = 12;
@@ -35,6 +36,7 @@ pub enum Art {
     /// Cut to a shape, for the top of a page.
     ShapeLarge(ShapeKind),
     Logo,
+    LogoOnLight,
 }
 
 static SOURCE: LazyLock<RgbaImage> = LazyLock::new(|| decode(PLACEHOLDER));
@@ -105,9 +107,20 @@ pub fn picture(art: Art) -> Img {
     img(image(art)).object_fit(ObjectFit::Cover)
 }
 
+/// The app's logo, which has no background, in the colour that reads on the theme's.
+pub fn logo() -> Img {
+    let on_light = color(ColorRole::SURFACE).g > 0.5;
+    picture(if on_light {
+        Art::LogoOnLight
+    } else {
+        Art::Logo
+    })
+}
+
 fn render(art: Art) -> RenderImage {
     let mut pixels = match art {
         Art::Logo => decode(LOGO),
+        Art::LogoOnLight => decode(LOGO_ON_LIGHT),
         Art::Wide => SOURCE.clone(),
         Art::WideSmall => imageops::thumbnail(&*SOURCE, 320, 180),
         Art::Backdrop => imageops::blur(&imageops::thumbnail(&*SOURCE, 160, 90), 9.),
