@@ -16,7 +16,9 @@ capture = ["gpui-kit/test-support"]
 [dependencies]
 gpui-kit = "1.1.0"
 gpui-base = "1.1.0"
-gpui-kit-material = { version = "0.7", features = ["full"] }
+gpui-kit-material = { version = "0.7", default-features = false, features = ["full"] }
+# The one icon style the app and the components use. All of them would add 34 MB to the program.
+gpui-material-symbols = { version = "0.6", default-features = false, features = ["gpui-kit", "rounded"] }
 image = { version = "0.25", default-features = false, features = ["png", "webp"] }
 
 [build-dependencies]
