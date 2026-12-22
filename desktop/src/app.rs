@@ -952,8 +952,46 @@ impl Render for SomeApp {
         });
         let player_bar = (wide && !covers && !self.shows_video())
             .then(|| screens::music_player::bar(self, &ui, cx));
+
+        let title_bar = TitleBar::new(
+            "title-bar",
+            px(bar),
+            CaptionLabels {
+                minimize: "Minimize".into(),
+                maximize: "Maximize".into(),
+                restore: "Restore".into(),
+                close: "Close".into(),
+            },
+        )
+        .absolute()
+        .top_0()
+        .left_0()
+        .w_full()
+        .text_color(color(ColorRole::ON_SURFACE))
+        .children(top)
+        .when(!wide && !self.player_open, |title| {
+            let back = (!self.pages.is_empty()).then(|| {
+                title_bar_control(div()).ml(rem(-12.)).child(
+                    IconButton::new("back", icon("arrow_back"), "Back")
+                        .on_click(ui.act(|app, window, cx| app.step_back(window, cx))),
+                )
+            });
+            title.child(
+                row()
+                    .h_full()
+                    .gap(rem(8.))
+                    .children(back)
+                    .child(logo().size(rem(20.)))
+                    .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some")),
+            )
+        });
         // Over the video player's black the window's own colours don't read.
         let over_video = self.shows_video() && (self.full || !wide);
+        let title_bar = if over_video {
+            theme::over_video("title-bar-colors", title_bar).into_any_element()
+        } else {
+            title_bar.into_any_element()
+        };
 
         // For the whole window, whatever the pointer is over.
         let app = cx.weak_entity();
@@ -1021,44 +1059,7 @@ impl Render for SomeApp {
                     .justify_center()
                     .child(Snackbar::new("message", message))
             }))
-            .child(
-                TitleBar::new(
-                    "title-bar",
-                    px(bar),
-                    CaptionLabels {
-                        minimize: "Minimize".into(),
-                        maximize: "Maximize".into(),
-                        restore: "Restore".into(),
-                        close: "Close".into(),
-                    },
-                )
-                .absolute()
-                .top_0()
-                .left_0()
-                .w_full()
-                .text_color(if over_video {
-                    white().into()
-                } else {
-                    color(ColorRole::ON_SURFACE)
-                })
-                .children(top)
-                .when(!wide && !self.player_open, |title| {
-                    let back = (!self.pages.is_empty()).then(|| {
-                        title_bar_control(div()).ml(rem(-12.)).child(
-                            IconButton::new("back", icon("arrow_back"), "Back")
-                                .on_click(ui.act(|app, window, cx| app.step_back(window, cx))),
-                        )
-                    });
-                    title.child(
-                        row()
-                            .h_full()
-                            .gap(rem(8.))
-                            .children(back)
-                            .child(logo().size(rem(20.)))
-                            .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some")),
-                    )
-                }),
-            )
+            .child(title_bar)
     }
 }
 

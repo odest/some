@@ -2,12 +2,13 @@
 
 use std::{cell::Cell, sync::LazyLock};
 
-use gpui_kit::{App, Window};
+use gpui_kit::{App, IntoElement, Window};
 use gpui_kit_material::{
     color::{
         ColorRole, Scheme,
         dynamic::{SeedScheme, Variant},
     },
+    scope::Scope,
     theme,
 };
 
@@ -75,6 +76,11 @@ impl Mode {
 /// Working out a scheme takes a good part of a frame, so each is worked out once.
 fn scheme(dark: bool) -> Scheme {
     **if dark { &DARK_SCHEME } else { &LIGHT_SCHEME }
+}
+
+/// Draws `child` in the dark colours whatever the mode, for what lies over a video.
+pub fn over_video(id: &'static str, child: impl IntoElement) -> Scope {
+    Scope::new(id).scheme(scheme(true)).child(child)
 }
 
 thread_local! {

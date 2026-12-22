@@ -847,6 +847,20 @@ pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
         .size_full()
         .bg(black())
         .child(shorts_pager(app, ui, height, window, cx))
+        // Keeps the white buttons readable over a light picture.
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(rem(TITLE_BAR + 96.))
+                .bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(black().opacity(0.6), 0.),
+                    gpui::linear_color_stop(black().opacity(0.), 1.),
+                )),
+        )
         .child(
             row()
                 .absolute()
