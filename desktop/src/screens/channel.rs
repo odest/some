@@ -93,7 +93,7 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
     scroll_page(ui, "channel", FULL_WIDTH, 24., content)
 }
 
-/// The channel's name isn't on the cards: it is the page's.
+/// Cards, or rows on a phone's layout. The channel's name isn't on them: it is the page's.
 fn videos(ui: &Ui, live: bool) -> Div {
     const COUNT: usize = 18;
     let list = if live {
@@ -101,10 +101,17 @@ fn videos(ui: &Ui, live: bool) -> Div {
     } else {
         "channel-video"
     };
-    card_grid(ui, list, VIDEO_CARD_MIN, COUNT, |index, _| {
+    let item = |index| Item::new(list, index, Kind::Video).of(Select::Videos, COUNT);
+    if !ui.wide {
+        return long_list(ui, list, COUNT, |index, corners| {
+            let details = sample::video_details(index);
+            video_row(ui, item(index), corners, [details.into()])
+        });
+    }
+    cover_card_grid(ui, list, VIDEO_CARD_MIN, COUNT, |index| {
         cover_card(
             ui,
-            Item::new(list, index, Kind::Video).of(Select::Videos, COUNT),
+            item(index),
             Cover::wide(Face::Art),
             length_badge(index),
             CardText::new(sample::video(index), sample::video_details(index)),
