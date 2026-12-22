@@ -20,10 +20,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   connection. Tried with real songs at their start, middle, and end, at both window sizes, with the
   sound measured.
 - Sharing copies the link.
+- Channels with each of their lists, playlists of videos with Play all and Shuffle, and what is live
+  now. Tried with real channels of every kind, one without lists, and a playlist of 200 videos to its
+  end.
 
 ## Next
 
-1. Channel, artist, album, and playlist pages, and the home pages
+1. Artist and album pages, the home page of music, and that of videos with subscriptions
 2. Subscriptions, library, history, settings
 3. Local music and video
 4. Downloads, SponsorBlock

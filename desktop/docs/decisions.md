@@ -66,6 +66,8 @@ the end of its section.
   can end up behind the current one.
 - **An album is known by its playlist's ID**, not its page's. The queue of that playlist is its page,
   and the same ID makes the link that is shared.
+- **Every list is asked for with a `Query`**, also to be played or queued as a whole (`gather.rs`). What
+  its page has loaded is taken over from there, and the rest joins what plays.
 - **What can be done with items is in `actions.rs`**, once for menus, buttons, and selections.
 
 ## Requests
@@ -74,5 +76,7 @@ the end of its section.
   gives them as text, and reading that text in every language isn't possible. YouTube Music is asked in
   the app's language, since its shelves' titles are shown as they come. What it says about songs and
   lists is shown in its own words too.
+- **What is live is asked for as a visitor** that YouTube gave a name to. Without one it answers the
+  first part and nothing for the next.
 - **Covers are asked for in the size they are drawn in.** Google's picture servers scale them by a part
   of the address. Only a few sizes are used, so that a cover is seldom fetched twice.
