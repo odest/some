@@ -213,6 +213,13 @@ pub const TEXTS: &[(&str, &str)] = &[
         "The file is permanently deleted from this device.",
         "Dosya bu cihazdan kalıcı olarak silinir.",
     ),
+    ("Delete {} files?", "{} dosya silinsin mi?"),
+    (
+        "The files are permanently deleted from this device.",
+        "Dosyalar bu cihazdan kalıcı olarak silinir.",
+    ),
+    ("Couldn't delete {}", "{} silinemedi"),
+    ("Couldn't delete {} files", "{} dosya silinemedi"),
     // What can be done with songs and videos
     ("Play", "Oynat"),
     ("Pause", "Duraklat"),

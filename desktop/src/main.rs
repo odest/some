@@ -17,6 +17,7 @@ mod media;
 mod pictures;
 mod player;
 mod queue;
+#[cfg(any(test, feature = "capture"))]
 mod sample;
 mod screens;
 mod settings;

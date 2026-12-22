@@ -371,6 +371,14 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 id: id.into(),
                 ..Channel::default()
             })),
+            // Asks before it deletes the files of the songs and the videos that start like this.
+            Some(("delete-files", words)) => {
+                let words = words.replace('_', " ");
+                let files = [&app.device.songs, &app.device.videos];
+                let files = files.iter().flat_map(|files| files.iter());
+                let files = files.filter(|file| file.title().starts_with(&words));
+                app.ask_about(Dialog::DeleteFiles, Items::new(files.cloned().collect()));
+            }
             // The path of a file of subscriptions, with / between its folders.
             Some(("import", file)) => app.read_subscriptions(file.into(), cx),
             Some(("open-list", id)) => app.open(Page::Collection(a_list(id))),

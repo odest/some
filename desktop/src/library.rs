@@ -382,6 +382,26 @@ impl SomeApp {
         });
     }
 
+    /// Takes `items`, which don't exist any more, out of every list.
+    pub fn forget_everywhere(&mut self, items: &[Media]) {
+        self.change_library(|library, store| {
+            let playlists = library.songs.iter().map(|list| Kept::Songs(list.id));
+            let playlists =
+                playlists.chain(library.videos.iter().map(|list| Kept::Videos(list.id)));
+            let own = [Kept::LikedSongs, Kept::LikedVideos, Kept::WatchLater];
+            for kept in playlists.chain(own).collect::<Vec<_>>() {
+                let Some(list) = library.items_mut(kept) else {
+                    continue;
+                };
+                let rest = changed(list, items, false);
+                if rest.len() < list.len() {
+                    *list = rest;
+                    library.write(kept, store);
+                }
+            }
+        });
+    }
+
     /// Makes a playlist of videos or of songs called `name` with `items` in it.
     pub fn make_playlist(&mut self, videos: bool, name: SharedString, items: &[Media]) {
         self.change_library(|library, store| {

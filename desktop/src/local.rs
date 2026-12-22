@@ -27,7 +27,7 @@ use some_core::{
 use crate::{
     app::{Kept, Page, SomeApp, Tab},
     feeds::away,
-    language::t,
+    language::{phrase, t},
     media::{Items, Media, Own},
     shell::{self, Shell},
     words,
@@ -112,6 +112,7 @@ pub struct Found {
     videos: Vec<Video>,
 }
 
+#[cfg(any(test, feature = "capture"))]
 impl Found {
     /// These `songs` and `videos`, whose albums are told apart by their names.
     pub fn of(songs: &[Media], videos: &[Media]) -> Self {
@@ -625,11 +626,51 @@ impl SomeApp {
             !matches!(page, Page::Kept(kept) if kept.is_on_device() && device.group(*kept).is_none())
         });
     }
+
+    /// Deletes the files of `items`, and forgets them everywhere.
+    pub fn delete_files(&mut self, items: Items, cx: &mut Context<Self>) {
+        self.selection = None;
+        let paths: Vec<PathBuf> = items
+            .iter()
+            .filter_map(|item| Some(item.file()?.path.clone()))
+            .collect();
+        cx.spawn(async move |app, cx| {
+            let gone = away(cx, move || {
+                let is_gone = |path: &PathBuf| match fs::remove_file(path) {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        log::warn!("couldn't delete a file: {error}");
+                        false
+                    }
+                    _ => true,
+                };
+                paths.iter().map(is_gone).collect::<Vec<_>>()
+            })
+            .await;
+            let _ = app.update(cx, |app, cx| {
+                let (gone, left): (Vec<_>, Vec<_>) =
+                    items.iter().cloned().zip(gone).partition(|(_, gone)| *gone);
+                let gone: Vec<Media> = gone.into_iter().map(|(item, _)| item).collect();
+                app.forget_everywhere(&gone);
+                match left.as_slice() {
+                    [] => {}
+                    [(one, _)] => app.say(phrase("Couldn't delete {}", one.title()), cx),
+                    many => {
+                        let count = many.len().to_string();
+                        app.say(phrase("Couldn't delete {} files", count), cx);
+                    }
+                }
+                app.look_through_device(cx);
+                cx.notify();
+            });
+        })
+        .detach();
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sample;
     use core::prelude::v1::test;
 
     /// A folder of its own, which is gone with it.
@@ -821,5 +862,40 @@ mod tests {
         };
         assert_eq!(device.items(best.kept).unwrap().len(), 2);
         assert_eq!(device.items(Kept::Album(1)), None);
+    }
+
+    #[gpui_kit::test]
+    fn a_deleted_file_is_in_no_list(cx: &mut TestAppContext) {
+        let folder = Folder::new("deleted");
+        folder.write("one.wav", &wav(1));
+        let song = |name: &str| {
+            let path = folder.0.join(name);
+            let track = a_track(path.to_str().unwrap(), ["", "", "", ""]);
+            Media::Song(track.song)
+        };
+        // The second is gone already, which is as good.
+        let songs = Items::new(vec![song("one.wav"), song("two.wav")]);
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        app.update(cx, |app, cx| {
+            app.like(&songs, true);
+            app.make_playlist(
+                false,
+                "Mine".into(),
+                &[songs[1].clone(), sample::songs(1)[0].clone()],
+            );
+            app.delete_files(songs.clone(), cx);
+        });
+        cx.run_until_parked();
+        assert!(!folder.0.join("one.wav").exists());
+        app.read_with(cx, |app, _| {
+            assert!(app.library.items(Kept::LikedSongs).unwrap().is_empty());
+            assert_eq!(app.library.items(Kept::Songs(1)).unwrap().len(), 1);
+            assert_eq!(app.message, None);
+        });
     }
 }

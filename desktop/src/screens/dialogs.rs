@@ -5,7 +5,6 @@ use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
     media::Media,
-    sample,
     ui::*,
     words,
 };
@@ -54,14 +53,22 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             t("Delete"),
             move |app, _| app.delete_playlist(kept),
         ),
-        Some(Dialog::DeleteFiles) => confirm(
-            ui,
-            "delete",
-            phrase("Delete {}?", sample::song(0)),
-            t("The file is permanently deleted from this device."),
-            t("Delete"),
-            |_, _| {},
-        ),
+        Some(Dialog::DeleteFiles) => {
+            let files = app.subject.clone();
+            let (title, message) = match files.as_slice() {
+                [file] => (
+                    phrase("Delete {}?", file.title()),
+                    t("The file is permanently deleted from this device."),
+                ),
+                _ => (
+                    phrase("Delete {} files?", files.len().to_string()),
+                    t("The files are permanently deleted from this device."),
+                ),
+            };
+            confirm(ui, "delete", title, message, t("Delete"), move |app, cx| {
+                app.delete_files(files.clone(), cx)
+            })
+        }
         Some(Dialog::Unsubscribe) => {
             let channels = app.subject.clone();
             let (title, message) = match channels.as_slice() {
