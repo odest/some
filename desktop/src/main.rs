@@ -9,6 +9,7 @@ mod feeds;
 mod logging;
 mod media;
 mod pictures;
+mod player;
 mod sample;
 mod screens;
 mod source;
