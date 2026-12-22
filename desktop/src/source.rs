@@ -6,7 +6,7 @@ use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
     music::{self, Collection, Music, Song, Watch},
-    youtube::{self, Details, Playlist, Search, Stream, YouTube},
+    youtube::{self, ChannelPage, Details, Playlist, Search, Stream, Tab, YouTube},
 };
 
 use crate::{
@@ -25,6 +25,8 @@ pub enum Query {
     AllMusic(String),
     /// The songs of an album or a playlist
     Songs(Collection),
+    /// The channel with this ID, and one of its lists or the first one it has
+    Channel(String, Option<Tab>),
     /// The videos of the playlist with this ID
     Playlist(String),
 }
@@ -42,7 +44,30 @@ pub struct Part {
 
 /// What a page says beside its list.
 pub enum About {
+    /// Its list is taken out
+    Channel(ChannelPage),
     Playlist(Playlist),
+}
+
+impl About {
+    /// Adds to `item` of the list what is true of all of them, so that it isn't said there.
+    pub fn complete(&self, item: &mut Media) {
+        let Self::Channel(ChannelPage { channel, .. }) = self else {
+            return;
+        };
+        let (name, id, avatar) = match item {
+            Media::Video(video) => (&mut video.channel, &mut video.channel_id, &mut video.avatar),
+            Media::Videos(list) => (&mut list.channel, &mut list.channel_id, &mut list.avatar),
+            _ => return,
+        };
+        if name.is_none() {
+            *name = Some(channel.name.clone());
+            *id = Some(channel.id.clone());
+        }
+        if avatar.is_none() && id.as_ref() == Some(&channel.id) {
+            avatar.clone_from(&channel.avatar);
+        }
+    }
 }
 
 /// Items under a title.
@@ -135,7 +160,14 @@ impl Source for Online {
             (Query::Music(_, kind), Some(next)) => Ok(self.music.search_after(next, *kind)?.into()),
             (Query::Music(words, kind), None) => Ok(self.music.search_for(words, *kind)?.into()),
             (Query::Songs(list), after) => Ok(self.music.songs(list, after)?.into()),
-            (Query::Playlist(_), Some(next)) => Ok(self.youtube.after(next)?.into()),
+            (Query::Channel(..) | Query::Playlist(_), Some(next)) => {
+                Ok(self.youtube.after(next)?.into())
+            }
+            (Query::Channel(id, tab), None) => {
+                let mut page = self.youtube.channel(id, *tab)?;
+                let list = std::mem::take(&mut page.list);
+                Ok(Part::from(list).about(About::Channel(page)))
+            }
             (Query::Playlist(id), None) => {
                 let page = self.youtube.playlist(id)?;
                 Ok(Part::from(page.list).about(About::Playlist(page.playlist)))
@@ -211,5 +243,34 @@ impl From<youtube::Item> for Media {
             youtube::Item::Channel(channel) => Self::Channel(channel),
             youtube::Item::Playlist(playlist) => Self::Videos(playlist),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::sample;
+    use core::prelude::v1::test;
+
+    #[test]
+    fn a_channels_videos_are_by_it() {
+        let channel = sample::a_channel(1);
+        let about = About::Channel(ChannelPage {
+            channel: channel.clone(),
+            handle: None,
+            banner: None,
+            tabs: Vec::new(),
+            open: None,
+            list: Page::default(),
+        });
+        let mut short = Media::Video(some_core::youtube::Video::default());
+        about.complete(&mut short);
+        let by = short.channel().unwrap();
+        assert_eq!((by.id, by.picture), (Some(channel.id), channel.avatar));
+
+        // A playlist on its page can be another channel's.
+        let mut other = Media::Videos(sample::a_playlist(2));
+        about.complete(&mut other);
+        assert_eq!(other, Media::Videos(sample::a_playlist(2)));
     }
 }

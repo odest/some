@@ -126,6 +126,7 @@ impl Feeds {
         if let Some(about) = part.about {
             entry.about = Some(Rc::new(about));
         }
+        let about = entry.about.clone();
         // Parts can overlap.
         let mut known: HashSet<String> = entry
             .items
@@ -135,7 +136,13 @@ impl Feeds {
         let new = part
             .items
             .into_iter()
-            .filter(|item: &Media| known.insert(item.id().to_owned()));
+            .filter(|item: &Media| known.insert(item.id().to_owned()))
+            .map(|mut item| {
+                if let Some(about) = &about {
+                    about.complete(&mut item);
+                }
+                item
+            });
         let shelf = |shelf: Shelf<_>| Shelf {
             title: shelf.title,
             items: Items::new(shelf.items),

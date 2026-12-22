@@ -17,7 +17,7 @@ use gpui_kit_material::{
 };
 use some_core::{
     music::{Artist, Collection},
-    youtube::{Channel, Playlist, Video},
+    youtube::{self, Channel, Playlist, Video},
 };
 
 use crate::{
@@ -269,6 +269,8 @@ pub struct SomeApp {
     /// does.
     rail_open: Option<bool>,
     pub mode: Mode,
+    /// The lists picked on the pages of channels, by the channels' IDs. Others show their first.
+    pub channel_tabs: HashMap<String, youtube::Tab>,
     /// The picked item of each group of chips, tabs, or choices.
     picks: HashMap<&'static str, usize>,
     /// Everything that is turned on.
@@ -373,6 +375,7 @@ impl SomeApp {
             dialog: None,
             rail_open: None,
             mode: Mode::default(),
+            channel_tabs: HashMap::new(),
             picks: HashMap::new(),
             switches: HashSet::from(["sponsorblock"]),
             open_menu: None,
@@ -402,6 +405,9 @@ impl SomeApp {
         self.close_player();
         self.selection = None;
         if self.pages.last() != Some(&page) {
+            if let Page::Channel(channel) = &page {
+                self.channel_tabs.remove(&channel.id);
+            }
             self.pages.push(page);
             self.ui.forget_scroll(self.pages.len());
         }
@@ -1384,6 +1390,30 @@ mod tests {
                 assert!(app.film.rest.is_empty());
             });
         }
+    }
+
+    #[gpui_kit::test]
+    fn a_channel_opens_with_its_first_list(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let open = |tab: Option<youtube::Tab>, cx: &mut VisualTestContext| {
+            app.update(cx, |app, cx| {
+                match tab {
+                    None => app.open(Page::Channel(sample::a_channel(1))),
+                    Some(tab) => _ = app.channel_tabs.insert("channel-1".into(), tab),
+                }
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+        open(None, cx);
+        assert!(cx.debug_bounds("channel-video-0").is_some());
+        open(Some(youtube::Tab::Shorts), cx);
+        assert!(cx.debug_bounds("channel-video-0").is_none());
+        assert!(cx.debug_bounds("channel-short-0").is_some());
+        // Not where it was left.
+        app.update(cx, |app, _| app.back());
+        open(None, cx);
+        assert!(cx.debug_bounds("channel-video-0").is_some());
     }
 
     #[gpui_kit::test]

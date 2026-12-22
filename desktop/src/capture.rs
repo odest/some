@@ -13,7 +13,7 @@ use gpui_kit::*;
 use some_core::{
     Store,
     music::{Collection, Song},
-    youtube::{Playlist, Video},
+    youtube::{self, Channel, Playlist, Video},
 };
 
 use crate::{
@@ -301,7 +301,18 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             Some(("shuffle-list", id)) => app.play_list(&Media::Music(a_list(id)), true, cx),
             Some(("play-videos", id)) => app.play_list(&Media::Videos(videos(id)), false, cx),
             Some(("shuffle-videos", id)) => app.play_list(&Media::Videos(videos(id)), true, cx),
+            Some(("open-channel", id)) => app.open(Page::Channel(Channel {
+                id: id.into(),
+                ..Channel::default()
+            })),
             Some(("open-playlist", id)) => app.open(Page::VideoPlaylist(videos(id))),
+            // One of the lists of the open channel, by its place among all there are.
+            Some(("list", place)) => {
+                if let Some(Page::Channel(channel)) = app.pages.last() {
+                    let tab = youtube::Tab::ALL[number::<usize>(place)];
+                    app.channel_tabs.insert(channel.id.clone(), tab);
+                }
+            }
             Some(("next-list", id)) => {
                 let list = Items::new(vec![Media::Music(a_list(id))]);
                 app.enqueue(list, true, cx);

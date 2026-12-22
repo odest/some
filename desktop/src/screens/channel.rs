@@ -1,32 +1,76 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::youtube::Channel;
+use some_core::youtube::{Channel, ChannelPage, Tab};
 
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
-    media::{self, Media},
-    sample,
+    media::{self, Items, Media},
+    source::{About, Query},
     ui::*,
     words,
 };
 
-const TABS: [&str; 7] = [
-    "Videos",
-    "Shorts",
-    "Live",
-    "Podcasts",
-    "Courses",
-    "Releases",
-    "Playlists",
-];
+const BLANK: Blank = Blank {
+    failed: "Couldn't load the channel",
+    empty: (
+        "video_library",
+        "Nothing here yet",
+        "This channel has nothing to show here.",
+    ),
+};
+
+fn label(tab: Tab) -> &'static str {
+    match tab {
+        Tab::Videos => "Videos",
+        Tab::Shorts => "Shorts",
+        Tab::Live => "Live",
+        Tab::Podcasts => "Podcasts",
+        Tab::Courses => "Courses",
+        Tab::Releases => "Releases",
+        Tab::Playlists => "Playlists",
+    }
+}
 
 pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
+    // The first list comes with what is about the channel.
+    let first = Query::Channel(channel.id.clone(), None);
+    let start = app.feeds.get(&first);
+    let page = match start.about.as_deref() {
+        Some(About::Channel(page)) => Some(page),
+        _ => None,
+    };
+    let opened = page.and_then(|page| page.open);
+    let tab = app.channel_tabs.get(&channel.id).copied().or(opened);
+    let (query, list) = if tab == opened {
+        (first, start.clone())
+    } else {
+        let query = Query::Channel(channel.id.clone(), tab);
+        let list = app.feeds.get(&query);
+        (query, list)
+    };
+    let content = column()
+        .gap(rem(16.))
+        .child(head(
+            app,
+            ui,
+            page.map_or(channel, |page| &page.channel),
+            page,
+        ))
+        .children(page.and_then(|page| tabs(ui, page, tab?)))
+        .child(feed(ui, &query, &list, &BLANK, |items| match tab {
+            Some(Tab::Shorts) => shorts(ui, items),
+            Some(Tab::Videos | Tab::Live) | None => videos(ui, items),
+            Some(_) => playlists(ui, items),
+        }));
+    scroll_page(ui, "channel", FULL_WIDTH, 24., content)
+}
+
+/// Who the channel is, as far as that is known before its `page` is there.
+fn head(app: &SomeApp, ui: &Ui, channel: &Channel, page: Option<&ChannelPage>) -> Div {
     /// The highest a banner gets, or it would push the videos out of a wide window.
     const BANNER: f32 = 168.;
-    let tab = app.picked("channel-tab").unwrap_or(0);
-    let subscribed = app.is_on("channel-subscribed");
-    let subscribe = if subscribed {
+    let subscribe = if app.is_on("channel-subscribed") {
         primary_button("subscribe", ButtonVariant::Tonal)
             .child("Unsubscribe")
             .on_click(ui.act(|app, _, _| app.ask(Dialog::Unsubscribe)))
@@ -35,8 +79,12 @@ pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
             .child("Subscribe")
             .on_click(ui.act(|app, _, _| app.toggle("channel-subscribed")))
     };
-    let quiet = |words: String| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words);
     let subscribers = |count| format!("{} subscribers", words::full(count));
+    let details: Vec<String> = page
+        .and_then(|page| page.handle.clone())
+        .into_iter()
+        .chain(channel.subscribers.map(subscribers))
+        .collect();
     let beside = ui.content() >= 480.;
     let name = row()
         .w_full()
@@ -51,16 +99,25 @@ pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
                     ColorRole::ON_SURFACE,
                     channel.name.clone(),
                 ))
-                .children(channel.subscribers.map(subscribers).map(quiet)),
+                .when(!details.is_empty(), |about| {
+                    about.child(line(
+                        TypeRole::BodyMedium,
+                        ColorRole::ON_SURFACE_VARIANT,
+                        details.join(" · "),
+                    ))
+                }),
         );
-    let about = column()
+    // Its room is kept until it is known that there is none.
+    let banner = page.is_none_or(|page| page.banner.is_some()).then(|| {
+        let picture = page.and_then(|page| page.banner.as_deref());
+        cover(picture, CONTAINER_CORNER)
+            .w_full()
+            .h(rem((ui.content() / 3.).min(BANNER)))
+    });
+    column()
         .w_full()
         .gap(rem(16.))
-        .child(
-            cover(channel.avatar.as_deref(), CONTAINER_CORNER)
-                .w_full()
-                .h(rem((ui.content() / 3.).min(BANNER))),
-        )
+        .children(banner)
         .child(if beside {
             name.child(subscribe)
         } else {
@@ -69,79 +126,79 @@ pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
                 .gap(rem(16.))
                 .child(name)
                 .child(row().child(subscribe))
-        });
+        })
+}
+
+/// The channel's lists, of which `open` shows, unless there is only one.
+fn tabs(ui: &Ui, page: &ChannelPage, open: Tab) -> Option<Div> {
     /// The library's room before the first tab, which would put the tabs out of line with the page.
     const TABS_INSET: f32 = 52.;
+    if page.tabs.len() < 2 {
+        return None;
+    }
+    let id = page.channel.id.clone();
+    let lists = page.tabs.clone();
     let tabs = MaterialTabs::new("channel-tabs", "Channel")
         .scrollable(true)
-        .items(TABS.map(|label| TabItem::new(label, label)))
-        .selected(TABS[tab])
-        .on_change(ui.on(|app, value: &SharedString, _, _| {
-            if let Some(index) = TABS.iter().position(|tab| *tab == value.as_ref()) {
+        .items(
+            lists
+                .iter()
+                .map(|tab| TabItem::new(label(*tab), label(*tab))),
+        )
+        .selected(label(open))
+        .on_change(ui.on(move |app, value: &SharedString, _, _| {
+            if let Some(tab) = lists.iter().find(|tab| label(**tab) == value.as_ref()) {
                 app.selection = None;
-                app.pick("channel-tab", index);
+                app.channel_tabs.insert(id.clone(), *tab);
             }
         }));
-    let content = column()
-        .gap(rem(16.))
-        .child(about)
-        .child(
-            div()
-                .w_full()
-                .overflow_hidden()
-                .child(div().ml(rem(-TABS_INSET)).child(tabs)),
-        )
-        .child(match tab {
-            0 | 2 => videos(ui, tab == 2),
-            1 => shorts(ui),
-            _ => playlists(ui, tab),
-        });
-    scroll_page(ui, "channel", FULL_WIDTH, 24., content)
+    let tabs = div().ml(rem(-TABS_INSET)).child(tabs);
+    Some(div().w_full().overflow_hidden().child(tabs))
 }
 
 /// Cards, or rows on a phone's layout. The channel's name isn't on them: it is the page's.
-fn videos(ui: &Ui, live: bool) -> Div {
-    let (list, videos) = if live {
-        ("channel-live", sample::streams(18))
-    } else {
-        ("channel-video", sample::videos(18))
-    };
-    let item = |index| Item::new(list, index, &videos).of(Select::Videos);
+fn videos(ui: &Ui, videos: &Items) -> Div {
+    const LIST: &str = "channel-video";
+    let item = |index| Item::new(LIST, index, videos).of(Select::Videos);
     if !ui.wide {
-        return long_list(ui, list, videos.len(), |index, corners| {
+        return long_list(ui, LIST, videos.len(), |index, corners| {
             let details = videos[index].video().map(media::details);
             video_row(ui, &item(index), corners, details)
         });
     }
-    cover_card_grid(ui, list, VIDEO_CARD_MIN, 0..videos.len(), |index| {
+    cover_card_grid(ui, LIST, VIDEO_CARD_MIN, 0..videos.len(), |index| {
         video_card(ui, &item(index), false)
     })
 }
 
-fn shorts(ui: &Ui) -> Div {
+fn shorts(ui: &Ui, shorts: &Items) -> Div {
     const LIST: &str = "channel-short";
-    let shorts = sample::shorts(18);
     card_grid(ui, LIST, 160., shorts.len(), |index, width| {
-        short_card(ui, &Item::new(LIST, index, &shorts), false).h(rem(width * 16. / 9.))
+        short_card(ui, &Item::new(LIST, index, shorts), true).h(rem(width * 16. / 9.))
     })
 }
 
-fn playlists(ui: &Ui, tab: usize) -> Div {
+fn playlists(ui: &Ui, playlists: &Items) -> Div {
     const LIST: &str = "channel-playlist";
-    let playlists = sample::playlists(tab, 12);
-    card_grid(
-        ui,
-        LIST,
-        two_at_least(ui, 200.),
-        playlists.len(),
-        |index, _| {
-            let item = Item::new(LIST, index, &playlists).of(Select::Saved);
-            let videos = match item.media() {
-                Media::Videos(playlist) => playlist.videos,
-                _ => None,
-            };
-            let cover = Cover::stack(Face::of(item.media()));
-            cover_tile(ui, &item, cover, videos.map(count_badge), None)
-        },
-    )
+    let of = |media: &Media| match media {
+        Media::Videos(playlist) => (playlist.square, playlist.videos),
+        _ => (false, None),
+    };
+    // Only where all covers are square, or those beside each other would differ in height.
+    let square = playlists.iter().all(|playlist| of(playlist).0);
+    let min = two_at_least(ui, 200.);
+    card_grid(ui, LIST, min, playlists.len(), |index, _| {
+        let item = Item::new(LIST, index, playlists).of(Select::Saved);
+        let cover = Cover::stack(Face::of(item.media()));
+        let cover = if square {
+            Cover {
+                aspect: 1.,
+                ..cover
+            }
+        } else {
+            cover
+        };
+        let videos = of(item.media()).1;
+        cover_tile(ui, &item, cover, videos.map(count_badge), None)
+    })
 }

@@ -13,7 +13,7 @@ use some_core::{
     Page,
     hls::{Subtitles, Tracks},
     music::Watch,
-    youtube::{Chapter, Details, Stream},
+    youtube::{ChannelPage, Chapter, Details, Stream, Tab},
 };
 
 #[cfg(any(test, feature = "capture"))]
@@ -73,6 +73,7 @@ impl Source for Samples {
                 });
             }
             Query::Songs(_) => songs(20),
+            Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
             // In two parts.
             Query::Playlist(_) if after.is_some() => {
                 let videos = (16..24).map(|index| Media::Video(a_video(index)));
@@ -191,6 +192,39 @@ fn number_in(id: &str) -> usize {
     number
         .and_then(|number| number.parse().ok())
         .unwrap_or_default()
+}
+
+/// A channel with every list, of which `tab` is open.
+#[cfg(any(test, feature = "capture"))]
+fn a_channel_page(id: &str, tab: Option<Tab>) -> Part {
+    let tab = tab.unwrap_or(Tab::Videos);
+    let items = match tab {
+        Tab::Videos => videos(18),
+        Tab::Shorts => shorts(18),
+        Tab::Live => streams(18),
+        Tab::Podcasts | Tab::Releases => {
+            let mut covers = playlists(3, 12).to_vec();
+            for list in &mut covers {
+                if let Media::Videos(list) = list {
+                    list.square = true;
+                }
+            }
+            Items::new(covers)
+        }
+        Tab::Courses | Tab::Playlists => playlists(6, 12),
+    };
+    Part {
+        about: Some(About::Channel(ChannelPage {
+            channel: a_channel(number_in(id)),
+            handle: Some("@example".into()),
+            banner: some_picture(),
+            tabs: Tab::ALL.into(),
+            open: Some(tab),
+            list: Page::default(),
+        })),
+        items: items.to_vec(),
+        ..Part::default()
+    }
 }
 
 /// Past searches.
