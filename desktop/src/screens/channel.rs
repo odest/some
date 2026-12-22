@@ -34,7 +34,7 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
             .on_click(ui.act(|app, _, _| app.toggle("channel-subscribed")))
     };
     let quiet = |words| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words);
-    let beside = ui.width >= MEDIUM;
+    let beside = ui.content() >= 480.;
     let name = row().w_full().gap(rem(16.)).child(avatar(seed, 80.)).child(
         column()
             .flex_1()
