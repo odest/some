@@ -30,10 +30,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   Shorts on Home, their page with search and order, writing them to a file, and removing them. Tried
   with twelve real channels, one of which is gone, and without a network. F5, Ctrl+R, or a second press
   on the open tab refreshes a page.
+- The library: liked songs and videos, Watch later, playlists of the user's own, and saved albums and
+  playlists, from menus, selections, both players, and the pages. The order and the layout of every list
+  is remembered. Tried by saving a real album, a playlist, and a video, and opening the app again.
 
 ## Next
 
-1. Library, settings
+1. Settings with the app in Turkish
 2. Local music and video
 3. Downloads, SponsorBlock
 

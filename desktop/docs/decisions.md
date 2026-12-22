@@ -71,6 +71,9 @@ the end of its section.
 - **Every list is asked for with a `Query`**, also to be played or queued as a whole (`gather.rs`). What
   its page has loaded is taken over from there, and the rest joins what plays.
 - **What can be done with items is in `actions.rs`**, once for menus, buttons, and selections.
+- **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
+  age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
+  network.
 
 ## Requests
 
