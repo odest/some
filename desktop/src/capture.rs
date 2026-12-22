@@ -114,6 +114,13 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                     }
                     if state == "close-window" {
                         // As the user does, which ends the app.
+                    if let Some(at) = state.strip_prefix("click:") {
+                        let (x, y) = at.split_once('/').expect("a place, as 640/360");
+                        let place = |at: &str| px(at.parse().expect("a number"));
+                        let at = point(place(x), place(y));
+                        let _ = cx.update(|window, cx| click(at, window, cx));
+                        continue;
+                    }
                         let _ = cx.update(|window, _| window.remove_window());
                         return;
                     }
@@ -410,6 +417,41 @@ fn a_song(id: &str) -> Song {
     Song {
         id: id.into(),
         title: id.into(),
+/// Presses what is at `position`, as the user does.
+fn click(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    let (button, modifiers) = (MouseButton::Left, Modifiers::default());
+    let moved = MouseMoveEvent {
+        position,
+        pressed_button: None,
+        modifiers,
+    };
+    let down = MouseDownEvent {
+        button,
+        position,
+        modifiers,
+        click_count: 1,
+        first_mouse: false,
+    };
+    let up = MouseUpEvent {
+        button,
+        position,
+        modifiers,
+        click_count: 1,
+    };
+    window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+    window.dispatch_event(PlatformInput::MouseDown(down), cx);
+    window.dispatch_event(PlatformInput::MouseUp(up), cx);
+}
+
+/// The song or the video that plays.
+fn playing(app: &SomeApp) -> Items {
+    if app.has_film() {
+        app.film.media_items()
+    } else {
+        app.deck.items()
+    }
+}
+
         artists: Vec::new(),
         album: None,
         cover: Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg")),
