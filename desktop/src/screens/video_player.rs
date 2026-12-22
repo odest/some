@@ -522,9 +522,12 @@ pub fn watch(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     } else {
         ui.width - 2. * gap
     };
-    // The room of the title and the buttons under the video.
-    let words = if width < ONE_ROW { 196. } else { 148. };
-    let height = (width * 9. / 16.).min(ui.height - gap - words).max(180.);
+    // Over the room of the title and the buttons.
+    let fit = |words: f32| (width * 9. / 16.).min(ui.height - gap - words).max(180.);
+    let mut height = fit(148.);
+    if height * 16. / 9. < ONE_ROW {
+        height = fit(196.);
+    }
     let width = height * 16. / 9.;
     let act =
         |id: &'static str, symbol: &'static str, label: &'static str, message: &'static str| {
