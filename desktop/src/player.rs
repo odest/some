@@ -352,6 +352,7 @@ fn run(
     adapter: Option<String>,
     tell: &async_channel::Sender<()>,
 ) -> Result<(), String> {
+    let fonts = fonts();
     let mut options = vec![
         ("idle", "yes"),
         ("ytdl", "no"),
@@ -385,7 +386,9 @@ fn run(
             ("reset-on-next-file", "aid,sid"),
             // White on a dark box, as on the phone.
             ("sub-font", "Roboto"),
+            ("sub-fonts-dir", &fonts),
             ("sub-font-size", "38"),
+            ("sub-margin-y", "58"),
             ("sub-border-style", "background-box"),
             ("sub-back-color", "#99000000"),
             ("sub-outline-size", "0"),
@@ -455,6 +458,22 @@ fn run(
         }
     }
     Ok(())
+}
+
+/// The folder with the font of subtitles. mpv only takes it from a file.
+fn fonts() -> String {
+    const FONT: &[u8] = include_bytes!("../assets/fonts/Roboto-Regular.ttf");
+    let folder = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
+    let folder = folder.join("Some").join("fonts");
+    let path = folder.join("Roboto-Regular.ttf");
+    let known = std::fs::metadata(&path).is_ok_and(|about| about.len() == FONT.len() as u64);
+    if !known {
+        let written = std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, FONT));
+        if let Err(error) = written {
+            log::warn!("subtitles have another font: {error}");
+        }
+    }
+    folder.to_string_lossy().into_owned()
 }
 
 /// Says whether what opens next is an HLS list. Without a name FFmpeg doesn't take the text of one
