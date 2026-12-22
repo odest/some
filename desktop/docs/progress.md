@@ -27,7 +27,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 2. Subscriptions, library, history, settings
 3. Local music and video
 4. Downloads, SponsorBlock
-5. Song recognition
+
+Song recognition isn't part of the desktop app.
 
 ## Known limits
 
