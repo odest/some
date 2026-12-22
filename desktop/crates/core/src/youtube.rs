@@ -3,6 +3,7 @@
 mod items;
 mod search;
 mod storyboard;
+mod subtitles;
 mod suggest;
 mod watch;
 
@@ -16,7 +17,7 @@ pub use storyboard::{Frame, Storyboard};
 pub use watch::{Chapter, Details, Stream};
 
 /// A video or live stream, as lists show it.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Video {
     /// Its ID, as in its address.
     pub id: String,
