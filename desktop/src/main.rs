@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 
+mod actions;
 mod app;
 #[cfg(feature = "capture")]
 mod capture;

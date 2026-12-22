@@ -2,7 +2,10 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::{icons::Icon, prelude::*};
 
 use super::*;
-use crate::{app::Dialog, media::Kind};
+use crate::{
+    actions::Action,
+    media::{Items, Kind},
+};
 
 pub fn menu_icon(icon: Icon) -> Icon {
     glyph(icon, 20., ColorRole::ON_SURFACE_VARIANT)
@@ -13,18 +16,12 @@ pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
     let item = |symbol: &'static str, label: &'static str| {
         MaterialMenuItem::new(label).leading(menu_icon(icon(symbol)))
     };
-    let note = |symbol, label, message: &'static str| {
-        item(symbol, label).on_click(ui.act(move |app, _, cx| app.say(message, cx)))
+    let one = |action: Action| {
+        let items = Items::new(vec![media.clone()]);
+        item(action.symbol(), action.label())
+            .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)))
     };
-    let like = || note("favorite", "Like", "Liked");
-    let next = || note("playlist_play", "Play next", "Playing next");
-    let queue = || note("queue_music", "Add to queue", "Added to queue");
-    let add = || {
-        item("library_add", "Add to playlist")
-            .on_click(ui.act(|app, _, _| app.ask(Dialog::AddToPlaylist)))
-    };
-    let as_music = || note("music_note", "Download as music", "Downloading");
-    let as_video = || note("smart_display", "Download as video", "Downloading");
+    let all = |actions: &[Action]| actions.iter().copied().map(one).collect::<Vec<_>>();
     let artist = || {
         let page = media.artist()?;
         let item = MaterialMenuItem::new(format!("Go to {}", page.name()))
@@ -38,37 +35,31 @@ pub fn media_items(ui: &Ui, media: &Media) -> Vec<MaterialMenuItem> {
     };
     let play_all = || item("play_arrow", "Play all").on_click(ui.play_list(media, false));
     let shuffle = || item("shuffle", "Shuffle").on_click(ui.play_list(media, true));
-    let save = || note("bookmark", "Save", "Saved");
-    let share = || note("share", "Share", "Link copied");
-    let delete =
-        || item("delete", "Delete").on_click(ui.act(|app, _, _| app.ask(Dialog::DeleteFiles)));
+    use Action::*;
     match media.kind() {
-        Kind::Song => [like(), next(), queue(), add(), as_music(), as_video()]
+        Kind::Song => all(&[Like, Next, Queue, Add, AsMusic, AsVideo])
             .into_iter()
             .chain(artist())
-            .chain([share()])
+            .chain([one(Share)])
             .collect(),
-        Kind::LocalSong => vec![like(), next(), queue(), add(), share(), delete()],
-        Kind::Video => vec![
-            like(),
-            note("schedule", "Save to Watch later", "Saved to Watch later"),
-            add(),
-            as_video(),
-            as_music(),
-            share(),
-        ],
-        Kind::LocalVideo => vec![like(), add(), share(), delete()],
-        Kind::Music => [play_all(), shuffle(), next(), queue()]
+        Kind::LocalSong => all(&[Like, Next, Queue, Add, Delete]),
+        Kind::Video => all(&[Like, Later, Add, AsVideo, AsMusic, Share]),
+        Kind::LocalVideo => all(&[Like, Add, Delete]),
+        Kind::Music => [play_all(), shuffle()]
             .into_iter()
+            .chain(all(&[Next, Queue]))
             .chain(artist())
-            .chain([save(), share()])
+            .chain(all(&[Save, Share]))
             .collect(),
         Kind::Videos => [play_all(), shuffle()]
             .into_iter()
             .chain(channel())
-            .chain([save(), share()])
+            .chain(all(&[Save, Share]))
             .collect(),
-        Kind::OwnMusic => vec![play_all(), shuffle(), next(), queue()],
+        Kind::OwnMusic => [play_all(), shuffle()]
+            .into_iter()
+            .chain(all(&[Next, Queue]))
+            .collect(),
         Kind::OwnVideos => vec![play_all(), shuffle()],
         Kind::Channel | Kind::Artist => vec![],
     }
@@ -83,21 +74,19 @@ pub fn item_menu(ui: &Ui, item: &Item) -> impl IntoElement + use<> {
         if let Some(select) = item.select {
             if matches!(select, Select::PlaylistSongs | Select::PlaylistVideos) {
                 let after_add = if item.kind() == Kind::Song { 4 } else { 3 };
+                let action = Action::Remove;
+                let removed = Items::new(vec![item.media().clone()]);
                 items.insert(
                     after_add,
-                    MaterialMenuItem::new("Remove from this playlist")
-                        .leading(menu_icon(icon("do_not_disturb_on")))
-                        .on_click(ui.act(|app, _, cx| app.say("Removed from this playlist", cx))),
+                    MaterialMenuItem::new(action.label())
+                        .leading(menu_icon(icon(action.symbol())))
+                        .on_click(ui.act(move |app, _, cx| app.act(action, removed.clone(), cx))),
                 );
             }
-            // Before sharing, and before deleting what is on the computer.
-            let end = match item.kind() {
-                Kind::LocalSong | Kind::LocalVideo => 2,
-                _ => 1,
-            };
             let from = item.clone();
+            // Before sharing it, or deleting what is on the computer.
             items.insert(
-                items.len() - end,
+                items.len() - 1,
                 MaterialMenuItem::new("Select")
                     .leading(menu_icon(icon("check_circle")))
                     .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),

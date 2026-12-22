@@ -5,7 +5,7 @@ use gpui_kit_material::prelude::*;
 
 use super::*;
 use crate::{
-    app::Dialog,
+    actions::Action,
     media::{Items, Kind, Media},
 };
 
@@ -115,76 +115,74 @@ impl Selection {
         }
     }
 
+    /// What is picked, in the order of the list.
+    fn picked(&self) -> Items {
+        let picked = self.picked.iter();
+        Items::new(
+            picked
+                .filter_map(|index| self.items.get(*index).cloned())
+                .collect(),
+        )
+    }
+
     pub fn pick_all(&mut self) {
         self.picked = (0..self.items.len()).collect();
     }
 }
 
 impl Select {
-    /// The icons and labels of what can be done with the selected items.
-    fn actions(self) -> Vec<(&'static str, &'static str)> {
-        const LIKE: (&str, &str) = ("favorite", "Like");
-        const NEXT: (&str, &str) = ("playlist_play", "Play next");
-        const QUEUE: (&str, &str) = ("queue_music", "Add to queue");
-        const ADD: (&str, &str) = ("library_add", ADD_TO_PLAYLIST);
-        const LATER: (&str, &str) = ("schedule", "Save to Watch later");
-        const AS_MUSIC: (&str, &str) = ("music_note", "Download as music");
-        const AS_VIDEO: (&str, &str) = ("smart_display", "Download as video");
-        const SHARE: (&str, &str) = ("share", "Share");
+    /// What can be done with the selected items.
+    fn actions(self) -> Vec<Action> {
+        use Action::*;
         match self {
-            Self::Songs => vec![LIKE, NEXT, QUEUE, ADD, AS_VIDEO, SHARE],
-            Self::Videos => vec![LIKE, LATER, ADD, AS_MUSIC, SHARE],
-            Self::DeviceSongs => vec![LIKE, NEXT, QUEUE, ADD, SHARE],
-            Self::DeviceVideos => vec![LIKE, ADD, SHARE],
-            Self::LikedSongs => vec![NEXT, QUEUE, ADD, AS_MUSIC, SHARE],
-            Self::PlaylistSongs => vec![LIKE, NEXT, QUEUE, ADD, AS_MUSIC, SHARE],
-            Self::LikedVideos => vec![LATER, ADD, AS_VIDEO, SHARE],
-            Self::WatchLater => vec![LIKE, ADD, AS_VIDEO, SHARE],
-            Self::PlaylistVideos => vec![LIKE, LATER, ADD, AS_VIDEO, SHARE],
-            Self::Saved => vec![SHARE],
+            Self::Songs => vec![Like, Next, Queue, Add, AsVideo, Share],
+            Self::Videos => vec![Like, Later, Add, AsMusic, Share],
+            Self::DeviceSongs => vec![Like, Next, Queue, Add],
+            Self::DeviceVideos => vec![Like, Add],
+            Self::LikedSongs => vec![Next, Queue, Add, AsMusic, Share],
+            Self::PlaylistSongs => vec![Like, Next, Queue, Add, AsMusic, Share],
+            Self::LikedVideos => vec![Later, Add, AsVideo, Share],
+            Self::WatchLater => vec![Like, Add, AsVideo, Share],
+            Self::PlaylistVideos => vec![Like, Later, Add, AsVideo, Share],
+            Self::Saved => vec![Share],
             Self::Subscriptions => vec![],
         }
     }
 
     /// The action that stays in view on a narrow window too.
-    fn primary(self) -> (&'static str, &'static str) {
+    fn primary(self) -> Action {
         match self {
-            Self::Songs => ("download", "Download as music"),
-            Self::Videos => ("download", "Download as video"),
-            Self::DeviceSongs | Self::DeviceVideos => ("delete", "Delete"),
-            Self::LikedSongs | Self::LikedVideos => ("do_not_disturb_on", "Remove like"),
-            Self::WatchLater => ("do_not_disturb_on", "Remove from Watch later"),
-            Self::PlaylistSongs | Self::PlaylistVideos => {
-                ("do_not_disturb_on", "Remove from this playlist")
-            }
-            Self::Saved => ("do_not_disturb_on", "Remove from saved"),
-            Self::Subscriptions => ("person_remove", "Unsubscribe"),
+            Self::Songs => Action::AsMusic,
+            Self::Videos => Action::AsVideo,
+            Self::DeviceSongs | Self::DeviceVideos => Action::Delete,
+            Self::LikedSongs | Self::LikedVideos => Action::Unlike,
+            Self::WatchLater => Action::NotLater,
+            Self::PlaylistSongs | Self::PlaylistVideos => Action::Remove,
+            Self::Saved => Action::Forget,
+            Self::Subscriptions => Action::Unsubscribe,
         }
     }
 }
-
-const ADD_TO_PLAYLIST: &str = "Add to playlist";
 
 /// The bar that takes the place of a page's top control while items are selected.
 pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div {
     let wide = ui.width >= MEDIUM;
     let everything = selection.picked.len() == selection.items.len();
-    let end = |label: &'static str| {
+    let end = |action: Action| {
         ui.act(move |app, _, cx| {
-            app.selection = None;
-            app.open_menu = None;
-            match label {
-                ADD_TO_PLAYLIST => app.ask(Dialog::AddToPlaylist),
-                "Unsubscribe" => app.ask(Dialog::Unsubscribe),
-                "Delete" => app.ask(Dialog::DeleteFiles),
-                _ => app.say(label, cx),
+            if let Some(selection) = app.selection.take() {
+                app.act(action, selection.picked(), cx);
             }
         })
     };
     let actions = selection.select.actions();
     let inline = wide || actions.len() <= 1;
-    let (symbol, label) = selection.select.primary();
-    let danger = symbol == "delete";
+    let primary = selection.select.primary();
+    let symbol = match primary {
+        Action::AsMusic | Action::AsVideo => "download",
+        _ => primary.symbol(),
+    };
+    let danger = primary == Action::Delete;
     let bar = row()
         .block_mouse_except_scroll()
         .h(rem(56.))
@@ -225,8 +223,9 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
             })),
         )
         .when(inline, |bar| {
-            bar.children(actions.iter().enumerate().map(|(index, (symbol, label))| {
-                IconButton::new(("selected", index), icon(symbol), *label).on_click(end(label))
+            bar.children(actions.iter().enumerate().map(|(index, action)| {
+                IconButton::new(("selected", index), icon(action.symbol()), action.label())
+                    .on_click(end(*action))
             }))
         })
         .child(
@@ -237,9 +236,9 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
                 } else {
                     icon(symbol)
                 },
-                label,
+                primary.label(),
             )
-            .on_click(end(label)),
+            .on_click(end(primary)),
         );
     if inline {
         return bar;
@@ -250,10 +249,10 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
         icon("more_vert"),
         "Options",
         more_open,
-        actions.iter().map(|(symbol, label)| {
-            MaterialMenuItem::new(*label)
-                .leading(menu_icon(icon(symbol)))
-                .on_click(end(label))
+        actions.iter().map(|action| {
+            MaterialMenuItem::new(action.label())
+                .leading(menu_icon(icon(action.symbol())))
+                .on_click(end(*action))
         }),
     ))
 }

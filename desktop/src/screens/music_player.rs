@@ -5,9 +5,10 @@ use gpui_kit_material::{
 };
 
 use crate::{
-    app::{Dialog, Page, Player, SomeApp},
+    actions::Action,
+    app::{Page, Player, SomeApp},
     dimens::*,
-    media::{Media, artists},
+    media::{Items, Media, artists},
     sample,
     ui::*,
     words,
@@ -440,12 +441,12 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
 
 /// What can be done with the playing song.
 fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
-    let item = |symbol: &'static str, label: &'static str, message: &'static str| {
-        MaterialMenuItem::new(label)
-            .leading(menu_icon(icon(symbol)))
+    let item = |action: Action| {
+        MaterialMenuItem::new(action.label())
+            .leading(menu_icon(icon(action.symbol())))
             .on_click(ui.act(move |app, _, cx| {
-                app.open_menu = None;
-                app.say(message, cx);
+                let song = app.queue.get(app.song).cloned();
+                app.act(action, Items::new(song.into_iter().collect()), cx);
             }))
     };
     let artist = app.queue.get(app.song).and_then(Media::artist);
@@ -463,20 +464,11 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
         icon("more_vert"),
         "Options",
         app.open_menu == Some("player-options"),
-        [
-            item("favorite", "Like", "Liked"),
-            MaterialMenuItem::new("Add to playlist")
-                .leading(menu_icon(icon("library_add")))
-                .on_click(ui.act(|app, _, _| {
-                    app.open_menu = None;
-                    app.ask(Dialog::AddToPlaylist);
-                })),
-            item("music_note", "Download as music", "Downloading"),
-            item("smart_display", "Download as video", "Downloading"),
-        ]
-        .into_iter()
-        .chain(artist)
-        .chain([item("share", "Share", "Link copied")]),
+        [Action::Like, Action::Add, Action::AsMusic, Action::AsVideo]
+            .map(item)
+            .into_iter()
+            .chain(artist)
+            .chain([item(Action::Share)]),
     )
 }
 
