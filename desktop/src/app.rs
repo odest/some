@@ -3,6 +3,7 @@
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
+    time::{Duration, Instant},
 };
 
 use gpui_base::{
@@ -113,6 +114,50 @@ pub enum Dialog {
     Recognition,
 }
 
+/// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.
+#[derive(Default)]
+struct ShortsWheel {
+    last: Option<Instant>,
+    turned: Option<Instant>,
+    /// How far the fingers went since they last rested, in dp.
+    distance: f32,
+}
+
+impl ShortsWheel {
+    /// Fingers that rest this long start anew. What a touchpad sends as it runs out comes faster.
+    const REST: Duration = Duration::from_millis(120);
+    /// A wheel's notches that come faster than this count as one.
+    const NOTCH: Duration = Duration::from_millis(200);
+    const FAR_ENOUGH: f32 = 40.;
+
+    /// Which way to go for `delta`, if anywhere: 1 is the next Short.
+    fn turn(&mut self, delta: ScrollDelta, now: Instant) -> Option<isize> {
+        let since = |at: Option<Instant>| at.map_or(Duration::MAX, |at| now.duration_since(at));
+        let rested = since(self.last.replace(now)) > Self::REST;
+        let way = match delta {
+            ScrollDelta::Lines(lines) => {
+                if lines.y == 0. || since(self.turned) < Self::NOTCH {
+                    return None;
+                }
+                lines.y
+            }
+            ScrollDelta::Pixels(distance) => {
+                if rested {
+                    self.distance = 0.;
+                    self.turned = None;
+                }
+                self.distance += f32::from(distance.y);
+                if self.turned.is_some() || self.distance.abs() < Self::FAR_ENOUGH {
+                    return None;
+                }
+                self.distance
+            }
+        };
+        self.turned = Some(now);
+        Some(if way < 0. { 1 } else { -1 })
+    }
+}
+
 pub struct SomeApp {
     pub tab: Tab,
     pub section: Section,
@@ -128,6 +173,12 @@ pub struct SomeApp {
     pub song: usize,
     /// The list and the place in it of the song that was pressed last.
     now: Option<(&'static str, usize)>,
+    /// Which Short plays.
+    pub short: usize,
+    /// How many times a Short was opened: each time starts at its Short rather than scrolling
+    /// there from the last one.
+    pub shorts_opened: usize,
+    shorts_wheel: ShortsWheel,
     /// Whether the video covers the whole of a wide window.
     pub full: bool,
     /// The window's width when it was last drawn.
@@ -213,6 +264,9 @@ impl SomeApp {
             queue_was_open: false,
             song: 0,
             now: None,
+            short: 0,
+            shorts_opened: 0,
+            shorts_wheel: ShortsWheel::default(),
             full: false,
             width: design_width(window),
             panel: None,
@@ -355,15 +409,34 @@ impl SomeApp {
         self.skipped = player == Player::Video && self.is_on("sponsorblock");
         self.skipped_timer = self.skipped.then(|| {
             cx.spawn(async move |this, cx| {
-                cx.background_executor()
-                    .timer(std::time::Duration::from_secs(6))
-                    .await;
+                cx.background_executor().timer(Duration::from_secs(6)).await;
                 let _ = this.update(cx, |app, cx| {
                     app.skipped = false;
                     cx.notify();
                 });
             })
         });
+    }
+
+    /// Plays Short `index`, with the others above and below it.
+    pub fn play_short(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.short = index;
+        self.shorts_opened += 1;
+        self.play(Player::Shorts, cx);
+    }
+
+    /// Goes to the next Short, or the one before with a `step` of -1.
+    pub fn turn_short(&mut self, step: isize) {
+        if let Some(short) = self.short.checked_add_signed(step) {
+            self.short = short;
+            self.playing = true;
+        }
+    }
+
+    pub fn scroll_shorts(&mut self, delta: ScrollDelta) {
+        if let Some(step) = self.shorts_wheel.turn(delta, Instant::now()) {
+            self.turn_short(step);
+        }
     }
 
     /// Plays the song pressed in a list.
@@ -459,6 +532,7 @@ impl SomeApp {
     fn press_key(&mut self, stroke: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let held = stroke.modifiers;
         let video = self.player_open && self.player == Some(Player::Video);
+        let shorts = self.player_open && self.player == Some(Player::Shorts);
         match stroke.key.as_str() {
             "escape" => self.step_back(window, cx),
             "left" if held.alt => self.step_back(window, cx),
@@ -471,6 +545,8 @@ impl SomeApp {
             _ if held.modified() || !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
             "space" => self.playing = !self.playing,
+            "down" | "pagedown" if shorts => self.turn_short(1),
+            "up" | "pageup" if shorts => self.turn_short(-1),
             "f" if video && self.is_wide() => self.full = !self.full,
             _ => return,
         }
@@ -512,9 +588,7 @@ impl SomeApp {
     pub fn say(&mut self, message: &'static str, cx: &mut Context<Self>) {
         self.message = Some(message.into());
         self.message_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_secs(4))
-                .await;
+            cx.background_executor().timer(Duration::from_secs(4)).await;
             let _ = this.update(cx, |app, cx| {
                 app.message = None;
                 cx.notify();
@@ -637,7 +711,7 @@ impl SomeApp {
         let player = match player {
             Player::Music => screens::music_player::now_playing(self, ui),
             Player::Video => screens::video_player::watch(self, ui, cx),
-            Player::Shorts => screens::video_player::shorts_page(self, ui, cx),
+            Player::Shorts => screens::video_player::shorts_page(self, ui, window, cx),
         };
         div().size_full().relative().child(
             div()
@@ -728,7 +802,7 @@ impl SomeApp {
         let content = match player {
             Player::Music => screens::music_player::player(self, &ui, window, cx),
             Player::Video => screens::video_player::player(self, &ui, cx),
-            Player::Shorts => screens::video_player::shorts(self, &ui),
+            Player::Shorts => screens::video_player::shorts(self, &ui, window, cx),
         };
         let layer = div()
             .absolute()
@@ -1118,7 +1192,7 @@ mod tests {
             );
         }
         // Held still first, so it isn't flung.
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        std::thread::sleep(Duration::from_millis(100));
         cx.simulate_mouse_up(
             from + point(by, px(0.)),
             MouseButton::Left,
@@ -1282,6 +1356,43 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_wheel_and_the_arrow_keys_turn_the_shorts(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.play_short(4, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let short = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.short);
+        let over = middle(cx, "shorts");
+        scroll(cx, over, ScrollDelta::Lines(point(0., -3.)));
+        assert_eq!(short(cx), 5);
+        cx.simulate_keystrokes("down");
+        assert_eq!(short(cx), 6);
+        cx.simulate_keystrokes("up up");
+        assert_eq!(short(cx), 4);
+    }
+
+    #[test]
+    fn one_swipe_turns_one_short() {
+        let start = Instant::now();
+        let after = |ms| start + Duration::from_millis(ms);
+        let up = |y: f32| ScrollDelta::Pixels(point(px(0.), px(y)));
+        let mut wheel = ShortsWheel::default();
+        assert_eq!(wheel.turn(up(-25.), after(0)), None);
+        assert_eq!(wheel.turn(up(-25.), after(10)), Some(1));
+        // It runs out, however far.
+        assert_eq!(wheel.turn(up(-90.), after(100)), None);
+        assert_eq!(wheel.turn(up(60.), after(400)), Some(-1));
+        // A notch of a wheel is one, and so are two in a hurry.
+        let notch = ScrollDelta::Lines(point(0., -3.));
+        assert_eq!(wheel.turn(notch, after(1000)), Some(1));
+        assert_eq!(wheel.turn(notch, after(1050)), None);
+        assert_eq!(wheel.turn(notch, after(1300)), Some(1));
+    }
+
+    #[gpui_kit::test]
     fn keys_play_search_and_leave(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, _| window.activate_window());
@@ -1429,7 +1540,7 @@ mod tests {
         assert!(first < 0. && first > -99., "it is on its way: {first}");
         scroll(cx, over, ScrollDelta::Lines(point(0., -3.)));
         for _ in 0..200 {
-            std::thread::sleep(std::time::Duration::from_millis(4));
+            std::thread::sleep(Duration::from_millis(4));
             cx.update(|window, cx| window.simulate_next_frame(cx));
             cx.run_until_parked();
         }

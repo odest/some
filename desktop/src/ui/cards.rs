@@ -439,7 +439,7 @@ pub fn short_card(ui: &Ui, list: &'static str, index: usize, views: bool) -> Div
             (list, index),
             sample::short(index),
             all(COVER_CORNER),
-            ui.play(Player::Shorts),
+            ui.act(move |app, _, cx| app.play_short(index, cx)),
         ))
         .child(item_menu(ui, Item::new(list, index, Kind::Video)))
 }

@@ -1,5 +1,8 @@
 use gpui_kit::{prelude::*, *};
-use gpui_kit_material::prelude::*;
+use gpui_kit_material::{
+    motion::{self, MotionToken},
+    prelude::*,
+};
 
 use super::music_player::play_symbol;
 use crate::{
@@ -737,8 +740,45 @@ fn chapters(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     })
 }
 
-/// The Short, `height` dp high.
-fn short(app: &SomeApp, ui: &Ui, height: f32) -> Div {
+/// The Shorts one above the other, each `height` dp high in the middle of the player. The wheel, a
+/// touchpad, and the arrow keys go from one to the next.
+fn shorts_pager(
+    app: &SomeApp,
+    ui: &Ui,
+    height: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    let at = motion::token_value(
+        ("short-at", app.shorts_opened),
+        app.short as f32,
+        MotionToken::DefaultSpatial,
+        window,
+        cx,
+    )
+    .max(0.);
+    let shown = at.floor() as usize..=at.ceil() as usize;
+    div()
+        .id("shorts")
+        .debug_selector(|| "shorts".into())
+        .absolute()
+        .inset_0()
+        .overflow_hidden()
+        .on_scroll(ui.on(|app, event: &ScrollEvent, _, _| app.scroll_shorts(event.delta)))
+        .children(shown.map(|index| {
+            row()
+                .absolute()
+                .left_0()
+                .top(rem((index as f32 - at) * ui.height))
+                .w_full()
+                .h(rem(ui.height))
+                .justify_center()
+                .child(short(app, ui, index, height))
+        }))
+}
+
+/// Short `index`, `height` dp high.
+fn short(app: &SomeApp, ui: &Ui, index: usize, height: f32) -> Div {
     div()
         .relative()
         .w(rem(height * 9. / 16.))
@@ -765,9 +805,9 @@ fn short(app: &SomeApp, ui: &Ui, height: f32) -> Div {
                         .px(rem(if ui.wide { 20. } else { 12. }))
                         .pb(rem(12.))
                         .gap(rem(4.))
-                        .child(white_text(TypeRole::TitleSmall, sample::channel(1)).truncate())
+                        .child(white_text(TypeRole::TitleSmall, sample::channel(index)).truncate())
                         .child(
-                            white_text(TypeRole::BodyMedium, sample::short(1))
+                            white_text(TypeRole::BodyMedium, sample::short(index))
                                 .line_clamp(2)
                                 .text_ellipsis(),
                         ),
@@ -785,10 +825,10 @@ fn short(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             div()
                 .absolute()
                 .inset_0()
-                .id("short")
+                .id(("short", index))
                 .on_click(ui.act(|app, _, _| app.playing = !app.playing)),
         )
-        .when(!app.playing, |short| {
+        .when(!app.playing && index == app.short, |short| {
             short.child(
                 row()
                     .absolute()
@@ -800,13 +840,13 @@ fn short(app: &SomeApp, ui: &Ui, height: f32) -> Div {
 }
 
 /// A Short on a phone's layout, as tall as the window.
-pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
-    let short = short(app, ui, ui.height.min(ui.width * 16. / 9.));
+pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
+    let height = ui.height.min(ui.width * 16. / 9.);
     div()
         .relative()
         .size_full()
         .bg(black())
-        .child(row().absolute().inset_0().justify_center().child(short))
+        .child(shorts_pager(app, ui, height, window, cx))
         .child(
             row()
                 .absolute()
@@ -833,7 +873,7 @@ pub fn shorts(app: &SomeApp, ui: &Ui) -> Div {
 }
 
 /// A Short on a wide window: in the middle of the page, with its buttons beside it.
-pub fn shorts_page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     const MARGIN: f32 = 16.;
     let height = ui.height - 2. * MARGIN;
     let button = |id: &'static str,
@@ -843,6 +883,7 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         let button = IconButton::new(id, icon(symbol), label)
             .variant(IconButtonVariant::Tonal)
             .button_size(ButtonSize::Medium)
+            .disabled(id == "previous-short" && app.short == 0)
             .on_click(ui.act(move |app, _, cx| act(app, cx)));
         tip(button, id, label).placement(gpui_base::Placement::Right)
     };
@@ -856,13 +897,13 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                     "previous-short",
                     "keyboard_arrow_up",
                     "Previous",
-                    |_, _| {},
+                    |app, _| app.turn_short(-1),
                 ))
                 .child(button(
                     "next-short",
                     "keyboard_arrow_down",
                     "Next",
-                    |_, _| {},
+                    |app, _| app.turn_short(1),
                 )),
         )
         .child(
@@ -887,15 +928,14 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     div()
         .relative()
         .size_full()
+        .child(shorts_pager(app, ui, height, window, cx))
         .child(
-            row()
-                .size_full()
-                .justify_center()
-                .py(rem(MARGIN))
-                .gap(rem(16.))
-                // The buttons' room, so that the Short is in the middle.
-                .child(div().w(rem(56.)))
-                .child(short(app, ui, height).rounded(rem(CONTAINER_CORNER)))
+            div()
+                .absolute()
+                .top(rem(MARGIN))
+                .bottom(rem(MARGIN))
+                .left(relative(0.5))
+                .ml(rem(height * 9. / 32. + 16.))
                 .child(buttons),
         )
         .children(panel_card(app, ui, ui.height, true, MARGIN, cx))
