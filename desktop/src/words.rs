@@ -2,6 +2,8 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use some_core::music;
+
 /// `count` cut down to at most two or three digits, such as "1.2K".
 pub fn short(count: u64) -> String {
     const UNITS: [(u64, &str); 4] = [
@@ -122,6 +124,19 @@ fn age(seconds: i64) -> String {
         _ => (minutes / 525_600, "yr.", "yr."),
     };
     format!("{amount} {} ago", if amount == 1 { one } else { other })
+}
+
+/// What a search calls the results of one `kind`.
+pub fn kind(kind: music::Search) -> &'static str {
+    use music::Search;
+    match kind {
+        Search::Songs => "Songs",
+        Search::Videos => "Videos",
+        Search::Albums => "Albums",
+        Search::Playlists => "Playlists",
+        Search::Artists => "Artists",
+        Search::Podcasts => "Podcasts",
+    }
 }
 
 #[cfg(test)]

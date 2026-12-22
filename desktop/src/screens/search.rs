@@ -1,27 +1,27 @@
 use gpui_base::input::InputState;
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::youtube::Search;
+use some_core::{music, youtube::Search};
 
 use crate::{
     app::{Dialog, Section, SomeApp},
     dimens::*,
+    feeds::Feed,
     media::{Items, Kind, Media, artists},
-    sample,
-    source::Query,
+    source::{Query, Shelf},
     ui::*,
     words,
 };
 
 const VIDEO_FILTERS: [&str; 4] = ["All", "Videos", "Channels", "Playlists"];
-const MUSIC_FILTERS: [&str; 7] = [
-    "All",
-    "Songs",
-    "Videos",
-    "Albums",
-    "Playlists",
-    "Artists",
-    "Podcasts",
+/// What the filters of music after "All" are for.
+const MUSIC_KINDS: [music::Search; 6] = [
+    music::Search::Songs,
+    music::Search::Videos,
+    music::Search::Albums,
+    music::Search::Playlists,
+    music::Search::Artists,
+    music::Search::Podcasts,
 ];
 
 /// The keys of the results' filters: of videos, and of music.
@@ -77,7 +77,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     };
     let results = match app.section {
         Section::Video => video_results(app, ui, query),
-        Section::Music => music_results(app, ui),
+        Section::Music => music_results(app, ui, query),
     };
     let title = format!("“{query}”");
     let switcher = section_switcher(ui, app.section, window, cx);
@@ -381,98 +381,137 @@ fn channel_card(app: &SomeApp, ui: &Ui, list: &'static str, index: usize, found:
         .child(actions().child(subscribe))
 }
 
-fn music_results(app: &SomeApp, ui: &Ui) -> Div {
-    const GROUP: &str = FILTERS[1];
-    let filter = app.picked(GROUP).unwrap_or(0);
-    let show = |id: &'static str, filter: usize| {
-        show_all(id, ui.act(move |app, _, _| app.pick(GROUP, filter)))
+fn music_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
+    let filter = app.picked(FILTERS[1]).unwrap_or(0);
+    let labels: Vec<&str> = ["All"]
+        .into_iter()
+        .chain(MUSIC_KINDS.map(words::kind))
+        .collect();
+    let kind = filter.checked_sub(1).map(|index| MUSIC_KINDS[index]);
+    let query = match kind {
+        Some(kind) => Query::Music(words.to_owned(), kind),
+        None => Query::AllMusic(words.to_owned()),
     };
-    let collections = |list: &'static str, seed: usize| {
-        let found = sample::collections(seed, 24);
-        card_grid(ui, list, COLLECTION_GRID_MIN, found.len(), |index, _| {
-            collection_tile(ui, &Item::new(list, index, &found))
-        })
-    };
-    let results = match filter {
-        1 => song_rows(ui, "found-song", &sample::songs(24), Select::Songs),
-        2 => video_grid(ui, "found-music-video", &sample::videos(18)),
-        3 => collections("found-album", 2),
-        4 => collections("found-list", 0),
-        5 => {
-            let found = sample::artists(24);
-            card_grid(ui, "found-artist", 128., found.len(), |index, side| {
-                let item = Item::new("found-artist", index, &found);
-                row().justify_center().child(artist_tile(ui, &item, side))
-            })
-        }
-        6 => collections("found-podcast", 4),
-        _ => column()
-            .w_full()
-            .gap(rem(GROUP_GAP))
-            .child(best_results(ui, show("more-songs", 1)))
-            .child(titled(
-                "Albums",
-                Some(show("more-albums", 3)),
-                collection_shelf(ui, "result-albums", &sample::collections(2, 12)),
-            ))
-            .child(titled(
-                "Videos",
-                Some(show("more-videos", 2)),
-                video_shelf(ui, "result-videos", &sample::videos(8)),
-            ))
-            .child(titled(
-                "Artists",
-                Some(show("more-artists", 5)),
-                artist_shelf(
-                    ui,
-                    "result-artists",
-                    "result-artists",
-                    128.,
-                    &sample::artists(10),
-                ),
-            ))
-            .child(titled(
-                "Playlists",
-                Some(show("more-playlists", 4)),
-                collection_shelf(ui, "result-playlists", &sample::collections(0, 12)),
-            ))
-            .child(titled(
-                "Podcasts",
-                Some(show("more-podcasts", 6)),
-                collection_shelf(ui, "result-podcasts", &sample::collections(4, 12)),
-            )),
-    };
+    let found = app.feeds.get(&query);
     column()
         .w_full()
         .gap(rem(16.))
-        .child(chips(ui, GROUP, Some(filter), &MUSIC_FILTERS))
-        .child(results)
+        .child(chips(ui, FILTERS[1], Some(filter), &labels))
+        .child(feed(
+            ui,
+            &query,
+            &found,
+            "Couldn't search",
+            |items| match kind {
+                Some(kind) => music_of(ui, kind, items),
+                None => all_music(ui, &found),
+            },
+        ))
+}
+
+/// All that was found of one `kind`.
+fn music_of(ui: &Ui, kind: music::Search, found: &Items) -> Div {
+    use music::Search;
+    let covers = |list: &'static str| {
+        card_grid(ui, list, COLLECTION_GRID_MIN, found.len(), |index, _| {
+            collection_tile(ui, &Item::new(list, index, found))
+        })
+    };
+    match kind {
+        Search::Songs => song_rows(ui, "found-song", found, Select::Songs),
+        Search::Videos => video_grid(ui, "found-music-video", found),
+        Search::Albums => covers("found-album"),
+        Search::Playlists => covers("found-list"),
+        Search::Podcasts => covers("found-podcast"),
+        Search::Artists => card_grid(ui, "found-artist", 128., found.len(), |index, side| {
+            let item = Item::new("found-artist", index, found);
+            row().justify_center().child(artist_tile(ui, &item, side))
+        }),
+    }
+}
+
+/// The best match with the songs, and a shelf of each other kind.
+fn all_music(ui: &Ui, found: &Feed) -> Div {
+    const KEYS: [&str; 6] = [
+        "result-songs",
+        "result-videos",
+        "result-albums",
+        "result-playlists",
+        "result-artists",
+        "result-podcasts",
+    ];
+    let show = |filter: usize| {
+        let id = ("more-music", filter);
+        show_all(id, ui.act(move |app, _, _| app.pick(FILTERS[1], filter)))
+    };
+    let is_songs = |shelf: &&Shelf| shelf.title == words::kind(music::Search::Songs);
+    let songs = found.shelves.iter().find(is_songs);
+    let others = found.shelves.iter().filter(|shelf| !is_songs(shelf));
+    column()
+        .w_full()
+        .gap(rem(GROUP_GAP))
+        .child(best_results(
+            ui,
+            &found.items,
+            songs.map(|shelf| &shelf.items),
+            show(1),
+        ))
+        .children(others.filter_map(|shelf| {
+            let kind = MUSIC_KINDS
+                .iter()
+                .position(|kind| words::kind(*kind) == shelf.title)?;
+            let (key, items) = (KEYS[kind], &shelf.items);
+            let tiles = match MUSIC_KINDS[kind] {
+                music::Search::Videos => video_shelf(ui, key, items),
+                music::Search::Artists => artist_shelf(ui, key, key, 128., items),
+                _ => collection_shelf(ui, key, items),
+            };
+            Some(titled(shelf.title.clone(), Some(show(kind + 1)), tiles))
+        }))
+}
+
+/// What the best match is, and what YouTube Music says about it.
+fn about_best(media: &Media) -> String {
+    let (kind, details) = match media {
+        Media::Song(song) => ("Song", Some(artists(song).to_string())),
+        Media::Video(video) => ("Video", video.channel.clone()),
+        Media::Artist(artist) => ("Artist", artist.details.clone()),
+        Media::Videos(podcast) => ("Podcast", podcast.channel.clone()),
+        // It says itself whether it is an album or a playlist.
+        Media::Music(collection) => return collection.details.clone().unwrap_or_default(),
+        _ => return String::new(),
+    };
+    let parts: Vec<&str> = [Some(kind), details.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect();
+    parts.join(" • ")
 }
 
 /// The best match, and the songs beside it or under it.
-fn best_results(ui: &Ui, all_songs: AnyElement) -> Div {
+fn best_results(ui: &Ui, best: &Items, songs: Option<&Items>, all_songs: AnyElement) -> Div {
     /// The width from which they lie beside each other.
     const BESIDE: f32 = 760.;
     const TOP: f32 = 320.;
-    let songs = sample::songs(6);
-    let item = Item::new("top-result", 1, &songs);
-    let media = item.media();
-    let details = media.song().map(artists).unwrap_or_default();
-    let details = format!("Song • {details}");
-    let two = ui.content() >= BESIDE;
+    const SONGS: usize = 5;
+    let two = ui.content() >= BESIDE && !best.is_empty();
     let list = if two {
         ui.sized(ui.width - TOP - 24., ui.height)
     } else {
         ui.clone()
     };
-    let beside = titled(
-        "Songs",
-        Some(all_songs),
-        segments(5, |index, corners| {
-            song_row(&list, &Item::new("result-song", index + 1, &songs), corners)
-        }),
-    );
-    if !two {
+    let beside = songs.map(|songs| {
+        let rows = segments(songs.len().min(SONGS), |index, corners| {
+            song_row(&list, &Item::new("result-song", index, songs), corners)
+        });
+        titled("Songs", Some(all_songs), rows)
+    });
+    let Some(media) = best.first() else {
+        return div().children(beside);
+    };
+    let item = Item::new("top-result", 0, best);
+    let details = about_best(media);
+    if !two || beside.is_none() {
         let top = Row::new(item.id(), media.title(), shaped(media, 80.))
             .title_role(TypeRole::TitleLarge)
             .details(details)
@@ -482,13 +521,15 @@ fn best_results(ui: &Ui, all_songs: AnyElement) -> Div {
             .w_full()
             .gap(rem(GROUP_GAP))
             .child(titled("Top result", None, top))
-            .child(beside);
+            .children(beside);
     }
     let top = column()
         .relative()
         .w_full()
         // As high as the songs beside it.
-        .h(rem(5. * (DENSE_COVER + 12.) + 4. * SEGMENT_GAP))
+        .h(rem(
+            SONGS as f32 * (DENSE_COVER + 12.) + (SONGS - 1) as f32 * SEGMENT_GAP
+        ))
         .justify_between()
         .p(rem(20.))
         .rounded(rem(CONTAINER_CORNER))
@@ -520,5 +561,5 @@ fn best_results(ui: &Ui, all_songs: AnyElement) -> Div {
         .items_start()
         .gap(rem(24.))
         .child(titled("Top result", None, top).w(rem(TOP)).flex_shrink_0())
-        .child(beside.flex_1().min_w_0())
+        .children(beside.map(|beside| beside.flex_1().min_w_0()))
 }

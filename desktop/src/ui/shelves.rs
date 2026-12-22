@@ -86,18 +86,19 @@ pub fn tile_shelf(
 }
 
 /// A shelf under its title, with a button at the title's end.
-pub fn titled(title: &'static str, action: Option<AnyElement>, body: Div) -> Div {
+pub fn titled(title: impl Into<SharedString>, action: Option<AnyElement>, body: Div) -> Div {
     column()
         .w_full()
         .child(header(title).children(action.map(header_action)))
         .child(body)
 }
 
-/// An album or a playlist of songs.
+/// An album, a playlist of songs, or a podcast.
 pub fn collection_tile(ui: &Ui, item: &Item) -> Div {
     let media = item.media();
     let details = match media {
         Media::Music(collection) => collection.details.clone().map(Into::into),
+        Media::Videos(podcast) => podcast.channel.clone().map(Into::into),
         _ => None,
     };
     cover_tile(ui, item, Cover::square(Face::of(media)), None, details)
@@ -113,7 +114,7 @@ pub fn collection_shelf(ui: &Ui, key: &'static str, collections: &Items) -> Div 
 pub fn music_video_tile(ui: &Ui, item: &Item) -> Div {
     let media = item.media();
     let details = media.video().map(|video| {
-        let views = video.views.map(words::views);
+        let views = video.views.map(words::views).or(video.remark.clone());
         let parts: Vec<String> = video.channel.iter().cloned().chain(views).collect();
         parts.join(" • ").into()
     });

@@ -223,6 +223,7 @@ pub fn details(video: &Video) -> SharedString {
         }
     });
     let published = video.published.map(words::ago);
-    let parts: Vec<String> = count.into_iter().chain(published).collect();
+    let remark = video.remark.clone();
+    let parts: Vec<String> = count.into_iter().chain(published).chain(remark).collect();
     parts.join(" · ").into()
 }

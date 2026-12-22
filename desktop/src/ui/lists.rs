@@ -19,7 +19,7 @@ pub fn feed(
     failed: &'static str,
     draw: impl FnOnce(&Items) -> Div,
 ) -> Div {
-    if !feed.items.is_empty() {
+    if !feed.items.is_empty() || !feed.shelves.is_empty() {
         let list = column().w_full().child(draw(&feed.items));
         return list.children(list_end(ui, query, feed));
     }

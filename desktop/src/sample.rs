@@ -15,7 +15,7 @@ use some_core::{
 };
 
 #[cfg(any(test, feature = "capture"))]
-use crate::source::{Part, Query, Services, Source};
+use crate::source::{Part, Query, Services, Shelf, Source};
 use crate::{
     app::Kept,
     media::{Items, Media, Own},
@@ -38,8 +38,38 @@ pub fn services() -> Services {
 #[cfg(any(test, feature = "capture"))]
 impl Source for Samples {
     fn part(&self, query: &Query, _: Option<&str>) -> some_core::Result<Part> {
+        use some_core::music::Search as Kind;
         use some_core::youtube::Search;
+        let of = |kind| match kind {
+            Kind::Songs => songs(24),
+            Kind::Videos => videos(18),
+            Kind::Albums => collections(2, 24),
+            Kind::Playlists => collections(0, 24),
+            Kind::Artists => artists(24),
+            Kind::Podcasts => playlists(4, 12),
+        };
         let items = match query {
+            Query::Music(_, kind) => of(*kind),
+            Query::AllMusic(_) => {
+                let shelf = |kind| Shelf {
+                    title: words::kind(kind).to_owned(),
+                    items: of(kind).to_vec(),
+                };
+                return Ok(Part {
+                    items: songs(1).to_vec(),
+                    shelves: [
+                        Kind::Songs,
+                        Kind::Albums,
+                        Kind::Videos,
+                        Kind::Artists,
+                        Kind::Playlists,
+                        Kind::Podcasts,
+                    ]
+                    .map(shelf)
+                    .into(),
+                    next: None,
+                });
+            }
             Query::Videos(_, Search::All) => found(),
             Query::Videos(_, Search::Videos) => videos(18),
             Query::Videos(_, Search::Channels) => channels(12),
@@ -47,7 +77,7 @@ impl Source for Samples {
         };
         Ok(Part {
             items: items.to_vec(),
-            next: None,
+            ..Part::default()
         })
     }
 

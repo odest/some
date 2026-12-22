@@ -472,7 +472,7 @@ pub fn header_action(button: impl IntoElement) -> Div {
 }
 
 pub fn show_all(
-    id: &'static str,
+    id: impl Into<ElementId>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     material_button(id, ButtonVariant::Text)

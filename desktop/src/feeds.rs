@@ -3,6 +3,7 @@
 use std::{
     cell::RefCell,
     collections::{HashMap, HashSet},
+    rc::Rc,
     time::{Duration, Instant},
 };
 
@@ -12,7 +13,7 @@ use some_core::Result;
 use crate::{
     app::SomeApp,
     media::{Items, Media},
-    source::{Part, Query},
+    source::{Part, Query, Shelf},
 };
 
 /// How many lists are kept to show them at once when their page comes back.
@@ -31,6 +32,7 @@ pub enum State {
 #[derive(Clone)]
 pub struct Feed {
     pub items: Items,
+    pub shelves: Rc<Vec<Shelf>>,
     /// How it is with the part asked for last.
     pub state: State,
     /// Whether more follows what is there.
@@ -39,6 +41,7 @@ pub struct Feed {
 
 struct Entry {
     items: Items,
+    shelves: Rc<Vec<Shelf>>,
     state: State,
     next: Option<String>,
     asked: Instant,
@@ -52,6 +55,7 @@ impl Default for Entry {
     fn default() -> Self {
         Self {
             items: Items::default(),
+            shelves: Rc::default(),
             state: State::Loading,
             next: None,
             asked: Instant::now(),
@@ -83,6 +87,7 @@ impl Feeds {
         entry.drawn = self.frame;
         Feed {
             items: entry.items.clone(),
+            shelves: entry.shelves.clone(),
             state: entry.state,
             more: entry.next.is_some(),
         }
@@ -112,6 +117,11 @@ impl Feeds {
             .items
             .into_iter()
             .filter(|item: &Media| known.insert(item.id().to_owned()));
+        let shelf = |shelf: Shelf<_>| Shelf {
+            title: shelf.title,
+            items: Items::new(shelf.items),
+        };
+        Rc::make_mut(&mut entry.shelves).extend(part.shelves.into_iter().map(shelf));
         let count = entry.items.len();
         Items::make_mut(&mut entry.items).extend(new);
         // A part with nothing new would be asked for again and again.
@@ -202,6 +212,7 @@ mod tests {
             items: videos
                 .map(|index| Media::Video(sample::a_video(index)))
                 .collect(),
+            shelves: Vec::new(),
             next: next.map(str::to_owned),
         })
     }
