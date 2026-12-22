@@ -60,6 +60,8 @@ the end of its section.
   follows the song, and more of it once three songs are left. From an album, a playlist, or the library
   the rest of that list follows. A list starts with its first part while the others join, up to 200
   songs. Shuffled from its start it is loaded whole first, or only its beginning would be shuffled.
+- **On an artist's page a music video plays as a song**, with its radio, as on the phone. In a search it
+  opens as a video, as there too.
 - **A song that isn't available is passed**, with a message. A broken connection is waited for as with
   videos.
 - **Shuffling keeps the current song first.** On the phone the player's own order decides, and songs

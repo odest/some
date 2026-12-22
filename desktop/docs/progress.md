@@ -23,10 +23,13 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Channels with each of their lists, playlists of videos with Play all and Shuffle, and what is live
   now. Tried with real channels of every kind, one without lists, and a playlist of 200 videos to its
   end.
+- Artists with their top songs, Shuffle, Mix, and shelves; albums and playlists of songs; the home page
+  of music with its moods and what is new. Tried with real pages at both window sizes, and by playing
+  Shuffle, Mix, and a list of 148 songs.
 
 ## Next
 
-1. Artist and album pages, the home page of music, and that of videos with subscriptions
+1. The home page of videos with subscriptions
 2. Subscriptions, library, history, settings
 3. Local music and video
 4. Downloads, SponsorBlock
