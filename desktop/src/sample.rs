@@ -10,18 +10,21 @@ use some_core::{
 
 #[cfg(any(test, feature = "capture"))]
 use some_core::{
-    Page,
+    Page, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Mood, TopSongs, Watch},
-    youtube::{ChannelPage, Chapter, Details, Stream, Tab},
+    youtube::{ChannelPage, Chapter, Details, Newest, Stream, Tab},
 };
 
-#[cfg(any(test, feature = "capture"))]
-use crate::source::{About, Part, Query, Services, Shelf, Source};
 use crate::{
     app::Kept,
     media::{Items, Media, Own},
     words,
+};
+#[cfg(any(test, feature = "capture"))]
+use crate::{
+    app::SomeApp,
+    source::{About, Part, Query, Services, Shelf, Source},
 };
 
 /// Answers everything with made-up content, and keeps nothing.
@@ -32,9 +35,20 @@ struct Samples;
 pub fn services() -> Services {
     Services {
         source: std::sync::Arc::new(Samples),
-        store: some_core::Store::default(),
+        store: Store::default(),
+        cache: Store::default(),
         plays: false,
     }
+}
+
+/// Follows made-up channels.
+#[cfg(any(test, feature = "capture"))]
+pub fn subscribe(app: &mut SomeApp, cx: &mut gpui_kit::Context<SomeApp>) {
+    let channels = (0..24).map(a_channel).map(|channel| Subscription {
+        id: channel.id,
+        name: channel.name,
+    });
+    app.add_subscriptions(channels.collect(), cx);
 }
 
 #[cfg(any(test, feature = "capture"))]
@@ -185,6 +199,27 @@ impl Source for Samples {
                 .collect(),
             next: None,
         })
+    }
+
+    fn newest(&self, id: &str) -> some_core::Result<Newest> {
+        if id.starts_with("gone") {
+            return Err(some_core::Error::Status(404));
+        }
+        let of = |items: Items| {
+            let video = items.get(number_in(id)).and_then(Media::video).cloned();
+            video.map(|video| Video {
+                published: video.published.or(Some(words::now() - 7_200)),
+                ..video
+            })
+        };
+        Ok(Newest {
+            videos: of(videos(24)).into_iter().collect(),
+            shorts: of(shorts(24)).into_iter().collect(),
+        })
+    }
+
+    fn picture(&self, _: &str) -> some_core::Result<Option<String>> {
+        Ok(some_picture())
     }
 }
 

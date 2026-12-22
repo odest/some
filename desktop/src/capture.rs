@@ -21,6 +21,7 @@ use crate::{
     media::{Items, Media},
     sample,
     source::{About, Query, Services},
+    subscriptions::State,
     theme::Mode,
     ui::{Item, Select, Selection},
 };
@@ -52,6 +53,15 @@ impl Shot {
     }
 }
 
+/// What the window opens with. The user's own data stays out of the pictures.
+pub fn services() -> Services {
+    if std::env::args().len() > 1 {
+        sample::services()
+    } else {
+        Services::new()
+    }
+}
+
 /// Takes the pictures the arguments ask for and quits. Does nothing without arguments.
 pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
     if std::env::args().nth(1).as_deref() == Some("time") {
@@ -75,11 +85,15 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                     app.update(cx, |app, cx| {
                         // What YouTube itself answers, or made-up content.
                         let services = if shot.show.starts_with("real") {
+                            // Nothing of the user's own is read or written.
+                            let folder = std::env::var_os("SOME_STORE").map(PathBuf::from);
+                            let store = |name: &str| {
+                                let folder = folder.as_ref().map(|folder| folder.join(name));
+                                folder.map_or_else(Store::default, Store::new)
+                            };
                             Services {
-                                store: std::env::var_os("SOME_STORE")
-                                    .map_or_else(Store::default, |folder| {
-                                        Store::new(folder.into())
-                                    }),
+                                store: store("data"),
+                                cache: store("cache"),
                                 ..Services::new()
                             }
                         } else {
@@ -87,6 +101,9 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         };
                         *app = SomeApp::new(services, window, cx);
                         app.mode = shot.mode;
+                        if !shot.show.starts_with("real") {
+                            sample::subscribe(app, cx);
+                        }
                     });
                 });
                 for state in shot.show.split('+') {
@@ -143,6 +160,7 @@ fn time(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                     window.resize(size(px(1536.), px(824.)));
                     app.update(cx, |app, cx| {
                         *app = SomeApp::new(sample::services(), window, cx);
+                        sample::subscribe(app, cx);
                         for state in state.split('+') {
                             show(app, state, window, cx);
                         }
@@ -195,7 +213,16 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "music" => app.section = Section::Music,
         "rail" => app.open_rail(true),
         "no-rail" => app.open_rail(false),
-        "live" => app.toggle("no-subscriptions"),
+        "live" => app.remove_subscriptions(cx),
+        "subscribe" => {
+            let feed = |query| app.feeds.get(&query).about;
+            if let Some(Page::Channel(channel)) = app.pages.last().cloned()
+                && let Some(about) = feed(Query::Channel(channel.id, None))
+                && let About::Channel(page) = about.as_ref()
+            {
+                app.subscribe(&page.channel, cx);
+            }
+        }
         "results" => app.search_for("example", window, cx),
         "searching" => {
             app.searching = true;
@@ -277,7 +304,9 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "no-queue" => app.queue_open = false,
         "new-playlist" => app.ask(Dialog::NewPlaylist),
         "add-to-playlist" => app.ask(Dialog::AddToPlaylist),
-        "unsubscribe" => app.ask(Dialog::Unsubscribe),
+        "unsubscribe" => app.ask_about(Dialog::Unsubscribe, sample::channels(1)),
+        "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
+        "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),
         _ => match state.split_once(':') {
             Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
             Some(("filter", filter)) => {
@@ -305,6 +334,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 id: id.into(),
                 ..Channel::default()
             })),
+            // The path of a file of subscriptions, with / between its folders.
+            Some(("import", file)) => app.read_subscriptions(file.into(), cx),
             Some(("open-list", id)) => app.open(Page::Collection(a_list(id))),
             Some(("open-artist", id)) => app.open(Page::Artist(Artist {
                 id: id.into(),

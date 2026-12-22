@@ -17,6 +17,7 @@ mod queue;
 mod sample;
 mod screens;
 mod source;
+mod subscriptions;
 mod system;
 mod theme;
 mod ui;
@@ -26,13 +27,19 @@ use std::borrow::Cow;
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::{components::title_bar_window_options, icons::Assets};
+use some_core::Store;
 
-use crate::{app::SomeApp, source::Services, theme::Mode};
+#[cfg(not(feature = "capture"))]
+use crate::source::Services;
+use crate::{app::SomeApp, theme::Mode};
 
 fn main() {
     logging::init();
+    #[cfg(not(feature = "capture"))]
     let services = Services::new();
-    let store = services.store.clone();
+    #[cfg(feature = "capture")]
+    let services = capture::services();
+    let stores = [services.store.clone(), services.cache.clone()];
     gpui_kit::application()
         .with_assets(Assets::new())
         .with_quit_mode(QuitMode::LastWindowClosed)
@@ -66,5 +73,5 @@ fn main() {
             .detach_and_log_err(cx);
             cx.activate(true);
         });
-    store.flush();
+    stores.iter().for_each(Store::flush);
 }

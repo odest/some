@@ -41,6 +41,10 @@ pub struct Row {
     columns: Vec<SharedString>,
     /// Keeps the room of the buttons that show under the pointer.
     has_buttons: bool,
+    /// Whether it can be pressed.
+    enabled: bool,
+    /// Whether its details say what went wrong.
+    failed: bool,
 }
 
 impl Row {
@@ -63,7 +67,19 @@ impl Row {
             dense: false,
             columns: Vec::new(),
             has_buttons: false,
+            enabled: true,
+            failed: false,
         }
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    pub fn failed(mut self, failed: bool) -> Self {
+        self.failed = failed;
+        self
     }
 
     pub fn dense(mut self, dense: bool) -> Self {
@@ -119,11 +135,18 @@ impl Row {
     }
 
     pub fn on_click(self, on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Div {
+        if !self.enabled {
+            // As every disabled control of Material Design, only what is on it fades.
+            const FADED: f32 = 0.38;
+            let ground = rounded(div().w_full(), self.corners);
+            let ground = ground.bg(color(ColorRole::SURFACE_CONTAINER));
+            return ground.child(self.build(None::<Div>).opacity(FADED));
+        }
         let cover = tap(self.id.clone(), self.title.clone(), self.corners, on_click);
-        self.build(cover)
+        self.build(Some(cover))
     }
 
-    fn build(self, cover: impl IntoElement) -> Div {
+    fn build(self, cover: Option<impl IntoElement>) -> Div {
         let (container, ink, details_ink) = if self.selected {
             (
                 ColorRole::SECONDARY_CONTAINER,
@@ -137,6 +160,11 @@ impl Row {
                 ColorRole::ON_SURFACE_VARIANT,
             )
         };
+        let details_ink = if self.failed {
+            ColorRole::ERROR
+        } else {
+            details_ink
+        };
         row()
             .relative()
             .w_full()
@@ -149,12 +177,9 @@ impl Row {
                 }
             })
             .gap(rem(ROW_LEADING_GAP))
-            .rounded_tl(self.corners.top_left)
-            .rounded_tr(self.corners.top_right)
-            .rounded_br(self.corners.bottom_right)
-            .rounded_bl(self.corners.bottom_left)
-            .bg(color(container))
-            .child(cover)
+            .map(|row| rounded(row, self.corners))
+            .when(self.enabled, |row| row.bg(color(container)))
+            .children(cover)
             .child(self.leading)
             .child(
                 column()
@@ -181,6 +206,14 @@ impl Row {
             .children(self.trailing)
             .when(self.has_buttons, |row| row.child(row_of_buttons()))
     }
+}
+
+fn rounded(element: Div, corners: Corners<Pixels>) -> Div {
+    element
+        .rounded_tl(corners.top_left)
+        .rounded_tr(corners.top_right)
+        .rounded_br(corners.bottom_right)
+        .rounded_bl(corners.bottom_left)
 }
 
 /// A row that starts with an icon, as settings do.

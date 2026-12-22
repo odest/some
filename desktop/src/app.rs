@@ -29,6 +29,7 @@ use crate::{
     pictures::{self, logo},
     sample, screens,
     source::Services,
+    subscriptions::Subscriptions,
     theme::{self, Mode},
     ui::*,
 };
@@ -220,6 +221,7 @@ const PAST_SEARCHES: usize = 50;
 pub struct SomeApp {
     pub services: Services,
     pub feeds: Feeds,
+    pub subscriptions: Subscriptions,
     pub tab: Tab,
     pub section: Section,
     pub pages: Vec<Page>,
@@ -265,6 +267,8 @@ pub struct SomeApp {
     pub skipped: bool,
     pub selection: Option<Selection>,
     pub dialog: Option<Dialog>,
+    /// What the dialog asks about.
+    pub subject: Items,
     /// Whether the rail shows labels beside its icons. The window's width decides until the user
     /// does.
     rail_open: Option<bool>,
@@ -341,6 +345,7 @@ impl SomeApp {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
             suggesting: None,
+            subscriptions: Subscriptions::new(&services.store),
             services,
             feeds: Feeds::default(),
             tab: Tab::default(),
@@ -373,6 +378,7 @@ impl SomeApp {
             query: None,
             searching: false,
             dialog: None,
+            subject: Items::default(),
             rail_open: None,
             mode: Mode::default(),
             channel_tabs: HashMap::new(),
@@ -776,7 +782,13 @@ impl SomeApp {
     }
 
     pub fn ask(&mut self, dialog: Dialog) {
+        self.ask_about(dialog, Items::default());
+    }
+
+    /// Asks something about `items`.
+    pub fn ask_about(&mut self, dialog: Dialog, items: Items) {
         self.dialog = Some(dialog);
+        self.subject = items;
     }
 
     /// Shows `message` at the bottom for a moment.
@@ -832,7 +844,8 @@ impl SomeApp {
         )
         // The spring swings past the end, which would shake the icons.
         .max(RAIL_WIDTH);
-        let bar = rail(ui, self.tab, page, open, bar_width);
+        let channels = &self.subscriptions.channels;
+        let bar = rail(ui, self.tab, page, channels, open, bar_width);
         if width >= EXPANDED {
             return div().h_full().flex_shrink_0().child(bar);
         }
@@ -1230,6 +1243,7 @@ impl Render for SomeApp {
         .absolute();
 
         self.load_feeds(cx);
+        self.watch_subscriptions(cx);
         type_role(div(), TypeRole::BodyMedium)
             .relative()
             .size_full()
@@ -1302,7 +1316,10 @@ mod tests {
         let (app, cx) =
             cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
         cx.simulate_resize(size(px(1280.), px(840.)));
-        app.update(cx, |app, _| app.searches = sample::searches());
+        app.update(cx, |app, cx| {
+            app.searches = sample::searches();
+            sample::subscribe(app, cx);
+        });
         cx.run_until_parked();
         (app, cx)
     }
@@ -1512,7 +1529,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_narrow_windows_card_opens_its_video_and_its_channel(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        app.update(cx, |app, _| app.toggle("no-subscriptions"));
+        app.update(cx, |app, cx| app.remove_subscriptions(cx));
         // Into the phone's layout, out of it, and back.
         for width in [500., 1000., 500.] {
             cx.simulate_resize(size(px(width), px(1000.)));
@@ -1546,10 +1563,65 @@ mod tests {
     fn a_channel_in_the_strip_opens_its_page(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         click(cx, "strip-0");
+        // The one that uploaded last.
         assert_eq!(
             app.read_with(cx, |app, _| app.pages.clone()),
-            [Page::Channel(sample::a_channel(0))]
+            [Page::Channel(sample::a_channel(3))]
         );
+    }
+
+    #[gpui_kit::test]
+    fn a_channel_is_followed_from_its_page_until_the_dialog_agrees(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let last = |app: &SomeApp| {
+            let videos = &app.subscriptions.videos;
+            let by_it = |item: &&Media| item.channel().unwrap().name == "Example Channel";
+            (app.subscriptions.len(), videos.iter().filter(by_it).count())
+        };
+        let before = app.read_with(cx, |app, _| last(app));
+        app.update(cx, |app, cx| {
+            app.open(Page::Channel(sample::a_channel(0)));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "subscribe");
+        assert_eq!(
+            app.read_with(cx, |app, _| (last(app), app.dialog)),
+            (before, Some(Dialog::Unsubscribe))
+        );
+        app.update(cx, |app, cx| {
+            app.dialog = None;
+            app.unsubscribe(&app.subject.clone(), cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            app.read_with(cx, |app, _| last(app)),
+            (before.0 - 1, before.1 - 1)
+        );
+        click(cx, "subscribe");
+        assert_eq!(app.read_with(cx, |app, _| last(app)), before);
+    }
+
+    #[gpui_kit::test]
+    fn the_page_of_subscriptions_finds_and_sorts_them(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, cx| {
+            app.update(cx, |app, cx| {
+                app.open(Page::Subscriptions);
+                app.pick("channel-sort", 1);
+                let search = app.channel_search.clone();
+                search.update(cx, |search, cx| search.set_value("tech ", window, cx));
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+        // Two of the channels are called so.
+        assert!(cx.debug_bounds("subscription-1").is_some());
+        assert!(cx.debug_bounds("subscription-2").is_none());
+        click(cx, "subscription-0");
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages.last().unwrap().name(), "Example Tech");
+        });
     }
 
     #[gpui_kit::test]
@@ -2102,9 +2174,7 @@ mod tests {
     #[gpui_kit::test]
     fn what_scrolls_into_the_window_is_drawn(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        assert!(cx.debug_bounds("home-videos-17").is_some());
-        cx.update(|window, _| window.refresh());
-        cx.run_until_parked();
+        assert!(cx.debug_bounds("home-videos-0").is_some());
         assert!(
             cx.debug_bounds("home-videos-17").is_none(),
             "far away, it is left out"

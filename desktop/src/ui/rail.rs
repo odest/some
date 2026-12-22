@@ -2,18 +2,24 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
 use super::*;
-use crate::{
-    app::{Kept, Page, Tab},
-    sample,
-};
+use crate::app::{Kept, Page, Tab};
 
 pub const RAIL_WIDTH: f32 = 96.;
 pub const RAIL_OPEN_WIDTH: f32 = 240.;
 
 /// The app's tabs down the side of the window: icons over their labels, and beside them once
-/// `open`, with the library's lists and the subscriptions under them. The search isn't here: a
+/// `open`, with the library's lists and the `subscriptions` that uploaded last under them. The search isn't here: a
 /// wide window has it at the top.
-pub fn rail(ui: &Ui, selected: Tab, page: Option<&Page>, open: bool, width: f32) -> Stateful<Div> {
+pub fn rail(
+    ui: &Ui,
+    selected: Tab,
+    page: Option<&Page>,
+    subscriptions: &Items,
+    open: bool,
+    width: f32,
+) -> Stateful<Div> {
+    /// How many of the subscriptions are in it.
+    const CHANNELS: usize = 8;
     // A closing rail keeps its labels until it is about as narrow as without them.
     let open = open || width > RAIL_WIDTH + 40.;
     let is_shortcut = open && page.is_some_and(|page| SHORTCUTS.iter().any(|(at, ..)| at == page));
@@ -55,22 +61,19 @@ pub fn rail(ui: &Ui, selected: Tab, page: Option<&Page>, open: bool, width: f32)
                 let press = ui.act(move |app, _, _| app.go_to(Tab::Library, at.clone()));
                 wide_item(key, label, symbol, selected, press)
             }))
-            .child(title("Subscriptions"))
-            .children(
-                sample::channels(8)
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, channel)| {
-                        let at = channel.page()?;
-                        Some(wide_item(
-                            ("rail-channel", index),
-                            channel.title(),
-                            |_| shaped(channel, 24.).into_any_element(),
-                            page == Some(&at),
-                            ui.act(move |app, _, _| app.go_to(Tab::Home, at.clone())),
-                        ))
-                    }),
-            )
+            .children((!subscriptions.is_empty()).then(|| title("Subscriptions")))
+            .children(subscriptions.iter().take(CHANNELS).enumerate().filter_map(
+                |(index, channel)| {
+                    let at = channel.page()?;
+                    Some(wide_item(
+                        ("rail-channel", index),
+                        channel.title(),
+                        |_| shaped(channel, 24.).into_any_element(),
+                        page == Some(&at),
+                        ui.act(move |app, _, _| app.go_to(Tab::Home, at.clone())),
+                    ))
+                },
+            ))
     });
     column()
         .id("rail")

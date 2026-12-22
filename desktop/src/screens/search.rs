@@ -286,20 +286,26 @@ fn everything(app: &SomeApp, ui: &Ui, found: &Items) -> Div {
 
 /// A found channel, across the page.
 fn channel_card(app: &SomeApp, ui: &Ui, list: &'static str, index: usize, found: &Items) -> Div {
-    const SUBSCRIBED: [&str; 4] = ["sub-0", "sub-1", "sub-2", "sub-3"];
     let item = Item::new(list, index, found);
     let Media::Channel(channel) = item.media() else {
         return div();
     };
-    let switch = SUBSCRIBED[index % SUBSCRIBED.len()];
-    let (variant, label) = if app.is_on(switch) {
+    let subscribed = app.subscriptions.holds(&channel.id);
+    let (variant, label) = if subscribed {
         (ButtonVariant::Tonal, "Unsubscribe")
     } else {
         (ButtonVariant::Filled, "Subscribe")
     };
+    let itself = channel.clone();
     let subscribe = material_button(("subscribe", index), variant)
         .child(label)
-        .on_click(ui.act(move |app, _, _| app.toggle(switch)));
+        .on_click(ui.act(move |app, _, cx| {
+            if subscribed {
+                app.unsubscribe(&[Media::Channel(itself.clone())], cx);
+            } else {
+                app.subscribe(&itself, cx);
+            }
+        }));
     let name = row()
         .gap(rem(4.))
         .child(

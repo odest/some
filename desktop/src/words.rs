@@ -60,6 +60,10 @@ pub fn videos(count: u64) -> String {
     counted(count, count.to_string(), "video", "videos")
 }
 
+pub fn channels(count: usize) -> String {
+    counted(count as u64, count.to_string(), "channel", "channels")
+}
+
 pub fn songs(count: usize) -> String {
     counted(count as u64, count.to_string(), "song", "songs")
 }

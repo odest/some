@@ -6,6 +6,7 @@ use crate::{
     dimens::*,
     sample,
     ui::*,
+    words,
 };
 
 /// The open dialog, if one is.
@@ -18,31 +19,6 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
         material_button(id, ButtonVariant::Text)
             .child(label)
             .on_click(ui.act(|app, _, _| app.dialog = None))
-    };
-    // Asks before `action`, which runs `done`.
-    let confirm = |symbol: &'static str,
-                   title: String,
-                   message: &'static str,
-                   action: &'static str,
-                   done: fn(&mut SomeApp)| {
-        MaterialDialog::new("dialog")
-            .modal(true)
-            .on_dismiss({
-                let close = ui.on(|app, _: &(), _, _| app.dialog = None);
-                move |window, cx| close(&(), window, cx)
-            })
-            .icon(icon(symbol))
-            .headline(title)
-            .supporting_text(message)
-            .action(button("cancel", "Cancel"))
-            .action(
-                material_button("confirm", ButtonVariant::Text)
-                    .child(action)
-                    .on_click(ui.act(move |app, _, _| {
-                        app.dialog = None;
-                        done(app);
-                    })),
-            )
     };
     let name = |title: &'static str, action: &'static str| {
         MaterialDialog::new("dialog")
@@ -65,53 +41,100 @@ pub fn dialog(app: &SomeApp, ui: &Ui) -> MaterialDialog {
         Some(Dialog::NewPlaylist) => name("New playlist", "Create"),
         Some(Dialog::RenamePlaylist) => name("Rename playlist", "Save"),
         Some(Dialog::DeletePlaylist) => confirm(
+            ui,
             "delete",
             format!("Delete {}?", sample::collection(0)),
             "Only the playlist is deleted. What was in it stays where it was.",
             "Delete",
-            |app| app.back(),
+            |app, _| app.back(),
         ),
         Some(Dialog::DeleteFiles) => confirm(
+            ui,
             "delete",
             format!("Delete {}?", sample::song(0)),
             "The file is permanently deleted from this device.",
             "Delete",
-            |_| {},
+            |_, _| {},
         ),
-        Some(Dialog::Unsubscribe) => confirm(
-            "person_remove",
-            format!("Unsubscribe from {}?", sample::channel(1)),
-            "Its videos leave your Home feed.",
-            "Unsubscribe",
-            |app| {
-                if app.is_on("channel-subscribed") {
-                    app.toggle("channel-subscribed");
-                }
-            },
-        ),
-        Some(Dialog::RemoveSubscriptions) => confirm(
-            "delete",
-            "Remove subscriptions?".into(),
-            "The 24 channels you're subscribed to and their saved videos are removed from this device.",
-            "Remove",
-            |app| {
-                if !app.is_on("no-subscriptions") {
-                    app.toggle("no-subscriptions");
-                }
-            },
-        ),
+        Some(Dialog::Unsubscribe) => {
+            let channels = app.subject.clone();
+            let (title, message) = match channels.as_slice() {
+                [channel] => (
+                    format!("Unsubscribe from {}?", channel.title()),
+                    "Its videos leave your Home feed.",
+                ),
+                _ => (
+                    format!("Unsubscribe from {}?", words::channels(channels.len())),
+                    "Their videos leave your Home feed.",
+                ),
+            };
+            confirm(
+                ui,
+                "person_remove",
+                title,
+                message,
+                "Unsubscribe",
+                move |app, cx| app.unsubscribe(&channels, cx),
+            )
+        }
+        Some(Dialog::RemoveSubscriptions) => {
+            let message = match app.subscriptions.len() {
+                1 => "The channel you're subscribed to and its saved videos are removed from this device.".into(),
+                count => format!(
+                    "The {count} channels you're subscribed to and their saved videos are removed from this device."
+                ),
+            };
+            confirm(
+                ui,
+                "delete",
+                "Remove subscriptions?".into(),
+                message,
+                "Remove",
+                SomeApp::remove_subscriptions,
+            )
+        }
         Some(Dialog::ClearHistory) => confirm(
+            ui,
             "history",
             "Clear search history?".into(),
             "Your past searches are removed from this device.",
             "Clear",
-            SomeApp::forget_searches,
+            |app, _| app.forget_searches(),
         ),
         Some(Dialog::AddToPlaylist) => base
             .width(400.)
             .headline("Add to playlist")
             .content(body(playlists(app, ui))),
     }
+}
+
+/// Asks before `action`, which runs `done`.
+fn confirm(
+    ui: &Ui,
+    symbol: &'static str,
+    title: String,
+    message: impl Into<SharedString>,
+    action: &'static str,
+    done: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
+) -> MaterialDialog {
+    let close = ui.on(|app, _: &(), _, _| app.dialog = None);
+    let cancel = material_button("cancel", ButtonVariant::Text)
+        .child("Cancel")
+        .on_click(ui.act(|app, _, _| app.dialog = None));
+    let confirm = material_button("confirm", ButtonVariant::Text)
+        .child(action)
+        .on_click(ui.act(move |app, _, cx| {
+            app.dialog = None;
+            done(app, cx);
+        }));
+    MaterialDialog::new("dialog")
+        .modal(true)
+        .on_dismiss(move |window, cx| close(&(), window, cx))
+        .icon(icon(symbol))
+        .headline(title)
+        .supporting_text(message)
+        .action(cancel)
+        .action(confirm)
 }
 
 /// Lines a dialog's content up with its headline.

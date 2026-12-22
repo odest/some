@@ -1,12 +1,12 @@
 //! Where what the app shows comes from.
 
-use std::{sync::Arc, thread};
+use std::{path::PathBuf, sync::Arc, thread};
 
 use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
-    youtube::{self, ChannelPage, Details, Playlist, Search, Stream, Tab, YouTube},
+    youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
 };
 
 use crate::{
@@ -115,6 +115,12 @@ pub trait Source: Send + Sync {
 
     /// The start of what YouTube Music plays for `watch`, or what follows `after` in it.
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>>;
+
+    /// What the channel `id` uploaded last.
+    fn newest(&self, id: &str) -> Result<Newest>;
+
+    /// The address of the picture of the channel `id`, if it has one.
+    fn picture(&self, id: &str) -> Result<Option<String>>;
 }
 
 /// What the app works with outside itself.
@@ -122,6 +128,8 @@ pub trait Source: Send + Sync {
 pub struct Services {
     pub source: Arc<dyn Source>,
     pub store: Store,
+    /// What can be asked for again, and is only kept to have it sooner
+    pub cache: Store,
     /// Whether anything is really played, rather than only shown
     pub plays: bool,
 }
@@ -129,13 +137,16 @@ pub struct Services {
 impl Services {
     /// YouTube itself, and what the user keeps on this computer.
     pub fn new() -> Self {
-        let store = dirs::data_dir().map(|folder| Store::new(folder.join("Some")));
-        if store.is_none() {
-            log::error!("there is no folder to keep anything in");
-        }
+        let store = |folder: Option<PathBuf>| {
+            if folder.is_none() {
+                log::error!("there is no folder to keep things in");
+            }
+            folder.map_or_else(Store::default, |folder| Store::new(folder.join("Some")))
+        };
         Self {
             source: Arc::new(Online::new()),
-            store: store.unwrap_or_default(),
+            store: store(dirs::data_dir()),
+            cache: store(dirs::cache_dir()),
             plays: true,
         }
     }
@@ -248,6 +259,14 @@ impl Source for Online {
 
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {
         self.music.queue(watch, after)
+    }
+
+    fn newest(&self, id: &str) -> Result<Newest> {
+        self.youtube.newest(id)
+    }
+
+    fn picture(&self, id: &str) -> Result<Option<String>> {
+        Ok(self.youtube.channel(id, None)?.channel.avatar)
     }
 }
 

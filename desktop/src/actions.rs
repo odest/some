@@ -93,7 +93,7 @@ impl SomeApp {
         match action {
             Action::Add => self.ask(Dialog::AddToPlaylist),
             Action::Delete => self.ask(Dialog::DeleteFiles),
-            Action::Unsubscribe => self.ask(Dialog::Unsubscribe),
+            Action::Unsubscribe => self.ask_about(Dialog::Unsubscribe, items),
             Action::Share => self.share(&items, cx),
             Action::Like => self.say("Liked", cx),
             Action::Later => self.say("Saved to Watch later", cx),

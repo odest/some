@@ -73,6 +73,18 @@ pub fn card_grid(
     grid(ui, list, min, 0..count, (CARD_GAP, GROUP_GAP), draw)
 }
 
+/// The `count` rows of `list` at least `min` dp wide, in as many columns as fit.
+pub fn row_grid(
+    ui: &Ui,
+    list: &'static str,
+    min: f32,
+    count: usize,
+    draw: impl Fn(usize) -> Div,
+) -> Div {
+    let gap = (ITEM_GAP, ITEM_GAP);
+    grid(ui, list, min, 0..count, gap, |index, _| draw(index))
+}
+
 /// The [`cover_card`]s of `list` at `indices`, as [`card_grid`]. On a phone's layout, where they have a
 /// ground, they are closer together.
 pub fn cover_card_grid(

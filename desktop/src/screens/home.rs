@@ -4,9 +4,9 @@ use gpui_kit_material::prelude::*;
 use crate::{
     app::{Page, Section, SomeApp},
     dimens::*,
-    media::Media,
-    sample,
+    media::{Items, Media},
     source::{About, Query, Shelf},
+    subscriptions::State,
     ui::*,
 };
 
@@ -15,22 +15,48 @@ const MOODS: &str = "mood-filter";
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let (key, content) = match app.section {
-        Section::Video if app.is_on("no-subscriptions") => ("home-live", live_streams(app, ui)),
-        Section::Video => ("home-video", videos(ui)),
+        Section::Video if app.subscriptions.is_empty() => ("home-live", live_streams(app, ui)),
+        Section::Video => ("home-video", newest(app, ui)),
         Section::Music => ("home-music", music(app, ui)),
     };
-    scroll_page(ui, key, FULL_WIDTH, 0., content)
+    // The page has its own room at the top, in place of what it holds.
+    scroll_page(ui, key, FULL_WIDTH, 0., column().child(content))
 }
 
 /// The newest videos of the subscriptions.
-fn videos(ui: &Ui) -> Div {
+fn newest(app: &SomeApp, ui: &Ui) -> Div {
+    /// How many channels are over the videos.
+    const CHANNELS: usize = 12;
+    let list = &app.subscriptions;
+    list.draw();
+    match list.state {
+        State::Loading(None) => return loading(),
+        State::Loading(Some(share)) => return progress(share),
+        State::Failed => {
+            return failed(
+                "Couldn't load your subscriptions",
+                ui.act(|app, _, cx| app.update_subscriptions(cx)),
+            );
+        }
+        State::Ready { .. } => {}
+    }
+    if list.videos.is_empty() && list.shorts.is_empty() {
+        return empty_state(
+            ShapeKind::SoftBurst,
+            "smart_display",
+            "Nothing here yet",
+            "What your subscriptions upload shows up here.",
+        );
+    }
+    let channels = list.channels.iter().take(CHANNELS).cloned().collect();
     let strip = artist_shelf(
         ui,
         "subscriptions-strip",
         "strip",
         72.,
-        &sample::channels(12),
+        &Items::new(channels),
     );
+    let shorts = &list.shorts;
     column()
         .gap(rem(16.))
         .child(titled(
@@ -38,8 +64,29 @@ fn videos(ui: &Ui) -> Div {
             Some(show_all("all-subscriptions", ui.open(Page::Subscriptions))),
             strip,
         ))
-        .child(shorts_shelf(ui, "home-shorts", &sample::shorts(16)))
-        .child(video_grid(ui, "home-videos", &sample::videos(18)))
+        .children((!shorts.is_empty()).then(|| shorts_shelf(ui, "home-shorts", shorts)))
+        .child(video_grid(ui, "home-videos", &list.videos))
+}
+
+/// Which `share` of the channels answered so far.
+fn progress(share: f32) -> Div {
+    const SIDE: f32 = 72.;
+    let percent = format!("{}%", (share * 100.) as u32);
+    row().w_full().justify_center().py(rem(96.)).child(
+        row()
+            .relative()
+            .size(rem(SIDE))
+            .justify_center()
+            .child(
+                div().absolute().inset_0().child(
+                    CircularProgress::new("subscriptions-progress", "Loading")
+                        .value(Some(share))
+                        .wavy()
+                        .size(SIDE),
+                ),
+            )
+            .child(text(TypeRole::LabelLarge, ColorRole::PRIMARY, percent)),
+    )
 }
 
 /// What Home shows while there are no subscriptions.

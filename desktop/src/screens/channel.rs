@@ -70,15 +70,25 @@ pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
 fn head(app: &SomeApp, ui: &Ui, channel: &Channel, page: Option<&ChannelPage>) -> Div {
     /// The highest a banner gets, or it would push the videos out of a wide window.
     const BANNER: f32 = 168.;
-    let subscribe = if app.is_on("channel-subscribed") {
+    let itself = channel.clone();
+    let subscribe = if app.subscriptions.holds(&channel.id) {
         primary_button("subscribe", ButtonVariant::Tonal)
             .child("Unsubscribe")
-            .on_click(ui.act(|app, _, _| app.ask(Dialog::Unsubscribe)))
+            .on_click(ui.act(move |app, _, _| {
+                let channel = Media::Channel(itself.clone());
+                app.ask_about(Dialog::Unsubscribe, Items::new(vec![channel]))
+            }))
     } else {
         primary_button("subscribe", ButtonVariant::Filled)
             .child("Subscribe")
-            .on_click(ui.act(|app, _, _| app.toggle("channel-subscribed")))
+            // The name is kept with it, and a link to the channel may not have said it.
+            .disabled(channel.name.is_empty())
+            .on_click(ui.act(move |app, _, cx| app.subscribe(&itself, cx)))
     };
+    let subscribe = div()
+        .flex_shrink_0()
+        .debug_selector(|| "subscribe".into())
+        .child(subscribe);
     let subscribers = |count| format!("{} subscribers", words::full(count));
     let details: Vec<String> = page
         .and_then(|page| page.handle.clone())

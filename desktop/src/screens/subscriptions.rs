@@ -4,27 +4,41 @@ use gpui_kit_material::prelude::*;
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
-    media::Items,
-    sample,
+    media::{Items, Media},
     screens::search::search_field,
+    system,
     ui::*,
+    words,
 };
 
-const UPLOADED: [&str; 4] = ["24 min. ago", "1 hr. ago", "2 days ago", "4 mo. ago"];
-const COUNT: usize = 24;
 const SORT: Sort = Sort {
     key: "channel-sort",
     turned: "channel-turned",
     options: &["Latest upload", "Name"],
 };
 
+/// The channels in the picked order.
+fn sorted(app: &SomeApp) -> Vec<Media> {
+    let list = &app.subscriptions;
+    let turned = app.is_on(SORT.turned);
+    let mut channels = list.channels.to_vec();
+    if app.picked(SORT.key) == Some(1) {
+        channels.sort_by(|a, b| system::compare(&a.title(), &b.title()));
+        if turned {
+            channels.reverse();
+        }
+    } else if turned {
+        // The others stay last: it isn't known when they uploaded something.
+        let known = channels.partition_point(|channel| list.upload(channel.id()).is_some());
+        channels[..known].reverse();
+    }
+    channels
+}
+
 pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
-    let query = app.channel_search.read(cx).value().to_lowercase();
-    let found: Vec<_> = sample::channels(COUNT)
-        .iter()
-        .filter(|channel| channel.title().to_lowercase().contains(&query))
-        .cloned()
-        .collect();
+    let query = app.channel_search.read(cx).value().trim().to_lowercase();
+    let mut found = sorted(app);
+    found.retain(|channel| channel.title().to_lowercase().contains(&query));
     let found = Items::new(found);
     let clear = (!query.is_empty()).then(|| {
         let state = app.channel_search.clone();
@@ -50,7 +64,14 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .into_any_element(),
         ),
     );
-    let content = column().child(if found.is_empty() {
+    let content = column().child(if app.subscriptions.is_empty() {
+        empty_state(
+            ShapeKind::SoftBurst,
+            "subscriptions",
+            "No subscriptions",
+            "Channels you subscribe to show up here.",
+        )
+    } else if found.is_empty() {
         empty_state(
             ShapeKind::SoftBurst,
             "search_off",
@@ -59,13 +80,12 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         )
     } else if !ui.wide {
         long_list(ui, "subscription", found.len(), |at, corners| {
-            channel_row(ui, &found, at, corners)
+            channel_row(app, ui, &found, at, corners)
         })
     } else {
-        card_grid(ui, "subscription", 340., found.len(), |at, _| {
-            channel_row(ui, &found, at, all(DENSE_CORNER))
+        row_grid(ui, "subscription", 340., found.len(), |at| {
+            channel_row(app, ui, &found, at, all(DENSE_CORNER))
         })
-        .gap(rem(ITEM_GAP))
     });
     under_bar(
         bar,
@@ -73,25 +93,35 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     )
 }
 
-fn channel_row(ui: &Ui, channels: &Items, index: usize, corners: Corners<Pixels>) -> Div {
+fn channel_row(
+    app: &SomeApp,
+    ui: &Ui,
+    channels: &Items,
+    index: usize,
+    corners: Corners<Pixels>,
+) -> Div {
     let item = Item::new("subscription", index, channels).of(Select::Subscriptions);
     let checked = ui.is_checked(&item);
-    let row = Row::new(
+    let mut row = Row::new(
         item.id(),
         item.media().title(),
         shaped(item.media(), ROW_COVER),
     )
-    .details(format!("Uploaded {}", UPLOADED[index % UPLOADED.len()]))
     .corners(corners)
     .selected(checked);
+    if let Some(time) = app.subscriptions.upload(item.media().id()) {
+        row = row.details(format!("Uploaded {}", words::ago(time)));
+    }
     let row = if let Some(check) = ending(checked, false, None) {
         row.ending(check)
     } else if ui.selection.is_some() {
         row
     } else {
+        let itself = Items::new(vec![item.media().clone()]);
         row.trailing(tip(
-            IconButton::new(("unsubscribe", index), icon("person_remove"), "Unsubscribe")
-                .on_click(ui.act(|app, _, _| app.ask(Dialog::Unsubscribe))),
+            IconButton::new(("unsubscribe", index), icon("person_remove"), "Unsubscribe").on_click(
+                ui.act(move |app, _, _| app.ask_about(Dialog::Unsubscribe, itself.clone())),
+            ),
             ("unsubscribe", index),
             "Unsubscribe",
         ))

@@ -32,13 +32,7 @@ pub fn feed(
     }
     match feed.state {
         State::Loading => loading(),
-        State::Failed => empty_state(
-            ShapeKind::SoftBurst,
-            "cloud_off",
-            blank.failed,
-            "Check your connection and try again.",
-        )
-        .child(retry_button(ui, query).mt(rem(16.))),
+        State::Failed => failed(blank.failed, retry(ui, query)),
         State::Ready => {
             let (symbol, title, message) = blank.empty;
             empty_state(ShapeKind::SoftBurst, symbol, title, message)
@@ -55,13 +49,27 @@ pub fn loading() -> Div {
         .child(LoadingIndicator::new("loading", "Loading"))
 }
 
-fn retry_button(ui: &Ui, query: &Query) -> Div {
-    let query = query.clone();
+/// What a page shows once its content couldn't be loaded. `retry` tries again.
+pub fn failed(
+    title: &'static str,
+    retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Div {
+    let help = "Check your connection and try again.";
+    empty_state(ShapeKind::SoftBurst, "cloud_off", title, help)
+        .child(retry_button(retry).mt(rem(16.)))
+}
+
+fn retry_button(retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Div {
     row().justify_center().child(
         material_button("retry", ButtonVariant::Filled)
             .child("Retry")
-            .on_click(ui.act(move |app, _, cx| app.retry(&query, cx))),
+            .on_click(retry),
     )
+}
+
+fn retry(ui: &Ui, query: &Query) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let query = query.clone();
+    ui.act(move |app, _, cx| app.retry(&query, cx))
 }
 
 /// Asks for the next part as it comes near, and says how that goes.
@@ -79,7 +87,7 @@ fn list_end(ui: &Ui, query: &Query, feed: &Feed) -> Option<Div> {
                 ColorRole::ON_SURFACE_VARIANT,
                 "Check your connection and try again.",
             ))
-            .child(retry_button(ui, query)),
+            .child(retry_button(retry(ui, query))),
         ),
         State::Ready if feed.more => {
             let (app, query) = (ui.app.clone(), query.clone());

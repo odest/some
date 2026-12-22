@@ -4,6 +4,7 @@ use gpui_kit_material::prelude::*;
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
+    subscriptions::Import,
     theme::Mode,
     ui::*,
     words,
@@ -16,6 +17,9 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let ask = |dialog: Dialog| ui.act(move |app, _, _| app.ask(dialog));
     let menu = |key: &'static str| ui.act(move |app, _, _| app.open_menu = Some(key));
     let group = |title, entries| group(ui, title, entries);
+    let list = &app.subscriptions;
+    let importing = list.import == Import::Reading;
+    let has_channels = !list.is_empty() && !importing;
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(group(
@@ -50,32 +54,35 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             "Subscriptions",
             vec![
                 Entry::Opens(
-                    icon_row("import", "subscriptions", "Import YouTube subscriptions").details(
-                        if app.is_on("no-subscriptions") {
-                            "Choose subscriptions.csv or a Google Takeout zip"
-                        } else {
-                            "24 channels"
-                        },
-                    ),
-                    Box::new(ui.act(|app, _, _| {
-                        if app.is_on("no-subscriptions") {
-                            app.toggle("no-subscriptions");
-                        }
-                    })),
+                    icon_row("import", "subscriptions", "Import YouTube subscriptions")
+                        .details(match list.import {
+                            Import::Reading => "Importing…".into(),
+                            Import::Failed => "Couldn't import this file.".into(),
+                            Import::None if list.is_empty() => {
+                                "Choose subscriptions.csv or a Google Takeout zip".into()
+                            }
+                            Import::None => words::channels(list.len()),
+                        })
+                        .failed(list.import == Import::Failed)
+                        .enabled(!importing),
+                    Box::new(ui.act(|app, _, cx| app.import_subscriptions(cx))),
                 ),
                 Entry::Opens(
                     icon_row("export", "file_upload", "Export subscriptions")
-                        .details("As subscriptions.csv, the way YouTube exports it"),
-                    Box::new(ui.act(|app, _, cx| app.say("Subscriptions exported", cx))),
+                        .details("As subscriptions.csv, the way YouTube exports it")
+                        .enabled(has_channels),
+                    Box::new(ui.act(|app, _, cx| app.export_subscriptions(cx))),
                 ),
                 Entry::Opens(
                     icon_row("clear-feed", "cleaning_services", "Clear saved videos")
-                        .details("Videos are fetched again on the next refresh"),
-                    Box::new(ui.act(|app, _, cx| app.say("Saved videos cleared", cx))),
+                        .details("Videos are fetched again on the next refresh")
+                        .enabled(has_channels),
+                    Box::new(ui.act(|app, _, cx| app.forget_newest(cx))),
                 ),
                 Entry::Opens(
                     icon_row("remove", "delete", "Remove subscriptions")
-                        .details("Home shows live streams again"),
+                        .details("Home shows live streams again")
+                        .enabled(has_channels),
                     Box::new(ask(Dialog::RemoveSubscriptions)),
                 ),
             ],
@@ -84,7 +91,8 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             "Search",
             vec![Entry::Opens(
                 icon_row("clear-history", "history", "Clear search history")
-                    .details(words::past_searches(app.searches.len())),
+                    .details(words::past_searches(app.searches.len()))
+                    .enabled(!app.searches.is_empty()),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
         ));

@@ -1,6 +1,14 @@
 //! What Windows knows about its user.
 
-use windows::Win32::Globalization::{GetUserDefaultGeoName, GetUserDefaultLocaleName};
+use std::cmp::Ordering;
+
+use windows::{
+    Win32::Globalization::{
+        CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
+        GetUserDefaultLocaleName, LINGUISTIC_IGNORECASE, NORM_LINGUISTIC_CASING,
+    },
+    core::PCWSTR,
+};
 
 /// The longest name of a locale, from Windows' headers.
 const LOCALE_NAME_MAX_LENGTH: usize = 85;
@@ -36,6 +44,19 @@ pub fn language() -> String {
     }
 }
 
+/// Compares text as the user's language orders it, whether in capitals or not.
+pub fn compare(one: &str, other: &str) -> Ordering {
+    let [one, other] = [one, other].map(|text| text.encode_utf16().collect::<Vec<u16>>());
+    let flags = LINGUISTIC_IGNORECASE | NORM_LINGUISTIC_CASING;
+    // SAFETY: the binding passes the lengths along. No name stands for the user's locale.
+    let result = unsafe { CompareStringEx(PCWSTR::null(), flags, &one, &other, None, None, None) };
+    match result {
+        CSTR_LESS_THAN => Ordering::Less,
+        CSTR_GREATER_THAN => Ordering::Greater,
+        _ => Ordering::Equal,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -45,5 +66,12 @@ mod tests {
     fn windows_answers_in_codes() {
         assert_eq!(region().len(), 2);
         assert!((2..=3).contains(&language().len()));
+    }
+
+    #[test]
+    fn names_are_ordered_as_in_a_dictionary() {
+        let mut names = ["Zebra", "élan", "apple", "Banana", "eleven", ""];
+        names.sort_by(|a, b| compare(a, b));
+        assert_eq!(names, ["", "apple", "Banana", "élan", "eleven", "Zebra"]);
     }
 }
