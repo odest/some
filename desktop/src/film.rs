@@ -21,7 +21,7 @@ use crate::{
     feeds::away,
     language::t,
     media::{self, Items},
-    player::{Media, Player, State, Status},
+    player::{Media, Player, State, Status, Track, TrackKind},
 };
 
 /// What the places videos were left at are kept as.
@@ -203,6 +203,15 @@ impl Film {
 
     pub fn tracks(&self) -> Option<&Tracks> {
         self.stream.as_ref().map(|stream| &stream.tracks)
+    }
+
+    /// The sound tracks or the subtitles that are in it, for a file.
+    pub fn inside(&self, kind: TrackKind) -> impl Iterator<Item = &Track> {
+        let tracks = match self.video.file {
+            Some(_) => &*self.status.tracks,
+            None => &[],
+        };
+        tracks.iter().filter(move |track| track.kind == kind)
     }
 
     /// The quality that plays.
@@ -951,6 +960,14 @@ impl SomeApp {
         if self.film.sound != picked {
             self.film.sound = picked;
             self.reopen_film(cx);
+        }
+    }
+
+    /// Plays the sound track or shows the subtitles in the file that are at `picked`, or none.
+    pub fn pick_inside(&mut self, kind: TrackKind, picked: Option<usize>) {
+        let track = picked.and_then(|index| self.film.inside(kind).nth(index));
+        if let Some(player) = &self.film.player {
+            player.pick(kind, track.map(|track| track.id));
         }
     }
 

@@ -13,6 +13,7 @@ use crate::{
     film::{Phase, SPEEDS, STEP},
     media::{self, By, Media},
     pictures::{Form, picture},
+    player::{Track, TrackKind},
     tracks::{About, names},
     ui::*,
     words,
@@ -551,6 +552,18 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
         })
     };
     let Some(tracks) = film.tracks() else {
+        let inside = |kind| film.inside(kind).map(Track::about).collect();
+        let picked = |kind| film.inside(kind).position(|track| track.picked);
+        settings.extend(sounds(
+            inside(TrackKind::Audio),
+            picked(TrackKind::Audio).unwrap_or(usize::MAX),
+            |app, index, _| app.pick_inside(TrackKind::Audio, Some(index)),
+        ));
+        settings.extend(subtitles(
+            inside(TrackKind::Sub),
+            picked(TrackKind::Sub),
+            |app, index, _| app.pick_inside(TrackKind::Sub, index.checked_sub(1)),
+        ));
         return settings;
     };
     if tracks.qualities.len() > 1 {

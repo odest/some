@@ -14,9 +14,12 @@ use std::{
 };
 
 use gpui_kit::SharedTexture;
+use serde::Deserialize;
 
 use frames::{Frames, Newest, Pixels};
 use mpv::{Event, Mpv, Renderer, Value};
+
+use crate::tracks::About;
 pub use still::still;
 
 /// How it is with what plays.
@@ -51,6 +54,45 @@ pub struct Status {
     pub rate: Option<f64>,
     /// How many channels of sound it plays, which is none without a sound track or a speaker
     pub channels: u32,
+    /// The sound tracks and the subtitles that are in it
+    pub tracks: Arc<[Track]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TrackKind {
+    Audio,
+    Sub,
+    #[serde(other)]
+    Other,
+}
+
+/// A sound track or the subtitles in what is open.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct Track {
+    #[serde(rename = "type")]
+    pub kind: TrackKind,
+    /// Tells it apart from others of its kind
+    pub id: i64,
+    #[serde(rename = "selected")]
+    pub picked: bool,
+    #[serde(rename = "lang")]
+    pub language: Option<String>,
+    pub title: Option<String>,
+    #[serde(rename = "demux-channel-count")]
+    pub channels: Option<u32>,
+}
+
+impl Track {
+    /// What its name is made of.
+    pub fn about(&self) -> About {
+        About {
+            language: self.language.clone(),
+            title: self.title.clone(),
+            channels: self.channels,
+            original: false,
+        }
+    }
 }
 
 /// What to play, and how.
@@ -75,6 +117,7 @@ enum Order {
     Seek(f64),
     Speed(f32),
     Subtitles(Option<String>),
+    Pick(TrackKind, Option<i64>),
     /// How large to draw the video, or `None` while nobody sees it
     Show(Option<Pixels>),
 }
@@ -200,6 +243,11 @@ impl Player {
         self.order(Order::Subtitles(subtitles));
     }
 
+    /// Plays the sound track or shows the subtitles with this ID, or none.
+    pub fn pick(&self, kind: TrackKind, id: Option<i64>) {
+        self.order(Order::Pick(kind, id));
+    }
+
     /// How large the video is drawn, in the screen's pixels, or `None` while nobody sees it.
     pub fn show(&self, size: Option<Pixels>) {
         self.order(Order::Show(size));
@@ -232,6 +280,7 @@ const ENDED: u64 = 4;
 const LOADED: u64 = 5;
 const RATE: u64 = 6;
 const CHANNELS: u64 = 7;
+const TRACKS: u64 = 8;
 /// The commands sent that are answered with [`Event::Done`] start at this number.
 const COMMANDS: u64 = 100;
 
@@ -293,6 +342,7 @@ struct Tracker {
     loaded: Option<f64>,
     rate: Option<f64>,
     channels: u32,
+    tracks: Arc<[Track]>,
     starved: bool,
     ended: bool,
 }
@@ -329,6 +379,10 @@ fn run(
             ("hwdec", "d3d11va"),
             ("video-timing-offset", "0"),
             ("sub-auto", "no"),
+            // As on the phone, only those a file wants shown start by themselves.
+            ("subs-match-os-language", "no"),
+            // What is picked is only for the video that plays.
+            ("reset-on-next-file", "aid,sid"),
             // White on a dark box, as on the phone.
             ("sub-font", "Roboto"),
             ("sub-font-size", "38"),
@@ -351,6 +405,7 @@ fn run(
     mpv.watch_number(LOADED, c"demuxer-cache-time")?;
     mpv.watch_number(RATE, c"cache-speed")?;
     mpv.watch_number(CHANNELS, c"audio-out-params/channel-count")?;
+    mpv.watch_text(TRACKS, c"track-list")?;
     let mut output = match adapter {
         Some(adapter) => {
             let frames = Frames::new(&adapter).map_err(|error| error.to_string())?;
@@ -391,7 +446,10 @@ fn run(
         };
         let status = shared.status.lock().unwrap().clone();
         let moved = (status.position * 4.).floor() != (told.position * 4.).floor();
-        if drawn || moved || status.state != told.state || status.length != told.length {
+        let changed = status.state != told.state
+            || status.length != told.length
+            || status.tracks != told.tracks;
+        if drawn || moved || changed {
             told = status;
             tell.try_send(()).ok();
         }
@@ -415,7 +473,9 @@ impl Tracker {
             turn: self.turn + 1,
             sent: self.sent + 1,
             // The speakers can stay open from one to the next, and then mpv says nothing new of them.
+            // It doesn't of the tracks either if the next has the same.
             channels: self.channels,
+            tracks: self.tracks.clone(),
             ..Self::default()
         };
     }
@@ -472,6 +532,14 @@ impl Tracker {
                     self.show_subtitles(mpv)?;
                 }
             }
+            Order::Pick(kind, id) => {
+                let property = if kind == TrackKind::Audio {
+                    "aid"
+                } else {
+                    "sid"
+                };
+                mpv.set(property, id.map_or("no".into(), |id| id.to_string()))?;
+            }
             Order::Show(size) => {
                 if let Some(output) = output {
                     output.asked = size.map(|size| (size, Instant::now()));
@@ -519,6 +587,15 @@ impl Tracker {
             }
             Event::Property(STARVED, value) => self.starved = value == Value::Flag(true),
             Event::Property(ENDED, value) => self.ended = value == Value::Flag(true),
+            Event::Property(TRACKS, Value::Text(list)) => {
+                let list: Vec<Track> = serde_json::from_str(&list)
+                    .inspect_err(|error| log::warn!("mpv's tracks can't be read: {error}"))
+                    .unwrap_or_default();
+                let list = list
+                    .into_iter()
+                    .filter(|track| track.kind != TrackKind::Other);
+                self.tracks = list.collect();
+            }
             Event::Property(..) => {}
             Event::Done(number) => {
                 if self.opening == Opening::Sent(number) {
@@ -582,6 +659,7 @@ impl Tracker {
             return;
         }
         status.length = self.length;
+        status.tracks = self.tracks.clone();
         status.loaded = self.loaded.unwrap_or_default();
         if !self.started {
             return;

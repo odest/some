@@ -7007,6 +7007,7 @@ dependencies = [
  "image",
  "log",
  "serde",
+ "serde_json",
  "some-core",
  "windows 0.62.2",
  "winresource",

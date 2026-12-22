@@ -38,6 +38,7 @@ const EVENT_PLAYBACK_RESTART: c_int = 21;
 const EVENT_PROPERTY_CHANGE: c_int = 22;
 const REASON_ERROR: c_int = 4;
 
+const FORMAT_STRING: c_int = 1;
 const FORMAT_FLAG: c_int = 3;
 const FORMAT_DOUBLE: c_int = 5;
 
@@ -173,10 +174,12 @@ impl Library {
 }
 
 /// What a property that is watched is now, or `None` while it has no value.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Flag(bool),
     Number(f64),
+    /// What has more parts comes as JSON.
+    Text(String),
     None,
 }
 
@@ -255,6 +258,11 @@ impl Mpv {
         self.watch(number, property, FORMAT_DOUBLE)
     }
 
+    /// Tells of changes of `property`, a text or a list, under `number`.
+    pub fn watch_text(&self, number: u64, property: &CStr) -> Result<(), String> {
+        self.watch(number, property, FORMAT_STRING)
+    }
+
     fn watch(&self, number: u64, property: &CStr, format: c_int) -> Result<(), String> {
         self.library.check(unsafe {
             (self.library.mpv_observe_property)(self.handle, number, property.as_ptr(), format)
@@ -287,6 +295,11 @@ impl Mpv {
                     let value = match property.format {
                         FORMAT_FLAG => Value::Flag(unsafe { *property.data.cast::<c_int>() } != 0),
                         FORMAT_DOUBLE => Value::Number(unsafe { *property.data.cast::<f64>() }),
+                        FORMAT_STRING => {
+                            let text = unsafe { *property.data.cast::<*const c_char>() };
+                            let text = unsafe { CStr::from_ptr(text) };
+                            Value::Text(text.to_string_lossy().into_owned())
+                        }
                         _ => Value::None,
                     };
                     Event::Property(event.userdata, value)
