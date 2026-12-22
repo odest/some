@@ -27,6 +27,14 @@ winresource = "0.1"
 [dev-dependencies]
 gpui-kit = { version = "1.1.0", features = ["test-support"] }
 
+# GPUI 0.3.0 with our change for showing video on Windows: https://github.com/opensome/gpui, branch
+# some/v0.3.0. These are the packages that others ask for by name; they bring the rest of the fork.
+[patch.crates-io]
+gpui = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
+gpui_platform = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
+gpui_platform_web = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
+gpui_sum_tree = { git = "https://github.com/opensome/gpui", rev = "e31d357f39a04684bd5966c95b87f480a602ea6f" }
+
 [profile.dev]
 # The example pictures are cut and scaled here, which takes seconds without it.
 opt-level = 1
