@@ -64,6 +64,8 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
                 .child(name)
                 .child(row().child(subscribe))
         });
+    /// The library's room before the first tab, which would put the tabs out of line with the page.
+    const TABS_INSET: f32 = 52.;
     let tabs = MaterialTabs::new("channel-tabs", "Channel")
         .scrollable(true)
         .items(TABS.map(|label| TabItem::new(label, label)))
@@ -77,7 +79,12 @@ pub fn page(app: &SomeApp, ui: &Ui, seed: usize) -> Div {
     let content = column()
         .gap(rem(16.))
         .child(about)
-        .child(tabs)
+        .child(
+            div()
+                .w_full()
+                .overflow_hidden()
+                .child(div().ml(rem(-TABS_INSET)).child(tabs)),
+        )
         .child(match tab {
             0 | 2 => videos(ui, tab == 2),
             1 => shorts(ui),
