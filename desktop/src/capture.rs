@@ -312,6 +312,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 details: None,
                 picture: None,
             })),
+            Some(("mood", place)) => app.pick("mood-filter", number(place)),
             // What the buttons on an artist's page play.
             Some(("play-artist", which)) => {
                 let Some(Page::Artist(artist)) = app.pages.last() else {

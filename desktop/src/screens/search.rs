@@ -228,7 +228,7 @@ fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
     column()
         .w_full()
         .gap(rem(16.))
-        .child(chips(ui, FILTERS[0], Some(filter), &VIDEO_FILTERS))
+        .child(chips(ui, FILTERS[0], Some(filter), VIDEO_FILTERS))
         .child(feed(ui, &query, &found, &BLANK, |found| match filter {
             1 => video_grid(ui, "found-videos", found),
             2 => channel_cards(app, ui, found),
@@ -359,7 +359,7 @@ fn music_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
     column()
         .w_full()
         .gap(rem(16.))
-        .child(chips(ui, FILTERS[1], Some(filter), &labels))
+        .child(chips(ui, FILTERS[1], Some(filter), labels))
         .child(feed(ui, &query, &found, &BLANK, |items| match kind {
             Some(kind) => music_of(ui, kind, items),
             None => all_music(ui, &found),

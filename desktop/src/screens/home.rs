@@ -4,22 +4,14 @@ use gpui_kit_material::prelude::*;
 use crate::{
     app::{Page, Section, SomeApp},
     dimens::*,
+    media::Media,
     sample,
-    source::Query,
+    source::{About, Query, Shelf},
     ui::*,
 };
 
-const MOODS: [&str; 9] = [
-    "Energize",
-    "Relax",
-    "Sad",
-    "Sleep",
-    "Romance",
-    "Feel good",
-    "Focus",
-    "Workout",
-    "Party",
-];
+/// The chips of moods.
+const MOODS: &str = "mood-filter";
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let (key, content) = match app.section {
@@ -66,37 +58,55 @@ fn live_streams(app: &SomeApp, ui: &Ui) -> Div {
     })
 }
 
+/// What YouTube Music shows anyone: shelves for every mood, or for the picked one.
 fn music(app: &SomeApp, ui: &Ui) -> Div {
-    let mood = app.picked("mood-filter");
-    // Another mood brings other shelves.
-    let seed = mood.map_or(0, |mood| mood + 1);
-    let picks = sample::songs(20);
+    const BLANK: Blank = Blank {
+        failed: "Couldn't load music",
+        empty: (
+            "music_note",
+            "Nothing here yet",
+            "What YouTube Music suggests shows up here.",
+        ),
+    };
+    let whole = Query::MusicHome(None);
+    let start = app.feeds.get(&whole);
+    // The page for every mood says which there are.
+    let moods = match start.about.as_deref() {
+        Some(About::Moods(moods)) => moods.as_slice(),
+        _ => &[],
+    };
+    let mood = app.picked(MOODS).filter(|mood| *mood < moods.len());
+    let (query, found, key) = match mood {
+        Some(mood) => {
+            let query = Query::MusicHome(Some(moods[mood].key.clone()));
+            let found = app.feeds.get(&query);
+            (query, found, nth("mood-shelf", mood))
+        }
+        None => (whole, start.clone(), "music-shelf"),
+    };
+    let titles = moods.iter().map(|mood| mood.title.clone());
     column()
         .gap(rem(GROUP_GAP))
-        .child(chips(ui, "mood-filter", mood, &MOODS))
-        .child(titled(
-            "Quick picks",
-            Some(
-                material_button("play-picks", ButtonVariant::Text)
-                    .icon(filled("play_arrow"))
-                    .child("Play all")
-                    .on_click(ui.play_all(&picks, false))
-                    .into_any_element(),
-            ),
-            song_shelf(ui, "quick-picks", &picks),
-        ))
-        .children(
-            [
-                ("example-hits", "Example hits"),
-                ("cosy-examples", "Cosy examples"),
-                ("new-albums", "New albums & singles"),
-                ("example-charts", "Example charts"),
-            ]
-            .into_iter()
-            .enumerate()
-            .map(|(index, (key, title))| {
-                let list = sample::collections(seed + 2 * index, 12);
-                titled(title, None, collection_shelf(ui, key, &list))
-            }),
-        )
+        .children((!moods.is_empty()).then(|| chips(ui, MOODS, mood, titles)))
+        .child(feed(ui, &query, &found, &BLANK, |_| {
+            let shelves = found.shelves.iter().enumerate();
+            column()
+                .w_full()
+                .gap(rem(GROUP_GAP))
+                .children(shelves.map(|(index, shelf)| music_group(ui, nth(key, index), shelf)))
+        }))
+}
+
+/// A shelf under its title. Songs can be played one after the other.
+fn music_group(ui: &Ui, key: &'static str, shelf: &Shelf) -> Div {
+    let songs = matches!(shelf.items.first(), Some(Media::Song(_)));
+    let play = songs.then(|| {
+        material_button((ElementId::from(key), "play"), ButtonVariant::Text)
+            .icon(filled("play_arrow"))
+            .child("Play all")
+            .on_click(ui.play_all(&shelf.items, false))
+            .into_any_element()
+    });
+    let tiles = music_shelf(ui, key, &shelf.items, &Then::Radio);
+    titled(shelf.title.clone(), play, tiles)
 }

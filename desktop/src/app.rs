@@ -1499,7 +1499,7 @@ mod tests {
             app.update(cx, |_, cx| cx.notify());
             cx.run_until_parked();
             (0..12_usize).any(|index| {
-                let id = ElementId::from(("quick-picks", index));
+                let id = ElementId::from(("music-shelf-0", index));
                 cx.debug_bounds(format!("{id}-buttons").leak()).is_some()
             })
         };
@@ -1660,6 +1660,28 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn a_mood_brings_other_shelves(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.section = Section::Music;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("music-shelf-1-0").is_some());
+        app.update(cx, |app, cx| {
+            app.pick("mood-filter", 2);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("music-shelf-1-0").is_none());
+        click(cx, "mood-shelf-2-1-0");
+        app.read_with(cx, |app, _| {
+            let list = sample::a_collection(3);
+            assert_eq!(app.pages, [Page::Collection(list)], "what the mood has");
+        });
     }
 
     #[gpui_kit::test]

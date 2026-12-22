@@ -485,7 +485,7 @@ pub fn chips(
     ui: &Ui,
     group: &'static str,
     selected: Option<usize>,
-    labels: &[&'static str],
+    labels: impl IntoIterator<Item = impl Into<SharedString>>,
 ) -> impl IntoElement {
     let scroller = ui.shelf_scroll(group);
     let chips = div()
@@ -496,9 +496,9 @@ pub fn chips(
         .overflow_x_scroll()
         .restrict_scroll_to_axis()
         .track_scroll(&scroller.handle)
-        .children(labels.iter().enumerate().map(|(index, label)| {
+        .children(labels.into_iter().enumerate().map(|(index, label)| {
             div().flex_shrink_0().child(
-                FilterChip::new((group, index), *label)
+                FilterChip::new((group, index), label)
                     .selected(selected == Some(index))
                     .on_toggle(ui.on(move |app, _: &bool, _, _| app.pick(group, index))),
             )

@@ -12,7 +12,7 @@ use some_core::{
 use some_core::{
     Page,
     hls::{Subtitles, Tracks},
-    music::{Artist, ArtistPage, Biography, TopSongs, Watch},
+    music::{Artist, ArtistPage, Biography, Mood, TopSongs, Watch},
     youtube::{ChannelPage, Chapter, Details, Stream, Tab},
 };
 
@@ -73,6 +73,7 @@ impl Source for Samples {
                 });
             }
             Query::Songs(_) => songs(24),
+            Query::MusicHome(mood) => return Ok(a_music_home(mood.as_deref())),
             Query::Artist(id) => return Ok(an_artist_page(id)),
             Query::Channel(id, tab) => return Ok(a_channel_page(id, *tab)),
             // In two parts.
@@ -225,6 +226,50 @@ fn a_channel_page(id: &str, tab: Option<Tab>) -> Part {
             list: Page::default(),
         })),
         items: items.to_vec(),
+        ..Part::default()
+    }
+}
+
+/// A page of music with other shelves for each mood.
+#[cfg(any(test, feature = "capture"))]
+fn a_music_home(mood: Option<&str>) -> Part {
+    const MOODS: [&str; 9] = [
+        "Energize",
+        "Relax",
+        "Sad",
+        "Sleep",
+        "Romance",
+        "Feel good",
+        "Focus",
+        "Workout",
+        "Party",
+    ];
+    let seed = MOODS.iter().position(|known| Some(*known) == mood);
+    let seed = seed.map_or(0, |place| place + 1);
+    let titles = [
+        "Example hits",
+        "Cosy examples",
+        "New albums & singles",
+        "Example charts",
+    ];
+    let lists = titles.into_iter().enumerate().map(|(index, title)| Shelf {
+        title: title.into(),
+        items: collections(seed + 2 * index, 12).to_vec(),
+    });
+    let picks = Shelf {
+        title: "Quick picks".into(),
+        items: songs(20).to_vec(),
+    };
+    Part {
+        about: Some(About::Moods(
+            MOODS
+                .map(|mood| Mood {
+                    title: mood.into(),
+                    key: mood.into(),
+                })
+                .into(),
+        )),
+        shelves: [picks].into_iter().chain(lists).collect(),
         ..Part::default()
     }
 }

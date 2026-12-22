@@ -1,11 +1,11 @@
 //! Where what the app shows comes from.
 
-use std::sync::Arc;
+use std::{sync::Arc, thread};
 
 use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
-    music::{self, ArtistPage, Collection, Music, Song, Watch},
+    music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
     youtube::{self, ChannelPage, Details, Playlist, Search, Stream, Tab, YouTube},
 };
 
@@ -25,6 +25,8 @@ pub enum Query {
     AllMusic(String),
     /// The songs of an album or a playlist
     Songs(Collection),
+    /// The home page of YouTube Music with what is new, or what is there for a mood
+    MusicHome(Option<String>),
     /// The artist with this ID
     Artist(String),
     /// The channel with this ID, and one of its lists or the first one it has
@@ -52,6 +54,8 @@ pub enum About {
     Channel(ChannelPage),
     /// The top songs are the list, and the shelves are taken out too
     Artist(ArtistPage),
+    /// What the home page of YouTube Music can be narrowed to
+    Moods(Vec<Mood>),
     Playlist(Playlist),
 }
 
@@ -156,6 +160,23 @@ impl Online {
     }
 }
 
+impl Online {
+    /// The home page of YouTube Music and the shelves of its page of what is new.
+    fn music_home(&self) -> Result<Part> {
+        let (home, new) = thread::scope(|scope| {
+            let new = scope.spawn(|| self.music.explore());
+            (self.music.home(None), new.join())
+        });
+        let mut home = home?;
+        match new {
+            Ok(Ok(new)) => home.shelves.extend(new),
+            Ok(Err(error)) => log::warn!("couldn't get what is new: {error}"),
+            Err(_) => log::warn!("couldn't read what is new"),
+        }
+        Ok(Part::from(home.shelves).about(About::Moods(home.moods)))
+    }
+}
+
 impl Source for Online {
     fn part(&self, query: &Query, after: Option<&str>) -> Result<Part> {
         match (query, after) {
@@ -166,6 +187,8 @@ impl Source for Online {
             (Query::Music(_, kind), Some(next)) => Ok(self.music.search_after(next, *kind)?.into()),
             (Query::Music(words, kind), None) => Ok(self.music.search_for(words, *kind)?.into()),
             (Query::Songs(list), after) => Ok(self.music.songs(list, after)?.into()),
+            (Query::MusicHome(None), _) => self.music_home(),
+            (Query::MusicHome(mood), _) => Ok(self.music.home(mood.as_deref())?.shelves.into()),
             (Query::Artist(id), _) => {
                 let mut page = self.music.artist(id)?;
                 let shelves = std::mem::take(&mut page.shelves);

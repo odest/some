@@ -263,7 +263,7 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
                 ui,
                 "library-kind",
                 Some(kind),
-                &MUSIC_KINDS,
+                MUSIC_KINDS,
             )))
         })
         .child(items)
