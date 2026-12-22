@@ -266,7 +266,12 @@ pub fn song_row(ui: &Ui, item: &Item, corners: Corners<Pixels>) -> Div {
         .corners(corners)
         .selected(checked || playing);
     let length = song.and_then(|song| song.seconds).map(words::length);
-    if let Some(ending) = ending(checked, playing, length) {
+    let ending = ending(checked, playing, length);
+    if ui.wide {
+        // Keeps the columns straight, whatever a row ends with.
+        let room = div().flex().justify_end().min_w(rem(36.));
+        row = row.ending(room.children(ending));
+    } else if let Some(ending) = ending {
         row = row.ending(ending);
     }
     row.on_click(ui.press(item))
