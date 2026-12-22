@@ -7,6 +7,7 @@ use std::{
     path::PathBuf,
     ptr,
     sync::OnceLock,
+    time::Duration,
 };
 
 use windows::{
@@ -190,6 +191,8 @@ pub enum Event {
     Loaded,
     /// Playback goes on after opening a file or seeking.
     Restarted,
+    /// The file was played, or another took its place.
+    Ended,
     /// The file couldn't be opened or played on.
     Failed(String),
     /// Something mpv warns of.
@@ -269,9 +272,14 @@ impl Mpv {
 
     /// The next thing mpv has to tell, if there is any. Only one thread may ask.
     pub fn event(&self) -> Option<Event> {
+        self.wait(Duration::ZERO)
+    }
+
+    /// The same, after waiting for it this long at most.
+    pub fn wait(&self, time: Duration) -> Option<Event> {
         loop {
             // SAFETY: the event and what it points to stay valid until the next call.
-            let event = unsafe { &*(self.library.mpv_wait_event)(self.handle, 0.) };
+            let event = unsafe { &*(self.library.mpv_wait_event)(self.handle, time.as_secs_f64()) };
             return Some(match event.id {
                 EVENT_NONE => return None,
                 EVENT_PROPERTY_CHANGE => {
@@ -288,11 +296,10 @@ impl Mpv {
                 EVENT_PLAYBACK_RESTART => Event::Restarted,
                 EVENT_END_FILE => {
                     let end = unsafe { &*event.data.cast::<RawEndFile>() };
-                    if end.reason != REASON_ERROR {
-                        continue;
+                    match self.library.check(end.error) {
+                        Err(error) if end.reason == REASON_ERROR => Event::Failed(error),
+                        _ => Event::Ended,
                     }
-                    let error = self.library.check(end.error).err();
-                    Event::Failed(error.unwrap_or_default())
                 }
                 EVENT_LOG_MESSAGE => {
                     let message = unsafe { &*event.data.cast::<RawLogMessage>() };

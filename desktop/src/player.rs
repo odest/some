@@ -2,6 +2,7 @@
 
 mod frames;
 mod mpv;
+mod still;
 
 use std::{
     ffi::c_void,
@@ -16,6 +17,7 @@ use gpui_kit::SharedTexture;
 
 use frames::{Frames, Newest, Pixels};
 use mpv::{Event, Mpv, Renderer, Value};
+pub use still::still;
 
 /// How it is with what plays.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -540,7 +542,7 @@ impl Tracker {
                 self.started = true;
                 self.travelling = false;
             }
-            Event::Loaded | Event::Restarted => {}
+            Event::Loaded | Event::Restarted | Event::Ended => {}
             Event::Failed(error) if !matches!(self.opening, Opening::Sent(_)) => {
                 log::warn!("couldn't play: {error}");
                 self.failed = true;
