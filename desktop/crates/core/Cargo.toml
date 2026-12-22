@@ -8,6 +8,8 @@ license = "GPL-3.0-only"
 publish = false
 
 [dependencies]
+# Reads and writes what the files of songs say about them. MIT or Apache-2.0.
+lofty = "0.26"
 log = "0.4"
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
