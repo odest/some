@@ -6,6 +6,7 @@ use some_core::{
     File, Page, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
+    sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
 
@@ -208,6 +209,14 @@ impl Source for Samples {
             videos: of(videos(24)).into_iter().collect(),
             shorts: of(shorts(24)).into_iter().collect(),
         })
+    }
+
+    fn skips(&self, _: &str) -> some_core::Result<Vec<Skip>> {
+        let skip = |start, end, kind| Skip { start, end, kind };
+        Ok(vec![
+            skip(60., 95., sponsorblock::Kind::Sponsor),
+            skip(600., 660., sponsorblock::Kind::Promotion),
+        ])
     }
 
     fn picture(&self, _: &str) -> some_core::Result<Option<String>> {

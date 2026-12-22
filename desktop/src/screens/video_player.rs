@@ -3,7 +3,10 @@ use gpui_kit_material::{
     motion::{self, MotionToken},
     prelude::*,
 };
-use some_core::youtube::Storyboard;
+use some_core::{
+    sponsorblock::{self, Skip},
+    youtube::Storyboard,
+};
 
 use super::music_player::play_symbol;
 use crate::{
@@ -284,10 +287,10 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
                 .children(notice)
                 .child(reveal(move || controls).always(whole))
         })
-        .when(app.skipped, |player| {
+        .when_some(app.film.skipped, |player, skip| {
             // Above the timeline.
             player.child(
-                skip_notice(ui)
+                skip_notice(ui, &skip)
                     .bottom(rem(104.))
                     .left_0()
                     .right_0()
@@ -399,7 +402,9 @@ fn chapters_bar(app: &SomeApp) -> Div {
         &app.video_position,
         film.at(),
         starts,
-        None,
+        film.skips
+            .iter()
+            .map(|skip| (film.percent(skip.start), film.percent(skip.end))),
         white().opacity(0.3),
     )
     .children(preview)
@@ -455,7 +460,12 @@ fn above(at: f32, (height, item): (f32, Div)) -> Canvas<AnyElement> {
 }
 
 /// Says what was skipped, and offers it back.
-fn skip_notice(ui: &Ui) -> Div {
+fn skip_notice(ui: &Ui, skip: &Skip) -> Div {
+    let message = match skip.kind {
+        sponsorblock::Kind::Sponsor => t("Sponsor skipped"),
+        sponsorblock::Kind::Promotion => t("Self-promotion skipped"),
+        sponsorblock::Kind::Reminder => t("Reminder skipped"),
+    };
     row().absolute().child(
         row()
             .occlude()
@@ -468,7 +478,7 @@ fn skip_notice(ui: &Ui) -> Div {
             .child(text(
                 TypeRole::LabelLarge,
                 ColorRole::INVERSE_ON_SURFACE,
-                t("Sponsor skipped"),
+                message,
             ))
             .child(
                 row()
@@ -484,7 +494,7 @@ fn skip_notice(ui: &Ui) -> Div {
                         "undo-skip",
                         t("Undo"),
                         all(20.),
-                        ui.act(|app, _, _| app.skipped = false),
+                        ui.act(|app, _, cx| app.undo_skip(cx)),
                     )),
             ),
     )
@@ -825,10 +835,10 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
         .when(shown, |stage| {
             stage.child(reveal(move || controls).always(keeps_controls(app)))
         })
-        .when(app.skipped, |stage| {
+        .when_some(app.film.skipped, |stage, skip| {
             // In the corner that stays where it is while the window changes its size.
             stage.child(
-                skip_notice(ui)
+                skip_notice(ui, &skip)
                     .top(rem(if full { TOP_BAR } else { 16. }))
                     .left(rem(16.)),
             )

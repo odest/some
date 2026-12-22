@@ -306,8 +306,6 @@ pub struct SomeApp {
     /// The window's width when it was last drawn.
     width: f32,
     pub panel: Option<Panel>,
-    /// Says that a part of the video was just skipped.
-    pub skipped: bool,
     pub selection: Option<Selection>,
     pub dialog: Option<Dialog>,
     /// What the dialog asks about.
@@ -432,7 +430,6 @@ impl SomeApp {
             full: false,
             width: design_width(window),
             panel: None,
-            skipped: false,
             selection: None,
             query: None,
             searching: false,
@@ -621,7 +618,6 @@ impl SomeApp {
             self.open_player();
         }
         self.dialog = None;
-        self.skipped = false;
     }
 
     /// Plays or pauses what is open.

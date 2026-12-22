@@ -318,7 +318,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
                     .top(rem(-4.))
                     .left(rem(16.))
                     .right(rem(16.))
-                    .child(seek_bar(slider, at, [0.], None, track)),
+                    .child(seek_bar(slider, at, [0.], [], track)),
             );
     }
     let time = |time: String| {
@@ -345,7 +345,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
                     .w_full()
                     .gap(rem(8.))
                     .child(time(words::length(elapsed as u64)).text_right())
-                    .child(seek_bar(slider, at, [0.], None, track))
+                    .child(seek_bar(slider, at, [0.], [], track))
                     .child(if video && app.film.is_live() {
                         live_button(app, ui, color(ColorRole::ON_SURFACE).into())
                     } else {

@@ -303,6 +303,8 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Full window", "Tam pencere"),
     ("Leave full window", "Tam pencereden çık"),
     ("Sponsor skipped", "Sponsor atlandı"),
+    ("Self-promotion skipped", "Tanıtım atlandı"),
+    ("Reminder skipped", "Hatırlatma atlandı"),
     // Settings
     ("Appearance", "Görünüm"),
     ("Theme", "Tema"),

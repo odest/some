@@ -78,7 +78,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     icon_row("sponsorblock", "fast_forward", "SponsorBlock")
                         .details(t("Skip sponsors, self-promotion and reminders"))
                         .trailing(skip_switch(app, ui)),
-                    Box::new(ui.act(|app, _, _| app.set(|settings| settings.skips ^= true))),
+                    Box::new(ui.act(|app, _, _| app.set_skips(!app.settings.skips))),
                 ),
             ],
         ))
@@ -214,7 +214,7 @@ fn skip_switch(app: &SomeApp, ui: &Ui) -> impl IntoElement {
             .show_label(false)
             .checked(app.settings.skips)
             .icons(SwitchIcons::Selected)
-            .on_change(ui.on(|app, on: &bool, _, _| app.set(|settings| settings.skips = *on))),
+            .on_change(ui.on(|app, on: &bool, _, _| app.set_skips(*on))),
     )
 }
 

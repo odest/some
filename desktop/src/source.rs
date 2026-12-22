@@ -6,6 +6,7 @@ use some_core::{
     Http, Page, Result, Store,
     hls::Subtitles,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
+    sponsorblock::{Skip, SponsorBlock},
     youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
 };
 
@@ -114,6 +115,9 @@ pub trait Source: Send + Sync {
     /// The text of `subtitles`, as WebVTT.
     fn subtitles(&self, subtitles: &Subtitles) -> Result<String>;
 
+    /// The parts to skip in the video `id`.
+    fn skips(&self, id: &str) -> Result<Vec<Skip>>;
+
     /// The start of what YouTube Music plays for `watch`, or what follows `after` in it.
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>>;
 
@@ -160,6 +164,7 @@ impl Services {
 struct Online {
     youtube: YouTube,
     music: Music,
+    sponsorblock: SponsorBlock,
 }
 
 impl Online {
@@ -168,7 +173,8 @@ impl Online {
         let region = system::region();
         Self {
             youtube: YouTube::new(http.clone(), &region),
-            music: Music::new(http, &region),
+            music: Music::new(http.clone(), &region),
+            sponsorblock: SponsorBlock::new(http),
         }
     }
 }
@@ -265,6 +271,10 @@ impl Source for Online {
 
     fn subtitles(&self, subtitles: &Subtitles) -> Result<String> {
         self.youtube.subtitles(subtitles)
+    }
+
+    fn skips(&self, id: &str) -> Result<Vec<Skip>> {
+        self.sponsorblock.skips(id)
     }
 
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {

@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use some_core::{
     Store,
     hls::{Quality, Tracks},
+    sponsorblock::Skip,
     youtube::{Chapter, Details, Stream, Video},
 };
 
@@ -51,6 +52,8 @@ const SEEK_SETTLES: Duration = Duration::from_secs(5);
 /// How long the controls stay without the pointer moving.
 const CONTROLS_STAY: Duration = Duration::from_secs(3);
 
+/// How long a skip is offered back.
+const OFFER: Duration = Duration::from_secs(3);
 /// How long the video is held down before it plays faster.
 const HOLD: Duration = Duration::from_millis(500);
 /// How fast it plays while it is held down.
@@ -96,6 +99,12 @@ pub struct Film {
     pub details: Details,
     /// Where it starts, or `None` for its beginning
     start: Option<f64>,
+    /// The parts of it that are skipped, once they are known
+    pub skips: Vec<Skip>,
+    /// The one that was just skipped, while that is offered back
+    pub skipped: Option<Skip>,
+    /// Those the user wanted back, which play from then on
+    undone: Vec<Skip>,
     /// The videos that play after it
     pub rest: Vec<Video>,
     /// Which of the qualities the user picked, or `None` for the one that suits the connection
@@ -145,6 +154,10 @@ pub struct Film {
     /// Asks for what is around it, or for the Shorts beside it
     describing: Option<Task<()>>,
     captions: Option<Task<()>>,
+    /// Asks for what is to be skipped
+    marking: Option<Task<()>>,
+    /// Takes away the offer to undo a skip
+    offering: Option<Task<()>>,
 }
 
 impl Film {
@@ -156,6 +169,9 @@ impl Film {
             asked: Instant::now(),
             details: Details::default(),
             start: None,
+            skips: Vec::new(),
+            skipped: None,
+            undone: Vec::new(),
             rest: Vec::new(),
             quality: None,
             playing_quality: 0,
@@ -184,6 +200,8 @@ impl Film {
             loading: None,
             describing: None,
             captions: None,
+            marking: None,
+            offering: None,
         }
     }
 
@@ -308,6 +326,21 @@ impl Film {
             .iter()
             .rposition(|chapter| chapter.start as f64 <= time)
             .unwrap_or(0)
+    }
+
+    /// The part to skip, as playing came from `before` to `now`. One that was gone into from
+    /// elsewhere plays.
+    fn reached(&self, before: f64, now: f64) -> Option<Skip> {
+        let mut skips = self.skips.iter();
+        let skip = skips.find(|skip| before <= skip.start && skip.start < now)?;
+        (!self.undone.contains(skip)).then_some(*skip)
+    }
+
+    /// The part to skip that `second` is in.
+    fn skip_around(&self, second: f64) -> Option<Skip> {
+        let mut skips = self.skips.iter();
+        let skip = skips.find(|skip| (skip.start..skip.end).contains(&second))?;
+        (!self.undone.contains(skip)).then_some(*skip)
     }
 
     /// Asks for frames of `size`, in the screen's pixels. Called while it is drawn.
@@ -496,8 +529,13 @@ impl SomeApp {
         });
         self.film.status.position = self.film.start.unwrap_or_default();
         self.load_film(cx);
-        if !repeats && self.film.video.file.is_none() {
-            self.describe_film(cx);
+        if self.film.video.file.is_none() {
+            if !repeats {
+                self.describe_film(cx);
+            }
+            if self.settings.skips && !self.film.video.live {
+                self.mark_film(cx);
+            }
         }
     }
 
@@ -546,11 +584,19 @@ impl SomeApp {
 
     fn take_stream(&mut self, (asked, stream): Asked, cx: &mut Context<Self>) {
         self.learn(&stream);
-        if self.film.stream.is_none() {
+        let is_first = self.film.stream.is_none();
+        if is_first {
             let most = self.settings.quality;
             self.film.quality = most.map(|lines| at_most(&stream.tracks, lines));
         }
         self.film.stream = Some(stream);
+        if self.film.is_live() {
+            self.film.skips.clear();
+        }
+        let start = self.film.start.unwrap_or_default();
+        if is_first && let Some(skip) = self.film.skip_around(start) {
+            self.skip_part(skip, cx);
+        }
         self.film.asked = asked;
         self.film.playing_quality = self
             .film
@@ -627,6 +673,62 @@ impl SomeApp {
                 cx.notify();
             });
         }));
+    }
+
+    /// Asks for the parts of the video to skip.
+    fn mark_film(&mut self, cx: &mut Context<Self>) {
+        let source = self.services.source.clone();
+        let id = self.film.video.id.clone();
+        self.film.marking = Some(cx.spawn(async move |app, cx| {
+            let answer = away(cx, move || source.skips(&id)).await;
+            let _ = app.update(cx, |app, cx| {
+                match answer {
+                    Ok(skips) if !app.film.is_live() => app.film.skips = skips,
+                    Ok(_) => {}
+                    // The video plays on without skipping.
+                    Err(error) => log::warn!("couldn't get what to skip: {error}"),
+                }
+                // Most likely it starts the video, which plays already.
+                let position = app.film.status.position;
+                if app.film.phase == Phase::Ready
+                    && let Some(skip) = app.film.skip_around(position)
+                {
+                    app.skip_part(skip, cx);
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Goes past `skip`, and offers it back for a moment.
+    fn skip_part(&mut self, skip: Skip, cx: &mut Context<Self>) {
+        self.seek(skip.end, cx);
+        self.film.skipped = Some(skip);
+        self.film.offering = Some(cx.spawn(async move |app, cx| {
+            cx.background_executor().timer(OFFER).await;
+            let _ = app.update(cx, |app, cx| {
+                app.film.skipped = None;
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Goes back to the start of what was just skipped, which plays from now on.
+    pub fn undo_skip(&mut self, cx: &mut Context<Self>) {
+        if let Some(skip) = self.film.skipped.take() {
+            self.film.undone.push(skip);
+            self.seek(skip.start, cx);
+        }
+    }
+
+    /// Skips what SponsorBlock marks from the next video on, or nothing from now on.
+    pub fn set_skips(&mut self, on: bool) {
+        self.set(|settings| settings.skips = on);
+        if !on {
+            self.film.marking = None;
+            self.film.skips.clear();
+            self.film.skipped = None;
+        }
     }
 
     /// Hands the video to the player.
@@ -732,6 +834,12 @@ impl SomeApp {
             self.adapt_film(cx);
         }
 
+        let position = self.film.status.position;
+        if state == State::Ready
+            && let Some(skip) = self.film.reached(before.position, position)
+        {
+            self.skip_part(skip, cx);
+        }
         if (self.film.status.position - self.film.kept).abs() > KEEP_AFTER {
             self.keep_position();
         }
@@ -1076,5 +1184,74 @@ mod tests {
         assert_eq!(film.at(), 50.);
         film.scrub = Some(25.);
         assert_eq!((film.at(), film.time()), (25., 900.));
+    }
+
+    #[test]
+    fn only_a_part_that_playing_reaches_is_skipped() {
+        let part = |start, end| Skip {
+            start,
+            end,
+            kind: some_core::sponsorblock::Kind::Sponsor,
+        };
+        let mut film = Film::new(crate::sample::a_video(0));
+        film.skips = vec![part(0., 5.), part(60., 95.)];
+        assert_eq!(film.reached(59.9, 60.1), Some(part(60., 95.)));
+        assert_eq!(film.reached(0., 0.1), Some(part(0., 5.)));
+        // Gone to from elsewhere, and back past it.
+        assert_eq!(film.reached(70., 70.1), None);
+        assert_eq!(film.reached(100., 30.), None);
+        assert_eq!(film.skip_around(70.), Some(part(60., 95.)));
+        assert_eq!(film.skip_around(95.), None);
+        film.undone.push(part(60., 95.));
+        assert_eq!(film.reached(59.9, 60.1), None);
+        assert_eq!(film.skip_around(70.), None);
+    }
+
+    #[gpui_kit::test]
+    fn a_skip_can_be_undone(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(crate::sample::services(), window, cx));
+        let left = |app: &mut SomeApp, seconds| {
+            app.positions.insert(
+                0,
+                Left {
+                    key: format!("youtube:{}", crate::sample::a_video(1).id),
+                    seconds,
+                },
+            );
+        };
+        // It was left in the middle of a part from 60 to 95.
+        app.update(cx, |app, cx| {
+            left(app, 70.);
+            app.play_video(crate::sample::a_video(1), cx);
+        });
+        cx.run_until_parked();
+        app.update(cx, |app, cx| {
+            assert_eq!(app.film.status.position, 95.);
+            assert!(app.film.skipped.is_some());
+            app.undo_skip(cx);
+            assert_eq!(app.film.status.position, 60.);
+            assert!(app.film.skipped.is_none());
+            app.play_video(crate::sample::a_video(1), cx);
+        });
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.film.skipped.is_some()));
+        cx.executor().advance_clock(OFFER);
+        cx.run_until_parked();
+        app.update(cx, |app, cx| {
+            assert!(app.film.skipped.is_none());
+            app.set_skips(false);
+            assert!(app.film.skips.is_empty());
+            left(app, 70.);
+            app.play_video(crate::sample::a_video(1), cx);
+        });
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.film.status.position, 70.);
+        });
     }
 }
