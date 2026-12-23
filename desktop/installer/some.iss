@@ -1,4 +1,4 @@
-; The Windows installer, built with Inno Setup by .github/workflows/desktop-installer.yml:
+; The Windows installer, built with Inno Setup by .github/workflows/release.yml:
 ;   ISCC.exe /DVersion=0.1.0 desktop\installer\some.iss
 ; It needs a release build and libmpv in target\release (scripts\get-libmpv.ps1).
 
