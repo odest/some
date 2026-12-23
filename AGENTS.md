@@ -10,6 +10,7 @@ Scope is deliberately narrow. Implement only what the current features need, and
 
 ```
 mobile/    Android app
+desktop/   Windows app, in Rust
 assets/    Logo and README badges
 docs/      UI design and feature guides
 tools/     Logo and badge generators
