@@ -45,7 +45,7 @@ Use `gradlew.bat` on Windows.
 
 ## Screenshot tool
 
-- Run `./tools/screenshots/capture.ps1 music-player` in PowerShell to capture the current screen and save `assets/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
+- Run `../tools/screenshots/mobile.ps1 music-player` in PowerShell to capture the current screen and save `../assets/screenshots/mobile/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
 - Requires `adb`, ImageMagick (`magick`), and `cwebp` on PATH. The tool captures the main display, reads its current dimensions and status/navigation bar sizes (including the camera cutout) from Android, crops the top/bottom in portrait and only actual left/right cutout or system-bar bounds in landscape. Android already rotates these bounds: never map a bottom gesture bar onto a side or assume equal output lengths across orientations, then converts with `cwebp -q 80`. Do not hard-code device sizes or bar heights. Wait for rotation/folding to finish before capturing.
 - Use lowercase, hyphenated names without an extension, matching the existing assets. A successful capture replaces the WebP with that name; intermediate PNGs are temporary and removed afterward. Navigate to the intended screen and wait for artwork/loading to finish before capturing.
 

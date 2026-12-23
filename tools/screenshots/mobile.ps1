@@ -11,7 +11,7 @@ $ErrorActionPreference = "Stop"
 $adbPath = (Get-Command adb -ErrorAction Stop).Source
 Get-Command magick, cwebp -ErrorAction Stop | Out-Null
 
-$assets = Join-Path $PSScriptRoot "../../assets"
+$assets = Join-Path $PSScriptRoot "../../assets/screenshots/mobile"
 $output = Join-Path $assets "$Name.webp"
 $temporaryDirectory = Join-Path ([System.IO.Path]::GetTempPath()) ("some-screenshot-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $temporaryDirectory | Out-Null
