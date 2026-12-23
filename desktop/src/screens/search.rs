@@ -102,8 +102,8 @@ pub fn search_field(
     }
 }
 
-/// What is searched for already, and suggestions for what is typed.
-fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
+/// What is searched for already, and suggestions for what is typed, unless there is neither.
+fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
     let typed = app.search.read(cx).value();
     let words = typed.trim().to_lowercase();
     let past: Vec<&String> = app
@@ -122,7 +122,10 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .chain(suggested)
         .map(|search| search.clone().into())
         .collect();
-    segments(searches.len(), |index, corners| {
+    if searches.is_empty() {
+        return None;
+    }
+    Some(segments(searches.len(), |index, corners| {
         let search = searches[index].clone();
         let is_past = index < old;
         let fill = search.clone();
@@ -147,7 +150,7 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .corners(corners)
         .trailing(button)
         .on_click(ui.act(move |app, window, cx| app.search_for(search.clone(), window, cx)))
-    })
+    }))
 }
 
 /// The open search on a phone's layout.
@@ -171,24 +174,28 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             "searches",
             LIST_MAX_WIDTH,
             16.,
-            column().child(searches(app, ui, cx)),
+            column().children(searches(app, ui, cx)),
         )))
 }
 
 /// The search in a wide window's own bar, `width` dp wide. While it is open the past searches
-/// and suggestions lie under it.
+/// and suggestions lie under it, if there are any.
 pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
     const LIST_MIN_WIDTH: f32 = 360.;
     let clear = (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui));
-    let shut = ui.on(|app, event: &MouseDownEvent, window, cx| {
-        // The field over it is a part of the open search.
-        if f32::from(event.position.y) > TOP_BAR {
-            app.close_search(window, cx);
-        }
-    });
+    let shut = || {
+        ui.on(|app, event: &MouseDownEvent, window, cx| {
+            // The field over it is a part of the open search.
+            if f32::from(event.position.y) > TOP_BAR {
+                app.close_search(window, cx);
+            }
+        })
+    };
     // Wider than a narrow window's field, which would cut the searches short.
     let list_width = width.max(LIST_MIN_WIDTH);
-    let list = app.searching.then(|| {
+    let found = app.searching.then(|| searches(app, ui, cx)).flatten();
+    let alone = app.searching && found.is_none();
+    let list = found.map(|found| {
         deferred(
             div()
                 .absolute()
@@ -197,20 +204,23 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
                 .w(rem(list_width))
                 .occlude()
                 .id("searches")
+                .debug_selector(|| "searches".into())
                 .max_h(rem(ui.height - TOP_BAR))
                 .overflow_y_scroll()
                 .p(rem(ITEM_GAP))
                 .rounded(rem(CONTAINER_CORNER))
                 .shadow_lg()
                 .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
-                .on_mouse_down_out(shut)
-                .child(searches(app, ui, cx)),
+                .on_mouse_down_out(shut())
+                .child(found),
         )
         .with_priority(1)
     });
     title_bar_control(div())
         .relative()
         .w(rem(width))
+        // With a list a press on that would be one beside the bar.
+        .when(alone, |bar| bar.on_mouse_down_out(shut()))
         .child(search_field(&app.search, search_icon(), clear).density(SearchFieldDensity::Dense))
         .children(list)
 }
