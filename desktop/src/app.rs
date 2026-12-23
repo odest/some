@@ -2540,6 +2540,30 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_artist_of_the_playing_song_is_a_press_away(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        for (width, height) in [(480., 960.), (480., 600.), (1280., 840.)] {
+            cx.simulate_resize(size(px(width), px(height)));
+            play(&app, cx);
+            app.update(cx, |app, cx| {
+                app.open_player();
+                cx.notify();
+            });
+            // Until it has risen into its place.
+            for _ in 0..30 {
+                cx.executor().advance_clock(Duration::from_millis(16));
+                app.update(cx, |_, cx| cx.notify());
+                cx.run_until_parked();
+            }
+            click(cx, "playing-artist");
+            app.update(cx, |app, _| {
+                assert!(!app.player_open, "{width}x{height}");
+                assert!(matches!(app.pages.pop(), Some(Page::Artist(_))), "{width}");
+            });
+        }
+    }
+
+    #[gpui_kit::test]
     fn the_buttons_over_a_narrow_windows_video_are_pressed(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.simulate_resize(size(px(480.), px(960.)));

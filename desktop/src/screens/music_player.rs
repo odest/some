@@ -369,22 +369,7 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
     )
     .on_click(ui.act(|app, _, _| app.close_player()));
     let playing = Playing::of(app);
-    let page = app.deck.queue.current();
-    let page = page.and_then(|song| song.media.artists().into_iter().next());
-    let artist = row().justify_center().child(
-        div()
-            .relative()
-            .px(rem(12.))
-            .py(rem(4.))
-            .child(text(
-                TypeRole::TitleMedium,
-                ColorRole::ON_SURFACE_VARIANT,
-                playing.details,
-            ))
-            .children(
-                page.map(|page| tap("playing-artist", t("Go to artist"), all(16.), ui.open(page))),
-            ),
-    );
+    let artist = artist_line(app, ui, playing.details);
     div()
         .relative()
         .size_full()
@@ -432,6 +417,28 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
                         )
                         .child(artist),
                 ),
+        )
+}
+
+/// Who the playing song is by, which opens the first of them.
+fn artist_line(app: &SomeApp, ui: &Ui, details: SharedString) -> Div {
+    let page = app.deck.queue.current();
+    let page = page.and_then(|song| song.media.artists().into_iter().next());
+    div()
+        .relative()
+        .max_w_full()
+        .px(rem(12.))
+        .py(rem(4.))
+        .child(
+            text(
+                TypeRole::TitleMedium,
+                ColorRole::ON_SURFACE_VARIANT,
+                details,
+            )
+            .truncate(),
+        )
+        .children(
+            page.map(|page| tap("playing-artist", t("Go to artist"), all(16.), ui.open(page))),
         )
 }
 
@@ -624,14 +631,7 @@ fn stacked(app: &SomeApp, ui: &Ui) -> Div {
                             )
                             .text_center(),
                         )
-                        .child(
-                            line(
-                                TypeRole::TitleMedium,
-                                ColorRole::ON_SURFACE_VARIANT,
-                                playing.details.clone(),
-                            )
-                            .text_center(),
-                        ),
+                        .child(artist_line(app, ui, playing.details.clone())),
                 )
                 .child(seek(app, &playing))
                 .child(transport(app, ui, false)),
@@ -670,11 +670,11 @@ fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
                                     ColorRole::ON_SURFACE,
                                     playing.title.clone(),
                                 ))
-                                .child(line(
-                                    TypeRole::TitleMedium,
-                                    ColorRole::ON_SURFACE_VARIANT,
+                                .child(row().ml(rem(-12.)).child(artist_line(
+                                    app,
+                                    ui,
                                     playing.details.clone(),
-                                )),
+                                ))),
                         )
                         .child(like_button(app, ui)),
                 )
