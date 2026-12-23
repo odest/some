@@ -83,6 +83,10 @@ the end of its section.
 - **mpv cuts a video off that fills the window**, rather than GPUI drawing a larger one, so that
   subtitles stay in sight. A pinch on a touchpad does it, as on the phone's screen, and so does the wheel
   with Ctrl held, since most mice can't pinch. On its page a video is always there as a whole.
+- **A video on the full screen has nothing over it while the pointer rests.** Its title, the controls, and
+  the pointer go together after three seconds, and come back together once it moves. The window's own
+  bar isn't there at all, as in other players: Escape, F, and two buttons lead back. GPUI can't hide the
+  pointer, so `system.rs` asks Windows to.
 - **Windows' media controls stand in for the phone's notification of what plays.** GPUI has nothing for
   them, so `controls.rs` asks Windows for those of the window. Like there, only songs have a button for
   the next and the previous one.
@@ -139,6 +143,11 @@ the end of its section.
   channel's page and need no key. YouTube makes them anew every 15 minutes, so a channel isn't asked
   sooner. Eight are asked at once, and what came is kept even if the rest is broken off. Pictures aren't
   in the feeds: they come from the channels' pages, once in 30 days.
+- **The lists of a channel's uploads stand in for a feed that YouTube refuses.** It answers 503 to nearly
+  all feeds once hundreds are asked for: of 315 channels 8 came, and asking again brought 10 more. The
+  lists came for all 315, in 42 seconds. They take ten times as much, so the feeds are still asked
+  first, and rest for 15 minutes after one was refused. One list has everything with its dates, and a
+  second one says which of that are Shorts. It is only asked for if something is short enough to be one.
 - **The home page of YouTube Music is kept for the next time the app is opened**, where it shows at once.
   It is asked for again if it is older than an hour, as on the phone.
 - **What can be asked for again is in the folder for caches**, the pictures, that page, and what

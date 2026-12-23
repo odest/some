@@ -29,8 +29,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   Shuffle, Mix, and a list of 148 songs.
 - Subscriptions: from a channel's page, a search, or a file of Google Takeout; their newest videos and
   Shorts on Home, their page with search and order, writing them to a file, and removing them. Tried
-  with twelve real channels, one of which is gone, and without a network. F5, Ctrl+R, or a second press
-  on the open tab refreshes a page.
+  with twelve real channels, one of which is gone, and without a network, and with a file of 120 whose
+  feeds YouTube refused. The button beside the way back, F5, Ctrl+R, or a second press on the open tab
+  refreshes a page.
 - The library: liked songs and videos, Watch later, playlists of the user's own, and saved albums and
   playlists, from menus, selections, both players, and the pages. The order and the layout of every list
   is remembered. Tried by saving a real album, a playlist, and a video, and opening the app again.
@@ -53,7 +54,7 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Windows' media controls show what plays with its picture and its time, and it can be paused, moved, and
   skipped from there or by media keys. Tried with a real song and a real video by reading and pressing
   them through Windows' own interface to them.
-- In a window of its own a video can fill it. Tried with a real video of another shape and its subtitles,
+- On the full screen a video can fill it. Tried with a real video of another shape and its subtitles,
   while it played and while it was paused. The pinch itself was only tried in a test.
 
 ## Next
@@ -64,11 +65,13 @@ assistant, widgets, tiles, shortcuts, and Android's share menu aren't part of th
 ## Known limits
 
 - Videos made for children don't play: YouTube refuses them to the client whose address plays.
-- The videos on Home show no length: the feeds YouTube has of channels don't say it. The phone's don't
-  show it either.
+- The videos on Home show no length if they come from the feeds YouTube has of channels, which don't say
+  it. The phone's don't show it either.
+- Shorts of a channel that uploads nothing else come last on Home if YouTube refused its feed: the list
+  that stands in for it doesn't say when they came out.
 - A download ends with the app. On the phone it goes on without it. What was written until then is
   deleted when the app is opened again.
-- The pointer doesn't go away over a playing video. GPUI has no way to hide it.
+- The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck
 
