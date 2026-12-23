@@ -120,6 +120,7 @@ enum Order {
     Pick(TrackKind, Option<i64>),
     /// How large to draw the video, or `None` while nobody sees it
     Show(Option<Pixels>),
+    Fill(bool),
 }
 
 /// Wakes the player's thread.
@@ -251,6 +252,12 @@ impl Player {
     /// How large the video is drawn, in the screen's pixels, or `None` while nobody sees it.
     pub fn show(&self, size: Option<Pixels>) {
         self.order(Order::Show(size));
+    }
+
+    /// Whether the video fills what it is drawn in and is cut off at two sides, rather than being
+    /// there as a whole. Subtitles stay in sight.
+    pub fn fill(&self, fills: bool) {
+        self.order(Order::Fill(fills));
     }
 
     pub fn status(&self) -> Status {
@@ -545,6 +552,7 @@ impl Tracker {
             // mpv takes no seek yet.
             Order::Seek(position) => self.wanted = Some(position),
             Order::Speed(speed) => mpv.set("speed", speed)?,
+            Order::Fill(fills) => mpv.set("panscan", u8::from(fills))?,
             Order::Subtitles(subtitles) => {
                 self.subtitles = subtitles;
                 if self.opening == Opening::Done {

@@ -340,6 +340,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         ),
         "chapters" => app.panel = Some(Panel::Chapters),
         "full" => app.full = true,
+        "fill" => app.fill_window(true, cx),
         "now" => {
             app.play_songs(&sample::songs(20), 0, Some(sample::a_collection(1)), cx);
             app.open_player();

@@ -297,6 +297,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Back 10 seconds", "10 saniye geri"),
     ("Forward 10 seconds", "10 saniye ileri"),
     ("Go to live", "Canlıya git"),
+    ("Zoomed to fill", "Ekranı doldur"),
     ("Quality", "Kalite"),
     ("Auto", "Otomatik"),
     ("Auto ({})", "Otomatik ({})"),

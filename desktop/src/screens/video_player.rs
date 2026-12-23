@@ -13,7 +13,7 @@ use crate::{
     actions::Action,
     app::{Panel, Player, SomeApp},
     dimens::*,
-    film::{Phase, SPEEDS, STEP},
+    film::{Phase, Place, SPEEDS, STEP},
     media::{self, By, Media},
     pictures::{Form, picture},
     player::{Track, TrackKind},
@@ -66,6 +66,7 @@ fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> IconButton
 /// pauses it, and it plays faster while it is held down.
 fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
     let film = &app.film;
+    let fills = app.fills(ui.wide);
     let owner = ui.app.clone();
     let shown = ui.app.clone();
     // Asks for frames of the size they are drawn in, and follows the pointer whatever it is over.
@@ -75,7 +76,7 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
             let pixels = |length: Pixels| (f32::from(length) * scale).round() as u32;
             if let Some(app) = shown.upgrade() {
                 let size = (pixels(bounds.size.width), pixels(bounds.size.height));
-                app.read(cx).film.draw_in(size);
+                app.read(cx).film.draw_in(Place { size, fills });
             }
         },
         move |bounds, _, window, _| {
@@ -132,26 +133,49 @@ fn screen(app: &SomeApp, ui: &Ui, poster: Div, corner: f32) -> Div {
                     if !app.film.was_held() {
                         app.toggle_play(cx);
                     }
-                })),
+                }))
+                .when(app.can_zoom(ui.wide), |stage| {
+                    stage
+                        .on_pinch(ui.on(|app, event: &PinchEvent, _, cx| app.pinch(event, cx)))
+                        .on_scroll(ui.on(|app, event: &ScrollEvent, window, cx| {
+                            let distance = event.delta.pixel_delta(window.line_height()).y;
+                            if event.modifiers.control && distance != px(0.) {
+                                app.fill_window(distance > px(0.), cx);
+                            }
+                        }))
+                }),
         )
         .children(film.is_held().then(|| {
-            row()
-                .absolute()
-                .top(rem(TITLE_BAR + 16.))
-                .left_0()
-                .right_0()
-                .justify_center()
-                .child(
-                    row()
-                        .h(rem(32.))
-                        .px(rem(12.))
-                        .gap(rem(4.))
-                        .rounded_full()
-                        .bg(black().opacity(0.6))
-                        .child(white_text(TypeRole::LabelLarge, "2x"))
-                        .child(filled("fast_forward").size(rem(20.)).color(white())),
-                )
+            word(
+                row()
+                    .gap(rem(4.))
+                    .child(white_text(TypeRole::LabelLarge, "2x"))
+                    .child(filled("fast_forward").size(rem(20.)).color(white())),
+            )
         }))
+        .children(
+            app.zoom
+                .told()
+                .map(|told| word(white_text(TypeRole::LabelLarge, told))),
+        )
+}
+
+/// A word on what was just done, over the top of the picture.
+fn word(word: Div) -> Div {
+    row()
+        .absolute()
+        .top(rem(TITLE_BAR + 16.))
+        .left_0()
+        .right_0()
+        .justify_center()
+        .child(
+            row()
+                .h(rem(32.))
+                .px(rem(12.))
+                .rounded_full()
+                .bg(black().opacity(0.6))
+                .child(word),
+        )
 }
 
 #[cfg(windows)]

@@ -38,6 +38,7 @@ use crate::{
     theme,
     ui::*,
     views::Views,
+    zoom::Zoom,
 };
 
 /// What the past searches are kept as.
@@ -294,6 +295,7 @@ pub struct SomeApp {
     pub rate: f64,
     /// How many lines the screen has.
     pub lines: u32,
+    pub zoom: Zoom,
     /// What Windows shows of what plays, if anything is really played.
     pub controls: Option<Controls>,
     /// The graphics card the window is drawn with, if anything is really played.
@@ -428,6 +430,7 @@ impl SomeApp {
             positions,
             rate,
             lines,
+            zoom: Zoom::default(),
             controls: None,
             adapter,
             window: window.window_handle(),
@@ -507,6 +510,7 @@ impl SomeApp {
         if self.player_open {
             self.player_open = false;
             self.full = false;
+            self.zoom = Zoom::default();
             self.panel = None;
             self.queue_open = self.queue_was_open;
         }

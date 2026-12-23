@@ -66,6 +66,22 @@ const MOST_AHEAD: usize = 8;
 /// A stream, and when it was asked for.
 pub type Asked = (Instant, Rc<Stream>);
 
+/// Where a video is drawn.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Place {
+    /// In the screen's pixels
+    pub size: (u32, u32),
+    /// Whether it is cut off to fill that
+    pub fills: bool,
+}
+
+impl Place {
+    fn tell(self, player: &Player) {
+        player.show(Some(self.size));
+        player.fill(self.fills);
+    }
+}
+
 /// A frame of a video, on the graphics card.
 pub type Picture = Arc<SharedTexture>;
 
@@ -139,7 +155,7 @@ pub struct Film {
     /// Where the last try went on from
     tried_at: f64,
     /// How large it was asked to be drawn, in the screen's pixels
-    shown: Cell<Option<(u32, u32)>>,
+    shown: Cell<Option<Place>>,
     /// When the pointer moved over it last
     pointed: Cell<Instant>,
     /// Waits for it to be held down for long enough
@@ -343,14 +359,14 @@ impl Film {
         (!self.undone.contains(skip)).then_some(*skip)
     }
 
-    /// Asks for frames of `size`, in the screen's pixels. Called while it is drawn.
-    pub fn draw_in(&self, size: (u32, u32)) {
-        let some = size.0 > 0 && size.1 > 0;
+    /// Asks for frames for `place`. Called while it is drawn.
+    pub fn draw_in(&self, place: Place) {
+        let some = place.size.0 > 0 && place.size.1 > 0;
         if some
-            && self.shown.replace(Some(size)) != Some(size)
+            && self.shown.replace(Some(place)) != Some(place)
             && let Some(player) = &self.player
         {
-            player.show(Some(size));
+            place.tell(player);
         }
     }
 
@@ -754,7 +770,9 @@ impl SomeApp {
         };
         if self.film.player.is_none() {
             let player = Player::video(adapter);
-            player.show(self.film.shown.get());
+            if let Some(place) = self.film.shown.get() {
+                place.tell(&player);
+            }
             let changes = player.changes.clone();
             let window = self.window;
             self.film.player = Some(player);

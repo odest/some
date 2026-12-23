@@ -32,6 +32,7 @@ mod tracks;
 mod ui;
 mod views;
 mod words;
+mod zoom;
 
 use std::borrow::Cow;
 
