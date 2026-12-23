@@ -281,6 +281,7 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
 pub fn scroll_area(ui: &Ui, key: &'static str, content: Div) -> Div {
     let scroller = ui.scroll(key);
     div()
+        .debug_selector(|| key.into())
         .relative()
         .flex_1()
         .min_h_0()

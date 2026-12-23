@@ -359,9 +359,19 @@ pub fn live_button(app: &SomeApp, ui: &Ui, ink: Hsla) -> Div {
         ))
 }
 
-/// The name of the chapter the video is in, which opens all of them.
+/// The width of the page from which the chapters lie beside the video rather than over it.
+const CHAPTERS_BESIDE: f32 = 860.;
+
+/// Whether a wide window's page `width` dp wide has room for the chapters beside the video.
+pub fn fits_chapters(app: &SomeApp, width: f32) -> bool {
+    width >= CHAPTERS_BESIDE && !app.full && !app.film.chapters().is_empty()
+}
+
+/// The name of the chapter the video is in, which opens all of them, or closes them where they
+/// are beside the video.
 fn chapter_button(app: &SomeApp, ui: &Ui) -> Option<Div> {
     let chapter = app.film.chapters().get(app.film.chapter())?;
+    let beside = ui.wide && fits_chapters(app, ui.width);
     Some(
         row()
             .relative()
@@ -373,7 +383,13 @@ fn chapter_button(app: &SomeApp, ui: &Ui) -> Option<Div> {
                 "chapters",
                 t("Chapters"),
                 all(20.),
-                ui.act(|app, _, _| app.panel = Some(Panel::Chapters)),
+                ui.act(move |app, _, _| {
+                    if beside {
+                        app.chapters_closed = !app.chapters_closed;
+                    } else {
+                        app.panel = Some(Panel::Chapters);
+                    }
+                }),
             )),
     )
 }
@@ -915,13 +931,11 @@ pub fn full(app: &SomeApp, ui: &Ui) -> Div {
 /// The page of the playing video on a wide window: the picture, what it is, and what can be done
 /// with it, with the chapters beside them where there is room.
 pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
-    /// The width from which the chapters lie beside the video.
-    const BESIDE: f32 = 860.;
     /// The width from which the buttons lie beside the channel rather than under it.
     const ONE_ROW: f32 = 480.;
     /// The height under which a panel over the picture would show too little of itself.
     const PANEL_ROOM: f32 = 480.;
-    let two = ui.width >= BESIDE && !app.film.chapters().is_empty();
+    let two = fits_chapters(app, ui.width) && !app.chapters_closed;
     let gap = 24.;
     let width = if two {
         ui.width - SIDE_PANE - 2. * gap
@@ -1068,11 +1082,19 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         .child(stage(app, ui, height))
         .child(words);
     let side = two.then(|| {
+        let close = IconButton::new("close-chapters", icon("close"), t("Close"))
+            .on_click(ui.act(|app, _, _| app.chapters_closed = true));
         column()
             .flex_1()
             .min_w_0()
             .h_full()
-            .child(header(t("Chapters")))
+            .child(
+                row()
+                    .w_full()
+                    .flex_shrink_0()
+                    .child(header(t("Chapters")).flex_1().min_w_0())
+                    .child(tip(close, "close-chapters", t("Close"))),
+            )
             .child(scroll_area(
                 ui,
                 "watch-chapters",

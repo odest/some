@@ -349,6 +349,8 @@ pub struct SomeApp {
     /// The user opened the rail where the window's width would have it closed. It lasts until the
     /// window is wider or narrower than that.
     rail_opened: bool,
+    /// The user closed the chapters beside the video.
+    pub chapters_closed: bool,
     pub settings: Settings,
     /// The lists picked on the pages of channels, by the channels' IDs. Others show their first.
     pub channel_tabs: HashMap<String, youtube::Tab>,
@@ -482,6 +484,7 @@ impl SomeApp {
             naming: false,
             rail_closed: false,
             rail_opened: false,
+            chapters_closed: false,
             settings,
             channel_tabs: HashMap::new(),
             picks: HashMap::new(),
@@ -1398,6 +1401,14 @@ impl Render for SomeApp {
         ui.spot = self.spot();
         ui.window = window.viewport_size();
         let page_ui = ui.sized(width - rail_width - edge - side, height - bar - foot);
+        if wide
+            && self.panel == Some(Panel::Chapters)
+            && screens::video_player::fits_chapters(self, page_ui.width)
+        {
+            // They were opened over the video, which has room for them at its side now.
+            self.panel = None;
+            self.chapters_closed = false;
+        }
 
         let (player, covers) = self.player_layer(width, height, &ui, window, cx);
         let panes = (!covers).then(|| {
@@ -2496,6 +2507,36 @@ mod tests {
             app.close_player();
         });
         assert!(!is_open(1280., cx), "a video has no queue");
+    }
+
+    #[gpui_kit::test]
+    fn chapters_are_beside_the_video_or_over_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            app.toggle_play(cx);
+        });
+        let resize = |width: f32, cx: &mut VisualTestContext| {
+            cx.simulate_resize(size(px(width), px(960.)));
+            cx.run_until_parked();
+        };
+        let state = |cx: &mut VisualTestContext| {
+            let panel = app.read_with(cx, |app, _| app.panel);
+            (panel, cx.debug_bounds("watch-chapters").is_some())
+        };
+        resize(1400., cx);
+        assert_eq!(state(cx), (None, true));
+        click(cx, "chapters");
+        assert_eq!(state(cx), (None, false));
+        click(cx, "chapters");
+        assert_eq!(state(cx), (None, true));
+        // Without the room they are over the video, and go to its side with it.
+        resize(900., cx);
+        assert_eq!(state(cx), (None, false));
+        click(cx, "chapters");
+        assert_eq!(state(cx), (Some(Panel::Chapters), false));
+        resize(1400., cx);
+        assert_eq!(state(cx), (None, true));
     }
 
     #[gpui_kit::test]
