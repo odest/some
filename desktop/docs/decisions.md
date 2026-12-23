@@ -136,5 +136,7 @@ the end of its section.
   channel's page and need no key. YouTube makes them anew every 15 minutes, so a channel isn't asked
   sooner. Eight are asked at once, and what came is kept even if the rest is broken off. Pictures aren't
   in the feeds: they come from the channels' pages, once in 30 days.
-- **What can be asked for again is in the folder for caches**, the pictures and what subscriptions
-  uploaded, and what the user made is in the one for the app's data.
+- **The home page of YouTube Music is kept for the next time the app is opened**, where it shows at once.
+  It is asked for again if it is older than an hour, as on the phone.
+- **What can be asked for again is in the folder for caches**, the pictures, that page, and what
+  subscriptions uploaded, and what the user made is in the one for the app's data.
