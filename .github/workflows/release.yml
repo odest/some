@@ -1,10 +1,12 @@
 name: Release
 
-# On every push to main, release-please keeps a release PR up to date (version bump in
-# mobile/app/build.gradle.kts + CHANGELOG.md from conventional commits). Merging that PR tags the
-# release and creates the GitHub release. For now the apk job runs only by hand, so frequent
-# releases don't spend build minutes; the line to build every release automatically is kept
-# commented out in it.
+# The apps are released on their own, as mobile-v1.2.3 and desktop-v1.2.3. On every push to main,
+# release-please keeps a release PR up to date for each app with changes in its folder (version
+# bump + the app's CHANGELOG.md from conventional commits). Merging that PR tags the release and
+# creates the GitHub release. The desktop app isn't built here yet.
+#
+# For now the apk job runs only by hand, so frequent releases don't spend build minutes; the line
+# to build every release automatically is kept commented out in it.
 #
 # The apk job runs in this workflow because a release created with GITHUB_TOKEN doesn't start
 # other workflows, so `on: release` would never fire without a PAT.
@@ -18,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag to build and upload, e.g. v0.21.0
+        description: Existing release tag to build and upload, e.g. mobile-v0.27.0
         required: true
         type: string
 
@@ -38,9 +40,9 @@ jobs:
       issues: write
       pull-requests: write
     outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-      pr: ${{ steps.release.outputs.pr }}
+      release_created: ${{ steps.release.outputs['mobile--release_created'] }}
+      tag_name: ${{ steps.release.outputs['mobile--tag_name'] }}
+      prs: ${{ steps.release.outputs.prs }}
     steps:
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
@@ -48,18 +50,18 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # Redraws the README's release badge on release-please's pull request, so the new version
-  # ships in the same merge as the version bump. A push with GITHUB_TOKEN starts no workflow,
+  # Redraws the README's release badge on release-please's pull request for the mobile app, so the
+  # new version ships in the same merge as the version bump. A push with GITHUB_TOKEN starts no workflow,
   # and release-please rewrites its branch on every push to main, after which this runs again.
   release-badge:
     needs: release-please
-    if: needs.release-please.outputs.pr != ''
+    if: contains(needs.release-please.outputs.prs, 'release-please--branches--main--components--mobile')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
-      BRANCH: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+      BRANCH: release-please--branches--main--components--mobile
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -100,10 +102,12 @@ jobs:
     steps:
       - name: Check tag
         run: |
-          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag '$TAG' is not of the form vMAJOR.MINOR.PATCH"
+          # Up to v0.26.0 the mobile app's tags had no prefix.
+          if [[ ! "$TAG" =~ ^(mobile-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not of the form mobile-vMAJOR.MINOR.PATCH"
             exit 1
           fi
+          echo "VERSION=${TAG#mobile-}" >> "$GITHUB_ENV"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,7 +126,7 @@ jobs:
       - name: Check version matches tag
         run: |
           version=$(sed -n 's/^val appVersionName = "\(.*\)".*/\1/p' "$PROJECT_DIR/app/build.gradle.kts")
-          if [[ "v$version" != "$TAG" ]]; then
+          if [[ "v$version" != "$VERSION" ]]; then
             echo "::error::$PROJECT_DIR/app/build.gradle.kts has version '$version', tag is '$TAG'"
             exit 1
           fi
@@ -162,7 +166,7 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
 
-      # The ABI split leaves app-<abi>-release.apk; release assets are named Some-<tag>-<abi>.apk.
+      # The ABI split leaves app-<abi>-release.apk; release assets are named Some-v<version>-<abi>.apk.
       - name: Verify and rename APKs
         run: |
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
@@ -170,7 +174,7 @@ jobs:
           for abi in arm64-v8a armeabi-v7a; do
             apk="$PROJECT_DIR/app/build/outputs/apk/release/app-$abi-release.apk"
             "$apksigner" verify --print-certs "$apk"
-            cp "$apk" "dist/Some-$TAG-$abi.apk"
+            cp "$apk" "dist/Some-$VERSION-$abi.apk"
           done
           cd dist
           sha256sum -- *.apk > SHA256SUMS
