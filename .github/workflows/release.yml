@@ -49,18 +49,24 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # Redraws the README's release badge on release-please's pull request for the mobile app, so the
-  # new version ships in the same merge as the version bump. A push with GITHUB_TOKEN starts no workflow,
-  # and release-please rewrites its branch on every push to main, after which this runs again.
+  # Brings the README's version badges and links up to date on release-please's pull requests, so an
+  # app's new version ships in the same merge as its version bump. A push with GITHUB_TOKEN starts no
+  # workflow, and release-please rewrites its branches on every push to main, after which this runs
+  # again.
   release-badge:
+    name: release-badge (${{ matrix.pr.headBranchName }})
     needs: release-please
-    if: contains(needs.release-please.outputs.prs, 'release-please--branches--main--components--mobile')
+    if: needs.release-please.outputs.prs != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.release-please.outputs.prs) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     env:
-      BRANCH: release-please--branches--main--components--mobile
+      BRANCH: ${{ matrix.pr.headBranchName }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,22 +74,22 @@ jobs:
           # Needed to push the badge back to the branch.
           persist-credentials: true
 
-      - name: Draw release badge
+      - name: Draw version badges
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet fonttools==4.45.1 uharfbuzz==0.57.0
           "$RUNNER_TEMP/venv/bin/python" tools/badges/generate_release.py
 
-      - name: Commit badge
+      - name: Commit badges
         run: |
-          if git diff --quiet -- assets/badges/release.svg; then
-            echo "Release badge is up to date"
+          if git diff --quiet; then
+            echo "The badges are up to date"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/badges/release.svg
-          git commit -m "chore: update release badge"
+          git add assets/badges README.md
+          git commit -m "chore: update release badges"
           git push origin "HEAD:$BRANCH"
 
   apk:
