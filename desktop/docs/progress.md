@@ -59,9 +59,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 
 ## Next
 
-What is left of smaller differences to the phone.
-
-Song recognition isn't part of the desktop app.
+Nothing is left of the list: what the phone has and suits a computer is there. Song recognition, the
+assistant, widgets, tiles, shortcuts, and Android's share menu aren't part of the desktop app.
 
 ## Known limits
 
