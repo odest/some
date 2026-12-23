@@ -6,6 +6,8 @@ edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-only"
 publish = false
+# Checked and tested with the versions of its dependencies that the desktop app ships.
+workspace = "../desktop"
 
 [dependencies]
 # Reads and writes what the files of songs say about them. MIT or Apache-2.0.

@@ -1175,7 +1175,7 @@ mod tests {
     use super::*;
     use core::prelude::v1::test;
 
-    const LIST: &str = include_str!("../crates/core/tests/data/master.m3u8");
+    const LIST: &str = include_str!("../../core/tests/data/master.m3u8");
 
     #[test]
     fn the_quality_suits_the_connection_and_the_screen() {
