@@ -19,7 +19,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   repeat, Play next, and Add to queue, going on to the next song, and recovering from a lost
   connection. Tried with real songs at their start, middle, and end, at both window sizes, with the
   sound measured.
-- Sharing copies the link.
+- Sharing copies the link, or the files of what is on the computer. Tried by pasting eight of them into
+  a folder with the Explorer.
 - Channels with each of their lists, playlists of videos with Play all and Shuffle, and what is live
   now. Tried with real channels of every kind, one without lists, and a playlist of 200 videos to its
   end.

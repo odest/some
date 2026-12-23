@@ -102,6 +102,9 @@ the end of its section.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
 
+- **Sharing a file puts it on the clipboard**, from where it can be pasted into a folder, a mail, or a
+  chat. GPUI's clipboard leaves files out on Windows, so `system.rs` hands them to Windows itself.
+
 ## Downloads
 
 - **They come through the same HLS streams as for playing.** The addresses of whole files that the phone
