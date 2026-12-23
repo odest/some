@@ -231,10 +231,24 @@ impl SomeApp {
             let asked = query.clone();
             let answer = away(cx, move || source.part(&asked, after.as_deref())).await;
             let _ = app.update(cx, |app, cx| {
-                app.feeds.receive(&query, answer);
+                app.change_feed(&query, |feeds| feeds.receive(&query, answer));
                 cx.notify();
             });
         }));
+    }
+
+    /// Changes the list for `query` with `change`, and what is selected in it along with it.
+    fn change_feed<T>(&mut self, query: &Query, change: impl FnOnce(&mut Feeds) -> T) -> T {
+        let list = |feeds: &Feeds| Some(feeds.entries.borrow().get(query)?.items.clone());
+        let before = self.selection.as_ref().and_then(|_| list(&self.feeds));
+        let done = change(&mut self.feeds);
+        if let (Some(selection), Some(before)) = (&mut self.selection, before)
+            && Rc::ptr_eq(&before, selection.items())
+        {
+            selection.follow(list(&self.feeds).unwrap_or_default());
+            self.selection.take_if(|selection| selection.is_empty());
+        }
+        done
     }
 
     /// Asks for more of a list as its end comes into view.
@@ -314,7 +328,7 @@ impl SomeApp {
             let asked = query.clone();
             let answer = away(cx, move || source.part(&asked, None)).await;
             let _ = app.update(cx, |app, cx| {
-                if !app.feeds.renew(&query, answer) {
+                if !app.change_feed(&query, |feeds| feeds.renew(&query, answer)) {
                     app.say(t("Couldn't refresh."), cx);
                 }
                 cx.notify();

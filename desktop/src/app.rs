@@ -2025,6 +2025,28 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_selection_goes_on_in_what_is_loaded_later(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let list = sample::a_playlist(1);
+        show(&app, Page::VideoPlaylist(list.clone()), cx);
+        let at = middle(cx, "playlist-video-1");
+        cx.simulate_click(at, Modifiers::control());
+        cx.run_until_parked();
+        // How many there are to pick from.
+        let there = |cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| {
+                app.selection.as_ref().expect("a selection").items().len()
+            })
+        };
+        assert_eq!(there(cx), 16);
+        app.update(cx, |app, cx| {
+            app.load_more(&crate::source::Query::Playlist(list.id), cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(there(cx), 24);
+    }
+
+    #[gpui_kit::test]
     fn a_rows_buttons_stay_under_the_pointer(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         show(&app, Page::Kept(Kept::LikedSongs), cx);
