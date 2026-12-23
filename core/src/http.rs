@@ -16,15 +16,29 @@ const PIECE: u64 = 64 * 1024;
 #[derive(Clone)]
 pub struct Http(Agent);
 
+/// Windows' own TLS and the certificates it trusts.
+#[cfg(windows)]
+fn tls() -> TlsConfig {
+    TlsConfig::builder()
+        .provider(TlsProvider::NativeTls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .build()
+}
+
+/// Mozilla's certificates, so a system too old to know YouTube's can still reach it.
+#[cfg(not(windows))]
+fn tls() -> TlsConfig {
+    TlsConfig::builder()
+        .provider(TlsProvider::Rustls)
+        .root_certs(RootCerts::WebPki)
+        .build()
+}
+
 impl Default for Http {
     fn default() -> Self {
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::NativeTls)
-            .root_certs(RootCerts::PlatformVerifier)
-            .build();
         Self(
             Agent::config_builder()
-                .tls_config(tls)
+                .tls_config(tls())
                 .timeout_connect(Some(Duration::from_secs(10)))
                 .timeout_recv_response(Some(Duration::from_secs(20)))
                 .timeout_recv_body(Some(Duration::from_secs(60)))
