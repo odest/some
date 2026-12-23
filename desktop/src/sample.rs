@@ -157,6 +157,7 @@ impl Source for Samples {
             live,
             seconds: (!live).then_some(777),
             storyboard: None,
+            list: String::new(),
             tracks: Tracks::read(&list),
         })
     }

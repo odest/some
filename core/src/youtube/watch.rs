@@ -18,6 +18,8 @@ pub struct Stream {
     pub seconds: Option<u64>,
     /// Frames to preview the seek bar with; live streams have none.
     pub storyboard: Option<Storyboard>,
+    /// The address of the HLS list that names its tracks
+    pub list: String,
     /// The qualities and sound tracks to choose from
     pub tracks: Tracks,
 }
@@ -53,15 +55,11 @@ impl YouTube {
 
     /// The video or live stream `id`, ready to play.
     pub fn stream(&self, id: &str) -> Result<Stream> {
-        let (stream, list) = match self.player(id) {
-            // YouTube may have stopped trusting the visitor. A new one costs a request once.
-            Err(Error::Unavailable(_)) => {
-                self.0.forget_visitor();
-                self.player(id)?
-            }
-            answer => answer?,
-        };
-        let list = self.0.http.text(&list, &[("User-Agent", VISIONOS_AGENT)])?;
+        let stream = self.stream_without_tracks(id)?;
+        let list = self
+            .0
+            .http
+            .text(&stream.list, &[("User-Agent", VISIONOS_AGENT)])?;
         let tracks = Tracks::read(&list);
         if tracks.qualities.is_empty() {
             return Err(Error::unreadable("no quality to play"));
@@ -69,8 +67,20 @@ impl YouTube {
         Ok(Stream { tracks, ..stream })
     }
 
-    /// The stream without its tracks, and the address of the list that names them.
-    fn player(&self, id: &str) -> Result<(Stream, String)> {
+    /// As [`Self::stream`], for a player that reads the list of tracks itself, which saves a
+    /// request.
+    pub fn stream_without_tracks(&self, id: &str) -> Result<Stream> {
+        match self.player(id) {
+            // YouTube may have stopped trusting the visitor. A new one costs a request once.
+            Err(Error::Unavailable(_)) => {
+                self.0.forget_visitor();
+                self.player(id)
+            }
+            answer => answer,
+        }
+    }
+
+    fn player(&self, id: &str) -> Result<Stream> {
         let fields = json!({"videoId": id, "contentCheckOk": true, "racyCheckOk": true});
         player(&self.0.ask_as_visitor(Client::VisionOs, "player", fields)?)
     }
@@ -85,7 +95,7 @@ impl YouTube {
     }
 }
 
-fn player(answer: &Value) -> Result<(Stream, String)> {
+fn player(answer: &Value) -> Result<Stream> {
     let status = answer.at("playabilityStatus");
     if status.at("status").as_str() != Some("OK") {
         let reason = status
@@ -94,12 +104,9 @@ fn player(answer: &Value) -> Result<(Stream, String)> {
             .or_else(|| status.string("status"));
         return Err(Error::Unavailable(reason.unwrap_or_default()));
     }
-    let list = answer
-        .string("streamingData.hlsManifestUrl")
-        .ok_or_else(|| Error::unreadable("no HLS address"))?;
     let about = answer.at("videoDetails");
     let live = about.at("isLive").as_bool() == Some(true);
-    let stream = Stream {
+    Ok(Stream {
         id: about
             .string("videoId")
             .ok_or_else(|| Error::unreadable("no video ID"))?,
@@ -114,9 +121,11 @@ fn player(answer: &Value) -> Result<(Stream, String)> {
         storyboard: answer
             .string("storyboards.playerStoryboardSpecRenderer.spec")
             .and_then(|spec| Storyboard::read(&spec)),
+        list: answer
+            .string("streamingData.hlsManifestUrl")
+            .ok_or_else(|| Error::unreadable("no HLS address"))?,
         tracks: Tracks::default(),
-    };
-    Ok((stream, list))
+    })
 }
 
 fn details(answer: &Value) -> Result<Details> {
@@ -183,18 +192,18 @@ mod tests {
 
     #[test]
     fn a_video_is_read_from_the_players_answer() {
-        let (stream, list) = player(&read("player")).unwrap();
+        let stream = player(&read("player")).unwrap();
         assert_eq!(stream.id, "aqz-KE-bpKQ");
         assert!(stream.title.starts_with("Big Buck Bunny 60fps 4K"));
         assert_eq!(stream.channel.as_deref(), Some("Blender"));
         assert_eq!((stream.live, stream.seconds), (false, Some(635)));
         assert_eq!(stream.storyboard.unwrap().pages.len(), 6);
-        assert!(list.starts_with("https://"));
+        assert!(stream.list.starts_with("https://"));
     }
 
     #[test]
     fn a_live_stream_has_no_length_and_no_storyboard() {
-        let (stream, _) = player(&read("player_live")).unwrap();
+        let stream = player(&read("player_live")).unwrap();
         assert!(stream.live);
         assert_eq!((stream.seconds, stream.storyboard), (None, None));
     }

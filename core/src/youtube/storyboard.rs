@@ -8,11 +8,12 @@ pub struct Storyboard {
     pub width: u32,
     pub height: u32,
     /// How many frames there are on all pages
-    count: u32,
+    pub count: u32,
     /// How much of the video each frame stands for, in milliseconds
-    interval: u32,
-    columns: u32,
-    rows: u32,
+    pub interval: u32,
+    /// How many frames are side by side on a page, and how many rows of them there are
+    pub columns: u32,
+    pub rows: u32,
 }
 
 /// Where a frame is: on which page, and its top left corner there, in pixels.
