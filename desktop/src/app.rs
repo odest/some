@@ -2256,7 +2256,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_song_opens_the_player_in_a_narrow_window(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        cx.simulate_resize(size(px(420.), px(840.)));
+        cx.simulate_resize(size(px(420.), px(1200.)));
         show(&app, Page::Collection(sample::a_collection(0)), cx);
         click(cx, "track-0");
         assert!(app.read_with(cx, |app, _| app.player_open));

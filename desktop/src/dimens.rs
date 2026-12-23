@@ -42,6 +42,8 @@ pub const COLLECTION_GRID_MIN: f32 = 152.;
 pub const PAGE_BAR: f32 = 64.;
 /// The cover and buttons beside a list. Material's fixed pane is up to 412 dp.
 pub const ABOUT_WIDTH: f32 = 304.;
+/// The most room the same take where they are over the list.
+pub const HEAD_WIDTH: f32 = 440.;
 /// A page this wide has them beside its list instead of over it.
 pub const TWO_PANES: f32 = 760.;
 /// The queue at the side of the page.

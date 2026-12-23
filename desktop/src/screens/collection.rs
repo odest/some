@@ -24,7 +24,7 @@ fn made_by(app: &SomeApp, ui: &Ui, collection: &Collection) -> Option<AnyElement
     const KEY: &str = "collection-artist";
     let words = detail(collection.details.clone()?);
     let mut artists = Media::Music(collection.clone()).artists();
-    let words = div().relative().min_w_0().child(words);
+    let words = div().relative().min_w_0().max_w_full().child(words);
     let line = match artists.len() {
         0 => words.into_any_element(),
         1 => words
@@ -54,7 +54,7 @@ fn made_by(app: &SomeApp, ui: &Ui, collection: &Collection) -> Option<AnyElement
             .into_any_element()
         }
     };
-    Some(row().child(line).into_any_element())
+    Some(row().max_w_full().child(line).into_any_element())
 }
 
 pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
@@ -70,11 +70,13 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
     let found = app.feeds.get(&query);
     let list = Media::Music(collection.clone());
     let then = Then::Rest(Some(collection.clone()));
-    let queue =
-        IconButton::new("queue-all", icon("queue_music"), t("Add to queue")).on_click(ui.act({
+    let queue = big_icon_button("queue-all", icon("queue_music"), t("Add to queue"))
+        .w_full()
+        .on_click(ui.act({
             let list = Items::new(vec![list.clone()]);
             move |app, _, cx| app.act(Action::Queue, list.clone(), cx)
         }));
+    let queue = tip(queue, "queue-all", t("Add to queue"));
     let count = match found.items.len() {
         0 => None,
         count if found.more => Some(words::songs_so_far(count)),
@@ -93,7 +95,7 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
             actions: play_actions(
                 true,
                 |shuffle| ui.play_list(&list, shuffle),
-                [save_button(ui, &list)],
+                [save_button(ui, &list), queue.into_any_element()],
             ),
             wide_cover: false,
         },
@@ -102,7 +104,6 @@ pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
                 .corner(CONTAINER_CORNER)
                 .draw(false, None)
         },
-        vec![tip(queue, "queue-all", t("Add to queue")).into_any_element()],
         |ui| {
             feed(ui, &query, &found, &BLANK, |songs| {
                 song_rows(ui, "track", songs, Select::Songs, &then)
@@ -120,6 +121,7 @@ fn author(ui: &Ui, channel: &By) -> AnyElement {
         channel.name.clone(),
     );
     row()
+        .max_w_full()
         .child(
             row()
                 .relative()
@@ -187,7 +189,6 @@ pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
             };
             cover.draw(false, None)
         },
-        vec![],
         |ui| {
             feed(ui, &query, &found, &BLANK, |videos| {
                 long_list(ui, LIST, videos.len(), |index, corners| {

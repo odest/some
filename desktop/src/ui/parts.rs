@@ -302,68 +302,52 @@ pub struct Subject {
     pub picture: Option<String>,
     /// Lines under the title.
     pub details: Vec<AnyElement>,
-    pub actions: Div,
+    pub actions: PlayActions,
     /// Whether the cover is as wide as a video rather than square.
     pub wide_cover: bool,
 }
 
 /// A page about one thing: `about` stays at its side while the list next to it scrolls, or lies
-/// over the list where there is no room for both. `tools` are the list's own buttons. `cover`
-/// draws the cover as wide as it is told.
+/// centred over the list where there is no room for both. `cover` draws the cover as wide as it
+/// is told.
 pub fn detail_page(
     ui: &Ui,
     key: impl Into<SharedString>,
     about: Subject,
     cover: impl Fn(f32) -> Div,
-    tools: Vec<AnyElement>,
     list: impl FnOnce(&Ui) -> Div,
 ) -> Div {
     /// The room of the title and the buttons under a cover.
-    const WORDS: f32 = 260.;
+    const WORDS: f32 = 320.;
+    /// A cover less high than this says nothing.
+    const LEAST: f32 = 88.;
     let two_panes = ui.width >= TWO_PANES;
     let ground =
         div()
             .relative()
             .size_full()
             .child(backdrop(about.picture.as_deref(), ui.width, ui.height));
-    let title = text(
-        if two_panes {
-            TypeRole::HeadlineMedium
-        } else {
-            TypeRole::HeadlineSmall
-        },
-        ColorRole::ON_SURFACE,
-        about.title,
-    )
-    .w_full()
-    .line_clamp(2)
-    .text_ellipsis();
+    let title = text(TypeRole::HeadlineMedium, ColorRole::ON_SURFACE, about.title)
+        .w_full()
+        .line_clamp(2)
+        .text_ellipsis();
     let words = column()
         .w_full()
         .min_w_0()
         .gap(rem(4.))
         .child(title)
         .children(about.details);
-    let tools = (!tools.is_empty()).then(|| {
-        row()
-            .w_full()
-            .justify_end()
-            .gap(rem(4.))
-            .pb(rem(ITEM_GAP))
-            // The selection's toolbar takes their place.
-            .when(ui.selection.is_some(), |tools| tools.invisible())
-            .children(tools)
-    });
+    // As wide as there is room for, and no higher than `height`.
+    let ratio = if about.wide_cover { 16. / 9. } else { 1. };
+    let cover = |room: f32, height: f32| {
+        let width = room.min(height * ratio);
+        cover(width).w(rem(width)).flex_shrink_0()
+    };
     let key = key.into();
     if two_panes {
         let room = ABOUT_WIDTH - 24.;
-        let width = if about.wide_cover {
-            room
-        } else {
-            (ui.height - WORDS).clamp(120., room)
-        };
+        let height = ui.height - WORDS;
         let beside = &ui.sized(ui.width - ABOUT_WIDTH, ui.height);
-        let content = column().children(tools).child(list(beside));
         let side = column()
             .relative()
             .w(rem(ABOUT_WIDTH))
@@ -373,12 +357,12 @@ pub fn detail_page(
             .pt(rem(24.))
             .pl(rem(24.))
             .gap(rem(20.))
-            .child(cover(width).w(rem(width)).flex_shrink_0())
+            .children((height >= LEAST).then(|| cover(room, height)))
             .child(words)
-            .child(about.actions)
+            .child(about.actions.draw(room))
             // The wheel over it scrolls the list too.
             .child(ui.scroll(key.clone()).wheel());
-        let list = scroll_page(beside, key, FULL_WIDTH, 24., content);
+        let list = scroll_page(beside, key, FULL_WIDTH, 24., list(beside));
         return ground.child(
             div()
                 .relative()
@@ -388,31 +372,16 @@ pub fn detail_page(
                 .child(div().flex_1().min_w_0().h_full().child(list)),
         );
     }
-    let roomy = ui.content() >= 520.;
-    let height: f32 = if roomy { 160. } else { 112. };
-    let width = if about.wide_cover {
-        (height * 16. / 9.).min(ui.content() / 2.)
-    } else {
-        height
-    };
-    let actions = about.actions;
+    let room = ui.content().min(HEAD_WIDTH);
     let head = column()
         .w_full()
-        .gap(rem(16.))
-        .child(
-            row()
-                .w_full()
-                .gap(rem(20.))
-                .child(cover(width).w(rem(width)).flex_shrink_0())
-                .child(words.flex_1()),
-        )
-        .child(
-            row()
-                .w_full()
-                .child(actions.flex_1().min_w_0())
-                .children(tools.map(|tools| tools.w_auto().pb(rem(0.)))),
-        );
-    let content = column().gap(rem(16.)).child(head).child(list(ui));
+        .items_center()
+        .text_center()
+        .gap(rem(20.))
+        .child(cover(room, (ui.height * 0.42).clamp(LEAST, 360.)))
+        .child(words.items_center())
+        .child(about.actions.draw(room).w(rem(room)));
+    let content = column().gap(rem(24.)).child(head).child(list(ui));
     ground.child(scroll_page(ui, key, FULL_WIDTH, 24., content))
 }
 
@@ -635,32 +604,66 @@ fn shaped_icon(shape: ShapeKind, symbol: &'static str) -> Div {
         )))
 }
 
+/// Play all, with the icon buttons that go with it.
+pub struct PlayActions {
+    play: MaterialButton,
+    others: Vec<AnyElement>,
+}
+
 /// Play all and Shuffle, whose handlers `play` makes, with `others` beside them. They can be
 /// pressed while there `is_something` to play.
 pub fn play_actions<H: Fn(&ClickEvent, &mut Window, &mut App) + 'static>(
     is_something: bool,
     play: impl Fn(bool) -> H,
-    others: impl IntoIterator<Item = IconButton>,
-) -> Div {
-    let label = |button: IconButton, id: &'static str, label: &'static str| tip(button, id, label);
-    row()
-        .flex_wrap()
-        .gap(rem(ITEM_GAP))
-        .child(
-            primary_button("play-all", ButtonVariant::Filled)
-                .icon(filled("play_arrow"))
-                .child(t("Play all"))
-                .disabled(!is_something)
-                .on_click(play(false)),
-        )
-        .child(label(
-            big_icon_button("shuffle", icon("shuffle"), t("Shuffle"))
-                .disabled(!is_something)
-                .on_click(play(true)),
-            "shuffle",
-            t("Shuffle"),
-        ))
-        .children(others)
+    others: impl IntoIterator<Item = AnyElement>,
+) -> PlayActions {
+    let shuffle = big_icon_button("shuffle", icon("shuffle"), t("Shuffle"))
+        .w_full()
+        .disabled(!is_something)
+        .on_click(play(true));
+    let shuffle = tip(shuffle, "shuffle", t("Shuffle")).into_any_element();
+    PlayActions {
+        play: primary_button("play-all", ButtonVariant::Filled)
+            .w_full()
+            .icon(filled("play_arrow"))
+            .child(t("Play all"))
+            .disabled(!is_something)
+            .on_click(play(false)),
+        others: std::iter::once(shuffle).chain(others).collect(),
+    }
+}
+
+impl PlayActions {
+    /// Fills a row `width` dp wide, or two of them where the label of Play all needs one of its
+    /// own.
+    fn draw(self, width: f32) -> Div {
+        /// The label in the language where it is the longest.
+        const PLAY: f32 = 172.;
+        const SIDE: f32 = 56.;
+        let beside = width - self.others.len() as f32 * (SIDE + ITEM_GAP) >= PLAY;
+        // The button is in its tooltip's or its menu's box, which it fills.
+        let others = self.others.into_iter().map(|button| {
+            let button = column().min_w_0().child(button);
+            if beside {
+                button.w(rem(SIDE)).flex_shrink_0()
+            } else {
+                button.flex_1()
+            }
+        });
+        let play = column().flex_1().min_w_0().child(self.play);
+        if beside {
+            return row()
+                .w_full()
+                .gap(rem(ITEM_GAP))
+                .child(play)
+                .children(others);
+        }
+        column()
+            .w_full()
+            .gap(rem(ITEM_GAP))
+            .child(row().w_full().child(play))
+            .child(row().w_full().gap(rem(ITEM_GAP)).children(others))
+    }
 }
 
 /// A page's main button, as wide as its label needs.
@@ -676,7 +679,7 @@ pub fn big_icon_button(id: &'static str, symbol: Icon, label: &'static str) -> I
 }
 
 /// Saves `list`, an album or a playlist, or forgets it.
-pub fn save_button(ui: &Ui, list: &Media) -> IconButton {
+pub fn save_button(ui: &Ui, list: &Media) -> AnyElement {
     let items = Items::new(vec![list.clone()]);
     let saved = ui.library.has_saved(&items);
     let (action, symbol) = if saved {
@@ -684,8 +687,10 @@ pub fn save_button(ui: &Ui, list: &Media) -> IconButton {
     } else {
         (Action::Save, icon("bookmark"))
     };
-    big_icon_button("save", symbol, action.label())
+    let button = big_icon_button("save", symbol, action.label())
+        .w_full()
         .toggle(true)
         .selected(saved)
-        .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)))
+        .on_click(ui.act(move |app, _, cx| app.act(action, items.clone(), cx)));
+    tip(button, "save", action.label()).into_any_element()
 }

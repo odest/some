@@ -112,11 +112,30 @@ pub fn menu_button(
     open: bool,
     items: impl IntoIterator<Item = MaterialMenuItem>,
 ) -> MenuPopup {
+    button_menu(
+        ui,
+        key,
+        IconButton::new(key, symbol, label),
+        label,
+        open,
+        items,
+    )
+}
+
+/// The same with a `button` of another look, which has no click handler.
+pub fn button_menu(
+    ui: &Ui,
+    key: &'static str,
+    button: IconButton,
+    label: &'static str,
+    open: bool,
+    items: impl IntoIterator<Item = MaterialMenuItem>,
+) -> MenuPopup {
     MenuPopup::new(
         (ElementId::from(key), "popup"),
         div()
             .debug_selector(move || key.into())
-            .child(IconButton::new(key, symbol, label)),
+            .child(tip(button, key, label)),
         MaterialMenu::new((ElementId::from(key), "menu")).items(items),
     )
     .anchor(Anchor::TopRight)
@@ -159,16 +178,27 @@ pub fn choice_menu(
 
 /// Picks the order of `list`. Picking the current one again turns it around.
 pub fn sort_button(app: &SomeApp, ui: &Ui, list: &'static Listing) -> MenuPopup {
+    let button = IconButton::new(list.key, icon("sort"), t("Sort by"));
+    sort_menu(app, ui, list, button)
+}
+
+/// The same among the buttons of a page about one thing.
+pub fn wide_sort_button(app: &SomeApp, ui: &Ui, list: &'static Listing) -> MenuPopup {
+    let button = big_icon_button(list.key, icon("sort"), t("Sort by")).w_full();
+    sort_menu(app, ui, list, button)
+}
+
+fn sort_menu(app: &SomeApp, ui: &Ui, list: &'static Listing, button: IconButton) -> MenuPopup {
     let order = app.views.order(list);
     let arrow = if order.descends() {
         "arrow_downward"
     } else {
         "arrow_upward"
     };
-    menu_button(
+    button_menu(
         ui,
         list.key,
-        icon("sort"),
+        button,
         t("Sort by"),
         app.open_menu == Some(list.key),
         list.sorts.iter().map(|sort| {

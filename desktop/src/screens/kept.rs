@@ -53,7 +53,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     let picture = list.picture();
     let mut tools = Vec::new();
     if items.len() > 1 {
-        tools.push(sort_button(app, ui, listing(kept)).into_any_element());
+        tools.push(wide_sort_button(app, ui, listing(kept)).into_any_element());
     }
     if matches!(kept, Kept::Songs(_) | Kept::Videos(_)) {
         tools.push(playlist_options(app, ui, kept, &title).into_any_element());
@@ -69,7 +69,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
         actions: play_actions(
             !items.is_empty(),
             |shuffle| ui.play_list(&list, shuffle),
-            [],
+            tools,
         ),
         wide_cover: videos,
     };
@@ -82,7 +82,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
             .corner(CONTAINER_CORNER)
             .draw(false, None),
     };
-    detail_page(ui, "kept", about, cover, tools, |ui| {
+    detail_page(ui, "kept", about, cover, |ui| {
         if items.is_empty() {
             let (symbol, message) = blank(kept);
             return empty_state(ShapeKind::SoftBurst, symbol, t("Nothing here yet"), message);
@@ -112,10 +112,10 @@ fn playlist_options(app: &SomeApp, ui: &Ui, kept: Kept, name: &SharedString) -> 
         app.open_menu = None;
         app.ask(Dialog::DeletePlaylist(kept));
     }));
-    menu_button(
+    button_menu(
         ui,
         KEY,
-        icon("more_vert"),
+        big_icon_button(KEY, icon("more_vert"), t("Options")).w_full(),
         t("Options"),
         app.open_menu == Some(KEY),
         [rename, delete],
