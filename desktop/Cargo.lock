@@ -7007,6 +7007,7 @@ dependencies = [
  "gpui-material-symbols",
  "image",
  "log",
+ "raw-window-handle",
  "serde",
  "serde_json",
  "some-core",

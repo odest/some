@@ -335,6 +335,17 @@ fn local(path: &Path, side: u32) -> Option<RgbaImage> {
     }
 }
 
+/// The picture at `url` as a JPEG at least about `side` pixels large, if it has that many. It may have
+/// to be fetched.
+pub fn jpeg(url: &str, side: u32) -> Option<Vec<u8>> {
+    let size = (side, side);
+    let picture = image::DynamicImage::from(source(&sized(url, size), size)?);
+    let mut bytes = Vec::new();
+    let encoder = image::codecs::jpeg::JpegEncoder::new(&mut bytes);
+    picture.into_rgb8().write_with_encoder(encoder).ok()?;
+    Some(bytes)
+}
+
 /// The whole picture at `url`, or one that is enough for `size`.
 fn source(url: &str, size: (u32, u32)) -> Option<RgbaImage> {
     if let Some(path) = url.strip_prefix(local::PICTURE) {

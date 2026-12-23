@@ -4,6 +4,7 @@ mod actions;
 mod app;
 #[cfg(feature = "capture")]
 mod capture;
+mod controls;
 mod deck;
 mod dimens;
 mod downloads;

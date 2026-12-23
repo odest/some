@@ -21,6 +21,7 @@ use some_core::{
 };
 
 use crate::{
+    controls::Controls,
     deck::{self, Deck},
     dimens::*,
     downloads::Downloads,
@@ -293,6 +294,8 @@ pub struct SomeApp {
     pub rate: f64,
     /// How many lines the screen has.
     pub lines: u32,
+    /// What Windows shows of what plays, if anything is really played.
+    pub controls: Option<Controls>,
     /// The graphics card the window is drawn with, if anything is really played.
     pub adapter: Option<String>,
     pub window: AnyWindowHandle,
@@ -396,7 +399,8 @@ impl SomeApp {
         let adapter = window.gpu_specs().filter(|_| services.plays);
         let adapter = adapter.map(|specs| specs.device_name);
         let settings = Settings::new(&services.store);
-        Self {
+        let plays = services.plays;
+        let mut app = Self {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
             suggesting: None,
@@ -424,6 +428,7 @@ impl SomeApp {
             positions,
             rate,
             lines,
+            controls: None,
             adapter,
             window: window.window_handle(),
             shorts: Items::default(),
@@ -454,7 +459,11 @@ impl SomeApp {
             video_position: film::seek_slider(cx),
             focus,
             ui: Ui::new(cx.weak_entity()),
+        };
+        if plays {
+            app.use_controls(window, cx);
         }
+        app
     }
 
     #[cfg(feature = "capture")]
