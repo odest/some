@@ -17,6 +17,7 @@ use crate::{
     media::{self, By, Media},
     pictures::{Form, picture},
     player::{Track, TrackKind},
+    theme,
     tracks::{About, names},
     ui::*,
     words,
@@ -449,6 +450,7 @@ fn chapters_bar(app: &SomeApp) -> Div {
         film.skips
             .iter()
             .map(|skip| (film.percent(skip.start), film.percent(skip.end))),
+        theme::color_over_video(ColorRole::PRIMARY),
         white().opacity(0.3),
     )
     .children(preview)

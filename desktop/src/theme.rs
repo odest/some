@@ -2,7 +2,7 @@
 
 use std::{cell::Cell, sync::LazyLock};
 
-use gpui_kit::{App, IntoElement, Window};
+use gpui_kit::{App, Hsla, IntoElement, Window};
 use gpui_kit_material::{
     color::{
         ColorRole, Scheme,
@@ -84,6 +84,11 @@ fn scheme(dark: bool) -> Scheme {
 /// Draws `child` in the dark colours whatever the mode, for what lies over a video.
 pub fn over_video(id: &'static str, child: impl IntoElement) -> Scope {
     Scope::new(id).scheme(scheme(true)).child(child)
+}
+
+/// The same for one colour that is drawn right away.
+pub fn color_over_video(role: ColorRole) -> Hsla {
+    theme::rgba(scheme(true).get(role)).into()
 }
 
 thread_local! {
