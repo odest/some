@@ -1,0 +1,159 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/channel/UCidyEq0ZC6rcqZmwKt_g_2g/featured"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UCidyEq0ZC6rcqZmwKt_g_2g",
+        "params": "EghmZWF0dXJlZPIGBAoCMgA%3D",
+        "canonicalBaseUrl": "/channel/UCidyEq0ZC6rcqZmwKt_g_2g"
+       }
+      },
+      "title": "Home",
+      "selected": true,
+      "content": {
+       "sectionListRenderer": {
+        "contents": [],
+        "hideBottomSeparator": true,
+        "targetId": "browse-feedUCidyEq0ZC6rcqZmwKt_g_2gfeatured",
+        "disablePullToRefresh": true
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "header": {
+  "pageHeaderRenderer": {
+   "pageTitle": "Boards of Canada - Topic",
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "Boards of Canada - Topic"
+       },
+       "maxLines": 2
+      }
+     },
+     "image": {
+      "decoratedAvatarViewModel": {
+       "avatar": {
+        "avatarViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://yt3.googleusercontent.com/S3nypVH8bWOYixpvGDirlWSiyPvMUKPRJxvVpWX520hzu0MEeuS8q6a3uOcgVvvm6ibsJ_rOew=s72-c-k-c0x00ffffff-no-rj",
+            "width": 72,
+            "height": 72
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/S3nypVH8bWOYixpvGDirlWSiyPvMUKPRJxvVpWX520hzu0MEeuS8q6a3uOcgVvvm6ibsJ_rOew=s120-c-k-c0x00ffffff-no-rj",
+            "width": 120,
+            "height": 120
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/S3nypVH8bWOYixpvGDirlWSiyPvMUKPRJxvVpWX520hzu0MEeuS8q6a3uOcgVvvm6ibsJ_rOew=s160-c-k-c0x00ffffff-no-rj",
+            "width": 160,
+            "height": 160
+           }
+          ]
+         },
+         "avatarImageSize": "AVATAR_SIZE_XL"
+        }
+       }
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "10 videos"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•"
+      }
+     },
+     "description": {},
+     "banner": {
+      "imageBannerViewModel": {
+       "image": {
+        "sources": [
+         {
+          "url": "https://yt3.googleusercontent.com/jKF3h_iZSp19dxS8ijQLmqQvsbQ6f03GprnY9qMbVFzRmXdrn33WDV4pE3DpLe_HcVyrNR5CP88=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1060,
+          "height": 175
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/jKF3h_iZSp19dxS8ijQLmqQvsbQ6f03GprnY9qMbVFzRmXdrn33WDV4pE3DpLe_HcVyrNR5CP88=w1138-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1138,
+          "height": 188
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/jKF3h_iZSp19dxS8ijQLmqQvsbQ6f03GprnY9qMbVFzRmXdrn33WDV4pE3DpLe_HcVyrNR5CP88=w1707-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1707,
+          "height": 283
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/jKF3h_iZSp19dxS8ijQLmqQvsbQ6f03GprnY9qMbVFzRmXdrn33WDV4pE3DpLe_HcVyrNR5CP88=w2120-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2120,
+          "height": 351
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/jKF3h_iZSp19dxS8ijQLmqQvsbQ6f03GprnY9qMbVFzRmXdrn33WDV4pE3DpLe_HcVyrNR5CP88=w2276-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2276,
+          "height": 377
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/jKF3h_iZSp19dxS8ijQLmqQvsbQ6f03GprnY9qMbVFzRmXdrn33WDV4pE3DpLe_HcVyrNR5CP88=w2560-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2560,
+          "height": 424
+         }
+        ]
+       },
+       "style": "IMAGE_BANNER_STYLE_INSET"
+      }
+     }
+    }
+   }
+  }
+ },
+ "metadata": {
+  "channelMetadataRenderer": {
+   "title": "Boards of Canada - Topic",
+   "description": "Boards of Canada are a Scottish electronic music duo consisting of brothers Mike Sandison and Marcus Eoin, active since 1986. Their work is largely influenced by 1970s public broadcasting media, incorporating vintage synthesiser tones, analog equipment, samples, and hip-hop-inspired beats. Critics have described their music as exploring themes related to nostalgia, childhood memory, science, spirituality, and environmental concerns.\nAfter releasing several early EPs, the group signed to Warp Records in 1998 and released their debut album Music Has the Right to Children to widespread critical acclaim; it is now considered a landmark album in electronic music. This was followed by their second studio album Geogaddi, which adopted a darker tone and references to religious cults and esoteric subjects. Their third studio album The Campfire Headphase, emphasized more organic instrumentation and conventional song structures. After a seven-year hiatus, the duo returned in 2013 with their fourth studio album Tomorrow's Harvest, which drew inspiration from film scores. Following another hiatus, this time lasting 13 years, they released their fifth studio album, Inferno, in 2026.",
+   "rssUrl": "https://www.youtube.com/feeds/videos.xml?channel_id=UCidyEq0ZC6rcqZmwKt_g_2g",
+   "externalId": "UCidyEq0ZC6rcqZmwKt_g_2g",
+   "ownerUrls": [
+    "http://www.youtube.com/channel/UCidyEq0ZC6rcqZmwKt_g_2g"
+   ],
+   "avatar": {
+    "thumbnails": [
+     {
+      "url": "https://yt3.googleusercontent.com/7iHR5Kruw9JyRD4gsVLXnTKiQywEhDbO8FxK4yHHshWTw_Abk0dj15tCQ-hmuQfAt2P9v6YTlA=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900
+     }
+    ]
+   },
+   "channelUrl": "https://www.youtube.com/channel/UCidyEq0ZC6rcqZmwKt_g_2g",
+   "isFamilySafe": true,
+   "musicArtistName": "Boards of Canada",
+   "vanityChannelUrl": "http://www.youtube.com/channel/UCidyEq0ZC6rcqZmwKt_g_2g"
+  }
+ }
+}

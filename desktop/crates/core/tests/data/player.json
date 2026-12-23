@@ -1,0 +1,23 @@
+{
+ "playabilityStatus": {
+  "status": "OK"
+ },
+ "streamingData": {
+  "hlsManifestUrl": "https://manifest.googlevideo.com/api/manifest/hls_variant/playlist/index.m3u8"
+ },
+ "videoDetails": {
+  "videoId": "aqz-KE-bpKQ",
+  "title": "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film",
+  "lengthSeconds": "635",
+  "channelId": "UCSMOQeBJ2RAnuFungnQOxLg",
+  "viewCount": "23716129",
+  "author": "Blender",
+  "isLiveContent": false
+ },
+ "storyboards": {
+  "playerStoryboardSpecRenderer": {
+   "spec": "https://i.ytimg.com/sb/aqz-KE-bpKQ/storyboard3_L$L/$N.jpg?sqp=-oaymwGhAUg48quKqQOYAYgBAZUBAAAEQpgBMqABPKgBBLIBQBANDBAVHyYtDg4PEhcrLCkPDhAVHyoyKQ8RFBgmPTgtERQeKjFLRzYVHCkuOUdNPyUuNz1HUlFFM0BCQ0xERkO6AUARERUjRENDQxETFi9DQ0NDFRYpQ0NDQ0MjL0NDQ0NDQ0RDQ0NDQ0JCQ0NDQ0NCQkJDQ0NDQkJCQkNDQ0JCQkJCovOX_wMGCIjX2dgG|48#27#100#10#10#0#default#rs$AOn4CLDPDl_KKgtA3h5dzVtWRmFOH9l-nw|80#45#128#10#10#5000#M$M#rs$AOn4CLC2PQ30PltmJK0ohKD-6otCJ7O6FQ|160#90#128#5#5#5000#M$M#rs$AOn4CLDGGh0SU8r0C3vAk-1kcduV6qmSqg",
+   "recommendedLevel": 2
+  }
+ }
+}

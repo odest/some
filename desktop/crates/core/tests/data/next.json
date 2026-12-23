@@ -1,0 +1,1062 @@
+{
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "results": {
+    "results": {
+     "contents": [
+      {
+       "videoPrimaryInfoRenderer": {
+        "title": {
+         "runs": [
+          {
+           "text": "Blender 3.0 Beginner Tutorial - Part 1"
+          }
+         ]
+        },
+        "viewCount": {
+         "videoViewCountRenderer": {
+          "viewCount": {
+           "simpleText": "9,337,405 views"
+          },
+          "shortViewCount": {
+           "simpleText": "9.3M views"
+          },
+          "originalViewCount": "0"
+         }
+        },
+        "dateText": {
+         "simpleText": "Premiered Dec 3, 2021"
+        },
+        "relativeDateText": {
+         "simpleText": "5 years ago"
+        }
+       }
+      },
+      {
+       "videoSecondaryInfoRenderer": {
+        "owner": {
+         "videoOwnerRenderer": {
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.ggpht.com/DSzMBU-1G4ZvdLS6YtnItbZliceGWE2uS8VIo2jYcxEDqPtSmYIFcDk6NXgjn99qXoab06XWnw=s48-c-k-c0x00ffffff-no-rj",
+             "width": 48,
+             "height": 48
+            },
+            {
+             "url": "https://yt3.ggpht.com/DSzMBU-1G4ZvdLS6YtnItbZliceGWE2uS8VIo2jYcxEDqPtSmYIFcDk6NXgjn99qXoab06XWnw=s88-c-k-c0x00ffffff-no-rj",
+             "width": 88,
+             "height": 88
+            },
+            {
+             "url": "https://yt3.ggpht.com/DSzMBU-1G4ZvdLS6YtnItbZliceGWE2uS8VIo2jYcxEDqPtSmYIFcDk6NXgjn99qXoab06XWnw=s176-c-k-c0x00ffffff-no-rj",
+             "width": 176,
+             "height": 176
+            }
+           ]
+          },
+          "title": {
+           "runs": [
+            {
+             "text": "Blender Guru",
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "UCOKHwx1VCdgnxwbjyb9Iu1g",
+               "canonicalBaseUrl": "/@blenderguru"
+              }
+             }
+            }
+           ]
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCOKHwx1VCdgnxwbjyb9Iu1g",
+            "canonicalBaseUrl": "/@blenderguru"
+           }
+          },
+          "subscriberCountText": {
+           "simpleText": "3.45M subscribers"
+          },
+          "badges": [
+           {
+            "metadataBadgeRenderer": {
+             "icon": {
+              "iconType": "CHECK_CIRCLE_THICK"
+             },
+             "style": "BADGE_STYLE_TYPE_VERIFIED",
+             "tooltip": "Verified"
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "engagementPanels": [
+  {
+   "engagementPanelSectionListRenderer": {
+    "panelIdentifier": "engagement-panel-macro-markers-description-chapters",
+    "header": {
+     "engagementPanelTitleHeaderRenderer": {
+      "title": {
+       "runs": [
+        {
+         "text": "Chapters"
+        }
+       ]
+      },
+      "subtitle": {}
+     }
+    },
+    "content": {
+     "macroMarkersListRenderer": {
+      "contents": [
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Intro"
+         },
+         "timeDescription": {
+          "simpleText": "0:00"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_9133.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLB65o7xrZuPB9KvQsIf6zmljXhpig",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_9133.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLB5zs4CMP6e75D4MfdNPEOt1Khrow",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 0
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "0 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "The basics"
+         },
+         "timeDescription": {
+          "simpleText": "1:15"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_102300.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLC0o7nAITpDyQmHy3QTaiMgREVkrg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_102300.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCXgAj0QsuzM2A613gFO1A80AA9wg",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 75
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "1 minute, 15 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Moving objects"
+         },
+         "timeDescription": {
+          "simpleText": "2:45"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_180166.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAnomdTF_YUDXVh-yBS4jkN1S5XSw",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_180166.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDinn_HYSzPyUwVMoT6xNtjJtmtXg",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 165
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "2 minutes, 45 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Axis snapping"
+         },
+         "timeDescription": {
+          "simpleText": "4:04"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_266233.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBV2OqO8OVJ38rS6zWfMB13qyACBA",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_266233.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLC6_1c3WhkwY2MW5nVJbCcWlJm3mg",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 244
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "4 minutes, 4 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Rotate and Scale"
+         },
+         "timeDescription": {
+          "simpleText": "5:08"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_321766.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAgkdDbNV1FKn5UmnczZrY3PK8kLg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_321766.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLArAeAy4L3qaOz_ER33EeIyi-uWHg",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 308
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "5 minutes, 8 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Orbiting"
+         },
+         "timeDescription": {
+          "simpleText": "6:20"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_404933.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLCsjw8esOyLUAiuq_IqmJ6Kgqlbqg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_404933.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDY82Z2n_OfYT7dBtwCWzUByGEMqw",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 380
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "6 minutes, 20 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Scaling the interface"
+         },
+         "timeDescription": {
+          "simpleText": "7:18"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_448966.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLANelqFwh5XgxqONmYnxF1RFpy9Lg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_448966.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDgVpcyhZRArYmNMI9E3MBPu_ywHw",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 438
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "7 minutes, 18 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Panning"
+         },
+         "timeDescription": {
+          "simpleText": "8:31"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_540933.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLA4V6e-6qs-0ipbVOv32g5_U5L4HQ",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_540933.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLD8z5KQTaEfd_O37n6CveaVxy5OXg",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 511
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "8 minutes, 31 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Zooming"
+         },
+         "timeDescription": {
+          "simpleText": "9:01"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_541933.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDaoKeCVTGTEYPc3emJ-sQnK7F4yw",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_541933.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBZEEqyUz0yYCz6LDQ79fH-EFTd7Q",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 541
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "9 minutes, 1 second"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Focus on object"
+         },
+         "timeDescription": {
+          "simpleText": "9:24"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_592100.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLCL_PMHLo652wDtu0qI-hihxiHN7Q",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_592100.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCC9or4jKPSR8Y9NqqsFx5eFPplCQ",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 564
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "9 minutes, 24 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Align View to Axis"
+         },
+         "timeDescription": {
+          "simpleText": "10:14"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_635933.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDnBnxiqP6dV4ITiSDWEn0su8pHuw",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_635933.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDGeyjKUqVhRAjnKRULO16Mlr_xrA",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 614
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "10 minutes, 14 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Orthographic/Perspective View"
+         },
+         "timeDescription": {
+          "simpleText": "11:21"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_681966.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLCOnTECC-iiMuj0Eusm5332cMrPgw",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_681966.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLAU7OReGU7eBJWhRg52NwvLD78B2g",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 681
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "11 minutes, 21 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Properties"
+         },
+         "timeDescription": {
+          "simpleText": "13:00"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_804166.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLD-PY85o7k5EjJwGvZ0k1pKUSR7PQ",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_804166.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBZ_9ZWEHnlPrVmV46k4vUGVysamw",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 780
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "13 minutes"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "The outliner"
+         },
+         "timeDescription": {
+          "simpleText": "14:12"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_866366.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLCzZi0cvSDWmPaYFYZoTR2hHfcX_g",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_866366.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLA4BdNBUacOEgPWQDDqS_exY-US1A",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 852
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "14 minutes, 12 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Camera view"
+         },
+         "timeDescription": {
+          "simpleText": "14:55"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_917200.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDJ4VGbtJhzXaVC5ThiBIqpupbL9w",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_917200.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCTBNqqDKQiIAf1eFYbMntG0QHv4Q",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 895
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "14 minutes, 55 seconds"
+        }
+       },
+       {
+        "macroMarkersListItemRenderer": {
+         "title": {
+          "simpleText": "Keyboard shortcut PDF"
+         },
+         "timeDescription": {
+          "simpleText": "15:28"
+         },
+         "thumbnail": {
+          "thumbnails": [
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_932266.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAVsHAL5geNCANxejG0U2E3eF_Zvg",
+            "width": 168,
+            "height": 94
+           },
+           {
+            "url": "https://i.ytimg.com/vi/nIoXOplUvAw/hqdefault_932266.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLDBPCkHJ8-5z9cP9VqO7yrQzDi8ow",
+            "width": 336,
+            "height": 188
+           }
+          ]
+         },
+         "onTap": {
+          "watchEndpoint": {
+           "videoId": "nIoXOplUvAw",
+           "continuePlayback": true,
+           "startTimeSeconds": 928
+          }
+         },
+         "macroMarkerRepeatStateEntityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+         "endRepeatCommand": {
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "entityUpdateCommand": {
+              "entityBatchUpdate": {
+               "mutations": [
+                {
+                 "entityKey": "EgxyZXBlYXRfc3RhdGUgyQIoAQ%3D%3D",
+                 "type": "ENTITY_MUTATION_TYPE_DELETE"
+                }
+               ]
+              }
+             }
+            },
+            {
+             "repeatChapterCommand": {
+              "repeat": "REPEAT_CHAPTER_TYPE_DISABLE_REPEAT"
+             }
+            }
+           ]
+          }
+         },
+         "playerStateEntityKey": "Eh8veW91dHViZS9hcHAvd2F0Y2gvcGxheWVyX3N0YXRlIMMCKAE%3D",
+         "carouselType": "MACRO_MARKERS_LIST_ITEM_RENDERER_CAROUSEL_TYPE_DEFAULT",
+         "timeDescriptionA11yLabel": "15 minutes, 28 seconds"
+        }
+       }
+      ],
+      "syncButtonLabel": {
+       "runs": [
+        {
+         "text": "Sync to video time"
+        }
+       ]
+      },
+      "syncModelEntityKey": "EgpzeW5jX21vZGVsIMQBKAE%3D"
+     }
+    },
+    "visibility": "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"
+   }
+  }
+ ]
+}

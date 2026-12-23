@@ -1,0 +1,23 @@
+{
+ "playabilityStatus": {
+  "status": "OK"
+ },
+ "streamingData": {
+  "hlsManifestUrl": "https://manifest.googlevideo.com/api/manifest/hls_variant/playlist/index.m3u8"
+ },
+ "videoDetails": {
+  "videoId": "rFZHOHl-L8A",
+  "title": "lofi hip hop radio 📚 beats to relax/study to",
+  "lengthSeconds": "0",
+  "isLive": true,
+  "channelId": "UCSJ4gkVC6NrvII8umztf0Ow",
+  "viewCount": "32995667",
+  "author": "Lofi Girl",
+  "isLiveContent": true
+ },
+ "storyboards": {
+  "playerLiveStoryboardSpecRenderer": {
+   "spec": "https://i.ytimg.com/sb/rFZHOHl-L8A/storyboard_live_90_3x3_b1/M$M.jpg?rs=AOn4CLB1HmxyKRAah5Vr1bh6mPzkAfryBw#159#90#3#3"
+  }
+ }
+}

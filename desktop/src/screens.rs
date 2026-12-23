@@ -1,0 +1,14 @@
+//! The app's pages, one module each. They draw what the mobile app shows, with example content.
+
+pub mod artist;
+pub mod channel;
+pub mod collection;
+pub mod dialogs;
+pub mod home;
+pub mod kept;
+pub mod library;
+pub mod music_player;
+pub mod search;
+pub mod settings;
+pub mod subscriptions;
+pub mod video_player;

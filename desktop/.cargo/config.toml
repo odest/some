@@ -1,0 +1,4 @@
+# Builds the Visual C++ runtime into the program. Windows doesn't come with VCRUNTIME140.dll, and
+# without it the program wouldn't start.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

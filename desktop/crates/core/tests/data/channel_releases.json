@@ -1,0 +1,725 @@
+{
+ "contents": {
+  "twoColumnBrowseResultsRenderer": {
+   "tabs": [
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/featured"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EghmZWF0dXJlZPIGBAoCMgA%3D",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Home"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/videos"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EgZ2aWRlb3PyBgQKAjoA",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Videos"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/shorts"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EgZzaG9ydHPyBgUKA5oBAA%3D%3D",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Shorts"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/releases"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EghyZWxlYXNlc_IGBQoDsgEA",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Releases",
+      "selected": true,
+      "content": {
+       "richGridRenderer": {
+        "contents": [
+         {
+          "richItemRenderer": {
+           "content": {
+            "playlistRenderer": {
+             "playlistId": "OLAK5uy_mn9U2w_602dvM2QUcbw7cfsmIKZeeD8qw",
+             "title": {
+              "simpleText": "Veridis Quo"
+             },
+             "thumbnails": [
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/HhZaHf8RP6g/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDqXmNRJl59H8QkM2m3E2VPPcJewA",
+                 "width": 480,
+                 "height": 270
+                }
+               ]
+              },
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/HhZaHf8RP6g/default.jpg",
+                 "width": 43,
+                 "height": 20
+                }
+               ]
+              }
+             ],
+             "videoCount": "2",
+             "navigationEndpoint": {
+              "commandMetadata": {
+               "webCommandMetadata": {
+                "url": "/watch?v=HhZaHf8RP6g&list=OLAK5uy_mn9U2w_602dvM2QUcbw7cfsmIKZeeD8qw"
+               }
+              }
+             },
+             "shortBylineText": {
+              "runs": [
+               {
+                "text": "Daft Punk",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               },
+               {
+                "text": " · "
+               },
+               {
+                "text": "Album",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               }
+              ]
+             },
+             "videoCountText": {
+              "runs": [
+               {
+                "text": "2"
+               },
+               {
+                "text": " videos"
+               }
+              ]
+             },
+             "longBylineText": {
+              "runs": [
+               {
+                "text": "Daft Punk",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               },
+               {
+                "text": " · "
+               },
+               {
+                "text": "Album",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               }
+              ]
+             },
+             "thumbnailRenderer": {
+              "playlistCustomThumbnailRenderer": {
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://i9.ytimg.com/s_p/OLAK5uy_mn9U2w_602dvM2QUcbw7cfsmIKZeeD8qw/mqdefault.jpg?sqp=CPjEq9kGir7X7AMICPny-tgGEAE=&rs=AOn4CLDVZuKKSQoaC1UJ2nWLqT0LH0ay7g&v=1797175673",
+                  "width": 180,
+                  "height": 180
+                 },
+                 {
+                  "url": "https://i9.ytimg.com/s_p/OLAK5uy_mn9U2w_602dvM2QUcbw7cfsmIKZeeD8qw/sddefault.jpg?sqp=CPjEq9kGir7X7AMICPny-tgGEAE=&rs=AOn4CLDM1gvJFBoAJdgv7f5fOV0K-ISN5A&v=1797175673",
+                  "width": 640,
+                  "height": 640
+                 },
+                 {
+                  "url": "https://i9.ytimg.com/s_p/OLAK5uy_mn9U2w_602dvM2QUcbw7cfsmIKZeeD8qw/maxresdefault.jpg?sqp=CPjEq9kGir7X7AMICPny-tgGEAE=&rs=AOn4CLCpETjJAAwnnWAFevity2OtABXQfA&v=1797175673",
+                  "width": 1200,
+                  "height": 1200
+                 }
+                ]
+               }
+              }
+             },
+             "thumbnailOverlays": [
+              {
+               "thumbnailOverlayBottomPanelRenderer": {
+                "text": {
+                 "simpleText": "2 songs"
+                },
+                "icon": {
+                 "iconType": "MUSIC"
+                }
+               }
+              },
+              {
+               "thumbnailOverlayHoverTextRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Play all"
+                  }
+                 ]
+                },
+                "icon": {
+                 "iconType": "PLAY_ALL"
+                }
+               }
+              },
+              {
+               "thumbnailOverlayNowPlayingRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Now playing"
+                  }
+                 ]
+                }
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         {
+          "richItemRenderer": {
+           "content": {
+            "playlistRenderer": {
+             "playlistId": "OLAK5uy_neuzTO2KMn_6ilgyHagsib6AXTq8Wv13o",
+             "title": {
+              "simpleText": "Random Access Memories (Drumless Edition)"
+             },
+             "thumbnails": [
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/v9j_blPbiUk/hqdefault.jpg?sqp=-oaymwEXCOADEI4CSFryq4qpAwkIARUAAIhCGAE=&rs=AOn4CLDLHIBQ9Afr5wNDrSEXcA9_NnNHZg",
+                 "width": 480,
+                 "height": 270
+                }
+               ]
+              },
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/SSM4fCuCeAk/default.jpg",
+                 "width": 43,
+                 "height": 20
+                }
+               ]
+              },
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/zhl-Cs1-sG4/default.jpg",
+                 "width": 43,
+                 "height": 20
+                }
+               ]
+              },
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/WLa3JlGANuU/default.jpg",
+                 "width": 43,
+                 "height": 20
+                }
+               ]
+              },
+              {
+               "thumbnails": [
+                {
+                 "url": "https://i.ytimg.com/vi/a5uQMwRMHcs/default.jpg",
+                 "width": 43,
+                 "height": 20
+                }
+               ]
+              }
+             ],
+             "videoCount": "13",
+             "navigationEndpoint": {
+              "commandMetadata": {
+               "webCommandMetadata": {
+                "url": "/watch?v=v9j_blPbiUk&list=OLAK5uy_neuzTO2KMn_6ilgyHagsib6AXTq8Wv13o"
+               }
+              }
+             },
+             "shortBylineText": {
+              "runs": [
+               {
+                "text": "Daft Punk",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               },
+               {
+                "text": " · "
+               },
+               {
+                "text": "Album",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               }
+              ]
+             },
+             "videoCountText": {
+              "runs": [
+               {
+                "text": "13"
+               },
+               {
+                "text": " videos"
+               }
+              ]
+             },
+             "longBylineText": {
+              "runs": [
+               {
+                "text": "Daft Punk",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               },
+               {
+                "text": " · "
+               },
+               {
+                "text": "Album",
+                "navigationEndpoint": {
+                 "commandMetadata": {
+                  "webCommandMetadata": {
+                   "url": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                  }
+                 },
+                 "browseEndpoint": {
+                  "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+                  "canonicalBaseUrl": "/channel/UC_kRDKYrUlrbtrSiyu5Tflg"
+                 }
+                }
+               }
+              ]
+             },
+             "thumbnailRenderer": {
+              "playlistCustomThumbnailRenderer": {
+               "thumbnail": {
+                "thumbnails": [
+                 {
+                  "url": "https://i9.ytimg.com/s_p/OLAK5uy_neuzTO2KMn_6ilgyHagsib6AXTq8Wv13o/mqdefault.jpg?sqp=CPjEq9kGir7X7AMICLSbr70GEAE=&rs=AOn4CLALFJfsCFn8x6h12BxUouKxZuW8ug&v=1739312564",
+                  "width": 180,
+                  "height": 180
+                 },
+                 {
+                  "url": "https://i9.ytimg.com/s_p/OLAK5uy_neuzTO2KMn_6ilgyHagsib6AXTq8Wv13o/sddefault.jpg?sqp=CPjEq9kGir7X7AMICLSbr70GEAE=&rs=AOn4CLD7nIhAglRkhyP0fZYx5JPbCzzb5A&v=1739312564",
+                  "width": 640,
+                  "height": 640
+                 },
+                 {
+                  "url": "https://i9.ytimg.com/s_p/OLAK5uy_neuzTO2KMn_6ilgyHagsib6AXTq8Wv13o/maxresdefault.jpg?sqp=CPjEq9kGir7X7AMICLSbr70GEAE=&rs=AOn4CLAcy6-NE8eo1DbRnc9zfONVpJa-sQ&v=1739312564",
+                  "width": 1200,
+                  "height": 1200
+                 }
+                ]
+               }
+              }
+             },
+             "thumbnailOverlays": [
+              {
+               "thumbnailOverlayBottomPanelRenderer": {
+                "text": {
+                 "simpleText": "13 songs"
+                },
+                "icon": {
+                 "iconType": "MUSIC"
+                }
+               }
+              },
+              {
+               "thumbnailOverlayHoverTextRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Play all"
+                  }
+                 ]
+                },
+                "icon": {
+                 "iconType": "PLAY_ALL"
+                }
+               }
+              },
+              {
+               "thumbnailOverlayNowPlayingRenderer": {
+                "text": {
+                 "runs": [
+                  {
+                   "text": "Now playing"
+                  }
+                 ]
+                }
+               }
+              }
+             ]
+            }
+           }
+          }
+         },
+         {
+          "continuationItemRenderer": {
+           "trigger": "CONTINUATION_TRIGGER_ON_ITEM_SHOWN",
+           "continuationEndpoint": {
+            "commandMetadata": {
+             "webCommandMetadata": {
+              "sendPost": true
+             }
+            },
+            "continuationCommand": {
+             "token": "4qmFsgLjARIYVUNfa1JES1lyVWxyYnRyU2l5dTVUZmxnGsYBOGdhT0FScUxBWklCaHdFS2hBRUtYRVZwYzFOTFZUbE5VVlZ6TVdSWWJHWmlWa0poVVRFNVMyVnNjR0ZrZVRGc1ZESmFSbU5HYkhsVGVsSlJVVlZPYW1GSWFGVk9ha0V5VlZWd2FrdEVTWGRCVkdkbFVXZDNTUzFOWVhJeVVWbFJNa2w1YjJwblJrbEJWa0ZCRWlRMllqZ3hPRFEzWkMwd01EQXdMVEkzT0RZdE9UaGtOUzB6TkdNM1pUa3hNVEprWlRNJTNE",
+             "request": "CONTINUATION_REQUEST_TYPE_BROWSE"
+            }
+           }
+          }
+         }
+        ],
+        "targetId": "6b81847d-0000-2786-98d5-34c7e9112de3",
+        "style": "RICH_GRID_STYLE_SLIM"
+       }
+      }
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/playlists"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EglwbGF5bGlzdHPyBgoKCEIGCgIQaCIA",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Playlists"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/posts"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EgVwb3N0c_IGBAoCSgA%3D",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Posts"
+     }
+    },
+    {
+     "tabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/store"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EgVzdG9yZfIGBAoCGgA%3D",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Store"
+     }
+    },
+    {
+     "expandableTabRenderer": {
+      "endpoint": {
+       "commandMetadata": {
+        "webCommandMetadata": {
+         "url": "/@daftpunk/search"
+        }
+       },
+       "browseEndpoint": {
+        "browseId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+        "params": "EgZzZWFyY2jyBgQKAloA",
+        "canonicalBaseUrl": "/@daftpunk"
+       }
+      },
+      "title": "Search",
+      "selected": false
+     }
+    }
+   ]
+  }
+ },
+ "header": {
+  "pageHeaderRenderer": {
+   "pageTitle": "Daft Punk",
+   "content": {
+    "pageHeaderViewModel": {
+     "title": {
+      "dynamicTextViewModel": {
+       "text": {
+        "content": "Daft Punk",
+        "attachmentRuns": [
+         {
+          "startIndex": 9,
+          "length": 0,
+          "element": {
+           "type": {
+            "imageType": {
+             "image": {
+              "sources": [
+               {
+                "clientResource": {
+                 "imageName": "AUDIO_BADGE"
+                },
+                "width": 24,
+                "height": 24
+               }
+              ]
+             }
+            }
+           },
+           "properties": {}
+          },
+          "alignment": "ALIGNMENT_VERTICAL_CENTER"
+         }
+        ]
+       },
+       "maxLines": 2
+      }
+     },
+     "image": {
+      "decoratedAvatarViewModel": {
+       "avatar": {
+        "avatarViewModel": {
+         "image": {
+          "sources": [
+           {
+            "url": "https://yt3.googleusercontent.com/_PRcwn8VqgteNAiU9btPy1mOUnZYD5QuBBGUX-PumwmuwytIHIlIvccS8BOUun7T6JjsYERD=s72-c-k-c0x00ffffff-no-rj",
+            "width": 72,
+            "height": 72
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/_PRcwn8VqgteNAiU9btPy1mOUnZYD5QuBBGUX-PumwmuwytIHIlIvccS8BOUun7T6JjsYERD=s120-c-k-c0x00ffffff-no-rj",
+            "width": 120,
+            "height": 120
+           },
+           {
+            "url": "https://yt3.googleusercontent.com/_PRcwn8VqgteNAiU9btPy1mOUnZYD5QuBBGUX-PumwmuwytIHIlIvccS8BOUun7T6JjsYERD=s160-c-k-c0x00ffffff-no-rj",
+            "width": 160,
+            "height": 160
+           }
+          ]
+         },
+         "avatarImageSize": "AVATAR_SIZE_XL"
+        }
+       }
+      }
+     },
+     "metadata": {
+      "contentMetadataViewModel": {
+       "metadataRows": [
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "@daftpunk"
+           },
+           "enableTruncation": true
+          }
+         ]
+        },
+        {
+         "metadataParts": [
+          {
+           "text": {
+            "content": "7.24M subscribers"
+           },
+           "accessibilityLabel": "7.24 million subscribers"
+          },
+          {
+           "text": {
+            "content": "352 videos"
+           }
+          }
+         ]
+        }
+       ],
+       "delimiter": "•"
+      }
+     },
+     "description": {},
+     "banner": {
+      "imageBannerViewModel": {
+       "image": {
+        "sources": [
+         {
+          "url": "https://yt3.googleusercontent.com/dG1V5PQQ4s-0E-81IvT-MusbDPl9jkbifqW7UeBHdYmfXBiEjKy7Qkxrp-sSXb2OfSOApxBrag=w1060-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1060,
+          "height": 175
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/dG1V5PQQ4s-0E-81IvT-MusbDPl9jkbifqW7UeBHdYmfXBiEjKy7Qkxrp-sSXb2OfSOApxBrag=w1138-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1138,
+          "height": 188
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/dG1V5PQQ4s-0E-81IvT-MusbDPl9jkbifqW7UeBHdYmfXBiEjKy7Qkxrp-sSXb2OfSOApxBrag=w1707-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 1707,
+          "height": 283
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/dG1V5PQQ4s-0E-81IvT-MusbDPl9jkbifqW7UeBHdYmfXBiEjKy7Qkxrp-sSXb2OfSOApxBrag=w2120-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2120,
+          "height": 351
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/dG1V5PQQ4s-0E-81IvT-MusbDPl9jkbifqW7UeBHdYmfXBiEjKy7Qkxrp-sSXb2OfSOApxBrag=w2276-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2276,
+          "height": 377
+         },
+         {
+          "url": "https://yt3.googleusercontent.com/dG1V5PQQ4s-0E-81IvT-MusbDPl9jkbifqW7UeBHdYmfXBiEjKy7Qkxrp-sSXb2OfSOApxBrag=w2560-fcrop64=1,00005a57ffffa5a8-k-c0xffffffff-no-nd-rj",
+          "width": 2560,
+          "height": 424
+         }
+        ]
+       },
+       "style": "IMAGE_BANNER_STYLE_INSET"
+      }
+     }
+    }
+   }
+  }
+ },
+ "metadata": {
+  "channelMetadataRenderer": {
+   "title": "Daft Punk",
+   "description": "Daft Punk (1993 - 2021) - Official YouTube Channel\n",
+   "rssUrl": "https://www.youtube.com/feeds/videos.xml?channel_id=UC_kRDKYrUlrbtrSiyu5Tflg",
+   "channelConversionUrl": "https://www.youtube.com/measurement/follow_on/962985656/?backend=innertube&cname=1&cver=2_20260805_01_00&data=backend%3Dinnertube%3Bcname%3D1%3Bcver%3D2_20260805_01_00%3Bptype%3Dcview%3Btype%3Dcview%3Butuid%3D_kRDKYrUlrbtrSiyu5Tflg&foc_id=_kRDKYrUlrbtrSiyu5Tflg&label=followon_cvisit&ptype=cview&utuid=_kRDKYrUlrbtrSiyu5Tflg",
+   "externalId": "UC_kRDKYrUlrbtrSiyu5Tflg",
+   "ownerUrls": [
+    "http://www.youtube.com/@daftpunk"
+   ],
+   "avatar": {
+    "thumbnails": [
+     {
+      "url": "https://yt3.googleusercontent.com/_PRcwn8VqgteNAiU9btPy1mOUnZYD5QuBBGUX-PumwmuwytIHIlIvccS8BOUun7T6JjsYERD=s900-c-k-c0x00ffffff-no-rj",
+      "width": 900,
+      "height": 900
+     }
+    ]
+   },
+   "channelUrl": "https://www.youtube.com/channel/UC_kRDKYrUlrbtrSiyu5Tflg",
+   "isFamilySafe": true,
+   "facebookProfileId": "daftpunk",
+   "musicArtistName": "",
+   "vanityChannelUrl": "http://www.youtube.com/@daftpunk"
+  }
+ }
+}
