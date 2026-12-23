@@ -158,6 +158,13 @@ impl Feeds {
 }
 
 impl Feeds {
+    /// Whether `items` are a list of which more can be asked for.
+    pub fn has_more_than(&self, items: &Items) -> bool {
+        let entries = self.entries.borrow();
+        let mut entries = entries.values();
+        entries.any(|entry| Rc::ptr_eq(&entry.items, items) && entry.next.is_some())
+    }
+
     /// Whether a list is being asked for again.
     fn is_renewing(&self) -> bool {
         let entries = self.entries.borrow();

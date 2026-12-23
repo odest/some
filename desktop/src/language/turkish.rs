@@ -194,6 +194,7 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("Show as list", "Liste olarak göster"),
     ("Select", "Seç"),
     ("Select all", "Tümünü seç"),
+    ("Select all loaded", "Yüklenenlerin tümünü seç"),
     ("Clear selection", "Seçimi temizle"),
     ("{} selected", "{} seçildi"),
     // Playlists of the user's own

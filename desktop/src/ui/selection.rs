@@ -208,8 +208,14 @@ impl Select {
     }
 }
 
-/// The bar that takes the place of a page's top control while items are selected.
-pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div {
+/// The bar that takes the place of a page's top control while items are selected from a list, which may
+/// be there only in part.
+pub fn selection_toolbar(
+    ui: &Ui,
+    selection: &Selection,
+    more_open: bool,
+    partly_loaded: bool,
+) -> Div {
     let wide = ui.width >= MEDIUM;
     let everything = selection.picked.len() == selection.items.len();
     let end = |action: Action| {
@@ -258,6 +264,8 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
                 icon(if everything { "deselect" } else { "select_all" }),
                 if everything {
                     t("Clear selection")
+                } else if partly_loaded {
+                    t("Select all loaded")
                 } else {
                     t("Select all")
                 },
