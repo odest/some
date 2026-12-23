@@ -1,9 +1,9 @@
 //! Made-up content for the tests and the pictures of the design. The app itself has none of it.
 
-use std::rc::Rc;
+use std::{path::Path, rc::Rc, sync::atomic::AtomicBool};
 
 use some_core::{
-    File, Page, Store, Subscription,
+    File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
     sponsorblock::{self, Skip},
@@ -28,6 +28,7 @@ pub fn services() -> Services {
         cache: Store::default(),
         plays: false,
         folders: None,
+        saved: None,
     }
 }
 
@@ -187,6 +188,42 @@ impl Source for Samples {
                 .collect(),
             next: None,
         })
+    }
+
+    fn song(&self, id: &str) -> some_core::Result<Song> {
+        if id.starts_with("gone") {
+            return Err(some_core::Error::Status(404));
+        }
+        Ok(Song {
+            id: id.into(),
+            album: Some("Example album".into()),
+            ..a_song(number_in(id))
+        })
+    }
+
+    fn video_of(&self, id: &str) -> some_core::Result<Option<String>> {
+        // Every other song has one.
+        Ok(number_in(id)
+            .is_multiple_of(2)
+            .then(|| format!("video-{}", number_in(id))))
+    }
+
+    fn save(
+        &self,
+        _: &Stream,
+        _: Saving,
+        path: &Path,
+        _: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> some_core::Result<()> {
+        progress(0.5);
+        std::fs::write(path, include_bytes!("../crates/core/tests/data/song.m4a"))?;
+        progress(1.);
+        Ok(())
+    }
+
+    fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
+        Err(some_core::Error::Status(404))
     }
 
     fn newest(&self, id: &str) -> some_core::Result<Newest> {

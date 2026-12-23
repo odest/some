@@ -295,7 +295,7 @@ pub fn song_row(ui: &Ui, item: &Item, corners: Corners<Pixels>) -> Div {
     let song = media.song();
     let (checked, playing) = (ui.is_checked(item), ui.is_playing(item));
     let side = if ui.wide { DENSE_COVER } else { ROW_COVER };
-    let row = Row::new(item.id(), media.title(), shaped(media, side));
+    let row = Row::new(item.id(), media.title(), song_cover(ui, item, side));
     let mut row = detailed(ui, row, side, song.map(artists))
         .dense(ui.wide)
         .has_buttons(ui.wide)
@@ -339,7 +339,8 @@ pub fn video_row(
         cover(media.picture(), COVER_CORNER)
             .w(rem(width))
             .h(rem(width * 9. / 16.))
-            .children(media.video().and_then(video_badge)),
+            .children(media.video().and_then(video_badge))
+            .children(saving_overlay(ui, item, COVER_CORNER)),
     )
     .title_lines(2);
     let mut row = detailed(ui, row, width, details)

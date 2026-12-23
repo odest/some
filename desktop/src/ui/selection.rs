@@ -202,7 +202,7 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
     let picked = selection.picked();
     let actions = selection.select.actions().iter();
     let actions: Vec<Action> = actions
-        .filter_map(|action| action.fitting(&picked, &ui.library))
+        .filter_map(|action| action.fitting(&picked, &ui.library, &ui.downloads))
         .collect();
     let inline = wide || actions.len() <= 1;
     let primary = selection.select.primary();
@@ -287,23 +287,27 @@ pub fn selection_toolbar(ui: &Ui, selection: &Selection, more_open: bool) -> Div
     ))
 }
 
-/// What a selected picture is covered with.
-pub fn checked_overlay(corner: f32) -> Div {
+/// Darkens a cover, with corners of `corner` dp, for what is shown on it.
+pub fn shade(corner: f32) -> Div {
     row()
         .absolute()
         .inset_0()
         .justify_center()
         .rounded(rem(corner))
         .bg(black().opacity(0.5))
-        .child(
-            div()
-                .p(rem(ITEM_GAP))
-                .rounded_full()
-                .bg(color(ColorRole::SECONDARY_CONTAINER))
-                .child(glyph(
-                    filled("check_circle"),
-                    24.,
-                    ColorRole::ON_SECONDARY_CONTAINER,
-                )),
-        )
+}
+
+/// What a selected picture is covered with.
+pub fn checked_overlay(corner: f32) -> Div {
+    shade(corner).child(
+        div()
+            .p(rem(ITEM_GAP))
+            .rounded_full()
+            .bg(color(ColorRole::SECONDARY_CONTAINER))
+            .child(glyph(
+                filled("check_circle"),
+                24.,
+                ColorRole::ON_SECONDARY_CONTAINER,
+            )),
+    )
 }

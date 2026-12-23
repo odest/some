@@ -903,7 +903,7 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
     let width = height * 16. / 9.;
     let itself = app.film.media_items();
     let act = |id: &'static str, label: &'static str, action: Action| {
-        let fitting = action.fitting(&itself, &ui.library)?;
+        let fitting = action.fitting(&itself, &ui.library, &ui.downloads)?;
         // Once it is done, the button undoes it.
         let done = fitting != action;
         let symbol = action.symbol();
@@ -947,18 +947,27 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
             }
         },
     );
-    let download = menu_button(
-        ui,
-        "download-video",
-        icon("download"),
-        t("Download"),
-        app.open_menu == Some("download-video"),
-        [Action::AsVideo, Action::AsMusic].map(|action| {
+    let downloads = [Action::AsVideo, Action::AsMusic]
+        .into_iter()
+        .filter_map(|action| action.fitting(&itself, &ui.library, &ui.downloads));
+    let downloads: Vec<_> = downloads
+        .map(|action| {
             MaterialMenuItem::new(action.label())
                 .leading(menu_icon(icon(action.symbol())))
                 .on_click(ui.act(move |app, _, cx| app.act(action, app.film.media_items(), cx)))
-        }),
-    );
+        })
+        .collect();
+    let download = (!downloads.is_empty()).then(|| {
+        let button = menu_button(
+            ui,
+            "download-video",
+            icon("download"),
+            t("Download"),
+            app.open_menu == Some("download-video"),
+            downloads,
+        );
+        ringed(ui, &itself[0], button)
+    });
     let by = Media::Video(app.film.video.clone()).channel();
     let by = by.as_ref();
     let channel = row()
@@ -1002,7 +1011,7 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         ))
         .map(|words| {
             let channel = row().min_w_0().ml(rem(-4.)).child(channel);
-            let buttons = row().gap(rem(8.)).children(buttons).child(download);
+            let buttons = row().gap(rem(8.)).children(buttons).children(download);
             if width < ONE_ROW {
                 words.child(channel).child(buttons)
             } else {
@@ -1069,7 +1078,7 @@ fn options(app: &SomeApp, ui: &Ui, with_actions: bool) -> Div {
     let itself = app.film.media_items();
     let actions = [Like, Later, Add, AsVideo, AsMusic, Share].into_iter();
     let actions: Vec<_> = actions
-        .filter_map(|action| action.fitting(&itself, &ui.library))
+        .filter_map(|action| action.fitting(&itself, &ui.library, &ui.downloads))
         .collect();
     column()
         .w_full()

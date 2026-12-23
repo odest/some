@@ -1,9 +1,11 @@
 //! What can be done with songs, videos, and the lists of them, from menus, buttons, and selections.
 
 use gpui_kit::*;
+use some_core::Saving;
 
 use crate::{
     app::{Dialog, Kept, Page, SomeApp},
+    downloads::{Running, can_be_saved},
     language::t,
     library::Library,
     media::{Items, Media},
@@ -23,6 +25,9 @@ pub enum Action {
     Remove,
     AsMusic,
     AsVideo,
+    /// Ends the download as music
+    NotMusic,
+    NotVideo,
     /// Saves an album or a playlist to the library
     Save,
     Forget,
@@ -41,8 +46,8 @@ impl Action {
             Self::Next => "playlist_play",
             Self::Queue => "queue_music",
             Self::Add => "library_add",
-            Self::AsMusic => "music_note",
-            Self::AsVideo => "smart_display",
+            Self::AsMusic | Self::NotMusic => "music_note",
+            Self::AsVideo | Self::NotVideo => "smart_display",
             Self::Save => "bookmark",
             Self::Share => "share",
             Self::Delete => "delete",
@@ -52,13 +57,15 @@ impl Action {
 
     /// What it is for `items`: the other way around where it is done already, and nothing where it
     /// can't be done.
-    pub fn fitting(self, items: &[Media], library: &Library) -> Option<Self> {
+    pub fn fitting(self, items: &[Media], library: &Library, running: &Running) -> Option<Self> {
         let is_live = |media: &Media| media.video().is_some_and(|video| video.live);
         match self {
             Self::Like if library.likes(items) => Some(Self::Unlike),
             // A live stream is gone once it ends.
             Self::Later | Self::Add if items.iter().any(is_live) => None,
-            Self::AsMusic | Self::AsVideo if items.iter().all(is_live) => None,
+            Self::AsMusic | Self::AsVideo if !items.iter().any(can_be_saved) => None,
+            Self::AsMusic if running.holds(items, Saving::Sound) => Some(Self::NotMusic),
+            Self::AsVideo if running.holds(items, Saving::Video) => Some(Self::NotVideo),
             Self::Later if library.holds(Kept::WatchLater, items) => Some(Self::NotLater),
             Self::Save if library.has_saved(items) => Some(Self::Forget),
             action => Some(action),
@@ -77,6 +84,7 @@ impl Action {
             Self::Remove => t("Remove from this playlist"),
             Self::AsMusic => t("Download as music"),
             Self::AsVideo => t("Download as video"),
+            Self::NotMusic | Self::NotVideo => t("Cancel download"),
             Self::Save => t("Save"),
             Self::Forget => t("Remove from saved"),
             Self::Share => t("Share"),
@@ -114,7 +122,10 @@ impl SomeApp {
             Action::Share => return self.share(&items, cx),
             Action::Next => return self.enqueue(items, true, cx),
             Action::Queue => return self.enqueue(items, false, cx),
-            Action::AsMusic | Action::AsVideo => t("Downloading"),
+            Action::AsMusic => return self.download(&items, Saving::Sound, cx),
+            Action::AsVideo => return self.download(&items, Saving::Video, cx),
+            Action::NotMusic => return self.stop_downloads(&items, Saving::Sound),
+            Action::NotVideo => return self.stop_downloads(&items, Saving::Video),
             Action::Like => {
                 self.like(&items, true);
                 t("Liked")

@@ -464,7 +464,7 @@ pub fn player(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
 fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
     let itself = app.deck.items();
     let item = |action: Action| {
-        let action = action.fitting(&itself, &ui.library)?;
+        let action = action.fitting(&itself, &ui.library, &ui.downloads)?;
         let item = MaterialMenuItem::new(action.label())
             .leading(menu_icon(icon(action.symbol())))
             .on_click(ui.act(move |app, _, cx| {

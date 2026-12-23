@@ -24,7 +24,7 @@ fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
     };
     let itself = Items::new(vec![media.clone()]);
     let one = |action: Action| {
-        let action = action.fitting(&itself, &ui.library)?;
+        let action = action.fitting(&itself, &ui.library, &ui.downloads)?;
         let items = itself.clone();
         Some(
             item(action.symbol(), action.label())

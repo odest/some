@@ -1,9 +1,13 @@
 //! Where what the app shows comes from.
 
-use std::{path::PathBuf, sync::Arc, thread};
+use std::{
+    path::{Path, PathBuf},
+    sync::{Arc, atomic::AtomicBool},
+    thread,
+};
 
 use some_core::{
-    Http, Page, Result, Store,
+    Http, Page, Result, Saving, Store,
     hls::Subtitles,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
     sponsorblock::{Skip, SponsorBlock},
@@ -121,6 +125,25 @@ pub trait Source: Send + Sync {
     /// The start of what YouTube Music plays for `watch`, or what follows `after` in it.
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>>;
 
+    /// The song or the music video `id`, as a song.
+    fn song(&self, id: &str) -> Result<Song>;
+
+    /// The ID of the video of the song `id`, if it has one.
+    fn video_of(&self, id: &str) -> Result<Option<String>>;
+
+    /// Saves `stream` at `path`, as [`YouTube::save`] does.
+    fn save(
+        &self,
+        stream: &Stream,
+        saving: Saving,
+        path: &Path,
+        stop: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> Result<()>;
+
+    /// The file at `url`.
+    fn file(&self, url: &str) -> Result<Vec<u8>>;
+
     /// What the channel `id` uploaded last.
     fn newest(&self, id: &str) -> Result<Newest>;
 
@@ -139,6 +162,8 @@ pub struct Services {
     pub plays: bool,
     /// Says where on this computer the user has music and videos, if it is looked for them
     pub folders: Option<fn() -> Vec<PathBuf>>,
+    /// Says where songs and videos are saved to, if they are really saved
+    pub saved: Option<fn(Saving) -> Option<PathBuf>>,
 }
 
 impl Services {
@@ -156,6 +181,7 @@ impl Services {
             cache: store(dirs::cache_dir()),
             plays: true,
             folders: Some(shell::media_folders),
+            saved: Some(shell::save_folder),
         }
     }
 }
@@ -165,6 +191,7 @@ struct Online {
     youtube: YouTube,
     music: Music,
     sponsorblock: SponsorBlock,
+    http: Http,
 }
 
 impl Online {
@@ -174,7 +201,8 @@ impl Online {
         Self {
             youtube: YouTube::new(http.clone(), &region),
             music: Music::new(http.clone(), &region),
-            sponsorblock: SponsorBlock::new(http),
+            sponsorblock: SponsorBlock::new(http.clone()),
+            http,
         }
     }
 }
@@ -279,6 +307,29 @@ impl Source for Online {
 
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {
         self.music().queue(watch, after)
+    }
+
+    fn song(&self, id: &str) -> Result<Song> {
+        self.music().song(id)
+    }
+
+    fn video_of(&self, id: &str) -> Result<Option<String>> {
+        self.music().video_of(id)
+    }
+
+    fn save(
+        &self,
+        stream: &Stream,
+        saving: Saving,
+        path: &Path,
+        stop: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> Result<()> {
+        self.youtube.save(stream, saving, path, stop, progress)
+    }
+
+    fn file(&self, url: &str) -> Result<Vec<u8>> {
+        self.http.bytes(url, &[])
     }
 
     fn newest(&self, id: &str) -> Result<Newest> {

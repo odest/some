@@ -471,7 +471,7 @@ fn best_results(ui: &Ui, best: &Items, songs: Option<&Items>, all_songs: AnyElem
     let item = Item::new("top-result", 0, best);
     let details = about_best(media);
     if !two || beside.is_none() {
-        let top = Row::new(item.id(), media.title(), shaped(media, 80.))
+        let top = Row::new(item.id(), media.title(), song_cover(ui, &item, 80.))
             .title_role(TypeRole::TitleLarge)
             .details(details)
             .on_click(ui.press(&item))
@@ -499,7 +499,7 @@ fn best_results(ui: &Ui, best: &Items, songs: Option<&Items>, all_songs: AnyElem
             all(CONTAINER_CORNER),
             ui.press(&item),
         ))
-        .child(shaped(media, 128.))
+        .child(song_cover(ui, &item, 128.))
         .child(
             column()
                 .w_full()

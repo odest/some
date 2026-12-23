@@ -6,6 +6,7 @@ mod app;
 mod capture;
 mod deck;
 mod dimens;
+mod downloads;
 mod feeds;
 mod film;
 mod gather;
@@ -48,6 +49,9 @@ fn main() {
     #[cfg(feature = "capture")]
     let services = capture::services();
     let stores = [services.store.clone(), services.cache.clone()];
+    if services.saved.is_some() {
+        std::thread::spawn(downloads::clear_parts);
+    }
     let settings = Settings::new(&services.store);
     language::speak(settings.language);
     gpui_kit::application()

@@ -12,7 +12,7 @@ use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::*;
 use some_core::{
-    Store,
+    Saving, Store,
     music::{Artist, Collection, Song},
     youtube::{self, Channel, Playlist, Video},
 };
@@ -74,6 +74,15 @@ fn media() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Where the songs and videos saved for the pictures go.
+fn saved(saving: Saving) -> Option<PathBuf> {
+    let name = match saving {
+        Saving::Sound => "Music",
+        Saving::Video => "Videos",
+    };
+    Some(media().first()?.join(name))
+}
+
 /// Takes the pictures the arguments ask for and quits. Does nothing without arguments.
 pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
     if std::env::args().nth(1).as_deref() == Some("time") {
@@ -107,6 +116,7 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                                 store: store("data"),
                                 cache: store("cache"),
                                 folders: std::env::var_os("SOME_MEDIA").map(|_| media as _),
+                                saved: std::env::var_os("SOME_MEDIA").map(|_| saved as _),
                                 ..Services::new()
                             }
                         } else {
@@ -341,6 +351,12 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "unsubscribe" => app.ask_about(Dialog::Unsubscribe, sample::channels(1)),
         "like" => app.act(Action::Like, playing(app), cx),
         "later" => app.act(Action::Later, playing(app), cx),
+        "save-music" => app.act(Action::AsMusic, playing(app), cx),
+        "save-video" => app.act(Action::AsVideo, playing(app), cx),
+        "downloads" => {
+            app.show_downloads(&sample::songs(4));
+            app.show_downloads(&sample::videos(4));
+        }
         "refresh" => app.refresh(cx),
         "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
         "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),

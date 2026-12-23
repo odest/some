@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
-use some_core::Tags;
+use some_core::{Saving, Tags};
 use windows::{
     Win32::{
         Foundation::{PROPERTYKEY, SIZE},
@@ -22,8 +22,8 @@ use windows::{
             StructuredStorage::{PropVariantToStringAlloc, PropVariantToUInt64},
         },
         UI::Shell::{
-            FOLDERID_MusicLibrary, FOLDERID_VideosLibrary, IShellItemArray, IShellItemImageFactory,
-            IShellLibrary, LFF_FORCEFILESYSTEM,
+            DSFT_DETECT, FOLDERID_MusicLibrary, FOLDERID_VideosLibrary, IShellItem,
+            IShellItemArray, IShellItemImageFactory, IShellLibrary, LFF_FORCEFILESYSTEM,
             PropertiesSystem::{GPS_DEFAULT, IPropertyStore, SHGetPropertyStoreFromParsingName},
             SHCreateItemFromParsingName, SIGDN_FILESYSPATH, SIIGBF_THUMBNAILONLY, ShellLibrary,
         },
@@ -96,6 +96,24 @@ pub fn media_folders() -> Vec<PathBuf> {
         dirs::download_dir().into_iter().collect(),
     ];
     outermost(folders.concat())
+}
+
+/// Where songs or videos are saved to: the folder Windows puts what is saved to their library in.
+pub fn save_folder(saving: Saving) -> Option<PathBuf> {
+    let (id, folder) = match saving {
+        Saving::Sound => (FOLDERID_MusicLibrary, dirs::audio_dir as fn() -> _),
+        Saving::Video => (FOLDERID_VideosLibrary, dirs::video_dir as _),
+    };
+    let _shell = Shell::enter();
+    // SAFETY: the shell's own objects, used on the thread they were made on.
+    let chosen = || unsafe {
+        let library: IShellLibrary = CoCreateInstance(&ShellLibrary, None, CLSCTX_INPROC_SERVER)?;
+        library.LoadLibraryFromKnownFolder(&id, STGM_READ.0)?;
+        let folder: IShellItem = library.GetDefaultSaveFolder(DSFT_DETECT)?;
+        Result::Ok(taken(folder.GetDisplayName(SIGDN_FILESYSPATH)?))
+    };
+    // There is none if the user deleted the library.
+    chosen().ok().flatten().map(PathBuf::from).or_else(folder)
 }
 
 /// `folders` without those that are in another one of them.

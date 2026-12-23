@@ -305,6 +305,11 @@ fn sized(url: &str, (width, height): (u32, u32)) -> Cow<'_, str> {
     format!("{start}={size}{}", rest.collect::<String>()).into()
 }
 
+/// Where the cover at `url` is in the size a file is given.
+pub fn largest(url: &str) -> Cow<'_, str> {
+    sized(url, (544, 544))
+}
+
 /// The picture in or of the file at `path`, at least about `side` pixels large if it has that many.
 fn local(path: &Path, side: u32) -> Option<RgbaImage> {
     /// Windows keeps those it made in these sizes.

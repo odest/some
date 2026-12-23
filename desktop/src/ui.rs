@@ -8,6 +8,7 @@ mod menus;
 mod parts;
 mod rail;
 mod rows;
+mod saving;
 mod scroll;
 mod seek;
 mod selection;
@@ -22,6 +23,7 @@ pub use menus::*;
 pub use parts::*;
 pub use rail::*;
 pub use rows::*;
+pub use saving::*;
 pub use scroll::*;
 pub use seek::*;
 pub use selection::*;
@@ -35,6 +37,7 @@ use gpui_kit_material::prelude::ContextMenuHandle;
 use crate::{
     app::{Page, SomeApp},
     dimens::*,
+    downloads::Running,
     library::Library,
     media::{Items, Media},
 };
@@ -70,6 +73,8 @@ pub struct Ui {
     pub selection: Option<Rc<Selection>>,
     /// What the user keeps, which decides what can be done with it.
     pub library: Rc<Library>,
+    /// What is being saved to the computer
+    pub downloads: Rc<Running>,
     /// The page's width, in dp.
     pub width: f32,
     /// The page's height, in dp.
@@ -92,6 +97,7 @@ impl Ui {
             window: Size::default(),
             selection: None,
             library: Rc::default(),
+            downloads: Rc::default(),
             width: 0.,
             height: 0.,
         }

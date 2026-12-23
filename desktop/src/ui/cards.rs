@@ -314,6 +314,12 @@ pub fn row_cover(face: &Face, side: f32) -> Div {
     }
 }
 
+/// The `cover` of `item` with its `badge`, and what is done with the item over them.
+fn face(ui: &Ui, item: &Item, cover: Cover, badge: Option<Div>) -> Div {
+    let saved = saving_overlay(ui, item, cover.corner);
+    cover.draw(ui.is_checked(item), badge.into_iter().chain(saved))
+}
+
 /// Something in a shelf or a grid: its cover over its title and its `details`.
 pub fn cover_tile(
     ui: &Ui,
@@ -329,7 +335,7 @@ pub fn cover_tile(
         .min_w_0()
         .gap(rem(8.))
         .pb(rem(4.))
-        .child(cover.draw(ui.is_checked(item), badge))
+        .child(face(ui, item, cover, badge))
         .child(
             column()
                 .w_full()
@@ -383,7 +389,7 @@ pub fn cover_card(ui: &Ui, item: &Item, cover: Cover, badge: Option<Div>, words:
         .relative()
         .gap(rem(12.))
         .pb(rem(4.))
-        .child(cover.draw(ui.is_checked(item), badge))
+        .child(face(ui, item, cover, badge))
         .child(tap(
             item.id(),
             words.title.clone(),
@@ -456,7 +462,7 @@ fn grounded_card(ui: &Ui, item: &Item, cover: Cover, badge: Option<Div>, words: 
         .pb(rem(12.))
         .rounded(rem(CONTAINER_CORNER))
         .bg(color(ground))
-        .child(cover.corner(CARD_COVER_CORNER).draw(checked, badge))
+        .child(face(ui, item, cover.corner(CARD_COVER_CORNER), badge))
         .child(tap(
             item.id(),
             words.title.clone(),

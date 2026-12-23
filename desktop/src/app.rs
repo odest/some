@@ -23,6 +23,7 @@ use some_core::{
 use crate::{
     deck::{self, Deck},
     dimens::*,
+    downloads::Downloads,
     feeds::{Feeds, away},
     film::{self, Film, Left},
     library::Library,
@@ -263,6 +264,7 @@ pub struct SomeApp {
     pub subscriptions: Subscriptions,
     pub library: Rc<Library>,
     pub device: Device,
+    pub downloads: Downloads,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -401,6 +403,7 @@ impl SomeApp {
             subscriptions: Subscriptions::new(&services.store),
             library: Rc::new(Library::new(&services.store)),
             device: Device::default(),
+            downloads: Downloads::default(),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -1243,6 +1246,7 @@ impl Render for SomeApp {
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
+        ui.downloads = self.downloads.running.clone();
         ui.depth = self.pages.len();
         ui.window = window.viewport_size();
         let page_ui = ui.sized(width - rail_width - edge - side, height - bar - foot);
@@ -2375,12 +2379,12 @@ mod tests {
         let liked = Kept::LikedSongs;
         app.update(cx, |app, cx| {
             let songs = sample::songs(20);
-            let action = Action::Like.fitting(&songs[..2], &app.library);
+            let action = Action::Like.fitting(&songs[..2], &app.library, &app.downloads.running);
             assert_eq!(action, Some(Action::Unlike));
             // Not all of them are, so the others join them.
             let some = Items::new(songs[17..].to_vec());
             assert_eq!(
-                Action::Like.fitting(&some, &app.library),
+                Action::Like.fitting(&some, &app.library, &app.downloads.running),
                 Some(Action::Like)
             );
             app.act(Action::Like, some, cx);
@@ -2388,7 +2392,10 @@ mod tests {
             let mut stream = sample::a_video(1);
             stream.live = true;
             let stream = [Media::Video(stream)];
-            assert_eq!(Action::Later.fitting(&stream, &app.library), None);
+            assert_eq!(
+                Action::Later.fitting(&stream, &app.library, &app.downloads.running),
+                None
+            );
         });
         // The one liked last comes first.
         assert_eq!(kept(&app, cx, liked), ["song-19", "song-18"]);
