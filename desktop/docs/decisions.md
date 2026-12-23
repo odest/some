@@ -91,6 +91,25 @@ the end of its section.
   them, so `controls.rs` asks Windows for those of the window. Like there, only songs have a button for
   the next and the previous one.
 
+## Layout
+
+- **Every tab keeps the pages that are open over it**, and where they are scrolled, as Android's
+  navigation does. A press on the open tab leads to its first page, another one to that page's top. What
+  the rail's shortcuts open belongs to no tab, or Home would lead to a channel picked there.
+- **The window's width decides how the rail and the queue show.** The rail is wide from 1200 dp on. It
+  never lies over the page: opened in a narrower window it takes room from the page, and closes with the
+  next change of its size class. The queue closes when the window gets too narrow to have it beside the
+  page, and comes back with the room. It can still be opened over the page there by its button.
+- **A page about one thing has its cover, words, and buttons at its side, or centred over its list** as on
+  the phone. All of its buttons are together. Play all has a row of its own where its label, which is
+  longer in Turkish, would leave the others no room.
+- **The selection's toolbar floats over the page's foot**, unlike the phone's at the top. Pages have no
+  bar there that it could stand in for, so it lay over the first items and the cover.
+- **Chapters are in one place at a time**: beside the video from 860 dp on, where the chapter's name opens
+  and closes them, and over the video in a narrower window and on the full screen.
+- **A button that is only an icon has its name in a tooltip.** One with a label has none, which would only
+  say it again.
+
 ## Files on the computer
 
 - **They are looked for in the folders of Windows' Music and Videos libraries and in Downloads.** The
