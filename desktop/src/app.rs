@@ -271,7 +271,13 @@ pub struct SomeApp {
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
     pub section: Section,
+    /// The pages that are open over the tab.
     pub pages: Vec<Page>,
+    /// The pages that were open over the other tabs when they were left.
+    left: HashMap<Tab, Vec<Page>>,
+    /// Whether the pages were opened from the rail. They aren't the tab's own then, which are
+    /// still in `left`.
+    shortcut: bool,
     /// The player over the pages. It stays set while the player slides away.
     pub player: Option<Player>,
     pub player_open: bool,
@@ -421,6 +427,8 @@ impl SomeApp {
             tab: Tab::default(),
             section: Section::default(),
             pages: Vec::new(),
+            left: HashMap::new(),
+            shortcut: false,
             player: None,
             player_open: false,
             playing: true,
@@ -493,14 +501,34 @@ impl SomeApp {
                 self.channel_tabs.remove(&channel.id);
             }
             self.pages.push(page);
-            self.ui.forget_scroll(self.pages.len());
+            self.ui.forget_scroll(self.spot());
         }
     }
 
-    /// Opens `page` straight from the navigation, over `tab`.
+    /// Opens `page` straight from the navigation, over `tab`, whose own pages are kept.
     pub fn go_to(&mut self, tab: Tab, page: Page) {
-        self.go(tab);
+        self.leave_tab();
+        self.tab = tab;
+        self.shortcut = true;
         self.open(page);
+        self.searching = false;
+    }
+
+    /// Which page is shown.
+    fn spot(&self) -> Spot {
+        Spot::new(self.tab, self.shortcut, self.pages.len())
+    }
+
+    /// Closes the pages that don't pass `keep`, in every tab.
+    pub fn retain_pages(&mut self, keep: impl Fn(&Self, &Page) -> bool) {
+        let mut pages = std::mem::take(&mut self.pages);
+        pages.retain(|page| keep(self, page));
+        self.pages = pages;
+        let mut left = std::mem::take(&mut self.left);
+        for pages in left.values_mut() {
+            pages.retain(|page| keep(self, page));
+        }
+        self.left = left;
     }
 
     pub fn open_player(&mut self) {
@@ -539,6 +567,10 @@ impl SomeApp {
     pub fn back(&mut self) {
         self.selection = None;
         self.pages.pop();
+        if self.pages.is_empty() && self.shortcut {
+            self.shortcut = false;
+            self.left.remove(&self.tab);
+        }
     }
 
     /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
@@ -566,10 +598,14 @@ impl SomeApp {
         cx.notify();
     }
 
-    /// Opens `tab`, or goes back to its top when it is open, and refreshes it from there.
+    /// Opens `tab` as it was left. If it is open, leaves its pages, then goes back to its top, and
+    /// refreshes it from there.
     pub fn press_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
-        if self.tab == tab && self.pages.is_empty() && !self.searching && !self.player_open {
-            if self.ui.is_at_top() {
+        let is_shown = self.tab == tab && !self.shortcut && !self.searching && !self.player_open;
+        if is_shown {
+            if !self.pages.is_empty() {
+                self.go_to_root(tab);
+            } else if self.ui.is_at_top() {
                 self.refresh(cx);
             } else {
                 self.ui.to_top(cx.entity_id(), window, cx);
@@ -731,8 +767,7 @@ impl SomeApp {
         if let Some(query) = &query {
             self.remember_search(query);
             // From whatever page it was asked for.
-            self.close_player();
-            self.go(Tab::Search);
+            self.go_to_root(Tab::Search);
         }
         self.query = query;
         self.searching = false;
@@ -802,7 +837,7 @@ impl SomeApp {
 
     fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.is_wide() {
-            self.go(Tab::Search);
+            self.go_to_root(Tab::Search);
         }
         self.searching = true;
         let field = self.search.read(cx).focus_handle(cx);
@@ -931,12 +966,30 @@ impl SomeApp {
         self.ui.scroll_all(distance);
     }
 
+    /// Opens `tab` with the pages that were open over it when it was left.
     pub fn go(&mut self, tab: Tab) {
         self.close_player();
-        self.tab = tab;
-        self.pages.clear();
+        if self.tab != tab || self.shortcut {
+            self.leave_tab();
+            self.tab = tab;
+            self.pages = self.left.remove(&tab).unwrap_or_default();
+        }
         self.selection = None;
         self.searching = false;
+    }
+
+    /// Opens `tab` without any page over it.
+    fn go_to_root(&mut self, tab: Tab) {
+        self.go(tab);
+        self.pages.clear();
+    }
+
+    /// Puts the tab's pages away. Those opened from the rail are found there again.
+    fn leave_tab(&mut self) {
+        let pages = std::mem::take(&mut self.pages);
+        if !std::mem::take(&mut self.shortcut) {
+            self.left.insert(self.tab, pages);
+        }
     }
 
     /// Whether the rail shows its labels beside its icons. It makes room for the video and for the
@@ -968,7 +1021,7 @@ impl SomeApp {
         // The spring swings past the end, which would shake the icons.
         .max(RAIL_WIDTH);
         let channels = &self.subscriptions.channels;
-        let bar = rail(ui, self.tab, page, channels, open, bar_width);
+        let bar = rail(&ui.beside(), self.tab, page, channels, open, bar_width);
         if width >= EXPANDED {
             return div().h_full().flex_shrink_0().child(bar);
         }
@@ -1296,7 +1349,7 @@ impl Render for SomeApp {
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
         ui.downloads = self.downloads.running.clone();
-        ui.depth = self.pages.len();
+        ui.spot = self.spot();
         ui.window = window.viewport_size();
         let page_ui = ui.sized(width - rail_width - edge - side, height - bar - foot);
 
@@ -1313,7 +1366,7 @@ impl Render for SomeApp {
                 .then(|| screens::music_player::mini(self, &page_ui));
             let queue = queue.then(|| {
                 let ui = ui.sized(SIDE_PANE, page_ui.height);
-                let queue = screens::music_player::queue_pane(self, &ui);
+                let queue = screens::music_player::queue_pane(self, &ui.beside());
                 if docked {
                     let pane = pane(queue, true);
                     div().w(rem(SIDE_PANE)).h_full().flex_shrink_0().child(pane)
@@ -2028,7 +2081,14 @@ mod tests {
             );
             assert_eq!(middle(cx, "music_note"), before);
         }
-        assert!(app.read_with(cx, |app, _| app.ui.scroll("video-results").offset()) < 0.);
+        assert!(app.read_with(cx, |app, _| offset(app, "video-results")) < 0.);
+    }
+
+    /// How far the list `key` of the page that is shown is scrolled.
+    fn offset(app: &SomeApp, key: &'static str) -> f32 {
+        let mut ui = app.ui.clone();
+        ui.spot = app.spot();
+        ui.scroll(key).offset()
     }
 
     fn show(app: &Entity<SomeApp>, page: Page, cx: &mut VisualTestContext) {
@@ -2621,6 +2681,48 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_tab_is_come_back_to_as_it_was_left(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let over = point(px(700.), px(500.));
+        let page = Page::Channel(sample::a_channel(0));
+        show(&app, page.clone(), cx);
+        scroll(cx, over, ScrollDelta::Lines(point(0., -3.)));
+        let press = |tab, cx: &mut VisualTestContext| {
+            cx.update(|window, cx| {
+                app.update(cx, |app, cx| {
+                    app.press_tab(tab, window, cx);
+                    cx.notify();
+                });
+            });
+            cx.run_until_parked();
+        };
+        press(Tab::Library, cx);
+        app.read_with(cx, |app, _| assert!(app.pages.is_empty()));
+        app.update(cx, |app, _| app.open(Page::Channel(sample::a_channel(1))));
+        press(Tab::Home, cx);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages.as_slice(), std::slice::from_ref(&page));
+            assert_eq!(offset(app, "channel"), -99.);
+        });
+
+        // What the rail leads to isn't among the tab's pages.
+        app.update(cx, |app, _| {
+            app.go_to(Tab::Library, Page::Kept(Kept::LikedSongs));
+            assert_eq!(app.pages, [Page::Kept(Kept::LikedSongs)]);
+        });
+        press(Tab::Library, cx);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages, [Page::Channel(sample::a_channel(1))]);
+        });
+        press(Tab::Library, cx);
+        app.read_with(cx, |app, _| assert!(app.pages.is_empty()));
+        press(Tab::Home, cx);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages.as_slice(), std::slice::from_ref(&page));
+        });
+    }
+
+    #[gpui_kit::test]
     fn a_page_opens_at_its_top_and_the_one_under_it_stays(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let over = point(px(700.), px(500.));
@@ -2636,18 +2738,13 @@ mod tests {
         show(Page::Channel(sample::a_channel(0)), cx);
         scroll(cx, over, down);
         show(Page::Channel(sample::a_channel(1)), cx);
-        let channel = |app: &SomeApp| {
-            let mut ui = app.ui.clone();
-            ui.depth = app.pages.len();
-            ui.scroll("channel").offset()
-        };
         app.read_with(cx, |app, _| {
-            assert_eq!(channel(app), 0.);
+            assert_eq!(offset(app, "channel"), 0.);
         });
         cx.simulate_keystrokes("escape");
         app.read_with(cx, |app, _| {
             assert_eq!(app.pages, [Page::Channel(sample::a_channel(0))]);
-            assert_eq!(channel(app), -99.);
+            assert_eq!(offset(app, "channel"), -99.);
         });
         cx.simulate_keystrokes("escape");
         app.read_with(cx, |app, _| {

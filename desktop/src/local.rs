@@ -621,9 +621,9 @@ impl SomeApp {
         };
         // What was selected of it may be at another place, or gone.
         self.selection.take_if(|selection| selection.is_on_device());
-        let device = &self.device;
-        self.pages.retain(|page| {
-            !matches!(page, Page::Kept(kept) if kept.is_on_device() && device.group(*kept).is_none())
+        self.retain_pages(|app, page| match page {
+            Page::Kept(kept) => !kept.is_on_device() || app.device.group(*kept).is_some(),
+            _ => true,
         });
     }
 

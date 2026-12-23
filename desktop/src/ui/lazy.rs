@@ -7,13 +7,13 @@ use std::{cell::RefCell, collections::HashMap, ops::Range, rc::Rc};
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
-use super::Ui;
+use super::{Spot, Ui};
 
 /// Where something of a list is drawn.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Key {
-    /// The page it is on, by how many are under it
-    depth: usize,
+    /// The page it is on
+    spot: Spot,
     list: &'static str,
     columns: usize,
     /// The item, or the first one of the block
@@ -37,7 +37,7 @@ pub struct Places {
     places: HashMap<Key, Place>,
     /// How high a row is in the first block of a list that was measured, and how wide, by the
     /// list's page, its name, and its columns. With every block's own the page would never rest.
-    rows: HashMap<(usize, &'static str, usize), Size<Pixels>>,
+    rows: HashMap<(Spot, &'static str, usize), Size<Pixels>>,
 }
 
 impl Places {
@@ -55,10 +55,10 @@ impl Places {
         }
     }
 
-    /// Forgets what is on page `depth` and those over it.
-    pub fn forget(&mut self, depth: usize) {
-        self.places.retain(|key, _| key.depth < depth);
-        self.rows.retain(|(at, ..), _| *at < depth);
+    /// Forgets what is on `page` and those over it.
+    pub fn forget(&mut self, page: Spot) {
+        self.places.retain(|key, _| !key.spot.is_over(page));
+        self.rows.retain(|(at, ..), _| !at.is_over(page));
     }
 }
 
@@ -74,7 +74,7 @@ impl Ui {
         build: impl FnOnce() -> Div,
     ) -> Lazy {
         let key = Key {
-            depth: self.depth,
+            spot: self.spot,
             list,
             columns,
             index,
@@ -125,7 +125,7 @@ impl Ui {
         if indices.len() <= size {
             return build(indices);
         }
-        let known = (self.depth, list, columns);
+        let known = (self.spot, list, columns);
         let known = self.places.borrow().rows.get(&known).copied();
         let blocks = indices
             .clone()
@@ -134,7 +134,7 @@ impl Ui {
             .map(|(at, start)| {
                 let range = start..indices.end.min(start + size);
                 let key = Key {
-                    depth: self.depth,
+                    spot: self.spot,
                     list,
                     columns,
                     index: start,
@@ -230,7 +230,7 @@ impl Element for Lazy {
     ) {
         self.child.prepaint(window, cx);
         let Key {
-            depth,
+            spot,
             list,
             columns,
             block,
@@ -255,7 +255,7 @@ impl Element for Lazy {
             place.due = false;
             if block {
                 let row = size(bounds.size.width, bounds.size.height / self.rows as f32);
-                let known = places.rows.entry((depth, list, columns)).or_insert(row);
+                let known = places.rows.entry((spot, list, columns)).or_insert(row);
                 if (known.width - row.width).abs() > px(0.5) {
                     *known = row;
                 }

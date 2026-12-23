@@ -35,26 +35,53 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::ContextMenuHandle;
 
 use crate::{
-    app::{Page, SomeApp},
+    app::{Page, SomeApp, Tab},
     dimens::*,
     downloads::Running,
     library::Library,
     media::{Items, Media},
 };
 
-/// By how many pages were open over the tab, the list, and the place in it.
-type Menus = Rc<RefCell<HashMap<(usize, &'static str, usize), ContextMenuHandle>>>;
+/// Which page is drawn. Every tab keeps the pages that are open over it, so two of them may have as
+/// many.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Spot {
+    pub tab: Tab,
+    /// Whether the pages were opened from the rail, which leaves those of the tab as they are.
+    pub shortcut: bool,
+    /// How many pages are open over the tab.
+    pub depth: usize,
+}
+
+impl Spot {
+    pub fn new(tab: Tab, shortcut: bool, depth: usize) -> Self {
+        Self {
+            tab,
+            // Under them is the same tab.
+            shortcut: shortcut && depth > 0,
+            depth,
+        }
+    }
+
+    /// Whether this is `page`, or was opened over it.
+    fn is_over(self, page: Self) -> bool {
+        (self.tab, self.shortcut) == (page.tab, page.shortcut) && self.depth >= page.depth
+    }
+}
+
+/// By the page, the list, and the place in it.
+type Menus = Rc<RefCell<HashMap<(Spot, &'static str, usize), ContextMenuHandle>>>;
 
 /// Where a screen is being drawn, and how what it draws reaches the app.
 #[derive(Clone)]
 pub struct Ui {
     pub app: WeakEntity<SomeApp>,
-    /// The scroll position of every list, by how many pages were open over the tab and its key.
-    scrolls: Rc<RefCell<HashMap<(usize, SharedString), Scroller>>>,
+    /// The scroll position of every list, by its page and its key.
+    scrolls: Rc<RefCell<HashMap<(Spot, SharedString), Scroller>>>,
     /// The page that was drawn last.
     page: Rc<RefCell<Option<Scroller>>>,
-    /// How many pages are open over the tab.
-    pub depth: usize,
+    /// The page that is drawn.
+    pub spot: Spot,
     /// Where the lists' items are.
     places: Rc<RefCell<Places>>,
     /// The menus of the items that have been drawn, for their buttons to open.
@@ -87,7 +114,7 @@ impl Ui {
             app,
             scrolls: Rc::default(),
             page: Rc::default(),
-            depth: 0,
+            spot: Spot::default(),
             places: Rc::default(),
             menus: Rc::default(),
             wide: false,
@@ -120,7 +147,7 @@ impl Ui {
     pub fn menu_handle(&self, item: &Item) -> ContextMenuHandle {
         self.menus
             .borrow_mut()
-            .entry((self.depth, item.list, item.index))
+            .entry((self.spot, item.list, item.index))
             .or_default()
             .clone()
     }
@@ -218,7 +245,7 @@ impl Ui {
     fn scroller(&self, key: SharedString, axis: Axis) -> Scroller {
         self.scrolls
             .borrow_mut()
-            .entry((self.depth, key))
+            .entry((self.spot, key))
             .or_insert_with(|| Scroller::new(axis))
             .clone()
     }
@@ -254,19 +281,31 @@ impl Ui {
         }
     }
 
-    /// Forgets the positions in page `depth` and those over it, so that the next one opened
-    /// there starts at its top.
-    pub fn forget_scroll(&self, depth: usize) {
-        self.scrolls.borrow_mut().retain(|(at, _), _| *at < depth);
-        self.places.borrow_mut().forget(depth);
-        self.menus.borrow_mut().retain(|(at, ..), _| *at < depth);
+    /// The same for what is beside the page and stays when another one is opened.
+    pub fn beside(&self) -> Self {
+        Self {
+            spot: Spot::default(),
+            ..self.clone()
+        }
+    }
+
+    /// Forgets the positions in `page` and those over it, so that the next one opened there
+    /// starts at its top.
+    pub fn forget_scroll(&self, page: Spot) {
+        self.scrolls
+            .borrow_mut()
+            .retain(|(at, _), _| !at.is_over(page));
+        self.places.borrow_mut().forget(page);
+        self.menus
+            .borrow_mut()
+            .retain(|(at, ..), _| !at.is_over(page));
     }
 
     /// Forgets the positions of these lists of a tab.
     pub fn forget_lists(&self, keys: &[&str]) {
         self.scrolls
             .borrow_mut()
-            .retain(|(depth, key), _| *depth > 0 || !keys.contains(&key.as_ref()));
+            .retain(|(at, key), _| at.depth > 0 || !keys.contains(&key.as_ref()));
     }
 
     /// Scrolls every page down by `distance`.

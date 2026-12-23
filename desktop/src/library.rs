@@ -445,7 +445,7 @@ impl SomeApp {
             }
             library.write(kept, store);
         });
-        self.pages.retain(|page| *page != Page::Kept(kept));
+        self.retain_pages(|_, page| *page != Page::Kept(kept));
     }
 }
 
