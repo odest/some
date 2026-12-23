@@ -58,6 +58,8 @@ pub fn ringed(ui: &Ui, media: &Media, button: impl IntoElement) -> Div {
     row()
         .relative()
         .justify_center()
+        .child(button)
+        // Over the button, which may have a colour of its own.
         .children(progress.map(|progress| {
             row()
                 .absolute()
@@ -65,5 +67,4 @@ pub fn ringed(ui: &Ui, media: &Media, button: impl IntoElement) -> Div {
                 .justify_center()
                 .child(ring("button", progress, SIDE))
         }))
-        .child(button)
 }

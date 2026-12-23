@@ -992,12 +992,13 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         })
         .collect();
     let download = (!downloads.is_empty()).then(|| {
-        let button = menu_button(
+        const KEY: &str = "download-video";
+        let button = button_menu(
             ui,
-            "download-video",
-            icon("download"),
+            KEY,
+            IconButton::new(KEY, icon("download"), t("Download")).variant(IconButtonVariant::Tonal),
             t("Download"),
-            app.open_menu == Some("download-video"),
+            app.open_menu == Some(KEY),
             downloads,
         );
         ringed(ui, &itself[0], button)

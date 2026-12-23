@@ -251,7 +251,7 @@ pub fn selection_toolbar(
         .gap(rem(4.))
         .rounded_full()
         .shadow_lg()
-        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
         .child(
             IconButton::new("end-selection", icon("close"), t("Close"))
                 .on_click(ui.act(|app, _, _| app.selection = None)),
