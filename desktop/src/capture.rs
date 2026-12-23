@@ -138,11 +138,15 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         draw(time / 16, cx).await;
                         continue;
                     }
+                    let (button, state) = match state.strip_prefix("right-") {
+                        Some(state) => (MouseButton::Right, state),
+                        None => (MouseButton::Left, state),
+                    };
                     if let Some(at) = state.strip_prefix("click:") {
                         let (x, y) = at.split_once('/').expect("a place, as 640/360");
                         let place = |at: &str| px(at.parse().expect("a number"));
                         let at = point(place(x), place(y));
-                        let _ = cx.update(|window, cx| click(at, window, cx));
+                        let _ = cx.update(|window, cx| click(at, button, window, cx));
                         continue;
                     }
                     if state == "close-window" {
@@ -457,8 +461,8 @@ fn number<T: std::str::FromStr>(words: &str) -> T {
 }
 
 /// Presses what is at `position`, as the user does.
-fn click(position: Point<Pixels>, window: &mut Window, cx: &mut App) {
-    let (button, modifiers) = (MouseButton::Left, Modifiers::default());
+fn click(position: Point<Pixels>, button: MouseButton, window: &mut Window, cx: &mut App) {
+    let modifiers = Modifiers::default();
     let moved = MouseMoveEvent {
         position,
         pressed_button: None,
