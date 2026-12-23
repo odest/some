@@ -246,7 +246,7 @@ pub fn selection_toolbar(
     let danger = primary == Action::Delete;
     let bar = row()
         .block_mouse_except_scroll()
-        .h(rem(56.))
+        .h(rem(SELECTION_TOOLBAR))
         .p(rem(4.))
         .gap(rem(4.))
         .rounded_full()

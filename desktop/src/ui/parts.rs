@@ -230,6 +230,15 @@ pub fn dashed_outline(corner: f32) -> impl IntoElement {
 pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, content: Div) -> Div {
     let key = key.into();
     let scroller = ui.page_scroll(key.clone());
+    // The end of the page can be scrolled out from under what floats over its foot.
+    let mut foot = if ui.has_mini {
+        MINI_PLAYER_AREA + ITEM_GAP
+    } else {
+        24.
+    };
+    if ui.selection.is_some() {
+        foot += SELECTION_TOOLBAR + ITEM_GAP;
+    }
     div()
         .relative()
         .size_full()
@@ -248,11 +257,7 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                             .max_w(rem(max + 2. * ui.inset()))
                             .px(rem(ui.inset()))
                             .pt(rem(top))
-                            .pb(rem(if ui.has_mini {
-                                MINI_PLAYER_AREA + ITEM_GAP
-                            } else {
-                                24.
-                            })),
+                            .pb(rem(foot)),
                     ),
                 ),
         )
@@ -422,7 +427,6 @@ pub fn page_bar(
     let title = text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title)
         .truncate()
         .min_w_0();
-    let selecting = ui.selection.is_some();
     // On a phone's layout the navigation names the page already.
     let titled = ui.wide || middle.is_none();
     row()
@@ -431,8 +435,6 @@ pub fn page_bar(
         .flex_shrink_0()
         .px(rem(ui.inset()))
         .gap(rem(16.))
-        // The selection's toolbar takes its place.
-        .when(selecting, |bar| bar.invisible())
         // As much room on both sides keeps the middle there.
         .child(
             row()

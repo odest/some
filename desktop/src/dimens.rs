@@ -50,6 +50,8 @@ pub const SIDE_PANE: f32 = 360.;
 pub const SIDE_PANE_FITS: f32 = 960.;
 /// Between the panes, and between them and the window's edge.
 pub const PANE_GAP: f32 = 8.;
+/// What can be done with the selected items, over the page's foot.
+pub const SELECTION_TOOLBAR: f32 = 56.;
 /// Around what floats over a pane.
 pub const FLOATING_GAP: f32 = 12.;
 /// The room a phone layout's mini player takes at the bottom of the pane, with its margins.

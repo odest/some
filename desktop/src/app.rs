@@ -1140,7 +1140,8 @@ impl SomeApp {
                 let more = self.open_menu == Some("selected-more");
                 row()
                     .absolute()
-                    .top(rem(4.))
+                    // Under what is selected from rather than over it.
+                    .bottom(rem(if ui.has_mini { MINI_PLAYER_AREA } else { 16. }))
                     .left_0()
                     .right_0()
                     .justify_center()
@@ -1561,9 +1562,14 @@ impl Render for SomeApp {
                 root.child(div().absolute().inset_0().occlude())
             })
             .children(self.message.clone().map(|message| {
+                let toolbar = match self.selection {
+                    Some(_) => SELECTION_TOOLBAR + ITEM_GAP,
+                    None => 0.,
+                };
+                let bottom = if wide { foot + 16. } else { MINI_PLAYER_AREA };
                 row()
                     .absolute()
-                    .bottom(rem(if wide { foot + 16. } else { MINI_PLAYER_AREA }))
+                    .bottom(rem(bottom + toolbar))
                     .left_0()
                     .right_0()
                     .justify_center()
