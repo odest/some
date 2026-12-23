@@ -5,6 +5,7 @@
 //! for waiting.
 
 mod cache;
+mod download;
 mod error;
 mod files;
 pub mod hls;
@@ -23,6 +24,7 @@ mod tags;
 pub mod youtube;
 
 pub use cache::FileCache;
+pub use download::{Saving, place};
 pub use error::{Error, Result};
 pub use files::File;
 pub use http::Http;

@@ -11,6 +11,8 @@ pub enum Error {
     Unreadable(String),
     /// YouTube doesn't let this be played, with the reason it gives.
     Unavailable(String),
+    /// It was told to stop.
+    Stopped,
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -28,6 +30,7 @@ impl fmt::Display for Error {
             Self::Status(status) => write!(f, "the server answered {status}"),
             Self::Unreadable(what) => write!(f, "couldn't read the answer: {what}"),
             Self::Unavailable(reason) => write!(f, "not available: {reason}"),
+            Self::Stopped => write!(f, "stopped"),
         }
     }
 }

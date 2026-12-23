@@ -9,6 +9,8 @@ use crate::{Error, Result};
 
 /// The largest answer read, far above any page or picture we ask for.
 const LARGEST: u64 = 64 * 1024 * 1024;
+/// How much is read before looking whether to go on
+const PIECE: u64 = 64 * 1024;
 
 /// Sends requests, keeping connections open for the next ones. Copies share the connections.
 #[derive(Clone)]
@@ -52,6 +54,35 @@ impl Http {
             .read_to_end(&mut bytes)
             .map_err(|error| Error::Network(error.to_string()))?;
         Ok(bytes)
+    }
+
+    /// The bytes at `url`, unless `stopped` says before the end that they aren't wanted anymore.
+    /// They may take minutes to come.
+    pub(crate) fn unless(
+        &self,
+        url: &str,
+        headers: &[(&str, &str)],
+        stopped: &dyn Fn() -> bool,
+    ) -> Result<Vec<u8>> {
+        let request = self.0.get(url).config();
+        let slowest = Duration::from_secs(300);
+        let mut request = request.timeout_recv_body(Some(slowest)).build();
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let mut answer = request.call()?;
+        let mut body = answer.body_mut().with_config().limit(LARGEST).reader();
+        let mut bytes = Vec::new();
+        loop {
+            if stopped() {
+                return Err(Error::Stopped);
+            }
+            let read = body.by_ref().take(PIECE).read_to_end(&mut bytes);
+            let read = read.map_err(|error| Error::Network(error.to_string()))?;
+            if read == 0 {
+                return Ok(bytes);
+            }
+        }
     }
 
     /// The text at `url`.

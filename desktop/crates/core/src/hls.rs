@@ -1,6 +1,9 @@
 //! YouTube's HLS lists. Its main list names every quality and sound track of a video. mpv would look
 //! into each of them before the first frame, so it gets a list with one of each instead.
 
+/// Saved videos have at most this many lines, which YouTube has in H.264. That plays everywhere.
+const SAVED: u32 = 1080;
+
 /// A quality of a video.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Quality {
@@ -31,6 +34,11 @@ impl Quality {
             String::new()
         };
         format!("{}p{rate}", self.lines())
+    }
+
+    /// Whether its pictures and its sound come together, as in some live streams.
+    pub(crate) fn has_sound(&self) -> bool {
+        self.sounds.is_empty() && self.codecs.contains("mp4a")
     }
 
     /// Whether it is in H.264, which every graphics card decodes.
@@ -71,6 +79,38 @@ pub struct Tracks {
     pub subtitles: Vec<Subtitles>,
     /// Every sound track of every group, to find the one that goes with a quality.
     all_sounds: Vec<Sound>,
+    /// The best quality in H.264 of at most 1080 lines
+    pub(crate) to_save: Option<Quality>,
+}
+
+/// A part of a stream, which is a file of its own.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Part {
+    /// When it starts, in seconds from the start of the stream
+    pub start: f64,
+    pub seconds: f64,
+    pub url: String,
+}
+
+/// The parts the list of a quality or a sound track names.
+pub(crate) fn parts(list: &str) -> Vec<Part> {
+    let mut parts = Vec::new();
+    let (mut start, mut seconds) = (0., 0.);
+    for line in list.lines() {
+        if let Some(info) = line.strip_prefix("#EXTINF:") {
+            let length = info.split(',').next().unwrap_or_default();
+            seconds = length.trim().parse().unwrap_or(0.);
+        } else if !line.starts_with('#') && !line.is_empty() {
+            let url = line.to_owned();
+            parts.push(Part {
+                start,
+                seconds,
+                url,
+            });
+            start += seconds;
+        }
+    }
+    parts
 }
 
 /// The value of `name` among the attributes of a line. Values may be in quotes, with commas inside.
@@ -121,6 +161,8 @@ impl Tracks {
                 quality.is_h264(),
             ))
         });
+        let fits = |quality: &&Quality| quality.is_h264() && quality.lines() <= SAVED;
+        tracks.to_save = tracks.qualities.iter().find(fits).cloned();
         tracks.qualities.dedup_by_key(|quality| quality.name());
 
         let best = tracks
@@ -277,6 +319,9 @@ mod tests {
         );
         assert_eq!(tracks.at_most(1080).unwrap().name(), "1080p60");
         assert_eq!(tracks.at_most(100).unwrap().name(), "144p");
+        let to_save = tracks.to_save.unwrap();
+        assert!(to_save.is_h264());
+        assert_eq!(to_save.name(), "1080p60");
         assert_eq!(tracks.sounds.len(), 1);
     }
 
@@ -348,6 +393,20 @@ mod tests {
         );
         let list = tracks.list(tracks.at_most(720).unwrap(), None);
         assert!(list.contains("RESOLUTION=1280x720") && list.contains("GROUP-ID=\"234\""));
+    }
+
+    #[test]
+    fn a_streams_parts_follow_each_other() {
+        let list = "#EXTM3U\n#EXT-X-TARGETDURATION:7\n#EXTINF:4.5,\nhttps://a/0\n#EXTINF:6.25,\nhttps://a/1\n#EXT-X-ENDLIST\n";
+        let part = |start, seconds, url: &str| Part {
+            start,
+            seconds,
+            url: url.to_owned(),
+        };
+        assert_eq!(
+            parts(list),
+            [part(0., 4.5, "https://a/0"), part(4.5, 6.25, "https://a/1")]
+        );
     }
 
     #[test]

@@ -110,6 +110,10 @@ impl YouTube {
     pub fn new(http: Http, region: &str) -> Self {
         Self(InnerTube::new(http, region))
     }
+
+    pub(crate) fn http(&self) -> &Http {
+        &self.0.http
+    }
 }
 
 #[cfg(test)]
