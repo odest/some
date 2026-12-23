@@ -858,7 +858,12 @@ mod tests {
     #[test]
     #[ignore = "needs libmpv, asks YouTube"]
     fn a_live_stream_plays_and_goes_back() {
-        let id = std::env::var("SOME_LIVE").unwrap_or("jfKfPfyJRdk".into());
+        // None is live forever.
+        let id = std::env::var("SOME_LIVE").unwrap_or_else(|_| {
+            let live = YouTube::new(Http::default(), "US").live().unwrap();
+            live.items[0].id().to_owned()
+        });
+        println!("{id}");
         let stream = stream(&id);
         assert!(stream.live);
         let quality = stream.tracks.at_most(480).unwrap();
