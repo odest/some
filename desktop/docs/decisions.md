@@ -80,6 +80,9 @@ the end of its section.
 - **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.
+- **mpv cuts a video off that fills the window**, rather than GPUI drawing a larger one, so that
+  subtitles stay in sight. A pinch on a touchpad does it, as on the phone's screen, and so does the wheel
+  with Ctrl held, since most mice can't pinch. On its page a video is always there as a whole.
 - **Windows' media controls stand in for the phone's notification of what plays.** GPUI has nothing for
   them, so `controls.rs` asks Windows for those of the window. Like there, only songs have a button for
   the next and the previous one.

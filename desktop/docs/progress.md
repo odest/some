@@ -54,6 +54,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   skipped from there or by media keys. Tried with a real song and a real video by reading and pressing
   them through Windows' own interface to them.
 
+- In a window of its own a video can fill it. Tried with a real video of another shape and its subtitles,
+  while it played and while it was paused. The pinch itself was only tried in a test.
+
 ## Next
 
 What is left of smaller differences to the phone.
