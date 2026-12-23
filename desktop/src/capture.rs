@@ -138,15 +138,19 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                         draw(time / 16, cx).await;
                         continue;
                     }
-                    let (button, state) = match state.strip_prefix("right-") {
-                        Some(state) => (MouseButton::Right, state),
-                        None => (MouseButton::Left, state),
-                    };
-                    if let Some(at) = state.strip_prefix("click:") {
+                    let presses = [
+                        ("hover:", None),
+                        ("click:", Some(MouseButton::Left)),
+                        ("right-click:", Some(MouseButton::Right)),
+                    ];
+                    let mut presses = presses.into_iter();
+                    if let Some((at, button)) =
+                        presses.find_map(|(name, button)| Some((state.strip_prefix(name)?, button)))
+                    {
                         let (x, y) = at.split_once('/').expect("a place, as 640/360");
                         let place = |at: &str| px(at.parse().expect("a number"));
                         let at = point(place(x), place(y));
-                        let _ = cx.update(|window, cx| click(at, button, window, cx));
+                        let _ = cx.update(|window, cx| press(at, button, window, cx));
                         continue;
                     }
                     if state == "close-window" {
@@ -460,13 +464,17 @@ fn number<T: std::str::FromStr>(words: &str) -> T {
     number.unwrap_or_else(|| panic!("{words} isn't a number"))
 }
 
-/// Presses what is at `position`, as the user does.
-fn click(position: Point<Pixels>, button: MouseButton, window: &mut Window, cx: &mut App) {
+/// Moves the pointer to `position`, and presses what is there if it is with a `button`.
+fn press(position: Point<Pixels>, button: Option<MouseButton>, window: &mut Window, cx: &mut App) {
     let modifiers = Modifiers::default();
     let moved = MouseMoveEvent {
         position,
         pressed_button: None,
         modifiers,
+    };
+    window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+    let Some(button) = button else {
+        return;
     };
     let down = MouseDownEvent {
         button,
@@ -481,7 +489,6 @@ fn click(position: Point<Pixels>, button: MouseButton, window: &mut Window, cx: 
         modifiers,
         click_count: 1,
     };
-    window.dispatch_event(PlatformInput::MouseMove(moved), cx);
     window.dispatch_event(PlatformInput::MouseDown(down), cx);
     window.dispatch_event(PlatformInput::MouseUp(up), cx);
 }
