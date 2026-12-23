@@ -353,7 +353,7 @@ fn source(url: &str, size: (u32, u32)) -> Option<RgbaImage> {
     }
     #[cfg(any(test, feature = "capture"))]
     if url == crate::sample::PICTURE {
-        return decode(include_bytes!("../assets/placeholder.webp"));
+        return Some(crate::sample::picture());
     }
     if let Some(bytes) = FILES.get(url) {
         return decode(&bytes);

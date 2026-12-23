@@ -2,6 +2,7 @@
 
 use std::{path::Path, rc::Rc, sync::atomic::AtomicBool};
 
+use image::RgbaImage;
 use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
@@ -394,8 +395,25 @@ pub fn searches() -> Vec<String> {
     .into()
 }
 
-/// Stands for the address of the bundled picture.
+/// Stands for the address of the drawn picture.
 pub const PICTURE: &str = "example";
+
+/// A sun over two hills, as large as a video's picture. Its parts tell where it was cropped.
+pub fn picture() -> RgbaImage {
+    RgbaImage::from_fn(1280, 720, |x, y| {
+        let (x, y) = (x as f32, y as f32);
+        let hill = |middle: f32, top: f32| y > top + (x - middle).powi(2) / 1200.0;
+        image::Rgba(if hill(380.0, 430.0) {
+            [46, 92, 110, 255]
+        } else if hill(960.0, 340.0) {
+            [84, 142, 150, 255]
+        } else if (x - 640.0).hypot(y - 230.0) < 120.0 {
+            [244, 178, 102, 255]
+        } else {
+            [222, 232, 226, 255]
+        })
+    })
+}
 
 fn some_picture() -> Option<String> {
     Some(PICTURE.into())
