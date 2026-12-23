@@ -6,6 +6,7 @@ use std::{
     thread,
 };
 
+use serde::{Deserialize, Serialize};
 use some_core::{
     Http, Page, Result, Saving, Store,
     hls::Subtitles,
@@ -107,6 +108,10 @@ pub trait Source: Send + Sync {
     /// The start of a list, or what follows `after` in it.
     fn part(&self, query: &Query, after: Option<&str>) -> Result<Part>;
 
+    /// The start of a list as it was last time, if that is kept, and whether it is too old to be all
+    /// there is to show.
+    fn kept(&self, query: &Query) -> Option<(Part, bool)>;
+
     /// What others search for that starts with `words`.
     fn suggestions(&self, words: &str) -> Result<Vec<String>>;
 
@@ -175,14 +180,41 @@ impl Services {
             }
             folder.map_or_else(Store::default, |folder| Store::new(folder.join("Some")))
         };
+        Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()))
+    }
+
+    /// YouTube itself, and what is kept in `store` and `cache`.
+    pub fn keeping(store: Store, cache: Store) -> Self {
         Self {
-            source: Arc::new(Online::new()),
-            store: store(dirs::data_dir()),
-            cache: store(dirs::cache_dir()),
+            source: Arc::new(Online::new(cache.clone())),
+            store,
+            cache,
             plays: true,
             folders: Some(shell::media_folders),
             saved: Some(shell::save_folder),
         }
+    }
+}
+
+/// The home page of YouTube Music as it was last time.
+#[derive(Default, Serialize, Deserialize)]
+struct KeptHome {
+    /// When it was asked for, in seconds
+    at: i64,
+    /// The language its titles are in
+    language: String,
+    home: music::Home,
+}
+
+const MUSIC_HOME: &str = "music-home";
+/// How long the home page of YouTube Music isn't asked for again, in seconds. It changes through the
+/// day.
+const HOME_LASTS: i64 = 60 * 60;
+
+impl KeptHome {
+    /// Whether it is from less than an hour before `now`.
+    fn is_fresh(&self, now: i64) -> bool {
+        (0..HOME_LASTS).contains(&(now - self.at))
     }
 }
 
@@ -192,10 +224,11 @@ struct Online {
     music: Music,
     sponsorblock: SponsorBlock,
     http: Http,
+    cache: Store,
 }
 
 impl Online {
-    fn new() -> Self {
+    fn new(cache: Store) -> Self {
         let http = Http::default();
         let region = system::region();
         Self {
@@ -203,6 +236,7 @@ impl Online {
             music: Music::new(http.clone(), &region),
             sponsorblock: SponsorBlock::new(http.clone()),
             http,
+            cache,
         }
     }
 }
@@ -215,7 +249,7 @@ impl Online {
 
     /// The home page of YouTube Music and the shelves of its page of what is new.
     fn music_home(&self) -> Result<Part> {
-        let music = self.music();
+        let (music, language) = (self.music(), language::code().to_owned());
         let (home, new) = thread::scope(|scope| {
             let new = scope.spawn(|| music.explore());
             (music.home(None), new.join())
@@ -226,11 +260,26 @@ impl Online {
             Ok(Err(error)) => log::warn!("couldn't get what is new: {error}"),
             Err(_) => log::warn!("couldn't read what is new"),
         }
-        Ok(Part::from(home.shelves).about(About::Moods(home.moods)))
+        let at = words::now();
+        let kept = KeptHome { at, language, home };
+        if !kept.home.shelves.is_empty() {
+            self.cache.write(MUSIC_HOME, &kept);
+        }
+        Ok(kept.home.into())
     }
 }
 
 impl Source for Online {
+    fn kept(&self, query: &Query) -> Option<(Part, bool)> {
+        if *query != Query::MusicHome(None) {
+            return None;
+        }
+        let kept: KeptHome = self.cache.read(MUSIC_HOME);
+        let is_old = !kept.is_fresh(words::now());
+        let fits = !kept.home.shelves.is_empty() && kept.language == language::code();
+        fits.then(|| (kept.home.into(), is_old))
+    }
+
     fn part(&self, query: &Query, after: Option<&str>) -> Result<Part> {
         match (query, after) {
             (Query::Videos(_, kind), Some(next)) => {
@@ -364,6 +413,12 @@ impl From<Vec<music::Shelf>> for Part {
     }
 }
 
+impl From<music::Home> for Part {
+    fn from(home: music::Home) -> Self {
+        Self::from(home.shelves).about(About::Moods(home.moods))
+    }
+}
+
 impl From<Song> for Media {
     fn from(song: Song) -> Self {
         Self::Song(song)
@@ -418,5 +473,44 @@ mod tests {
         let mut other = Media::Videos(sample::a_playlist(2));
         about.complete(&mut other);
         assert_eq!(other, Media::Videos(sample::a_playlist(2)));
+    }
+
+    #[test]
+    fn the_home_page_of_music_is_there_from_last_time() {
+        let folder = std::env::temp_dir().join(format!("some-home-{}", std::process::id()));
+        let cache = Store::new(folder.clone());
+        let online = Online::new(cache.clone());
+        let home = Query::MusicHome(None);
+        assert!(online.kept(&home).is_none());
+        let keep = |ago: i64, language: &str| {
+            let shelf = music::Shelf {
+                title: "Example".into(),
+                items: vec![music::Item::Song(sample::a_song(1))],
+            };
+            let kept = KeptHome {
+                at: words::now() - ago,
+                language: language.into(),
+                home: music::Home {
+                    moods: Vec::new(),
+                    shelves: vec![shelf],
+                },
+            };
+            cache.write(MUSIC_HOME, &kept);
+            cache.flush();
+            let (part, is_old) = online.kept(&home)?;
+            assert_eq!(part.shelves[0].items, [Media::Song(sample::a_song(1))]);
+            Some(is_old)
+        };
+        assert_eq!(keep(60, "en"), Some(false));
+        assert_eq!(keep(2 * HOME_LASTS, "en"), Some(true));
+        // The clock was put back since then.
+        assert_eq!(keep(-60, "en"), Some(true));
+        assert_eq!(keep(60, "tr"), None);
+        assert!(
+            online
+                .kept(&Query::MusicHome(Some("a mood".into())))
+                .is_none()
+        );
+        _ = std::fs::remove_dir_all(folder);
     }
 }

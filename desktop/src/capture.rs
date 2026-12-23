@@ -113,11 +113,9 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                                 folder.map_or_else(Store::default, Store::new)
                             };
                             Services {
-                                store: store("data"),
-                                cache: store("cache"),
                                 folders: std::env::var_os("SOME_MEDIA").map(|_| media as _),
                                 saved: std::env::var_os("SOME_MEDIA").map(|_| saved as _),
-                                ..Services::new()
+                                ..Services::keeping(store("data"), store("cache"))
                             }
                         } else {
                             sample::services()

@@ -110,6 +110,10 @@ impl Source for Samples {
         })
     }
 
+    fn kept(&self, _: &Query) -> Option<(Part, bool)> {
+        None
+    }
+
     fn suggestions(&self, words: &str) -> some_core::Result<Vec<String>> {
         let ends = ["", " example", " live", " playlist", " remix"];
         Ok(ends.map(|end| format!("{words}{end}")).into())

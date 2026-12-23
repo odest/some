@@ -236,9 +236,19 @@ impl SomeApp {
         let source = self.services.source.clone();
         entry.task = Some(cx.spawn(async move |app, cx| {
             let asked = query.clone();
-            let answer = away(cx, move || source.part(&asked, after.as_deref())).await;
+            let answer = away(cx, move || {
+                let kept = after.is_none().then(|| source.kept(&asked)).flatten();
+                match kept {
+                    Some((part, is_old)) => (Ok(part), is_old),
+                    None => (source.part(&asked, after.as_deref()), false),
+                }
+            });
+            let (answer, is_old) = answer.await;
             let _ = app.update(cx, |app, cx| {
                 app.change_feed(&query, |feeds| feeds.receive(&query, answer));
+                if is_old {
+                    app.renew(query, cx);
+                }
                 cx.notify();
             });
         }));

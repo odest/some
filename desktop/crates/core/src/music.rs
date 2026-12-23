@@ -59,7 +59,7 @@ impl Collection {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Artist {
     pub id: String,
     pub name: String,
@@ -69,7 +69,7 @@ pub struct Artist {
 }
 
 /// Something YouTube Music lists.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Item {
     Song(Song),
     /// A music video or an episode of a podcast

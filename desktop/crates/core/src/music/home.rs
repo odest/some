@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::{Item, Music, rows};
@@ -9,7 +10,7 @@ use crate::json::Json;
 use crate::{Error, Result};
 
 /// What the home page can be narrowed to, such as "Focus" or "Party".
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mood {
     pub title: String,
     /// What asks for it, which tells moods apart too
@@ -17,13 +18,13 @@ pub struct Mood {
 }
 
 /// Things under a title that belong together. All are of one kind.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Shelf {
     pub title: String,
     pub items: Vec<Item>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Home {
     pub moods: Vec<Mood>,
     pub shelves: Vec<Shelf>,
