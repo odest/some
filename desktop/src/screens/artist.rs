@@ -52,10 +52,12 @@ pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
 
 /// Who the artist is, and what plays their songs and others like them.
 fn head(ui: &Ui, artist: &Artist, page: Option<&ArtistPage>) -> Div {
-    let (side, role) = if ui.width >= MEDIUM {
-        (160., TypeRole::DisplaySmall)
+    // Over the page's middle where the page of an album is too.
+    let centered = ui.width < TWO_PANES;
+    let role = if ui.width >= MEDIUM {
+        TypeRole::DisplaySmall
     } else {
-        (112., TypeRole::HeadlineSmall)
+        TypeRole::HeadlineLarge
     };
     let start = |button: MaterialButton, watch: Option<&Watch>| match watch.cloned() {
         Some(watch) => button.on_click(ui.act(move |app, _, cx| app.play_watch(watch.clone(), cx))),
@@ -70,11 +72,17 @@ fn head(ui: &Ui, artist: &Artist, page: Option<&ArtistPage>) -> Div {
     let mix = page
         .and_then(|page| page.mix.as_ref())
         .map(|watch| start(mix, Some(watch)));
-    let buttons = row()
-        .flex_wrap()
-        .gap(rem(ITEM_GAP))
-        .child(start(shuffle, page.and_then(|page| page.shuffle.as_ref())))
-        .children(mix);
+    let shuffle = start(shuffle, page.and_then(|page| page.shuffle.as_ref()));
+    let buttons = row().gap(rem(ITEM_GAP));
+    let buttons = if centered {
+        let wide = |button: MaterialButton| column().flex_1().child(button.w_full());
+        buttons
+            .w(rem(ui.content().min(HEAD_WIDTH)))
+            .child(wide(shuffle))
+            .children(mix.map(wide))
+    } else {
+        buttons.child(shuffle).children(mix)
+    };
     let name = text(role, ColorRole::ON_SURFACE, artist.name.clone())
         .w_full()
         .line_clamp(2)
@@ -83,18 +91,25 @@ fn head(ui: &Ui, artist: &Artist, page: Option<&ArtistPage>) -> Div {
         .details
         .clone()
         .map(|details| text(TypeRole::BodyLarge, ColorRole::ON_SURFACE_VARIANT, details));
-    row()
-        .w_full()
-        .gap(rem(24.))
-        .child(avatar(artist.picture.as_deref(), &artist.id, side))
-        .child(
-            column()
-                .flex_1()
-                .min_w_0()
-                .child(name)
-                .children(details)
-                .child(buttons.pt(rem(16.))),
-        )
+    let picture = avatar(artist.picture.as_deref(), &artist.id, 160.);
+    if centered {
+        return column()
+            .w_full()
+            .items_center()
+            .text_center()
+            .child(picture)
+            .child(name.pt(rem(16.)))
+            .children(details)
+            .child(buttons.pt(rem(20.)));
+    }
+    row().w_full().gap(rem(24.)).child(picture).child(
+        column()
+            .flex_1()
+            .min_w_0()
+            .child(name)
+            .children(details)
+            .child(buttons.pt(rem(16.))),
+    )
 }
 
 /// The most played `songs`, and what is said about the artist beside them or under them.
