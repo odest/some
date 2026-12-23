@@ -19,8 +19,15 @@ val appVersionCode = appVersionName
     .coerceAtLeast(1)
 
 // The ABIs of the APKs. -PsomeEmulator=true adds the one of emulators.
-val appAbis = listOf("armeabi-v7a", "arm64-v8a") +
-    listOf("x86_64").filter { providers.gradleProperty("someEmulator").orNull.toBoolean() }
+val appAbis = listOfNotNull(
+    "armeabi-v7a",
+    "arm64-v8a",
+    "x86_64".takeIf { providers.gradleProperty("someEmulator").orNull.toBoolean() },
+).let { all ->
+    // Android Studio names those of the device it builds for, the best one first.
+    val device = providers.gradleProperty("android.injected.build.abi").orNull?.split(",")
+    device?.firstOrNull { it in all }?.let(::listOf) ?: all
+}
 
 android {
     namespace = "dev.odest.some"

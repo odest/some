@@ -40,10 +40,11 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 - The core moved from `desktop/crates/core` to `core/`.
 - Gate 1: a YouTube search through the bridge finds videos, page after page, on an emulator with memory
   pages of 16 KB (`SharedCoreTest`). Every `.so` in the APKs is aligned to them.
+- Gate 2: a video, a song, and a live stream play in Media3 from the core's HLS addresses, and go on
+  after seeking to their middle and their end (`PlaybackTest`).
 
 ## Next
 
-- Gate 2: the core's HLS address playing in Media3: a video, a song, and a live stream.
 - YouTube, YouTube Music, downloads; then the old libraries go.
 
 ## Stuck
