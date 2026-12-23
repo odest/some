@@ -242,6 +242,11 @@ fn keeps_controls(app: &SomeApp) -> bool {
     !app.playing || app.panel.is_some() || app.film.scrub.is_some()
 }
 
+/// Whether anything shows over the video, rather than it alone once the pointer rests.
+pub fn has_controls(app: &SomeApp) -> bool {
+    keeps_controls(app) || !app.film.is_watched() || app.film.phase == Phase::Failed
+}
+
 /// The full-window player of a phone's layout.
 pub fn player(app: &SomeApp, ui: &Ui) -> Div {
     let skip = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
@@ -297,7 +302,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
         .child(top)
         .children(middle)
         .when(!failed, |controls| controls.child(timeline(app, ui)));
-    let shown = keeps_controls(app) || !app.film.is_watched() || failed;
+    let shown = has_controls(app);
     div()
         .relative()
         .size_full()
@@ -816,11 +821,11 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             button(
                 "full-window",
                 "fullscreen_exit",
-                t("Leave full window"),
+                t("Exit full screen"),
                 |app, _| app.full = false,
             )
         } else {
-            button("full-window", "fullscreen", t("Full window"), |app, _| {
+            button("full-window", "fullscreen", t("Full screen"), |app, _| {
                 app.full = true
             })
         });
@@ -874,17 +879,15 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
         })
 }
 
-/// The video over the whole of a wide window.
+/// The video over the whole screen, with its title over its top, which comes and goes with the
+/// controls at its foot. There is no title bar then.
 pub fn full(app: &SomeApp, ui: &Ui) -> Div {
     let top = row()
-        .absolute()
-        .top_0()
-        .left_0()
-        .right(rem(150.))
+        .w_full()
         .h(rem(TOP_BAR))
         .px(rem(8.))
         .gap(rem(4.))
-        .child(title_bar_control(div()).child(picture_button(
+        .child(actions().child(picture_button(
             ui,
             "leave-full",
             "arrow_back",
@@ -896,11 +899,23 @@ pub fn full(app: &SomeApp, ui: &Ui) -> Div {
                 .flex_1()
                 .truncate(),
         );
+    let top = div()
+        .w_full()
+        .pb(rem(48.))
+        .bg(gpui::linear_gradient(
+            180.,
+            gpui::linear_color_stop(black().opacity(0.8), 0.),
+            gpui::linear_color_stop(black().opacity(0.), 1.),
+        ))
+        .child(top);
+    let whole = keeps_controls(app) || app.film.phase == Phase::Failed;
     div()
         .size_full()
         .bg(black())
         .child(stage(app, ui, ui.height))
-        .child(top)
+        .when(has_controls(app), |full| {
+            full.child(reveal(move || div().size_full().child(top)).always(whole))
+        })
 }
 
 /// The page of the playing video on a wide window: the picture, what it is, and what can be done
