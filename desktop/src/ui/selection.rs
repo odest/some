@@ -115,6 +115,11 @@ impl Selection {
         self.is_from(item) && self.picked.contains(&item.index)
     }
 
+    /// Whether it is from a list of what is on this computer.
+    pub fn is_on_device(&self) -> bool {
+        matches!(self.select, Select::DeviceSongs | Select::DeviceVideos)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.picked.is_empty()
     }
