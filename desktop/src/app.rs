@@ -329,9 +329,11 @@ pub struct SomeApp {
     pub subject: Items,
     /// Whether the dialog that just opened is typed in.
     naming: bool,
-    /// Whether the rail shows labels beside its icons. The window's width decides until the user
-    /// does.
-    rail_open: Option<bool>,
+    /// The user closed the rail where the window's width would have it open.
+    rail_closed: bool,
+    /// The user opened the rail where the window's width would have it closed. It lasts until the
+    /// window is wider or narrower than that.
+    rail_opened: bool,
     pub settings: Settings,
     /// The lists picked on the pages of channels, by the channels' IDs. Others show their first.
     pub channel_tabs: HashMap<String, youtube::Tab>,
@@ -461,7 +463,8 @@ impl SomeApp {
             dialog: None,
             subject: Items::default(),
             naming: false,
-            rail_open: None,
+            rail_closed: false,
+            rail_opened: false,
             settings,
             channel_tabs: HashMap::new(),
             picks: HashMap::new(),
@@ -485,7 +488,8 @@ impl SomeApp {
 
     #[cfg(feature = "capture")]
     pub fn open_rail(&mut self, open: bool) {
-        self.rail_open = Some(open);
+        self.rail_closed = !open;
+        self.rail_opened = open;
     }
 
     /// Whether the window is laid out for a pointer rather than as on a phone.
@@ -992,13 +996,36 @@ impl SomeApp {
         }
     }
 
-    /// Whether the rail shows its labels beside its icons. It makes room for the video and for the
-    /// queue unless the user opened it.
+    /// The room for the rail and the page, which the queue may take some of.
+    fn rail_room(&self, width: f32) -> f32 {
+        width - if self.queue_open { SIDE_PANE } else { 0. }
+    }
+
+    /// Whether the rail is open by itself. It makes room for the video and for the queue.
+    fn has_open_rail(&self, width: f32) -> bool {
+        width >= LARGE && self.rail_room(width) >= RAIL_FROM && !self.shows_video()
+    }
+
+    /// Whether the page is still wide enough beside an open rail, so that it can be opened.
+    fn fits_open_rail(&self, width: f32) -> bool {
+        self.rail_room(width) >= EXPANDED
+    }
+
+    /// Whether the rail shows its labels beside its icons.
     fn rail_open(&self, width: f32) -> bool {
-        self.rail_open.unwrap_or_else(|| {
-            let queue = if self.queue_open { SIDE_PANE } else { 0. };
-            width >= LARGE && width - queue >= RAIL_FROM && !self.shows_video()
-        })
+        if self.has_open_rail(width) {
+            !self.rail_closed
+        } else {
+            self.rail_opened && self.fits_open_rail(width)
+        }
+    }
+
+    fn toggle_rail(&mut self) {
+        if self.has_open_rail(self.width) {
+            self.rail_closed = !self.rail_closed;
+        } else {
+            self.rail_opened = !self.rail_opened;
+        }
     }
 
     /// Whether a video or a Short is the page.
@@ -1006,9 +1033,8 @@ impl SomeApp {
         self.player_open && self.has_film()
     }
 
-    /// The rail of a wide window, and how much of its width it takes from the page. Opened in a
-    /// window with no room to push the page aside, it lies over the page.
-    fn rail(&self, width: f32, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
+    /// The rail of a wide window, beside the page.
+    fn rail(&self, width: f32, ui: &Ui, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         let open = self.rail_open(width);
         let page = self.pages.last();
         let bar_width = motion::token_value(
@@ -1021,41 +1047,7 @@ impl SomeApp {
         // The spring swings past the end, which would shake the icons.
         .max(RAIL_WIDTH);
         let channels = &self.subscriptions.channels;
-        let bar = rail(&ui.beside(), self.tab, page, channels, open, bar_width);
-        if width >= EXPANDED {
-            return div().h_full().flex_shrink_0().child(bar);
-        }
-        // Over the page until it has closed all the way, or it would push the page as it closes.
-        let shown = ((bar_width - RAIL_WIDTH) / (RAIL_OPEN_WIDTH - RAIL_WIDTH)).clamp(0., 1.);
-        if !open && shown < 0.01 {
-            return div().w(rem(RAIL_WIDTH)).h_full().flex_shrink_0().child(bar);
-        }
-        div().w(rem(RAIL_WIDTH)).h_full().flex_shrink_0().child(
-            deferred(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .w(rem(width))
-                    .h_full()
-                    .when(open, |layer| layer.occlude())
-                    .child(
-                        div()
-                            .id("rail-scrim")
-                            .absolute()
-                            .inset_0()
-                            .bg(black().opacity(0.32 * shown))
-                            .on_click(ui.act(|app, _, _| app.rail_open = None)),
-                    )
-                    .child(
-                        bar.occlude()
-                            .bg(color(WINDOW))
-                            .rounded_r(rem(COVER_CORNER))
-                            .shadow_lg(),
-                    ),
-            )
-            .with_priority(1),
-        )
+        rail(&ui.beside(), self.tab, page, channels, open, bar_width)
     }
 
     fn page(&mut self, ui: &Ui, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -1166,7 +1158,8 @@ impl SomeApp {
                 t("Expand navigation")
             },
         )
-        .on_click(ui.act(move |app, _, _| app.rail_open = Some(!rail_open)));
+        .on_click(ui.act(|app, _, _| app.toggle_rail()));
+        let menu = self.fits_open_rail(width).then_some(menu);
         let back = IconButton::new("back", icon("arrow_back"), t("Back"))
             .disabled(!self.can_go_back())
             .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
@@ -1181,7 +1174,7 @@ impl SomeApp {
                     .child(logo().size(rem(24.)).flex_shrink_0())
                     .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
             })
-            .child(title_bar_control(div()).child(menu))
+            .children(menu.map(|menu| title_bar_control(div()).child(menu)))
             .child(title_bar_control(div()).child(tip(back, "back", t("Back"))))
             .child(title_bar_control(div()).child(self.refresh_button(ui)));
         let field = (width * 0.4).clamp(200., 520.);
@@ -1321,10 +1314,14 @@ impl Render for SomeApp {
         } else {
             0.
         };
+        if self.has_open_rail(width) || !self.fits_open_rail(width) {
+            // It was only for a window of that size.
+            self.rail_opened = false;
+        }
         let rail_width = match self.rail_open(width) {
             _ if !wide => 0.,
-            true if width >= EXPANDED => RAIL_OPEN_WIDTH,
-            _ => RAIL_WIDTH,
+            true => RAIL_OPEN_WIDTH,
+            false => RAIL_WIDTH,
         };
         let edge = if wide { PANE_GAP } else { 0. };
         let queue = wide && self.queue_open && !self.shows_video();
@@ -1340,11 +1337,10 @@ impl Render for SomeApp {
         ui.wide = wide;
         ui.has_mini = !wide && self.player.is_some();
         let menu = self.open_menu.is_some() || ui.has_open_menu(cx);
-        // What lies over the page: the open rail and the queue of a narrower window.
-        let under_rail = wide && width < EXPANDED && self.rail_open(width);
+        // The queue of a narrower window lies over the page.
         let pointer = window.mouse_position().x / window.viewport_size().width * width;
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
-        ui.quiet = self.dialog.is_some() || menu || self.searching || under_rail || under_queue;
+        ui.quiet = self.dialog.is_some() || menu || self.searching || under_queue;
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1705,43 +1701,54 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn a_rail_over_the_page_closes_without_moving_it(cx: &mut TestAppContext) {
+    fn the_rail_follows_the_size_of_the_window(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        cx.simulate_resize(size(px(760.), px(840.)));
-        app.update(cx, |app, cx| {
-            app.rail_open = Some(true);
-            cx.notify();
-        });
-        cx.run_until_parked();
-        cx.update(|_, cx| cx.set_reduce_motion(false));
-        let page = cx.debug_bounds("music_note").expect("the page's switcher");
-        cx.simulate_click(point(px(700.), px(600.)), Modifiers::default());
-        let mut widths = Vec::new();
-        for _ in 0..60 {
-            cx.executor().advance_clock(Duration::from_millis(16));
-            app.update(cx, |_, cx| cx.notify());
+        // In dp, of which a test's window has fewer than pixels.
+        let scale = 1280. / app.read_with(cx, |app, _| app.width);
+        let rail = |width: f32, cx: &mut VisualTestContext| {
+            cx.simulate_resize(size(px(width * scale), px(840.)));
+            for _ in 0..60 {
+                cx.executor().advance_clock(Duration::from_millis(16));
+                app.update(cx, |_, cx| cx.notify());
+                cx.run_until_parked();
+            }
+            let rail = cx.debug_bounds("rail").expect("the rail");
+            (f32::from(rail.size.width) / scale).round()
+        };
+        let toggle = |cx: &mut VisualTestContext| {
+            app.update(cx, |app, cx| {
+                app.toggle_rail();
+                cx.notify();
+            });
             cx.run_until_parked();
-            assert_eq!(cx.debug_bounds("music_note"), Some(page));
-            widths.push(f32::from(
-                cx.debug_bounds("rail").expect("the rail").size.width,
-            ));
-        }
-        assert!(app.read_with(cx, |app, _| !app.rail_open(760.)));
-        assert!(
-            widths.iter().any(|width| (120.0..200.).contains(width)),
-            "it closes in steps: {widths:?}"
-        );
+        };
+        assert_eq!(rail(1280., cx), RAIL_OPEN_WIDTH);
+        assert_eq!(rail(1100., cx), RAIL_WIDTH);
+        assert_eq!(rail(1280., cx), RAIL_OPEN_WIDTH);
+        // Opened where it isn't by itself, it lasts until the window is another one.
+        rail(1100., cx);
+        toggle(cx);
+        assert_eq!(rail(1000., cx), RAIL_OPEN_WIDTH);
+        assert_eq!(rail(800., cx), RAIL_WIDTH);
+        assert_eq!(rail(1100., cx), RAIL_WIDTH);
+        toggle(cx);
+        assert_eq!(rail(1280., cx), RAIL_OPEN_WIDTH);
+        assert_eq!(rail(1100., cx), RAIL_WIDTH);
+        // Closed where there is room for it, it stays closed.
+        rail(1280., cx);
+        toggle(cx);
+        rail(700., cx);
+        assert_eq!(rail(1280., cx), RAIL_WIDTH);
     }
 
     #[gpui_kit::test]
-    fn cards_under_the_rail_or_the_queue_ignore_the_pointer(cx: &mut TestAppContext) {
+    fn cards_under_the_queue_ignore_the_pointer(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.simulate_resize(size(px(760.), px(840.)));
         cx.run_until_parked();
-        let mut buttons = |x: f32, rail: Option<bool>, queue: bool| {
+        let mut buttons = |x: f32, queue: bool| {
             app.update(cx, |app, cx| {
                 app.section = Section::Music;
-                app.rail_open = rail;
                 app.queue_open = queue;
                 cx.notify();
             });
@@ -1753,10 +1760,9 @@ mod tests {
                 cx.debug_bounds(format!("{id}-buttons").leak()).is_some()
             })
         };
-        assert!(buttons(200., None, false), "a row at the start");
-        assert!(!buttons(200., Some(true), false), "under the rail");
-        assert!(buttons(700., None, false), "a row at the end");
-        assert!(!buttons(700., None, true), "under the queue");
+        assert!(buttons(700., false), "a row at the end");
+        assert!(!buttons(700., true), "under the queue");
+        assert!(buttons(200., true), "a row at the start");
     }
 
     #[gpui_kit::test]
