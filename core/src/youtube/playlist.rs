@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Item, Playlist, YouTube, channel, items};
+use super::{Item, Playlist, YouTube, channel, items, mix};
 use crate::innertube::Client;
 use crate::json::Json;
 use crate::{Error, Page, Result, numbers};
@@ -13,8 +13,11 @@ pub struct PlaylistPage {
 }
 
 impl YouTube {
-    /// The playlist or podcast `id`.
+    /// The playlist, podcast, or mix `id`.
     pub fn playlist(&self, id: &str) -> Result<PlaylistPage> {
+        if mix::is_mix(id) {
+            return self.mix(id);
+        }
         let page = json!({"browseId": format!("VL{id}")});
         read(&self.0.ask(Client::Web, "en", "browse", page)?, id)
     }

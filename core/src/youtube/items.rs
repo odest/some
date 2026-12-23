@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{Channel, Item, Playlist, Video};
+use super::{Channel, Item, Playlist, Video, mix};
 use crate::json::{Image, Json};
 use crate::{Page, numbers};
 
@@ -29,6 +29,7 @@ fn read(value: &Value, now: i64, page: &mut Page<Item>) {
         "videoRenderer"
         | "gridVideoRenderer"
         | "playlistVideoRenderer"
+        | "playlistPanelVideoRenderer"
         | "compactVideoRenderer" => video(body, now).map(Item::Video),
         "channelRenderer" | "gridChannelRenderer" => channel(body).map(Item::Channel),
         "playlistRenderer" => playlist(body).map(Item::Playlist),
@@ -305,7 +306,7 @@ fn playlist_lockup(body: &Value) -> Option<Playlist> {
             .find_map(|badge| numbers::count(&badge.words("thumbnailBadgeViewModel.text")?))
     });
     // A mix's maker is YouTube's own wording, such as "Mixes are playlists YouTube makes for you".
-    let mix = id.starts_with("RD");
+    let mix = mix::is_mix(&id);
     let maker = (!mix)
         .then(|| {
             let first = body.list(ROWS).first()?;

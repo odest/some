@@ -1,0 +1,183 @@
+{
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "playlist": {
+    "playlist": {
+     "title": "Mix - Example video 1",
+     "playlistId": "RDdQw4w9WgXcQ",
+     "ownerName": {
+      "simpleText": "YouTube"
+     },
+     "isInfinite": true,
+     "contents": [
+      {
+       "playlistPanelVideoRenderer": {
+        "videoId": "dQw4w9WgXcQ",
+        "title": {
+         "simpleText": "Example video 1"
+        },
+        "longBylineText": {
+         "runs": [
+          {
+           "text": "Example channel 1",
+           "navigationEndpoint": {
+            "browseEndpoint": {
+             "browseId": "UCuAXFkgsw1L7xaCfnd5JJOw"
+            }
+           }
+          }
+         ]
+        },
+        "lengthText": {
+         "simpleText": "3:34"
+        },
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDd2KtelLHaNSXrI9_5K-NvTscKNw",
+           "width": 168,
+           "height": 94
+          },
+          {
+           "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBUpEOOWUXWkNyijQuZ4UPzp2BE-w",
+           "width": 196,
+           "height": 110
+          },
+          {
+           "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBCyhr8AqpJ1SxKVU6SyK5ODJ_IpA",
+           "width": 246,
+           "height": 138
+          },
+          {
+           "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLB_p0PncTtkrhaNDZtntrE3gKkoYw",
+           "width": 336,
+           "height": 188
+          }
+         ]
+        },
+        "navigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "dQw4w9WgXcQ",
+          "playlistId": "RDdQw4w9WgXcQ",
+          "index": 0,
+          "params": "OAE%3D"
+         }
+        }
+       }
+      },
+      {
+       "playlistPanelVideoRenderer": {
+        "videoId": "eNvUS-6PTbs",
+        "title": {
+         "simpleText": "Example video 2"
+        },
+        "longBylineText": {
+         "runs": [
+          {
+           "text": "Example channel 2",
+           "navigationEndpoint": {
+            "browseEndpoint": {
+             "browseId": "UCmvtGezn6LpfUN1QW0aEaTg"
+            }
+           }
+          }
+         ]
+        },
+        "lengthText": {
+         "simpleText": "3:18"
+        },
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/eNvUS-6PTbs/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLAq7EDB3rgQyh3xqXGGL0WjW4Y4Ow",
+           "width": 168,
+           "height": 94
+          },
+          {
+           "url": "https://i.ytimg.com/vi/eNvUS-6PTbs/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDKs1QZ8v8bhPpKCfmsFYj4L-q9TQ",
+           "width": 196,
+           "height": 110
+          },
+          {
+           "url": "https://i.ytimg.com/vi/eNvUS-6PTbs/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLA078cH_t0UEvC7Cogzqjt4olaSug",
+           "width": 246,
+           "height": 138
+          },
+          {
+           "url": "https://i.ytimg.com/vi/eNvUS-6PTbs/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLCTDwUg50xFz69u7s8qbmW9JlfECw",
+           "width": 336,
+           "height": 188
+          }
+         ]
+        },
+        "navigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "eNvUS-6PTbs",
+          "playlistId": "RDdQw4w9WgXcQ",
+          "index": 1,
+          "params": "OAE%3D"
+         }
+        }
+       }
+      },
+      {
+       "playlistPanelVideoRenderer": {
+        "videoId": "bWcASV2sey0",
+        "title": {
+         "simpleText": "Example video 3"
+        },
+        "longBylineText": {
+         "runs": [
+          {
+           "text": "Example channel 3",
+           "navigationEndpoint": {
+            "browseEndpoint": {
+             "browseId": "UCYPymLmMIXZEbPGZCep2P9A"
+            }
+           }
+          }
+         ]
+        },
+        "lengthText": {
+         "simpleText": "4:45"
+        },
+        "thumbnail": {
+         "thumbnails": [
+          {
+           "url": "https://i.ytimg.com/vi/bWcASV2sey0/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLDEzEnshVGeU6q4F5bXkNwD5UyCgg",
+           "width": 168,
+           "height": 94
+          },
+          {
+           "url": "https://i.ytimg.com/vi/bWcASV2sey0/hqdefault.jpg?sqp=-oaymwEbCMQBEG5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBR8Xiq09A_IudD_CRFXCNkyTCdbQ",
+           "width": 196,
+           "height": 110
+          },
+          {
+           "url": "https://i.ytimg.com/vi/bWcASV2sey0/hqdefault.jpg?sqp=-oaymwEcCPYBEIoBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLB8_IZ5m0o8-tcCMiMRVnGIAYA53g",
+           "width": 246,
+           "height": 138
+          },
+          {
+           "url": "https://i.ytimg.com/vi/bWcASV2sey0/hqdefault.jpg?sqp=-oaymwEcCNACELwBSFXyq4qpAw4IARUAAIhCGAFwAcABBg==&rs=AOn4CLBwEH9YAjYwXCyEKxhkL5_-JBANkw",
+           "width": 336,
+           "height": 188
+          }
+         ]
+        },
+        "navigationEndpoint": {
+         "watchEndpoint": {
+          "videoId": "bWcASV2sey0",
+          "playlistId": "RDdQw4w9WgXcQ",
+          "index": 24,
+          "params": "OAE%3D"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ }
+}

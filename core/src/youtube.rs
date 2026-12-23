@@ -4,6 +4,7 @@ mod channel;
 mod feed;
 mod items;
 mod live;
+mod mix;
 mod playlist;
 mod search;
 mod storyboard;

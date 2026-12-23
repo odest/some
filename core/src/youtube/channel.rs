@@ -88,6 +88,10 @@ impl YouTube {
 
     /// What follows a [`Page`] of a channel's list or of a playlist.
     pub fn after(&self, next: &str) -> Result<Page<Item>> {
+        // Any other list is asked for with a word of YouTube's, but a mix with several fields.
+        if next.starts_with('{') {
+            return self.mix_after(next);
+        }
         let next = json!({"continuation": next});
         let answer = self.0.ask(Client::Web, "en", "browse", next)?;
         // After the end YouTube answers without a list.
