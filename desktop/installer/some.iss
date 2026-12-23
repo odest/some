@@ -45,6 +45,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "target\release\some.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "target\release\libmpv-2.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "target\release\vulkan-1.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installer\libmpv.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

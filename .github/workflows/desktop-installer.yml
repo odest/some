@@ -67,9 +67,18 @@ jobs:
           $folder = Join-Path $env:LOCALAPPDATA "Programs\Some"
           $run = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "The installer failed ($($run.ExitCode))." }
-          foreach ($file in "some.exe", "libmpv-2.dll", "LICENSE.txt", "libmpv.txt") {
+          foreach ($file in "some.exe", "libmpv-2.dll", "vulkan-1.dll", "LICENSE.txt", "libmpv.txt") {
             if (-not (Test-Path (Join-Path $folder $file))) { throw "$file wasn't installed." }
           }
+          # Opened like the app does, in a process of its own so that the files are free again.
+          # This machine should have no Vulkan, as a computer without a graphics driver.
+          "Vulkan on this machine: $(Test-Path "$env:SystemRoot\System32\vulkan-1.dll")"
+          $alone = Join-Path $env:RUNNER_TEMP "alone"
+          New-Item -ItemType Directory -Force $alone | Out-Null
+          Copy-Item (Join-Path $folder "libmpv-2.dll") $alone
+          "libmpv without vulkan-1.dll beside it: $(pwsh -NoProfile -File scripts\test-libmpv.ps1 $alone)"
+          "libmpv as installed: $(pwsh -NoProfile -File scripts\test-libmpv.ps1 $folder)"
+          if ($LASTEXITCODE -ne 0) { throw "The installed libmpv can't be opened." }
           $run = Start-Process (Join-Path $folder "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "Uninstalling failed ($($run.ExitCode))." }
 
