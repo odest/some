@@ -3,6 +3,7 @@
   "release-type": "simple",
   "bootstrap-sha": "18393cbfab9259bffbc15f6fef400c2614969365",
   "separate-pull-requests": true,
+  "always-update": true,
   "include-component-in-tag": true,
   "include-v-in-tag": true,
   "bump-minor-pre-major": true,
