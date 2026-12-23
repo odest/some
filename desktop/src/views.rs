@@ -191,6 +191,17 @@ pub fn in_order(items: &[Media], order: Order) -> Vec<Media> {
     let text = |key: fn(&Media) -> Option<String>| {
         sorted_by(items, order, key, |a, b| system::compare(a, b))
     };
+    // By the title where the maker is the same, or there is none.
+    let maker = |key: fn(&Media) -> Option<String>| {
+        sorted_by(
+            &in_order(items, Order::by(Sort::Title)),
+            order,
+            |item| Some((key(item)?, item.title())),
+            |(a, title), (b, other)| {
+                system::compare(a, b).then_with(|| system::compare(title, other))
+            },
+        )
+    };
     let number = |key: fn(&Media) -> Option<u64>| sorted_by(items, order, key, u64::cmp);
     match order.sort {
         Sort::Added | Sort::Upload if order.descends() => items.iter().rev().cloned().collect(),
@@ -199,11 +210,11 @@ pub fn in_order(items: &[Media], order: Order) -> Vec<Media> {
             Media::Own(list) if !list.named => None,
             item => Some(item.title().to_string()),
         }),
-        Sort::Artist => text(|item| {
+        Sort::Artist => maker(|item| {
             let song = item.song()?;
             (!song.artists.is_empty()).then(|| artists(song).to_string())
         }),
-        Sort::Channel => text(|item| Some(item.channel()?.name.to_string())),
+        Sort::Channel => maker(|item| Some(item.channel()?.name.to_string())),
         Sort::Length => number(|item| match item {
             Media::Song(song) => song.seconds,
             Media::Video(video) => video.seconds,
@@ -269,6 +280,24 @@ mod tests {
         assert_eq!(both(Sort::Title), pair("one Three two", "two Three one"));
         assert_eq!(both(Sort::Artist), pair("Three one two", "one Three two"));
         assert_eq!(both(Sort::Length), pair("Three two one", "two Three one"));
+    }
+
+    #[test]
+    fn what_is_by_the_same_artist_is_in_the_order_of_the_titles() {
+        let songs = [
+            song("d", Some("One"), None),
+            song("b", None, None),
+            song("c", Some("One"), None),
+            song("a", None, None),
+            song("e", Some("Another"), None),
+        ];
+        let titles = |order| -> Vec<String> {
+            let items = in_order(&songs, order);
+            items.iter().map(|item| item.title().to_string()).collect()
+        };
+        let order = Order::by(Sort::Artist);
+        assert_eq!(titles(order), ["e", "c", "d", "a", "b"]);
+        assert_eq!(titles(order.turned()), ["d", "c", "e", "a", "b"]);
     }
 
     #[test]
