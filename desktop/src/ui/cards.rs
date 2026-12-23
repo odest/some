@@ -222,6 +222,7 @@ impl Cover {
                 .rounded_t(rem(self.corner))
                 .bg(color(role))
         };
+        let badges: Vec<Div> = badges.into_iter().collect();
         let symbol = |symbol: &'static str, size: f32, ink: ColorRole| {
             row()
                 .size_full()
@@ -248,6 +249,12 @@ impl Cover {
                 .size_full()
                 .child(cover(url.as_deref(), self.corner).size_full()),
             Face::Mosaic(urls) => mosaic(urls, self.corner),
+            // A low cover has its icon clear of the badge in its corner.
+            Face::Icon(name) if self.aspect > 1. && !badges.is_empty() => {
+                symbol(name, 48., ColorRole::ON_PRIMARY_CONTAINER)
+                    .pb(rem(20.))
+                    .bg(color(ColorRole::PRIMARY_CONTAINER))
+            }
             Face::Icon(name) => symbol(name, 64., ColorRole::ON_PRIMARY_CONTAINER)
                 .bg(color(ColorRole::PRIMARY_CONTAINER)),
             Face::Room(name) => symbol(name, 24., ColorRole::ON_SURFACE_VARIANT)

@@ -193,10 +193,15 @@ impl Row {
                                 lines => title.line_clamp(lines).text_ellipsis(),
                             }),
                     )
-                    .children(
-                        self.details
-                            .map(|details| line(TypeRole::BodyMedium, details_ink, details)),
-                    ),
+                    .children(self.details.map(|details| {
+                        let details = text(TypeRole::BodyMedium, details_ink, details).w_full();
+                        // What an option does is read, rather than looked over as in a list.
+                        if self.has_cover {
+                            details.truncate()
+                        } else {
+                            details.line_clamp(2).text_ellipsis()
+                        }
+                    })),
             )
             .children(self.columns.into_iter().map(|words| {
                 line(TypeRole::BodyMedium, details_ink, words)
