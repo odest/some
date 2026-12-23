@@ -153,8 +153,98 @@ impl From<Search> for youtube::Search {
     }
 }
 
+/// A video or live stream, ready to play.
+#[derive(uniffi::Record)]
+pub struct Stream {
+    pub id: String,
+    pub title: String,
+    pub channel: Option<String>,
+    pub live: bool,
+    pub storyboard: Option<Storyboard>,
+    /// The address of its HLS list, which is fetched as [`stream_agent`]
+    pub list: String,
+}
+
+/// Small frames of a video, in a grid on a few pictures.
+#[derive(uniffi::Record)]
+pub struct Storyboard {
+    pub pages: Vec<String>,
+    pub width: i32,
+    pub height: i32,
+    /// How many frames there are on all pages
+    pub count: i32,
+    /// How much of the video each frame stands for, in milliseconds
+    pub interval: i32,
+    pub columns: i32,
+    pub rows: i32,
+}
+
+impl From<youtube::Stream> for Stream {
+    fn from(stream: youtube::Stream) -> Self {
+        let storyboard = stream.storyboard.map(|board| Storyboard {
+            pages: board.pages,
+            width: board.width as i32,
+            height: board.height as i32,
+            count: board.count as i32,
+            interval: board.interval as i32,
+            columns: board.columns as i32,
+            rows: board.rows as i32,
+        });
+        Self {
+            id: stream.id,
+            title: stream.title,
+            channel: stream.channel,
+            live: stream.live,
+            storyboard,
+            list: stream.list,
+        }
+    }
+}
+
+/// A part of a video its uploader named.
+#[derive(uniffi::Record)]
+pub struct Chapter {
+    pub title: String,
+    /// Where it starts, in seconds
+    pub start: i64,
+    pub thumbnail: Option<String>,
+}
+
+/// What to send as `User-Agent` when fetching anything a stream's list names.
+#[uniffi::export]
+pub fn stream_agent() -> String {
+    youtube::YouTube::STREAM_AGENT.to_owned()
+}
+
 #[uniffi::export]
 impl Core {
+    /// The video or live stream `id`.
+    pub fn stream(&self, id: &str) -> Result<Stream> {
+        Ok(self.youtube.stream_without_tracks(id)?.into())
+    }
+
+    /// The address of the HLS list of the sound of the song or video `id`.
+    pub fn sound(&self, id: &str) -> Result<String> {
+        let stream = self.youtube.stream(id)?;
+        // What has no sound of its own has it in its picture.
+        Ok(stream
+            .tracks
+            .sound_url(None)
+            .unwrap_or(&stream.list)
+            .to_owned())
+    }
+
+    /// The chapters of the video `id`, in order.
+    pub fn chapters(&self, id: &str) -> Result<Vec<Chapter>> {
+        let chapters = self.youtube.details(id)?.chapters.into_iter();
+        let chapter = |chapter: youtube::Chapter| Chapter {
+            title: chapter.title,
+            start: chapter.start as i64,
+            thumbnail: chapter.thumbnail,
+        };
+        Ok(chapters.map(chapter).collect())
+    }
+
     /// What YouTube finds for `words`, or what follows `after` among it.
     pub fn search(&self, words: &str, kind: Search, after: Option<String>) -> Result<Items> {
         let page = match after {
