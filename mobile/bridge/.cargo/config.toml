@@ -1,0 +1,3 @@
+# Where Gradle builds it too, so nothing is built twice.
+[build]
+target-dir = "../build/rust"
