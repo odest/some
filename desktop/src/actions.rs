@@ -9,6 +9,7 @@ use crate::{
     language::t,
     library::Library,
     media::{Items, Media},
+    system::copy_files,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +60,7 @@ impl Action {
     /// can't be done.
     pub fn fitting(self, items: &[Media], library: &Library, running: &Running) -> Option<Self> {
         let is_live = |media: &Media| media.video().is_some_and(|video| video.live);
+        let on_device = items.iter().filter(|item| item.file().is_some()).count();
         match self {
             Self::Like if library.likes(items) => Some(Self::Unlike),
             // A live stream is gone once it ends.
@@ -68,6 +70,8 @@ impl Action {
             Self::AsVideo if running.holds(items, Saving::Video) => Some(Self::NotVideo),
             Self::Later if library.holds(Kept::WatchLater, items) => Some(Self::NotLater),
             Self::Save if library.has_saved(items) => Some(Self::Forget),
+            // Links and files don't go together.
+            Self::Share if on_device != 0 && on_device != items.len() => None,
             action => Some(action),
         }
     }
@@ -160,12 +164,24 @@ impl SomeApp {
         self.say(done, cx);
     }
 
-    /// Copies the links of `items`, one on each line.
+    /// Copies the links of `items`, one on each line, or the files of those on this computer.
     fn share(&mut self, items: &[Media], cx: &mut Context<Self>) {
-        let links: Vec<String> = items.iter().filter_map(link).collect();
-        if links.is_empty() {
-            return self.say(t("There is no link to it"), cx);
+        let files: Vec<_> = items
+            .iter()
+            .filter_map(|item| Some(item.file()?.path.clone()))
+            .collect();
+        if !files.is_empty() {
+            let message = match copy_files(&files) {
+                Ok(()) if files.len() == 1 => t("File copied"),
+                Ok(()) => t("Files copied"),
+                Err(error) => {
+                    log::warn!("couldn't copy files: {error}");
+                    t("Couldn't copy")
+                }
+            };
+            return self.say(message, cx);
         }
+        let links: Vec<String> = items.iter().filter_map(link).collect();
         cx.write_to_clipboard(ClipboardItem::new_string(links.join("\n")));
         let message = if links.len() == 1 {
             t("Link copied")
@@ -190,5 +206,18 @@ mod tests {
             Some(format!("https://www.youtube.com/watch?v={id}"))
         );
         assert_eq!(link(&crate::sample::device_songs(1)[0]), None);
+    }
+
+    #[test]
+    fn links_and_files_arent_shared_together() {
+        let online = Media::Song(crate::sample::a_song(1));
+        let file = crate::sample::device_songs(1)[0].clone();
+        let fits = |items: &[Media]| {
+            Action::Share
+                .fitting(items, &Library::default(), &Running::default())
+                .is_some()
+        };
+        assert!(fits(std::slice::from_ref(&online)) && fits(std::slice::from_ref(&file)));
+        assert!(!fits(&[online, file]));
     }
 }

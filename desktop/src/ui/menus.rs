@@ -57,9 +57,9 @@ fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
             .chain(artists())
             .chain(one(Share))
             .collect(),
-        Kind::LocalSong => all(&[Like, Next, Queue, Add, Remove, Delete]),
+        Kind::LocalSong => all(&[Like, Next, Queue, Add, Remove, Share, Delete]),
         Kind::Video => all(&[Like, Later, Add, Remove, AsVideo, AsMusic, Share]),
-        Kind::LocalVideo => all(&[Like, Add, Remove, Delete]),
+        Kind::LocalVideo => all(&[Like, Add, Remove, Share, Delete]),
         Kind::Music => [play_all(), shuffle()]
             .into_iter()
             .chain(all(&[Next, Queue]))
@@ -88,9 +88,10 @@ pub fn item_menu(ui: &Ui, item: &Item) -> impl IntoElement + use<> {
         let mut items = media_items(&ui, &item);
         if item.select.is_some() {
             let from = item.clone();
-            // Before sharing it, or deleting what is on the computer.
+            // Before sharing it, after which a file can also be deleted.
+            let after = if item.media().file().is_some() { 2 } else { 1 };
             items.insert(
-                items.len() - 1,
+                items.len() - after,
                 MaterialMenuItem::new(t("Select"))
                     .leading(menu_icon(icon("check_circle")))
                     .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),

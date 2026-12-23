@@ -1,14 +1,25 @@
-//! What Windows knows about its user.
+//! What Windows knows about its user, and its clipboard for files.
 
-use std::{cmp::Ordering, ffi::CString};
+use std::{
+    cmp::Ordering, ffi::CString, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr,
+};
 
 use windows::{
-    Win32::Globalization::{
-        CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
-        GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
-        NORM_LINGUISTIC_CASING, UErrorCode, uloc_getDisplayLanguage, uloc_getDisplayName,
+    Win32::{
+        Foundation::{HANDLE, HGLOBAL},
+        Globalization::{
+            CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
+            GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
+            NORM_LINGUISTIC_CASING, UErrorCode, uloc_getDisplayLanguage, uloc_getDisplayName,
+        },
+        System::{
+            DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
+            Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
+            Ole::CF_HDROP,
+        },
+        UI::Shell::DROPFILES,
     },
-    core::{PCSTR, PCWSTR, PWSTR},
+    core::{Error, Owned, PCSTR, PCWSTR, PWSTR, Result},
 };
 
 use crate::language;
@@ -86,6 +97,49 @@ pub fn compare(one: &str, other: &str) -> Ordering {
     }
 }
 
+/// `files` as programs hand them to each other: where the names start, and the names, each ended by a
+/// zero and all of them by another.
+fn list_of(files: &[PathBuf]) -> Vec<u8> {
+    let head = DROPFILES {
+        pFiles: size_of::<DROPFILES>() as u32,
+        fWide: true.into(),
+        ..Default::default()
+    };
+    let mut list = vec![0; size_of::<DROPFILES>()];
+    // SAFETY: it is as long as what is written there, which can be anywhere in memory.
+    unsafe { ptr::write_unaligned(list.as_mut_ptr().cast(), head) };
+    let names = files
+        .iter()
+        .flat_map(|file| file.as_os_str().encode_wide().chain([0]));
+    list.extend(names.chain([0]).flat_map(u16::to_le_bytes));
+    list
+}
+
+/// Puts `files` on the clipboard, as the Explorer does with those that are copied there. GPUI's own
+/// clipboard leaves files out on Windows.
+pub fn copy_files(files: &[PathBuf]) -> Result<()> {
+    let list = list_of(files);
+    // SAFETY: the memory is as long as the list, and belongs to Windows once it has taken it. The
+    // clipboard is closed again.
+    unsafe {
+        let memory: Owned<HGLOBAL> = Owned::new(GlobalAlloc(GMEM_MOVEABLE, list.len())?);
+        let start = GlobalLock(*memory);
+        if start.is_null() {
+            return Err(Error::from_thread());
+        }
+        ptr::copy_nonoverlapping(list.as_ptr(), start.cast(), list.len());
+        // Says that it failed when nothing holds the memory any more, which is what is wanted.
+        _ = GlobalUnlock(*memory);
+        OpenClipboard(None)?;
+        let given = EmptyClipboard()
+            .and_then(|()| SetClipboardData(CF_HDROP.0.into(), Some(HANDLE(memory.0))));
+        CloseClipboard()?;
+        given?;
+        std::mem::forget(memory);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -95,6 +149,21 @@ mod tests {
     fn windows_answers_in_codes() {
         assert_eq!(region().len(), 2);
         assert!((2..=3).contains(&language().len()));
+    }
+
+    #[test]
+    fn files_are_listed_as_windows_reads_them() {
+        let files = [r"C:\Music\şarkı.mp3", r"D:\b.mp4"].map(PathBuf::from);
+        let list = list_of(&files);
+        assert_eq!(list[..4], 20_u32.to_le_bytes());
+        // The names are in UTF-16.
+        assert_eq!(list[16..20], 1_u32.to_le_bytes());
+        let names: Vec<u16> = list[20..]
+            .chunks(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        let names = String::from_utf16(&names).unwrap();
+        assert_eq!(names, "C:\\Music\\şarkı.mp3\0D:\\b.mp4\0\0");
     }
 
     #[test]

@@ -161,8 +161,8 @@ impl Select {
         match self {
             Self::Songs => &[Like, Next, Queue, Add, AsVideo, Share],
             Self::Videos => &[Like, Later, Add, AsMusic, Share],
-            Self::DeviceSongs => &[Like, Next, Queue, Add],
-            Self::DeviceVideos => &[Like, Add],
+            Self::DeviceSongs => &[Like, Next, Queue, Add, Share],
+            Self::DeviceVideos => &[Like, Add, Share],
             Self::LikedSongs => &[Next, Queue, Add, AsMusic, Share],
             Self::PlaylistSongs => &[Like, Next, Queue, Add, AsMusic, Share],
             Self::LikedVideos => &[Later, Add, AsVideo, Share],
