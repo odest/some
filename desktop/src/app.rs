@@ -255,6 +255,17 @@ impl ShortsWheel {
     }
 }
 
+/// Where the queue is when it is open.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum QueuePlace {
+    /// Beside the page
+    Docked,
+    /// Over the page's end
+    Floating,
+    /// Over the player of a phone's layout
+    Sheet,
+}
+
 /// How long typing rests before suggestions are fetched.
 const SUGGEST_AFTER: Duration = Duration::from_millis(250);
 /// How many past searches are kept.
@@ -285,6 +296,10 @@ pub struct SomeApp {
     pub queue_open: bool,
     /// Whether the queue was open before the player opened, which shows it beside itself.
     queue_was_open: bool,
+    /// The queue is to open once the window has room for it beside the page.
+    queue_waits: bool,
+    /// How the last frame laid out the queue.
+    queue_place: QueuePlace,
     /// Asks for songs or videos that are to be played or queued
     pub gathering: Option<Task<()>>,
     /// Asks for the rest of the playlist whose videos play
@@ -436,6 +451,8 @@ impl SomeApp {
             playing: true,
             queue_open: false,
             queue_was_open: false,
+            queue_waits: false,
+            queue_place: QueuePlace::Docked,
             gathering: None,
             joining: None,
             deck: Deck::default(),
@@ -540,8 +557,34 @@ impl SomeApp {
             return;
         }
         self.player_open = true;
-        self.queue_was_open = self.queue_open;
-        self.queue_open = self.width >= SIDE_PANE_FITS && self.player == Some(Player::Music);
+        self.queue_was_open = self.queue_open || self.queue_waits;
+        self.show_queue(self.player == Some(Player::Music));
+    }
+
+    /// Shows the queue beside the page, once there is room for it.
+    fn show_queue(&mut self, show: bool) {
+        let fits = self.width >= SIDE_PANE_FITS;
+        self.queue_open = show && fits;
+        self.queue_waits = show && !fits;
+    }
+
+    /// Opens the queue whatever the window's width is, or closes it.
+    pub fn toggle_queue(&mut self) {
+        self.queue_open = !self.queue_open;
+        self.queue_waits = false;
+    }
+
+    /// Closes the queue when the window gets too narrow to have it beside the page, rather than
+    /// laying it over the page or the player. It comes back with the room for it.
+    fn fit_queue(&mut self) {
+        let place = match self.width {
+            SIDE_PANE_FITS.. => QueuePlace::Docked,
+            MEDIUM.. => QueuePlace::Floating,
+            _ => QueuePlace::Sheet,
+        };
+        if std::mem::replace(&mut self.queue_place, place) != place {
+            self.show_queue(self.queue_open || self.queue_waits);
+        }
     }
 
     pub fn close_player(&mut self) {
@@ -550,7 +593,7 @@ impl SomeApp {
             self.full = false;
             self.zoom = Zoom::default();
             self.panel = None;
-            self.queue_open = self.queue_was_open;
+            self.show_queue(self.queue_was_open);
         }
     }
 
@@ -591,7 +634,7 @@ impl SomeApp {
         } else if self.full {
             self.full = false;
         } else if self.player_open && self.queue_open && !self.is_wide() {
-            self.queue_open = false;
+            self.toggle_queue();
         } else if self.player_open {
             self.close_player();
         } else if self.selection.is_some() {
@@ -675,6 +718,11 @@ impl SomeApp {
         self.playing = true;
         self.full = false;
         self.panel = None;
+        if player != Player::Music {
+            // It is of the music that has made way.
+            self.queue_was_open = false;
+            self.show_queue(false);
+        }
         // A wide window plays music in the bar at its foot, and leaves the page as it is.
         if player != Player::Music || !self.is_wide() {
             self.close_player();
@@ -1299,6 +1347,7 @@ impl Render for SomeApp {
         let width = design_width(window);
         let height = f32::from(window.viewport_size().height);
         self.width = width;
+        self.fit_queue();
         if !self.shows_video() {
             self.film.hide();
         }
@@ -1326,7 +1375,7 @@ impl Render for SomeApp {
         let edge = if wide { PANE_GAP } else { 0. };
         let queue = wide && self.queue_open && !self.shows_video();
         // Beside the page, or over its end.
-        let docked = width >= SIDE_PANE_FITS;
+        let docked = self.queue_place == QueuePlace::Docked;
         let side = if queue && docked {
             SIDE_PANE + PANE_GAP
         } else {
@@ -2411,6 +2460,36 @@ mod tests {
         assert_eq!(app.read_with(cx, |app, _| app.deck.queue.at()), 3);
         click(cx, "mini-player");
         assert!(app.read_with(cx, |app, _| !app.player_open && !app.queue_open));
+    }
+
+    #[gpui_kit::test]
+    fn the_queue_leaves_with_its_room_and_its_music(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        play(&app, cx);
+        app.update(cx, |app, _| app.toggle_queue());
+        let is_open = |width: f32, cx: &mut VisualTestContext| {
+            cx.simulate_resize(size(px(width), px(840.)));
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.queue_open)
+        };
+        assert!(is_open(1280., cx));
+        assert!(!is_open(900., cx), "over the page");
+        assert!(!is_open(500., cx), "over the player");
+        assert!(is_open(1280., cx));
+
+        // Opened over the page, it is there until the window changes.
+        is_open(900., cx);
+        app.update(cx, |app, _| app.toggle_queue());
+        assert!(is_open(880., cx));
+        assert!(!is_open(500., cx));
+        assert!(is_open(1280., cx));
+
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(0), cx);
+            assert!(!app.queue_open);
+            app.close_player();
+        });
+        assert!(!is_open(1280., cx), "a video has no queue");
     }
 
     #[gpui_kit::test]

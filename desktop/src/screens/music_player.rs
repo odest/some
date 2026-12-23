@@ -283,7 +283,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         let button = IconButton::new("show-queue", icon("queue_music"), t("Up next"))
             .toggle(true)
             .selected(app.queue_open)
-            .on_click(ui.act(|app, _, _| app.queue_open = !app.queue_open));
+            .on_click(ui.act(|app, _, _| app.toggle_queue()));
         tipped("show-queue", t("Up next"), button)
     });
     let (symbol, label) = if app.player_open {
@@ -553,7 +553,7 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
                 icon("keyboard_arrow_down"),
                 t("Minimize player"),
             )
-            .on_click(ui.act(|app, _, _| app.player_open = false)),
+            .on_click(ui.act(|app, _, _| app.close_player())),
         )
         .child(
             row()
@@ -814,7 +814,7 @@ fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {
 /// The songs up next, beside the page of a wide window.
 pub fn queue_pane(app: &SomeApp, ui: &Ui) -> Div {
     let close = IconButton::new("close-queue", icon("close"), t("Close"))
-        .on_click(ui.act(|app, _, _| app.queue_open = false));
+        .on_click(ui.act(|app, _, _| app.toggle_queue()));
     column()
         .size_full()
         .child(
@@ -858,7 +858,7 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             "queue-handle",
             label,
             all(CONTAINER_CORNER),
-            ui.act(|app, _, _| app.queue_open = !app.queue_open),
+            ui.act(|app, _, _| app.toggle_queue()),
         ));
     let rows = queue_rows(app, ui);
     row()
