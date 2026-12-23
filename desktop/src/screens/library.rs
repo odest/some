@@ -300,22 +300,18 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         (Section::Music, _) => &DEVICE_GROUPS[kind - 1],
     };
     let grid = app.views.is_grid(list);
+    let (symbol, label) = if grid {
+        ("view_list", t("Show as list"))
+    } else {
+        ("grid_view", t("Show as grid"))
+    };
+    let layout = IconButton::new("layout", icon(symbol), label)
+        .on_click(ui.act(move |app, _, _| app.toggle_grid(list)));
     let title = header(t("On this device")).child(header_action(
         row()
             .gap(rem(ITEM_GAP))
             .child(sort_button(app, ui, list))
-            .child(
-                IconButton::new(
-                    "layout",
-                    icon(if grid { "view_list" } else { "grid_view" }),
-                    if grid {
-                        t("Show as list")
-                    } else {
-                        t("Show as grid")
-                    },
-                )
-                .on_click(ui.act(move |app, _, _| app.toggle_grid(list))),
-            ),
+            .child(tip(layout, "layout", label)),
     ));
     let items = match app.section {
         _ if !app.device.is_known() => loading(),

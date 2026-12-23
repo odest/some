@@ -50,12 +50,14 @@ pub fn tile_shelf(
                         .rounded_full()
                         .shadow_md()
                         .bg(color(ColorRole::SURFACE_CONTAINER))
-                        .child(
+                        .child(tip(
                             IconButton::new((ElementId::from(key), id), icon(symbol), label)
                                 .variant(IconButtonVariant::Tonal)
                                 .disabled(!more)
                                 .on_click(ui.turn(scroller, direction, stride)),
-                        ),
+                            (ElementId::from(key), id),
+                            label,
+                        )),
                 )
         })
     };

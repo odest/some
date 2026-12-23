@@ -85,15 +85,16 @@ fn search_icon() -> impl IntoElement {
     glyph(icon("search"), 24., ColorRole::ON_SURFACE_VARIANT)
 }
 
-fn clear_button(ui: &Ui) -> IconButton {
-    IconButton::new("clear-search", icon("close"), t("Clear"))
-        .on_click(ui.act(|app, window, cx| app.clear_search(window, cx)))
+fn clear_button(ui: &Ui) -> MaterialTooltip {
+    let clear = IconButton::new("clear-search", icon("close"), t("Clear"))
+        .on_click(ui.act(|app, window, cx| app.clear_search(window, cx)));
+    tip(clear, "clear-search", t("Clear"))
 }
 
 pub fn search_field(
     state: &Entity<InputState>,
     leading: impl IntoElement,
-    trailing: Option<IconButton>,
+    trailing: Option<MaterialTooltip>,
 ) -> SearchField {
     let field = SearchField::new(state).leading(leading);
     match trailing {
@@ -130,16 +131,20 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
         let is_past = index < old;
         let fill = search.clone();
         let button = if is_past {
-            IconButton::new(("forget", index), icon("close"), t("Remove from history"))
-                .on_click(ui.act(move |app, _, _| app.forget_search(&fill)))
+            let (id, label) = (("forget", index), t("Remove from history"));
+            let forget = IconButton::new(id, icon("close"), label)
+                .on_click(ui.act(move |app, _, _| app.forget_search(&fill)));
+            tip(forget, id, label)
         } else {
-            IconButton::new(("fill", index), icon("north_west"), t("Edit search")).on_click(ui.act(
+            let (id, label) = (("fill", index), t("Edit search"));
+            let edit = IconButton::new(id, icon("north_west"), label).on_click(ui.act(
                 move |app, window, cx| {
                     app.search
                         .update(cx, |search, cx| search.set_value(fill.clone(), window, cx));
                     app.suggest(cx);
                 },
-            ))
+            ));
+            tip(edit, id, label)
         };
         icon_row(
             ("search", index),
@@ -157,6 +162,7 @@ fn searches(app: &SomeApp, ui: &Ui, cx: &App) -> Option<Div> {
 fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let back = IconButton::new("close-search", icon("arrow_back"), t("Back"))
         .on_click(ui.act(|app, window, cx| app.close_search(window, cx)));
+    let back = tip(back, "close-search", t("Back"));
     let clear = (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui));
     column()
         .size_full()

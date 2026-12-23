@@ -129,11 +129,13 @@ fn item_buttons(ui: &Ui, item: &Item) -> Div {
                 t("Select"),
             ))
         })
-        .child(
-            small(more, "more_vert", t("Options")).on_click(move |event, _, cx| {
+        .child(tip(
+            small(more.clone(), "more_vert", t("Options")).on_click(move |event, _, cx| {
                 handle.toggle_at(event, cx);
             }),
-        )
+            more,
+            t("Options"),
+        ))
 }
 
 /// Whether items show their buttons under the pointer: not beside a phone's narrow page, nor
@@ -180,15 +182,21 @@ pub fn cover_buttons(ui: &Ui, item: &Item, aspect: f32, top: f32) -> Option<Reve
                 )
                 .when(is_list, |cover| {
                     cover.child(
-                        actions().absolute().bottom(rem(8.)).left(rem(8.)).child(
-                            IconButton::new(
+                        actions()
+                            .absolute()
+                            .bottom(rem(8.))
+                            .left(rem(8.))
+                            .child(tip(
+                                IconButton::new(
+                                    (item.id(), "play"),
+                                    filled("play_arrow"),
+                                    t("Play all"),
+                                )
+                                .variant(IconButtonVariant::Filled)
+                                .on_click(ui.play_list(item.media(), false)),
                                 (item.id(), "play"),
-                                filled("play_arrow"),
                                 t("Play all"),
-                            )
-                            .variant(IconButtonVariant::Filled)
-                            .on_click(ui.play_list(item.media(), false)),
-                        ),
+                            )),
                     )
                 }),
         )

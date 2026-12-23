@@ -30,15 +30,15 @@ fn white_text(role: TypeRole, content: impl Into<SharedString>) -> Div {
         .child(content.into())
 }
 
-/// A button straight on the picture.
+/// A button straight on the picture, which it doesn't press too.
 fn picture_button(
     ui: &Ui,
     id: &'static str,
     symbol: &'static str,
     label: &'static str,
     act: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
-) -> Div {
-    row()
+) -> MaterialTooltip {
+    let button = actions()
         .relative()
         .size(rem(48.))
         .flex_shrink_0()
@@ -51,16 +51,18 @@ fn picture_button(
             label,
             all(24.),
             ui.act(move |app, _, cx| act(app, cx)),
-        ))
+        ));
+    tip(button, id, label)
 }
 
-fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> IconButton {
+fn play_button(app: &SomeApp, ui: &Ui, variant: IconButtonVariant) -> MaterialTooltip {
     let (symbol, label) = play_symbol(app);
-    IconButton::new("play-video", filled(symbol), label)
+    let play = IconButton::new("play-video", filled(symbol), label)
         .variant(variant)
         .button_size(ButtonSize::Large)
         .width(IconButtonWidth::Wide)
-        .on_click(ui.act(|app, _, cx| app.toggle_play(cx)))
+        .on_click(ui.act(|app, _, cx| app.toggle_play(cx)));
+    tip(play, "play-video", label)
 }
 
 /// The video itself in corners of `corner` dp, or the picture for it until it is there. A click
@@ -251,10 +253,11 @@ pub fn has_controls(app: &SomeApp) -> bool {
 /// The full-window player of a phone's layout.
 pub fn player(app: &SomeApp, ui: &Ui) -> Div {
     let skip = |id: &'static str, symbol: &'static str, label: &'static str, seconds: f64| {
-        IconButton::new(id, filled(symbol), label)
+        let button = IconButton::new(id, filled(symbol), label)
             .variant(IconButtonVariant::Tonal)
             .button_size(ButtonSize::Medium)
-            .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)))
+            .on_click(ui.act(move |app, _, cx| app.step(seconds, cx)));
+        tip(button, id, label)
     };
     let top = row()
         .absolute()
@@ -263,25 +266,25 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
         .w_full()
         .px(rem(8.))
         .gap(rem(4.))
-        .child(actions().child(picture_button(
+        .child(picture_button(
             ui,
             "close-video",
             "arrow_back",
             t("Back"),
             |app, _| app.close_player(),
-        )))
+        ))
         .child(
             white_text(TypeRole::TitleMedium, app.film.video.title.clone())
                 .flex_1()
                 .truncate(),
         )
-        .child(actions().child(picture_button(
+        .child(picture_button(
             ui,
             "video-options",
             "more_vert",
             t("Options"),
             |app, _| app.panel = Some(Panel::Options),
-        )));
+        ));
     let notice = notice(app, ui);
     let middle = notice.is_none().then(|| {
         // The rest of the picture takes its own clicks, and leaves those at its top to the buttons
@@ -699,21 +702,19 @@ fn panel_content(app: &SomeApp, ui: &Ui, panel: Panel, actions: bool) -> (&'stat
 }
 
 fn panel_bar(ui: &Ui, panel: Panel, title: &'static str) -> Div {
+    let close = IconButton::new("panel-close", icon("close"), t("Close"))
+        .on_click(ui.act(|app, _, _| app.panel = None));
     row()
         .w_full()
         .flex_shrink_0()
         .px(rem(12.))
         .when(!matches!(panel, Panel::Options | Panel::Chapters), |bar| {
-            bar.child(
-                IconButton::new("panel-back", icon("arrow_back"), t("Back"))
-                    .on_click(ui.act(|app, _, _| app.panel = Some(Panel::Options))),
-            )
+            let back = IconButton::new("panel-back", icon("arrow_back"), t("Back"))
+                .on_click(ui.act(|app, _, _| app.panel = Some(Panel::Options)));
+            bar.child(tip(back, "panel-back", t("Back")))
         })
         .child(header(title).flex_1().min_w_0().px(rem(8.)))
-        .child(
-            IconButton::new("panel-close", icon("close"), t("Close"))
-                .on_click(ui.act(|app, _, _| app.panel = None)),
-        )
+        .child(tip(close, "panel-close", t("Close")))
 }
 
 /// The player's options, or its chapters, over a phone's layout.
@@ -788,8 +789,7 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
                   symbol: &'static str,
                   label: &'static str,
                   act: fn(&mut SomeApp, &mut Context<SomeApp>)| {
-        tip(picture_button(ui, id, symbol, label, act), id, label)
-            .placement(gpui_base::Placement::Top)
+        picture_button(ui, id, symbol, label, act).placement(gpui_base::Placement::Top)
     };
     let (symbol, label) = play_symbol(app);
     let full = app.full;
@@ -899,13 +899,13 @@ pub fn full(app: &SomeApp, ui: &Ui) -> Div {
         .h(rem(TOP_BAR))
         .px(rem(8.))
         .gap(rem(4.))
-        .child(actions().child(picture_button(
+        .child(picture_button(
             ui,
             "leave-full",
             "arrow_back",
             t("Back"),
             |app, _| app.full = false,
-        )))
+        ))
         .child(
             white_text(TypeRole::TitleMedium, app.film.video.title.clone())
                 .flex_1()

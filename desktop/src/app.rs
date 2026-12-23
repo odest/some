@@ -1201,17 +1201,14 @@ impl SomeApp {
         /// The window's own buttons, and the bar's padding before them.
         const CAPTION: f32 = 162.;
         let rail_open = self.rail_open(width);
-        let menu = IconButton::new(
-            "menu",
-            icon(if rail_open { "menu_open" } else { "menu" }),
-            if rail_open {
-                t("Collapse navigation")
-            } else {
-                t("Expand navigation")
-            },
-        )
-        .on_click(ui.act(|app, _, _| app.toggle_rail()));
-        let menu = self.fits_open_rail(width).then_some(menu);
+        let (symbol, label) = if rail_open {
+            ("menu_open", t("Collapse navigation"))
+        } else {
+            ("menu", t("Expand navigation"))
+        };
+        let menu = IconButton::new("menu", icon(symbol), label)
+            .on_click(ui.act(|app, _, _| app.toggle_rail()));
+        let menu = self.fits_open_rail(width).then(|| tip(menu, "menu", label));
         let back = IconButton::new("back", icon("arrow_back"), t("Back"))
             .disabled(!self.can_go_back())
             .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
@@ -1484,10 +1481,11 @@ impl Render for SomeApp {
         .children(top)
         .when(!wide && !self.player_open, |title| {
             let back = (!self.pages.is_empty()).then(|| {
-                title_bar_control(div()).ml(rem(-12.)).child(
-                    IconButton::new("back", icon("arrow_back"), t("Back"))
-                        .on_click(ui.act(|app, window, cx| app.step_back(window, cx))),
-                )
+                let back = IconButton::new("back", icon("arrow_back"), t("Back"))
+                    .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
+                title_bar_control(div())
+                    .ml(rem(-12.))
+                    .child(tip(back, "back", t("Back")))
             });
             title.child(
                 row()

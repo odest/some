@@ -251,12 +251,13 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         )
     };
     let (symbol, label) = play_symbol(app);
-    let play = div().debug_selector(|| "mini-play".into()).child(
-        IconButton::new("play", filled(symbol), label)
-            .variant(IconButtonVariant::Filled)
-            .width(IconButtonWidth::Wide)
-            .on_click(ui.act(|app, _, cx| app.toggle_play(cx))),
-    );
+    let play = IconButton::new("play", filled(symbol), label)
+        .variant(IconButtonVariant::Filled)
+        .width(IconButtonWidth::Wide)
+        .on_click(ui.act(|app, _, cx| app.toggle_play(cx)));
+    let play = div()
+        .debug_selector(|| "mini-play".into())
+        .child(tipped("play", label, play));
     let controls = row()
         .flex_shrink_0()
         .gap(rem(4.))
@@ -550,19 +551,18 @@ fn source(app: &SomeApp, ui: &Ui) -> Option<Div> {
 }
 
 fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
+    let shut = IconButton::new(
+        "collapse",
+        icon("keyboard_arrow_down"),
+        t("Minimize player"),
+    )
+    .on_click(ui.act(|app, _, _| app.close_player()));
     row()
         .w_full()
         .h(rem(TOP_BAR))
         .flex_shrink_0()
         .px(rem(16.))
-        .child(
-            IconButton::new(
-                "collapse",
-                icon("keyboard_arrow_down"),
-                t("Minimize player"),
-            )
-            .on_click(ui.act(|app, _, _| app.close_player())),
-        )
+        .child(tip(shut, "collapse", t("Minimize player")))
         .child(
             row()
                 .flex_1()
@@ -683,7 +683,7 @@ fn short_stage(app: &SomeApp, ui: &Ui) -> Div {
         )
 }
 
-fn like_button(app: &SomeApp, ui: &Ui) -> IconButton {
+fn like_button(app: &SomeApp, ui: &Ui) -> MaterialTooltip {
     let song = app.deck.items();
     let liked = ui.library.likes(&song);
     let (action, symbol) = if liked {
@@ -691,10 +691,11 @@ fn like_button(app: &SomeApp, ui: &Ui) -> IconButton {
     } else {
         (Action::Like, icon("favorite"))
     };
-    IconButton::new("like", symbol, action.label())
+    let like = IconButton::new("like", symbol, action.label())
         .toggle(true)
         .selected(liked)
-        .on_click(ui.act(move |app, _, cx| app.act(action, song.clone(), cx)))
+        .on_click(ui.act(move |app, _, cx| app.act(action, song.clone(), cx)));
+    tip(like, "like", action.label())
 }
 
 fn seek(app: &SomeApp, playing: &Playing) -> Div {
@@ -756,36 +757,40 @@ fn repeat_button(app: &SomeApp, ui: &Ui) -> IconButton {
 
 fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
     let skip = |next: bool| {
-        skip_button(app, ui, next)
+        let button = skip_button(app, ui, next)
             .variant(IconButtonVariant::Tonal)
             .button_size(if compact {
                 ButtonSize::Small
             } else {
                 ButtonSize::Medium
-            })
+            });
+        if next {
+            tip(button, "next", t("Next"))
+        } else {
+            tip(button, "previous", t("Previous"))
+        }
     };
     let (symbol, label) = play_symbol(app);
+    let play = IconButton::new("play", filled(symbol), label)
+        .variant(IconButtonVariant::Filled)
+        .button_size(if compact {
+            ButtonSize::Medium
+        } else {
+            ButtonSize::Large
+        })
+        .on_click(ui.act(|app, _, cx| app.toggle_play(cx)));
     row()
         .w_full()
         .justify_between()
-        .child(shuffle_button(app, ui))
+        .child(tip(shuffle_button(app, ui), "shuffle-queue", t("Shuffle")))
         .child(
             row()
                 .gap(rem(ITEM_GAP))
                 .child(skip(false))
-                .child(
-                    IconButton::new("play", filled(symbol), label)
-                        .variant(IconButtonVariant::Filled)
-                        .button_size(if compact {
-                            ButtonSize::Medium
-                        } else {
-                            ButtonSize::Large
-                        })
-                        .on_click(ui.act(|app, _, cx| app.toggle_play(cx))),
-                )
+                .child(tip(play, "play", label))
                 .child(skip(true)),
         )
-        .child(repeat_button(app, ui))
+        .child(tip(repeat_button(app, ui), "repeat", repeat_way(app).1))
 }
 
 fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {

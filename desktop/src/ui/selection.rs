@@ -243,7 +243,32 @@ pub fn selection_toolbar(
         Action::AsMusic | Action::AsVideo => "download",
         _ => primary.symbol(),
     };
-    let danger = primary == Action::Delete;
+    let symbol = if primary == Action::Delete {
+        icon(symbol).color(color(ColorRole::ERROR))
+    } else {
+        icon(symbol)
+    };
+    let main = IconButton::new("primary-action", symbol, primary.label())
+        .disabled(fitting.is_none())
+        .on_click(end(primary));
+    let close = IconButton::new("end-selection", icon("close"), t("Close"))
+        .on_click(ui.act(|app, _, _| app.selection = None));
+    let (all_symbol, all_label) = if everything {
+        ("deselect", t("Clear selection"))
+    } else if partly_loaded {
+        ("select_all", t("Select all loaded"))
+    } else {
+        ("select_all", t("Select all"))
+    };
+    let all = IconButton::new("select-all", icon(all_symbol), all_label).on_click(ui.act(
+        move |app, _, _| {
+            if everything {
+                app.selection = None;
+            } else if let Some(selection) = &mut app.selection {
+                selection.pick_all();
+            }
+        },
+    ));
     let bar = row()
         .block_mouse_except_scroll()
         .h(rem(SELECTION_TOOLBAR))
@@ -252,10 +277,7 @@ pub fn selection_toolbar(
         .rounded_full()
         .shadow_lg()
         .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
-        .child(
-            IconButton::new("end-selection", icon("close"), t("Close"))
-                .on_click(ui.act(|app, _, _| app.selection = None)),
-        )
+        .child(tip(close, "end-selection", t("Close")))
         .child(
             text(
                 TypeRole::TitleMedium,
@@ -265,47 +287,20 @@ pub fn selection_toolbar(
             .px(rem(ITEM_GAP))
             .whitespace_nowrap(),
         )
-        .child(
-            IconButton::new(
-                "select-all",
-                icon(if everything { "deselect" } else { "select_all" }),
-                if everything {
-                    t("Clear selection")
-                } else if partly_loaded {
-                    t("Select all loaded")
-                } else {
-                    t("Select all")
-                },
-            )
-            .on_click(ui.act(move |app, _, _| {
-                if everything {
-                    app.selection = None;
-                } else if let Some(selection) = &mut app.selection {
-                    selection.pick_all();
-                }
-            })),
-        )
+        .child(tip(all, "select-all", all_label))
         .when(inline, |bar| {
             bar.children(actions.iter().enumerate().map(|(index, action)| {
-                IconButton::new(("selected", index), icon(action.symbol()), action.label())
-                    .on_click(end(*action))
+                let id = ("selected", index);
+                let button = IconButton::new(id, icon(action.symbol()), action.label())
+                    .on_click(end(*action));
+                tip(button, id, action.label())
             }))
         })
-        .child(
-            div().debug_selector(|| "primary-action".into()).child(
-                IconButton::new(
-                    "primary-action",
-                    if danger {
-                        icon(symbol).color(color(ColorRole::ERROR))
-                    } else {
-                        icon(symbol)
-                    },
-                    primary.label(),
-                )
-                .disabled(fitting.is_none())
-                .on_click(end(primary)),
-            ),
-        );
+        .child(div().debug_selector(|| "primary-action".into()).child(tip(
+            main,
+            "primary-action",
+            primary.label(),
+        )));
     if inline {
         return bar;
     }
