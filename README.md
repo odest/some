@@ -10,9 +10,9 @@
 
 <p align="center">
   <img src="assets/badges/android.svg" alt="Android 8.0+" height="32">
-  <a href="https://github.com/odest/some/releases/latest"><img src="assets/badges/release.svg" alt="Latest release" height="32"></a>
+  <a href="https://github.com/opensome/some/releases/latest"><img src="assets/badges/release.svg" alt="Latest release" height="32"></a>
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: GPL-3.0" height="32"></a>
-  <a href="https://github.com/odest/some/releases/latest"><img src="assets/badges/signed.svg" alt="Signed APKs with SHA-256 checksums" height="32"></a>
+  <a href="https://github.com/opensome/some/releases/latest"><img src="assets/badges/signed.svg" alt="Signed APKs with SHA-256 checksums" height="32"></a>
 </p>
 
 An Android media app that brings together some of the features of YouTube and YouTube Music clients, local music and video players, and a song recognizer.
@@ -84,7 +84,7 @@ Some is shaped by how I use my phone, so it stays small: it only gets features I
 ## Install
 
 <p align="center">
-  <a href="https://github.com/odest/some/releases/latest"><img src="assets/badges/get-github.svg" alt="Get it on GitHub" height="60"></a>
+  <a href="https://github.com/opensome/some/releases/latest"><img src="assets/badges/get-github.svg" alt="Get it on GitHub" height="60"></a>
 </p>
 
 Each release has two signed APKs. Pick the one for your phone's processor:
