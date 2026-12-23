@@ -49,6 +49,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   in place of the cover, and canceling. Tried with real videos of 25, 30, and 60 frames a second, one
   upright, and seven songs: every file was read to its end by ffmpeg without an error, and played in the
   app at its start, middle, and end.
+- Windows' media controls show what plays with its picture and its time, and it can be paused, moved, and
+  skipped from there or by media keys. Tried with a real song and a real video by reading and pressing
+  them through Windows' own interface to them.
 
 ## Next
 

@@ -80,6 +80,9 @@ the end of its section.
 - **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.
+- **Windows' media controls stand in for the phone's notification of what plays.** GPUI has nothing for
+  them, so `controls.rs` asks Windows for those of the window. Like there, only songs have a button for
+  the next and the previous one.
 
 ## Files on the computer
 
