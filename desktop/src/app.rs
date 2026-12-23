@@ -35,7 +35,7 @@ use crate::{
     settings::Settings,
     source::Services,
     subscriptions::Subscriptions,
-    theme,
+    system, theme,
     ui::*,
     views::Views,
     zoom::Zoom,
@@ -308,8 +308,12 @@ pub struct SomeApp {
     /// there from the last one.
     pub shorts_opened: usize,
     shorts_wheel: ShortsWheel,
-    /// Whether the video covers the whole of a wide window.
+    /// Whether the video covers the whole screen, which a wide window does for it.
     pub full: bool,
+    /// Whether the window was last told to. It only does it a moment later.
+    pub full_screen: bool,
+    /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
+    pointer_hidden: bool,
     /// The window's width when it was last drawn.
     width: f32,
     pub panel: Option<Panel>,
@@ -439,6 +443,8 @@ impl SomeApp {
             shorts_opened: 0,
             shorts_wheel: ShortsWheel::default(),
             full: false,
+            full_screen: false,
+            pointer_hidden: false,
             width: design_width(window),
             panel: None,
             selection: None,
@@ -627,6 +633,7 @@ impl SomeApp {
         }
         self.player = Some(player);
         self.playing = true;
+        self.full = false;
         self.panel = None;
         // A wide window plays music in the bar at its foot, and leaves the page as it is.
         if player != Player::Music || !self.is_wide() {
@@ -1078,8 +1085,21 @@ impl SomeApp {
         )
     }
 
-    /// The window's own bar on a wide window: the navigation's button and the way back at its
-    /// start, and the search in its middle.
+    /// Has the window cover the screen while the video does, and the pointer out of its way.
+    fn fit_screen(&mut self, window: &Window) {
+        if self.full != self.full_screen {
+            self.full_screen = self.full;
+            window.toggle_fullscreen();
+        }
+        let alone = self.full && !screens::video_player::has_controls(self);
+        if self.services.plays && alone != self.pointer_hidden {
+            self.pointer_hidden = alone;
+            system::show_pointer(!alone);
+        }
+    }
+
+    /// The window's own bar on a wide window: the navigation's button, the way back, and refreshing
+    /// at its start, and the search in its middle.
     fn top_bar(&self, ui: &Ui, width: f32, cx: &App) -> Div {
         /// The window's own buttons, and the bar's padding before them.
         const CAPTION: f32 = 162.;
@@ -1109,7 +1129,8 @@ impl SomeApp {
                     .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
             })
             .child(title_bar_control(div()).child(menu))
-            .child(title_bar_control(div()).child(tip(back, "back", t("Back"))));
+            .child(title_bar_control(div()).child(tip(back, "back", t("Back"))))
+            .child(title_bar_control(div()).child(self.refresh_button(ui)));
         let field = (width * 0.4).clamp(200., 520.);
         row()
             .size_full()
@@ -1118,6 +1139,15 @@ impl SomeApp {
             .child(screens::search::bar(self, ui, field, cx))
             // As much as at the start, so that the search is in the window's middle.
             .child(div().flex_1().mr(rem(-CAPTION)))
+    }
+
+    /// Refreshes the page, as F5 does.
+    fn refresh_button(&self, ui: &Ui) -> impl IntoElement {
+        let button = IconButton::new("refresh", icon("refresh"), t("Refresh"))
+            .disabled(!self.can_refresh())
+            .on_click(ui.act(|app, _, cx| app.refresh(cx)));
+        let button = div().debug_selector(|| "refresh".into()).child(button);
+        tip(button, "refresh", format!("{} (F5)", t("Refresh")))
     }
 
     /// The full-window player of a phone's layout, sliding up as it opens and down as it closes,
@@ -1226,6 +1256,7 @@ impl Render for SomeApp {
         if !self.shows_video() {
             self.film.hide();
         }
+        self.fit_screen(window);
         let wide = self.is_wide();
         let bar = if wide { TOP_BAR } else { TITLE_BAR };
         // A video has its controls on it.
@@ -1270,7 +1301,6 @@ impl Render for SomeApp {
         let page_ui = ui.sized(width - rail_width - edge - side, height - bar - foot);
 
         let (player, covers) = self.player_layer(width, height, &ui, window, cx);
-        let top = (wide && !covers).then(|| self.top_bar(&ui, width, cx));
         let panes = (!covers).then(|| {
             let page = if wide {
                 self.main_pane(&page_ui, window, cx)
@@ -1318,8 +1348,14 @@ impl Render for SomeApp {
                 )))
                 .children(queue)
         });
+        self.load_feeds(cx);
+        self.watch_subscriptions(cx);
+        // After the page, which says what there is to refresh.
+        let top = (wide && !covers).then(|| self.top_bar(&ui, width, cx));
         let player_bar = (has_bar && !covers).then(|| screens::music_player::bar(self, &ui));
 
+        // A video over the whole screen has no window's buttons over it, but its own.
+        let has_title_bar = !(wide && covers);
         let title_bar = TitleBar::new(
             "title-bar",
             px(bar),
@@ -1349,12 +1385,13 @@ impl Render for SomeApp {
                     .gap(rem(8.))
                     .children(back)
                     .child(logo().size(rem(20.)))
-                    .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some")),
+                    .child(text(TypeRole::LabelLarge, ColorRole::ON_SURFACE, "Some"))
+                    .child(title_bar_control(div()).child(self.refresh_button(&ui))),
             )
         });
         // Over the video player's black the window's own colours don't read. A phone
         // layout's panel lies under the buttons in those colours.
-        let over_video = self.shows_video() && (self.full || (!wide && self.panel.is_none()));
+        let over_video = self.shows_video() && !wide && self.panel.is_none();
         let title_bar = if over_video {
             theme::over_video("title-bar-colors", title_bar).into_any_element()
         } else {
@@ -1384,8 +1421,6 @@ impl Render for SomeApp {
                 window.defer(cx, move |window, cx| window.focus(&field, cx));
             });
         }
-        self.load_feeds(cx);
-        self.watch_subscriptions(cx);
         type_role(div(), TypeRole::BodyMedium)
             .relative()
             .size_full()
@@ -1436,7 +1471,7 @@ impl Render for SomeApp {
                     .justify_center()
                     .child(Snackbar::new("message", message))
             }))
-            .child(title_bar)
+            .children(has_title_bar.then_some(title_bar))
     }
 }
 
@@ -1777,6 +1812,33 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_button_refreshes_what_can_be(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        for page in [None, Some(Page::Subscriptions)] {
+            app.update(cx, |app, cx| {
+                app.pages = page.into_iter().collect();
+                cx.notify();
+            });
+            cx.run_until_parked();
+            click(cx, "refresh");
+            assert!(app.read_with(cx, |app, _| app.refreshing.is_some()));
+            click(cx, "refresh");
+            cx.executor().advance_clock(Duration::from_secs(2));
+            cx.run_until_parked();
+            assert!(app.read_with(cx, |app, _| app.can_refresh()));
+        }
+        app.update(cx, |app, cx| {
+            app.go(Tab::Settings);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "refresh");
+        app.read_with(cx, |app, _| {
+            assert!(!app.can_refresh() && app.refreshing.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
     fn the_page_of_subscriptions_finds_and_sorts_them(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         cx.update(|window, cx| {
@@ -1817,6 +1879,75 @@ mod tests {
             assert!(!app.searching, "the open search makes way for them");
             assert!(app.tab == Tab::Search && app.pages.is_empty());
         });
+    }
+
+    #[gpui_kit::test]
+    fn an_open_search_shows_a_list_only_with_something_in_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, _| app.searches.clear());
+        let field = point(px(600.), px(28.));
+        cx.simulate_click(field, Modifiers::default());
+        cx.run_until_parked();
+        assert!(app.read_with(cx, |app, _| app.searching));
+        assert!(cx.debug_bounds("searches").is_none());
+        // It closes like one with a list.
+        cx.simulate_click(point(px(600.), px(90.)), Modifiers::default());
+        cx.run_until_parked();
+        assert!(!app.read_with(cx, |app, _| app.searching));
+        cx.simulate_click(field, Modifiers::default());
+        cx.simulate_input("words");
+        cx.executor().advance_clock(SUGGEST_AFTER);
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("searches").is_some(), "suggestions");
+        cx.simulate_keystrokes("escape");
+        app.update(cx, |app, _| app.searches = sample::searches());
+        cx.simulate_click(field, Modifiers::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("searches").is_some(), "past searches");
+    }
+
+    #[gpui_kit::test]
+    fn a_video_has_the_screen_for_itself(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.update(|window, _| window.activate_window());
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let covers = |cx: &mut VisualTestContext| cx.update(|window, _| window.is_fullscreen());
+        assert!(!covers(cx));
+        cx.simulate_keystrokes("f");
+        cx.run_until_parked();
+        assert!(covers(cx));
+        assert!(cx.debug_bounds("refresh").is_none(), "no bar of the window");
+        let point_at = |x: f32, cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(point(px(x), px(400.)), None, Modifiers::default());
+            cx.run_until_parked();
+        };
+        point_at(600., cx);
+        for bar in ["leave-full", "full-window"] {
+            assert!(cx.debug_bounds(bar).is_some(), "{bar} is there");
+        }
+        app.update(cx, |app, cx| {
+            app.film.rest_pointer();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        for bar in ["leave-full", "full-window"] {
+            assert!(cx.debug_bounds(bar).is_none(), "{bar} is in the way");
+        }
+        point_at(610., cx);
+        click(cx, "leave-full");
+        assert!(!covers(cx));
+        assert!(app.read_with(cx, |app, _| app.player_open));
+        // The window comes back however the video goes.
+        cx.simulate_keystrokes("f");
+        cx.run_until_parked();
+        assert!(covers(cx));
+        play(&app, cx);
+        assert!(!covers(cx));
     }
 
     /// Row `index` of the liked songs.

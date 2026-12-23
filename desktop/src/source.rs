@@ -2,13 +2,14 @@
 
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, atomic::AtomicBool},
+    sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
     thread,
+    time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
 use some_core::{
-    Http, Page, Result, Saving, Store,
+    Error, Http, Page, Result, Saving, Store,
     hls::Subtitles,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
     sponsorblock::{Skip, SponsorBlock},
@@ -218,6 +219,41 @@ impl KeptHome {
     }
 }
 
+/// How long the channels' feeds aren't asked for after YouTube refused one. It goes on refusing, which
+/// takes longer than what stands in for them.
+const FEEDS_REST: Duration = Duration::from_secs(15 * 60);
+
+/// Whether YouTube gives out the feeds of its channels. It refuses nearly all of them to who asks for
+/// hundreds, as someone with that many subscriptions does.
+#[derive(Default)]
+struct Feeds {
+    refused: Mutex<Option<Instant>>,
+}
+
+impl Feeds {
+    /// What a channel uploaded last from its `feed`, or else from the `list` of its uploads.
+    fn newest(
+        &self,
+        feed: impl FnOnce() -> Result<Newest>,
+        list: impl FnOnce() -> Result<Newest>,
+    ) -> Result<Newest> {
+        let refused = || self.refused.lock().unwrap_or_else(PoisonError::into_inner);
+        let rests = refused().is_some_and(|at| at.elapsed() < FEEDS_REST);
+        if !rests {
+            match feed() {
+                // It has none of a channel that is gone, but at times of others neither.
+                Err(Error::Status(status)) => {
+                    if status != 404 {
+                        *refused() = Some(Instant::now());
+                    }
+                }
+                answer => return answer,
+            }
+        }
+        list()
+    }
+}
+
 /// YouTube and YouTube Music.
 struct Online {
     youtube: YouTube,
@@ -225,6 +261,7 @@ struct Online {
     sponsorblock: SponsorBlock,
     http: Http,
     cache: Store,
+    feeds: Feeds,
 }
 
 impl Online {
@@ -237,6 +274,7 @@ impl Online {
             sponsorblock: SponsorBlock::new(http.clone()),
             http,
             cache,
+            feeds: Feeds::default(),
         }
     }
 }
@@ -382,7 +420,8 @@ impl Source for Online {
     }
 
     fn newest(&self, id: &str) -> Result<Newest> {
-        self.youtube.newest(id)
+        self.feeds
+            .newest(|| self.youtube.newest(id), || self.youtube.uploads(id))
     }
 
     fn picture(&self, id: &str) -> Result<Option<String>> {
@@ -473,6 +512,33 @@ mod tests {
         let mut other = Media::Videos(sample::a_playlist(2));
         about.complete(&mut other);
         assert_eq!(other, Media::Videos(sample::a_playlist(2)));
+    }
+
+    #[test]
+    fn refused_feeds_rest_while_the_lists_stand_in() {
+        let (asked, feeds) = (std::cell::Cell::new(0), Feeds::default());
+        let newest = |answer: Result<Newest>| {
+            let feed = || {
+                asked.update(|count| count + 1);
+                answer
+            };
+            let video = sample::a_video(1);
+            let list = || {
+                Ok(Newest {
+                    videos: vec![video],
+                    ..Newest::default()
+                })
+            };
+            Some(feeds.newest(feed, list).ok()?.videos.len())
+        };
+        assert_eq!(newest(Ok(Newest::default())), Some(0), "the feed is enough");
+        let offline = Error::Network("no connection".into());
+        assert_eq!(newest(Err(offline)), None, "the list wouldn't come either");
+        assert_eq!(newest(Err(Error::Status(404))), Some(1));
+        assert_eq!(newest(Err(Error::Status(503))), Some(1));
+        assert_eq!(asked.get(), 4);
+        assert_eq!(newest(Ok(Newest::default())), Some(1));
+        assert_eq!(asked.get(), 4, "no feed is asked for anymore");
     }
 
     #[test]

@@ -384,6 +384,14 @@ impl Film {
         self.pointed.set(Instant::now());
     }
 
+    /// Lets the pointer have rested for as long as the controls stay.
+    #[cfg(any(test, feature = "capture"))]
+    pub fn rest_pointer(&self) {
+        let long_ago = Instant::now().checked_sub(2 * CONTROLS_STAY);
+        self.pointed
+            .set(long_ago.expect("the computer runs longer"));
+    }
+
     /// Plays `items`, the next part of the playlist that plays, after its others, of which it has
     /// up to `most`. Says whether there is room for more, and more to expect.
     pub fn join(&mut self, items: Vec<media::Media>, most: usize) -> bool {

@@ -339,7 +339,11 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.film.rest.len(),
         ),
         "chapters" => app.panel = Some(Panel::Chapters),
-        "full" => app.full = true,
+        // In the window, which has the picture's size.
+        "full" => (app.full, app.full_screen) = (true, true),
+        // As the user does it, which gives the picture the screen's size.
+        "full-screen" => app.full = true,
+        "rest-pointer" => app.film.rest_pointer(),
         "fill" => app.fill_window(true, cx),
         "now" => {
             app.play_songs(&sample::songs(20), 0, Some(sample::a_collection(1)), cx);

@@ -41,6 +41,13 @@ fn read(value: &Value, now: i64, page: &mut Page<Item>) {
                 .iter()
                 .for_each(|value| read(value, now, page));
         }
+        // What a list of Shorts is in.
+        "richGridRenderer" => {
+            return body
+                .list("contents")
+                .iter()
+                .for_each(|value| read(value, now, page));
+        }
         "gridRenderer" => {
             return body
                 .list("items")

@@ -40,6 +40,8 @@ const PICTURE_FRESH: i64 = 30 * 24 * 60 * 60;
 const OLDEST: i64 = 13 * 7 * 24 * 60 * 60;
 /// How many channels are asked for at once.
 const AT_ONCE: usize = 8;
+/// After how many pictures those that came are shown and kept. All of them can take a while.
+const PICTURES: usize = 40;
 
 /// What was last known of a channel.
 #[derive(Clone, Default, Serialize, Deserialize)]
@@ -196,6 +198,8 @@ fn found(subscribed: &[Subscription], known: &Channels, now: i64) -> Found {
                 if !is_old(video, now) && seen.insert(video.id.as_str()) {
                     videos.push(Video {
                         avatar: picture.clone(),
+                        // Some lists leave it out.
+                        channel: video.channel.clone().or_else(|| Some(channel.name.clone())),
                         ..video.clone()
                     });
                 }
@@ -440,7 +444,7 @@ impl SomeApp {
     pub fn watch_subscriptions(&mut self, cx: &mut Context<Self>) {
         let list = &mut self.subscriptions;
         let drawn = list.drawn.replace(false);
-        let back = drawn && !std::mem::replace(&mut list.shown, drawn);
+        let back = !std::mem::replace(&mut list.shown, drawn) && drawn;
         let old = list
             .asked
             .is_none_or(|asked| back && asked.elapsed() > Duration::from_secs(FRESH as u64));
@@ -510,9 +514,12 @@ impl SomeApp {
                 let work = work.clone();
                 away(cx, move || work.without_picture()).await
             };
-            if each(&work, missing, Work::ask_picture, |_, _| {}, cx).await > 0 {
-                let found = away(cx, move || work.end()).await;
-                let _ = app.update(cx, |app, cx| app.end_update(found, cx));
+            for some in missing.chunks(PICTURES) {
+                if each(&work, some.to_vec(), Work::ask_picture, |_, _| {}, cx).await > 0 {
+                    let work = work.clone();
+                    let found = away(cx, move || work.end()).await;
+                    let _ = app.update(cx, |app, cx| app.end_update(found, cx));
+                }
             }
         }));
     }
@@ -607,7 +614,7 @@ impl SomeApp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{sample, theme};
+    use crate::{app::Tab, sample, theme};
     use core::prelude::v1::test;
 
     const DAY: i64 = 24 * 60 * 60;
@@ -677,6 +684,12 @@ mod tests {
             Some("picture")
         );
         assert_eq!(ids(&found.shorts), ["short"]);
+        let short = found.shorts[0].video().unwrap();
+        assert_eq!(
+            short.channel.as_deref(),
+            Some("B"),
+            "the list leaves it out"
+        );
         assert_eq!(found.shorts[0].video().unwrap().published, None);
         // Its Short came last. Nothing is known of the first one.
         assert_eq!(ids(&found.channels), ["b", "a", "none"]);
@@ -709,6 +722,30 @@ mod tests {
         assert!(work.ask_videos("stale"));
         assert!(!work.ask_videos("gone"), "it stays as it was");
         assert_eq!(work.start().2, ["unknown", "ahead"]);
+    }
+
+    #[gpui_kit::test]
+    fn home_asks_again_when_it_comes_back_after_a_while(cx: &mut TestAppContext) {
+        let app = open(cx, &["channel-1"]);
+        let show = |tab, cx: &mut TestAppContext| {
+            app.update(cx, |app, cx| {
+                app.go(tab);
+                cx.notify();
+            });
+            cx.run_until_parked();
+        };
+        show(Tab::Home, cx);
+        assert!(app.read_with(cx, |app, _| app.subscriptions.is_shown()));
+        let long_ago = Instant::now().checked_sub(Duration::from_secs(FRESH as u64 + 1));
+        app.update(cx, |app, _| app.subscriptions.asked = long_ago);
+        show(Tab::Home, cx);
+        let asked = |cx: &mut TestAppContext| app.read_with(cx, |app, _| app.subscriptions.asked);
+        assert_eq!(asked(cx), long_ago, "not while it is shown");
+        show(Tab::Settings, cx);
+        assert!(!app.read_with(cx, |app, _| app.subscriptions.is_shown()));
+        assert_eq!(asked(cx), long_ago);
+        show(Tab::Home, cx);
+        assert!(asked(cx) > long_ago);
     }
 
     fn open(cx: &mut TestAppContext, ids: &[&str]) -> Entity<SomeApp> {

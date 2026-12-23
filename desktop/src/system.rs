@@ -1,4 +1,4 @@
-//! What Windows knows about its user, and its clipboard for files.
+//! What Windows knows about its user, its clipboard for files, and its pointer.
 
 use std::{
     cmp::Ordering, ffi::CString, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr,
@@ -17,7 +17,7 @@ use windows::{
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_HDROP,
         },
-        UI::Shell::DROPFILES,
+        UI::{Shell::DROPFILES, WindowsAndMessaging::ShowCursor},
     },
     core::{Error, Owned, PCSTR, PCWSTR, PWSTR, Result},
 };
@@ -28,6 +28,13 @@ use crate::language;
 fn text(buffer: &[u16]) -> String {
     let end = buffer.iter().position(|letter| *letter == 0);
     String::from_utf16_lossy(&buffer[..end.unwrap_or(buffer.len())])
+}
+
+/// Hides the pointer while it is over the app's windows, or shows it again. Windows counts how often
+/// each is asked for, so one has to follow the other. Only for the window's thread.
+pub fn show_pointer(shown: bool) {
+    // SAFETY: it takes nothing but that.
+    unsafe { ShowCursor(shown) };
 }
 
 /// The country the user is in, such as "TR".

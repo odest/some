@@ -168,7 +168,7 @@ impl Feeds {
     /// Whether a list is being asked for again.
     fn is_renewing(&self) -> bool {
         let entries = self.entries.borrow();
-        let renewing = |entry: &Entry| entry.state == State::Ready && entry.task.is_some();
+        let renewing = |entry: &Entry| entry.state != State::Loading && entry.task.is_some();
         entries.values().any(renewing)
     }
 
@@ -291,28 +291,55 @@ impl SomeApp {
 const REFRESH: Duration = Duration::from_millis(800);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 
+/// What a page shows that can be asked for again.
+#[derive(Default, PartialEq)]
+struct Shown {
+    lists: Vec<Query>,
+    subscriptions: bool,
+    device: bool,
+}
+
 impl SomeApp {
+    fn refreshable(&self) -> Shown {
+        if self.player_open {
+            return Shown::default();
+        }
+        let entries = self.feeds.entries.borrow();
+        let lists = entries.iter().filter(|(_, entry)| {
+            // It was drawn before the frame was counted.
+            entry.drawn + 1 >= self.feeds.frame
+                && entry.state != State::Loading
+                && entry.task.is_none()
+        });
+        Shown {
+            lists: lists.map(|(query, _)| query.clone()).collect(),
+            subscriptions: self.subscriptions.is_shown() || self.pages == [Page::Subscriptions],
+            device: self.shows_device(),
+        }
+    }
+
+    /// Whether the page shows something that [`Self::refresh`] would ask for again now.
+    pub fn can_refresh(&self) -> bool {
+        self.refreshing.is_none() && self.refreshable() != Shown::default()
+    }
+
     /// Asks again for what the page shows, which stays until the answer is there.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        let frame = self.feeds.frame;
-        let entries = self.feeds.entries.get_mut().iter();
-        let shown = entries.filter(|(_, entry)| {
-            // It was drawn before the frame was counted.
-            entry.drawn + 1 >= frame && entry.state == State::Ready && entry.task.is_none()
-        });
-        let shown: Vec<Query> = shown.map(|(query, _)| query.clone()).collect();
-        let subscriptions = self.subscriptions.is_shown() || self.pages == [Page::Subscriptions];
-        let device = self.shows_device();
-        if self.player_open || (shown.is_empty() && !subscriptions && !device) {
+        let shown = self.refreshable();
+        if shown == Shown::default() {
             return;
         }
-        if device {
+        if shown.device {
             self.look_through_device(cx);
         }
-        if subscriptions && !self.is_updating() {
+        if shown.subscriptions && !self.is_updating() {
             self.update_subscriptions(cx);
         }
-        for query in shown {
+        for query in shown.lists {
+            // Nothing of it has to stay if none of it came.
+            if self.feeds.get(&query).items.is_empty() {
+                self.retry(&query, cx);
+            }
             self.renew(query, cx);
         }
         self.refreshing = Some(cx.spawn(async move |app, cx| {
@@ -337,7 +364,9 @@ impl SomeApp {
     }
 
     fn renew(&mut self, query: Query, cx: &mut Context<Self>) {
-        let Some(entry) = self.feeds.entries.get_mut().get_mut(&query) else {
+        let entry = self.feeds.entries.get_mut().get_mut(&query);
+        // The start of one that loads is on its way.
+        let Some(entry) = entry.filter(|entry| entry.state != State::Loading) else {
             return;
         };
         let source = self.services.source.clone();
