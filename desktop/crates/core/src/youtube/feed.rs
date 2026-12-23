@@ -1,9 +1,12 @@
-//! The feeds YouTube has of its channels, for news readers. They are small and come quickly, but
-//! don't say how long a video is.
+//! What channels uploaded last. YouTube has feeds of it, for news readers. They are small and come
+//! quickly, but don't say how long a video is, and YouTube refuses them to who asks for many. The
+//! lists of a channel's uploads say the same, and take ten times as much.
+
+use std::collections::HashSet;
 
 use roxmltree::{Document, Node};
 
-use super::{Video, YouTube};
+use super::{Item, Video, YouTube};
 use crate::{Error, Result, numbers};
 
 /// What a channel uploaded last, the newest first: up to 15 videos and Shorts together.
@@ -19,6 +22,72 @@ impl YouTube {
         let url = format!("https://www.youtube.com/feeds/videos.xml?channel_id={id}");
         newest(&self.0.http.text(&url, &[])?, id)
     }
+
+    /// The same as [`Self::newest`] from the lists of the channel's uploads, for when YouTube refuses
+    /// its feed. It says when something came out only as near as "2 days ago".
+    pub fn uploads(&self, id: &str) -> Result<Newest> {
+        let list = |kind| list_of(id, kind).ok_or_else(|| Error::unreadable("no channel's ID"));
+        let uploads = match self.playlist(&list(EVERYTHING)?) {
+            Ok(page) => videos(page.list.items),
+            Err(Error::Unavailable(_)) => {
+                // Without uploads there is no list of them, and neither is there without a channel.
+                self.channel(id, None)?;
+                return Ok(Newest::default());
+            }
+            Err(error) => return Err(error),
+        };
+        let uploads: Vec<Video> = uploads.take(MOST).collect();
+        // They don't say which of them are Shorts, but another list does.
+        let shorts = if uploads.iter().any(may_be_short) {
+            match self.playlist(&list(SHORTS)?) {
+                Ok(page) => videos(page.list.items).map(|short| short.id).collect(),
+                Err(Error::Unavailable(_)) => HashSet::new(),
+                Err(error) => return Err(error),
+            }
+        } else {
+            HashSet::new()
+        };
+        Ok(told_apart(uploads, &shorts, id))
+    }
+}
+
+/// As many as a feed has.
+const MOST: usize = 15;
+/// How long a Short can be, in seconds.
+const LONGEST_SHORT: u64 = 3 * 60;
+
+/// What the ID of the list of all that a channel uploaded starts with, in place of the channel's "UC".
+const EVERYTHING: &str = "UU";
+/// The same for the list of its Shorts.
+const SHORTS: &str = "UUSH";
+
+/// The list of what the channel `id` uploaded that starts with `kind`.
+fn list_of(id: &str, kind: &str) -> Option<String> {
+    Some(format!("{kind}{}", id.strip_prefix("UC")?))
+}
+
+fn videos(items: Vec<Item>) -> impl Iterator<Item = Video> {
+    items.into_iter().filter_map(|item| match item {
+        Item::Video(video) => Some(video),
+        _ => None,
+    })
+}
+
+/// The list doesn't say how long they are if the channel uploads nothing but Shorts.
+fn may_be_short(video: &Video) -> bool {
+    !video.live && video.seconds.is_none_or(|length| length <= LONGEST_SHORT)
+}
+
+/// What the channel `id` uploaded, of which `shorts` are the IDs of the Shorts.
+fn told_apart(uploads: Vec<Video>, shorts: &HashSet<String>, id: &str) -> Newest {
+    let by_it = |video| Video {
+        // Of a video by more than one the list names another one too.
+        channel_id: Some(id.to_owned()),
+        ..video
+    };
+    let uploads = uploads.into_iter().map(by_it);
+    let (shorts, videos) = uploads.partition(|video| shorts.contains(&video.id));
+    Newest { videos, shorts }
 }
 
 fn newest(feed: &str, channel: &str) -> Result<Newest> {
@@ -91,6 +160,61 @@ mod tests {
     fn a_page_of_something_else_is_no_feed() {
         let page = newest("<html><body/></html>", LINUS);
         assert!(matches!(page, Err(Error::Unreadable(_))));
+    }
+
+    #[test]
+    fn uploads_are_told_apart_by_the_list_of_shorts() {
+        let upload = |id: &str, seconds| Video {
+            id: id.into(),
+            seconds,
+            channel_id: Some("UCanother".into()),
+            ..Video::default()
+        };
+        let uploads = vec![
+            upload("long", Some(181)),
+            upload("short", Some(180)),
+            upload("trailer", Some(60)),
+            Video {
+                live: true,
+                ..upload("stream", None)
+            },
+            upload("unknown", None),
+        ];
+        let may_be: Vec<bool> = uploads.iter().map(may_be_short).collect();
+        assert_eq!(may_be, [false, true, true, false, true]);
+        let shorts = HashSet::from(["short", "unknown", "older"].map(str::to_owned));
+        let newest = told_apart(uploads, &shorts, LINUS);
+        let ids = |videos: &[Video]| -> Vec<String> {
+            videos.iter().map(|video| video.id.clone()).collect()
+        };
+        assert_eq!(ids(&newest.videos), ["long", "trailer", "stream"]);
+        assert_eq!(ids(&newest.shorts), ["short", "unknown"]);
+        assert_eq!(newest.shorts[0].channel_id.as_deref(), Some(LINUS));
+    }
+
+    #[test]
+    fn a_channels_id_leads_to_its_lists() {
+        assert_eq!(
+            list_of(LINUS, SHORTS).as_deref(),
+            Some("UUSHsXVk37bltHxD1rDPwtNM8Q")
+        );
+        assert_eq!(list_of("@handle", EVERYTHING), None);
+    }
+
+    #[test]
+    #[ignore = "asks YouTube"]
+    fn youtube_still_lists_uploads() {
+        let youtube = YouTube::new(crate::Http::default(), "US");
+        let newest = youtube.uploads(LINUS).unwrap();
+        assert!(!newest.videos.is_empty() && !newest.shorts.is_empty());
+        assert_eq!(newest.videos.len() + newest.shorts.len(), MOST);
+        let mut all = newest.videos.iter().chain(&newest.shorts);
+        assert!(all.all(|video| video.published.is_some() && video.seconds.is_some()));
+        // A channel without uploads, and none at all.
+        let empty = youtube.uploads("UCidyEq0ZC6rcqZmwKt_g_2g");
+        assert!(empty.is_ok(), "{empty:?}");
+        let gone = youtube.uploads("UCaaaaaaaaaaaaaaaaaaaaaa");
+        assert!(matches!(gone, Err(Error::Unavailable(_))), "{gone:?}");
     }
 
     #[test]
