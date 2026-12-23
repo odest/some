@@ -99,6 +99,23 @@ the end of its section.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.
 
+## Downloads
+
+- **They come through the same HLS streams as for playing.** The addresses of whole files that the phone
+  uses break off after the first megabyte without a token that only a browser can make.
+- **The app writes the MP4 files itself.** The streams have H.264 in MPEG-TS and AAC with ADTS headers,
+  and both only need another wrapping, which `mp4.rs` and `segments.rs` in `some-core` do. ffmpeg would
+  add tens of megabytes to the app, and mpv can only record what it plays.
+- **Videos are saved in H.264 in up to 1080p**, as on the phone: Windows' own player and the
+  thumbnails in the Explorer can read it. Above that YouTube only has VP9 and AV1.
+- **Five parts of a stream are fetched at once, and three downloads.** A part is asked for again for half
+  a minute, and if its address has expired the stream is asked for anew, up to three times, and goes on
+  where it was.
+- **They go where Windows saves to its Music and Videos libraries**, so that they show up in the
+  library. They are put together in the folder for caches and only moved there once they are whole.
+- **The rings on covers and on the video's page stand in for the phone's notification**, and "Cancel
+  download" in the menus for its button.
+
 ## Requests
 
 - **YouTube is asked in English (`hl=en`)** and the app words counts and dates itself. YouTube only

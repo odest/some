@@ -44,10 +44,15 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
   back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
   of one, and undoing a skip.
+- Downloads: a video as MP4 in up to 1080p, a song or a video's sound as M4A with its title, artists,
+  album, and cover, from menus, selections, and the video's page, three at once, with a ring that fills up
+  in place of the cover, and canceling. Tried with real videos of 25, 30, and 60 frames a second, one
+  upright, and seven songs: every file was read to its end by ffmpeg without an error, and played in the
+  app at its start, middle, and end.
 
 ## Next
 
-1. Downloads
+What is left of smaller differences to the phone.
 
 Song recognition isn't part of the desktop app.
 
@@ -56,6 +61,8 @@ Song recognition isn't part of the desktop app.
 - Videos made for children don't play: YouTube refuses them to the client whose address plays.
 - The videos on Home show no length: the feeds YouTube has of channels don't say it. The phone's don't
   show it either.
+- A download ends with the app. On the phone it goes on without it. What was written until then is
+  deleted when the app is opened again.
 - The pointer doesn't go away over a playing video. GPUI has no way to hide it.
 
 ## Stuck
