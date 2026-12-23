@@ -29,4 +29,4 @@ pub use http::Http;
 pub use page::Page;
 pub use store::Store;
 pub use subscriptions::{Subscription, read_subscriptions, write_subscriptions};
-pub use tags::{Tags, read_cover, read_tags};
+pub use tags::{Tags, read_cover, read_tags, write_tags};

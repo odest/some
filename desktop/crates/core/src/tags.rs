@@ -3,11 +3,11 @@
 use std::path::Path;
 
 use lofty::{
-    config::ParseOptions,
+    config::{ParseOptions, WriteOptions},
     file::{AudioFile, TaggedFile, TaggedFileExt},
-    picture::PictureType,
+    picture::{Picture, PictureType},
     probe::Probe,
-    tag::{ItemKey, Tag},
+    tag::{ItemKey, Tag, TagExt, TagType},
 };
 use serde::{Deserialize, Serialize};
 
@@ -75,6 +75,29 @@ pub fn read_cover(path: &Path) -> Option<Vec<u8>> {
         .iter()
         .find(|picture| picture.pic_type() == PictureType::CoverFront);
     Some(front.or(pictures.first())?.data().to_vec())
+}
+
+/// Makes the M4A file at `path` say what `tags` do, with `cover`, which is a JPEG or a PNG.
+pub fn write_tags(path: &Path, tags: &Tags, cover: Option<&[u8]>) -> Result<()> {
+    let mut tag = Tag::new(TagType::Mp4Ilst);
+    for (key, text) in [
+        (ItemKey::TrackTitle, &tags.title),
+        (ItemKey::TrackArtist, &tags.artist),
+        (ItemKey::AlbumTitle, &tags.album),
+        (ItemKey::AlbumArtist, &tags.album_artist),
+    ] {
+        if let Some(text) = text {
+            tag.insert_text(key, text.clone());
+        }
+    }
+    if let Some(mut cover) = cover {
+        let mut cover = Picture::from_reader(&mut cover)
+            .map_err(|error| Error::unreadable(error.to_string()))?;
+        cover.set_pic_type(PictureType::CoverFront);
+        tag.push_picture(cover);
+    }
+    tag.save_to_path(path, WriteOptions::default())
+        .map_err(|error| Error::unreadable(error.to_string()))
 }
 
 #[cfg(test)]
