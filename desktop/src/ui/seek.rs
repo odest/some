@@ -33,7 +33,11 @@ pub fn seek_bar(
     let primary: Hsla = color(ColorRole::PRIMARY).into();
     let starts: Vec<f32> = parts.into_iter().collect();
     let ends = starts.iter().skip(1).copied().chain([100.]);
-    let mut bar = div().relative().w_full().h(rem(HEIGHT));
+    let mut bar = div()
+        .debug_selector(|| "seek-bar".into())
+        .relative()
+        .w_full()
+        .h(rem(HEIGHT));
     for (start, end) in starts.iter().copied().zip(ends) {
         // The gap between two parts.
         let end = if end < 100. { end - 0.3 } else { end };

@@ -262,37 +262,36 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
         .w_full()
         .px(rem(8.))
         .gap(rem(4.))
-        .child(picture_button(
+        .child(actions().child(picture_button(
             ui,
             "close-video",
             "arrow_back",
             t("Back"),
             |app, _| app.close_player(),
-        ))
+        )))
         .child(
             white_text(TypeRole::TitleMedium, app.film.video.title.clone())
                 .flex_1()
                 .truncate(),
         )
-        .child(picture_button(
+        .child(actions().child(picture_button(
             ui,
             "video-options",
             "more_vert",
             t("Options"),
             |app, _| app.panel = Some(Panel::Options),
-        ));
+        )));
     let notice = notice(app, ui);
     let middle = notice.is_none().then(|| {
-        actions()
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(rem(24.))
-            .child(skip("replay", "replay_10", t("Back 10 seconds"), -STEP))
-            .child(play_button(app, ui, IconButtonVariant::Filled))
-            .child(skip("forward", "forward_10", t("Forward 10 seconds"), STEP))
+        // The rest of the picture takes its own clicks, and leaves those at its top to the buttons
+        // there.
+        row().absolute().inset_0().justify_center().child(
+            actions()
+                .gap(rem(24.))
+                .child(skip("replay", "replay_10", t("Back 10 seconds"), -STEP))
+                .child(play_button(app, ui, IconButtonVariant::Filled))
+                .child(skip("forward", "forward_10", t("Forward 10 seconds"), STEP)),
+        )
     });
     let failed = app.film.phase == Phase::Failed;
     let controls = div()
@@ -393,13 +392,18 @@ fn timeline(app: &SomeApp, ui: &Ui) -> Div {
     } else {
         time(whole_length(app))
     };
-    actions()
+    column()
+        .block_mouse_except_scroll()
         .absolute()
         .bottom(rem(16.))
         .left_0()
         .w_full()
         .px(rem(16.))
-        .child(row().children(chapter_button(app, ui).map(|button| button.pr(rem(8.)))))
+        .gap(rem(4.))
+        .children(
+            chapter_button(app, ui)
+                .map(|button| row().w_full().child(button.max_w_full().pr(rem(8.)))),
+        )
         .child(
             row()
                 .w_full()

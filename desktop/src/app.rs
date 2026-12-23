@@ -2499,6 +2499,30 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn the_buttons_over_a_narrow_windows_video_are_pressed(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        cx.simulate_resize(size(px(480.), px(960.)));
+        app.update(cx, |app, cx| {
+            app.play_video(sample::a_video(1), cx);
+            app.toggle_play(cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let chapter = cx.debug_bounds("chapters").expect("the chapter's name");
+        let track = cx.debug_bounds("seek-bar").expect("the seek bar");
+        assert!(chapter.bottom() <= track.top() && chapter.left() < track.left());
+        click(cx, "video-options");
+        app.update(cx, |app, cx| {
+            assert_eq!(app.panel.take(), Some(Panel::Options));
+            assert!(!app.playing, "and the picture under them isn't");
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "close-video");
+        assert!(app.read_with(cx, |app, _| !app.player_open));
+    }
+
+    #[gpui_kit::test]
     fn the_wheel_over_a_shelf_scrolls_the_page(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let over = middle(cx, "strip-2");
