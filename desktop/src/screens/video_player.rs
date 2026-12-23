@@ -930,9 +930,9 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
     };
     // Over the room of the title and the buttons.
     let fit = |words: f32| (width * 9. / 16.).min(ui.height - gap - words).max(180.);
-    let mut height = fit(148.);
+    let mut height = fit(168.);
     if height * 16. / 9. < ONE_ROW {
-        height = fit(196.);
+        height = fit(216.);
     }
     let width = height * 16. / 9.;
     let itself = app.film.media_items();
@@ -1011,22 +1011,13 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         .p(rem(4.))
         .pr(rem(16.))
         .children(by.map(|by| avatar(by.picture.as_deref(), by.seed(), 40.)))
-        .child(
-            column()
-                .min_w_0()
-                .children(by.map(|by| {
-                    line(
-                        TypeRole::TitleMedium,
-                        ColorRole::ON_SURFACE,
-                        by.name.clone(),
-                    )
-                }))
-                .child(line(
-                    TypeRole::BodySmall,
-                    ColorRole::ON_SURFACE_VARIANT,
-                    media::details(&app.film.video),
-                )),
-        )
+        .children(by.map(|by| {
+            line(
+                TypeRole::TitleMedium,
+                ColorRole::ON_SURFACE,
+                by.name.clone(),
+            )
+        }))
         .children(by.and_then(By::page).map(|page| {
             tap(
                 "video-channel",
@@ -1038,11 +1029,21 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
     let words = column()
         .w_full()
         .gap(rem(8.))
-        .child(line(
-            TypeRole::HeadlineSmall,
-            ColorRole::ON_SURFACE,
-            app.film.video.title.clone(),
-        ))
+        .child(
+            column()
+                .w_full()
+                .child(line(
+                    TypeRole::HeadlineSmall,
+                    ColorRole::ON_SURFACE,
+                    app.film.video.title.clone(),
+                ))
+                // Of the video rather than of its channel, which is under them.
+                .child(line(
+                    TypeRole::BodyMedium,
+                    ColorRole::ON_SURFACE_VARIANT,
+                    media::details(&app.film.video),
+                )),
+        )
         .map(|words| {
             let channel = row().min_w_0().ml(rem(-4.)).child(channel);
             let buttons = row().gap(rem(8.)).children(buttons).children(download);
