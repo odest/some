@@ -688,7 +688,8 @@ impl Tracker {
         status.length = self.length;
         status.tracks = self.tracks.clone();
         status.loaded = self.loaded.unwrap_or_default();
-        if !self.started {
+        // Where it is, is told a moment after it starts, which matters for a live stream.
+        if !self.started || (self.position.is_none() && !self.ended) {
             return;
         }
         if let Some(position) = self.position.filter(|_| !self.travelling) {
