@@ -9,14 +9,15 @@ Scope is deliberately narrow. Implement only what the current features need, and
 ## Layout
 
 ```
+core/      YouTube and YouTube Music access both apps share, in Rust
 mobile/    Android app
 desktop/   Windows app, in Rust
 assets/    Logo, README badges and screenshots
-docs/      UI design and feature guides
+docs/      UI design and feature guides, and the shared core
 tools/     Logo and badge generators, screenshot tools
 ```
 
-Before working in `mobile/`, read [its instructions](mobile/AGENTS.md).
+Before working in `mobile/`, read [its instructions](mobile/AGENTS.md). Before changing how either app reaches YouTube, read [The shared core](docs/core.md).
 
 ## Conventions
 
