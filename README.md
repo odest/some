@@ -45,9 +45,9 @@ Some is shaped by how I use my phone, so it stays small: it only gets features I
     <th>Search</th>
   </tr>
   <tr>
-    <td><img src="assets/home-video.webp" alt="Video home with subscriptions and Shorts" width="240"></td>
-    <td><img src="assets/video-playlist.webp" alt="Video playlist with channel details and the mini player" width="240"></td>
-    <td><img src="assets/search.webp" alt="YouTube video search results" width="240"></td>
+    <td><img src="mobile/assets/home-video.webp" alt="Video home with subscriptions and Shorts" width="240"></td>
+    <td><img src="mobile/assets/video-playlist.webp" alt="Video playlist with channel details and the mini player" width="240"></td>
+    <td><img src="mobile/assets/search.webp" alt="YouTube video search results" width="240"></td>
   </tr>
   <tr>
     <th>Music home</th>
@@ -55,9 +55,9 @@ Some is shaped by how I use my phone, so it stays small: it only gets features I
     <th>Music player</th>
   </tr>
   <tr>
-    <td><img src="assets/home-music.webp" alt="Music home with playlists and song mixes" width="240"></td>
-    <td><img src="assets/music-playlist.webp" alt="Music playlist with artwork and tracks" width="240"></td>
-    <td><img src="assets/music-player.webp" alt="Music player with artwork and playback controls" width="240"></td>
+    <td><img src="mobile/assets/home-music.webp" alt="Music home with playlists and song mixes" width="240"></td>
+    <td><img src="mobile/assets/music-playlist.webp" alt="Music playlist with artwork and tracks" width="240"></td>
+    <td><img src="mobile/assets/music-player.webp" alt="Music player with artwork and playback controls" width="240"></td>
   </tr>
 </table>
 
@@ -67,8 +67,8 @@ Some is shaped by how I use my phone, so it stays small: it only gets features I
     <th>Channel</th>
   </tr>
   <tr>
-    <td align="center"><img src="assets/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" height="460"></td>
-    <td align="center"><img src="assets/channel.webp" alt="Channel with videos and content tabs" height="460"></td>
+    <td align="center"><img src="mobile/assets/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" height="460"></td>
+    <td align="center"><img src="mobile/assets/channel.webp" alt="Channel with videos and content tabs" height="460"></td>
   </tr>
 </table>
 
@@ -77,7 +77,7 @@ Some is shaped by how I use my phone, so it stays small: it only gets features I
     <th>Video player</th>
   </tr>
   <tr>
-    <td><img src="assets/video-player.webp" alt="Landscape video player with playback and quality controls" width="760"></td>
+    <td><img src="mobile/assets/video-player.webp" alt="Landscape video player with playback and quality controls" width="760"></td>
   </tr>
 </table>
 
@@ -102,9 +102,10 @@ Requires Android 8.0 (API 26) or newer. `SHA256SUMS` in the release lets you che
 
 ## Building
 
-Requires Android Studio or the Android SDK with a JDK.
+Requires Android Studio or the Android SDK with a JDK. The Android project is in `mobile/`: open that folder in Android Studio, or run the commands from it.
 
 ```sh
+cd mobile
 ./gradlew assembleDebug    # build a debug APK
 ./gradlew installDebug     # build and install on a connected device
 ./gradlew test             # run unit tests

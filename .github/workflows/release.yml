@@ -1,7 +1,7 @@
 name: Release
 
 # On every push to main, release-please keeps a release PR up to date (version bump in
-# app/build.gradle.kts + CHANGELOG.md from conventional commits). Merging that PR tags the
+# mobile/app/build.gradle.kts + CHANGELOG.md from conventional commits). Merging that PR tags the
 # release and creates the GitHub release. For now the apk job runs only by hand, so frequent
 # releases don't spend build minutes; the line to build every release automatically is kept
 # commented out in it.
@@ -110,11 +110,20 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
 
+      # Tags from before the monorepo have the Gradle project at the repository root.
+      - name: Find Gradle project
+        run: |
+          if [[ -f mobile/gradlew ]]; then
+            echo "PROJECT_DIR=mobile" >> "$GITHUB_ENV"
+          else
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          fi
+
       - name: Check version matches tag
         run: |
-          version=$(sed -n 's/^val appVersionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          version=$(sed -n 's/^val appVersionName = "\(.*\)".*/\1/p' "$PROJECT_DIR/app/build.gradle.kts")
           if [[ "v$version" != "$TAG" ]]; then
-            echo "::error::app/build.gradle.kts has version '$version', tag is '$TAG'"
+            echo "::error::$PROJECT_DIR/app/build.gradle.kts has version '$version', tag is '$TAG'"
             exit 1
           fi
 
@@ -145,6 +154,7 @@ jobs:
           ORG_GRADLE_PROJECT_someReleaseStorePassword: ${{ secrets.RELEASE_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_someReleaseKeyAlias: ${{ secrets.RELEASE_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_someReleaseKeyPassword: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        working-directory: ${{ env.PROJECT_DIR }}
         # Through bash: older tags have gradlew without its executable bit.
         run: bash ./gradlew :app:assembleRelease
 
@@ -158,7 +168,7 @@ jobs:
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner"
           mkdir -p dist
           for abi in arm64-v8a armeabi-v7a; do
-            apk="app/build/outputs/apk/release/app-$abi-release.apk"
+            apk="$PROJECT_DIR/app/build/outputs/apk/release/app-$abi-release.apk"
             "$apksigner" verify --print-certs "$apk"
             cp "$apk" "dist/Some-$TAG-$abi.apk"
           done

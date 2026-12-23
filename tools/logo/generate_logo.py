@@ -5,11 +5,11 @@ S, O, M, E have no counters of their own: thin seams cut into each balloon
 suggest them.
 
 Writes:
-  app/src/main/res/values/ic_launcher_colors.xml     palette (background, letters)
-  app/src/main/res/drawable/ic_launcher_background.xml
-  app/src/main/res/drawable/ic_launcher_foreground.xml   also the themed-icon (monochrome) layer
-  app/src/main/res/drawable/ic_notification.xml          small icon of the media notification
-  app/src/main/ic_launcher-playstore.png               512 x 512 Play Store icon
+  mobile/app/src/main/res/values/ic_launcher_colors.xml     palette (background, letters)
+  mobile/app/src/main/res/drawable/ic_launcher_background.xml
+  mobile/app/src/main/res/drawable/ic_launcher_foreground.xml   also the themed-icon (monochrome) layer
+  mobile/app/src/main/res/drawable/ic_notification.xml          small icon of the media notification
+  mobile/app/src/main/ic_launcher-playstore.png               512 x 512 Play Store icon
 
 Usage (from the repository root):
   pip install shapely pillow
@@ -25,7 +25,7 @@ from shapely.geometry import LineString, Point, box
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
-MAIN = ROOT / "app" / "src" / "main"
+MAIN = ROOT / "mobile" / "app" / "src" / "main"
 RES = MAIN / "res"
 
 # ---- palette: M3 tonal pair (container / on-container), "Lime" ----

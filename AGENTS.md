@@ -12,20 +12,22 @@ Scope is deliberately narrow. Implement only what the current features need, and
 - Single module: `:app`
 - Package and application ID: `dev.odest.some`
 - `minSdk` 26
-- Dependency versions live in `gradle/libs.versions.toml`. Add new libraries there and reference them through `libs.*` in `app/build.gradle.kts`.
+- Dependency versions live in `mobile/gradle/libs.versions.toml`. Add new libraries there and reference them through `libs.*` in `mobile/app/build.gradle.kts`.
 
 ## Source layout
 
 ```
-app/src/main/java/dev/odest/some/   Kotlin sources
-app/src/main/java/dev/odest/some/ui/theme/   Compose theme
-app/src/main/res/                      Resources
-app/src/main/AndroidManifest.xml       Components and permissions
-app/src/test/                          Unit tests (JVM)
-app/src/androidTest/                   Instrumented tests (device)
+mobile/app/src/main/java/dev/odest/some/   Kotlin sources
+mobile/app/src/main/java/dev/odest/some/ui/theme/   Compose theme
+mobile/app/src/main/res/                      Resources
+mobile/app/src/main/AndroidManifest.xml       Components and permissions
+mobile/app/src/test/                          Unit tests (JVM)
+mobile/app/src/androidTest/                   Instrumented tests (device)
 ```
 
 ## Commands
+
+Run them from `mobile/`:
 
 ```sh
 ./gradlew assembleDebug    # build
@@ -39,7 +41,7 @@ Use `gradlew.bat` on Windows.
 ## Conventions
 
 - UI is written in Compose. Do not add XML layouts.
-- Keep user-facing strings in `res/values/strings.xml` (English, the default) and translate each one into Turkish in `res/values-tr/strings.xml`. Mark strings that never change, such as the app name or "720p", `translatable="false"`. A new language goes into `localeFilters` in `app/build.gradle.kts`.
+- Keep user-facing strings in `mobile/app/src/main/res/values/strings.xml` (English, the default) and translate each one into Turkish in `mobile/app/src/main/res/values-tr/strings.xml`. Mark strings that never change, such as the app name or "720p", `translatable="false"`. A new language goes into `localeFilters` in `mobile/app/build.gradle.kts`.
 - Request only the permissions a feature needs, and declare them in the manifest alongside the feature that uses them.
 - Commit messages follow Conventional Commits.
 
@@ -50,8 +52,8 @@ Use `gradlew.bat` on Windows.
 
 ## Screenshot tool
 
-- Project asset generators live under `tools/`, alongside `tools/logo/generate_logo.py`.
-- From the project root, run `./tools/screenshots/capture.ps1 music-player` in PowerShell to capture the current screen and save `assets/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
+- Shared asset generators live under `tools/`, such as `tools/logo/generate_logo.py`. The mobile screenshot tool lives under `mobile/tools/`.
+- From the project root, run `./mobile/tools/screenshots/capture.ps1 music-player` in PowerShell to capture the current screen and save `mobile/assets/music-player.webp`. Use `-Serial emulator-5554` when more than one ADB device is connected.
 - Requires `adb`, ImageMagick (`magick`), and `cwebp` on PATH. The tool captures the main display, reads its current dimensions and status/navigation bar sizes (including the camera cutout) from Android, crops the top/bottom in portrait and only actual left/right cutout or system-bar bounds in landscape. Android already rotates these bounds: never map a bottom gesture bar onto a side or assume equal output lengths across orientations, then converts with `cwebp -q 80`. Do not hard-code device sizes or bar heights. Wait for rotation/folding to finish before capturing.
 - Use lowercase, hyphenated names without an extension, matching the existing assets. A successful capture replaces the WebP with that name; intermediate PNGs are temporary and removed afterward. Navigate to the intended screen and wait for artwork/loading to finish before capturing.
 
