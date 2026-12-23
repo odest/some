@@ -401,6 +401,7 @@ fn chapters_bar(app: &SomeApp) -> Div {
     seek_bar(
         &app.video_position,
         film.at(),
+        film.percent(film.status.loaded),
         starts,
         film.skips
             .iter()

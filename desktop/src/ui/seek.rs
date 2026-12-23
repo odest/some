@@ -4,11 +4,13 @@ use gpui_kit_material::prelude::*;
 
 use super::*;
 
-/// A thin track on `ground` that is full up to `at` percent, cut where its `parts` start, with
-/// `marks` standing out, both in percent. The library's slider lies over it unseen and does the seeking.
+/// A thin track on `ground` that is full up to `at` percent and stands out up to `loaded` percent, cut
+/// where its `parts` start, with `marks` standing out, both in percent. The library's slider lies over
+/// it unseen and does the seeking.
 pub fn seek_bar(
     state: &Entity<SliderState>,
     at: f32,
+    loaded: f32,
     parts: impl IntoIterator<Item = f32>,
     marks: impl IntoIterator<Item = (f32, f32)>,
     ground: Hsla,
@@ -39,7 +41,12 @@ pub fn seek_bar(
             bar = bar.child(pill(start, end.min(at - CLEAR), primary));
         }
         if end > at + CLEAR {
-            bar = bar.child(pill(start.max(at + CLEAR), end, ground));
+            let start = start.max(at + CLEAR);
+            bar = bar.child(pill(start, end, ground));
+            // Twice the ground, which lets what is under it through.
+            if loaded > start {
+                bar = bar.child(pill(start, end.min(loaded), ground));
+            }
         }
     }
     let marks = marks.into_iter().flat_map(|(from, to)| {
