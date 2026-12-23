@@ -339,6 +339,13 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.film.rest.len(),
         ),
         "chapters" => app.panel = Some(Panel::Chapters),
+        "skipped" => {
+            app.film.skipped = Some(some_core::sponsorblock::Skip {
+                start: 10.,
+                end: 20.,
+                kind: some_core::sponsorblock::Kind::Sponsor,
+            })
+        }
         // In the window, which has the picture's size.
         "full" => (app.full, app.full_screen) = (true, true),
         // As the user does it, which gives the picture the screen's size.

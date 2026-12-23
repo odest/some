@@ -316,14 +316,8 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
                 .child(reveal(move || controls).always(whole))
         })
         .when_some(app.film.skipped, |player, skip| {
-            // Above the timeline.
-            player.child(
-                skip_notice(ui, &skip)
-                    .bottom(rem(104.))
-                    .left_0()
-                    .right_0()
-                    .justify_center(),
-            )
+            // Above the timeline and the chapter's name.
+            player.child(skip_notice(ui, &skip).bottom(rem(108.)).right(rem(16.)))
         })
 }
 
@@ -870,12 +864,8 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
             stage.child(reveal(move || controls).always(keeps_controls(app)))
         })
         .when_some(app.film.skipped, |stage, skip| {
-            // In the corner that stays where it is while the window changes its size.
-            stage.child(
-                skip_notice(ui, &skip)
-                    .top(rem(if full { TOP_BAR } else { 16. }))
-                    .left(rem(16.)),
-            )
+            // Above the seek bar, whether that shows or not, so that it can be pressed.
+            stage.child(skip_notice(ui, &skip).bottom(rem(88.)).right(rem(16.)))
         })
         .when(full, |stage| {
             // Below the window's buttons.
