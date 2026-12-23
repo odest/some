@@ -246,7 +246,7 @@ fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {
                 let min = two_at_least(ui, VIDEO_CARD_MIN);
                 cover_card_grid(ui, "found-playlist", min, 0..found.len(), |index| {
                     let item = Item::new("found-playlist", index, found);
-                    playlist_card(ui, &item.of(Select::Saved))
+                    playlist_card(ui, &item.of(Select::Lists))
                 })
             }
             _ => everything(app, ui, found),

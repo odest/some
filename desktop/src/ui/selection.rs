@@ -22,6 +22,9 @@ pub enum Select {
     WatchLater,
     PlaylistSongs,
     PlaylistVideos,
+    /// Albums and playlists of others, as a channel or a search shows them
+    Lists,
+    /// Those kept in the library
     Saved,
     Subscriptions,
 }
@@ -188,7 +191,7 @@ impl Select {
             Self::LikedVideos => &[Later, Add, AsVideo, Share],
             Self::WatchLater => &[Like, Add, AsVideo, Share],
             Self::PlaylistVideos => &[Like, Later, Add, AsVideo, Share],
-            Self::Saved => &[Share],
+            Self::Lists | Self::Saved => &[Share],
             Self::Subscriptions => &[],
         }
     }
@@ -202,6 +205,7 @@ impl Select {
             Self::LikedSongs | Self::LikedVideos => Action::Unlike,
             Self::WatchLater => Action::NotLater,
             Self::PlaylistSongs | Self::PlaylistVideos => Action::Remove,
+            Self::Lists => Action::Save,
             Self::Saved => Action::Forget,
             Self::Subscriptions => Action::Unsubscribe,
         }
@@ -231,7 +235,10 @@ pub fn selection_toolbar(
         .filter_map(|action| action.fitting(&picked, &ui.library, &ui.downloads))
         .collect();
     let inline = wide || actions.len() <= 1;
-    let primary = selection.select.primary();
+    // What can't be done with any of them stays in view, but can't be pressed.
+    let usual = selection.select.primary();
+    let fitting = usual.fitting(&picked, &ui.library, &ui.downloads);
+    let primary = fitting.unwrap_or(usual);
     let symbol = match primary {
         Action::AsMusic | Action::AsVideo => "download",
         _ => primary.symbol(),
@@ -295,6 +302,7 @@ pub fn selection_toolbar(
                     },
                     primary.label(),
                 )
+                .disabled(fitting.is_none())
                 .on_click(end(primary)),
             ),
         );

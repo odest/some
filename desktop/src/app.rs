@@ -2546,6 +2546,31 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn playlists_of_others_are_saved_rather_than_removed(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            let lists = Items::new(
+                (20..23)
+                    .map(|n| Media::Videos(sample::a_playlist(n)))
+                    .collect(),
+            );
+            app.selection =
+                Selection::start(&Item::new("channel-playlist", 0, &lists).of(Select::Lists));
+            cx.notify();
+            assert!(!app.library.has_saved(&lists[..1]));
+        });
+        cx.run_until_parked();
+        click(cx, "primary-action");
+        app.read_with(cx, |app, _| {
+            assert!(
+                app.library
+                    .has_saved(&[Media::Videos(sample::a_playlist(20))])
+            );
+            assert!(app.selection.is_none());
+        });
+    }
+
+    #[gpui_kit::test]
     fn what_is_liked_is_offered_to_be_unliked(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let liked = Kept::LikedSongs;

@@ -198,7 +198,7 @@ fn playlists(ui: &Ui, playlists: &Items) -> Div {
     let square = playlists.iter().all(|playlist| of(playlist).0);
     let min = two_at_least(ui, 200.);
     card_grid(ui, LIST, min, playlists.len(), |index, _| {
-        let item = Item::new(LIST, index, playlists).of(Select::Saved);
+        let item = Item::new(LIST, index, playlists).of(Select::Lists);
         let cover = Cover::stack(Face::of(item.media()));
         let cover = if square {
             Cover {
