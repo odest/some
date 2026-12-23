@@ -1,0 +1,83 @@
+name: Desktop installer
+
+# A trial: builds the Windows installer of the desktop app and leaves it on the run's page for a
+# week. Nothing is added to a release. Run it by hand (Actions > Desktop installer > Run workflow).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-installer
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install
+
+      # Keeps the compiled dependencies, so that the next run compiles only the app itself.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: desktop
+
+      - name: Build
+        run: cargo build --release --locked
+
+      - name: Get libmpv
+        run: ./scripts/get-libmpv.ps1
+
+      # Pinned, and checked against the hash GitHub gives for the file.
+      - name: Install Inno Setup
+        env:
+          URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+          SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+          $folder = Join-Path $env:RUNNER_TEMP "inno-setup"
+          Invoke-WebRequest $env:URL -OutFile $setup
+          if ((Get-FileHash $setup -Algorithm SHA256).Hash -ne $env:SHA256) { throw "The download isn't the file it should be." }
+          $run = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/NOICONS", "/DIR=$folder" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Inno Setup couldn't be installed ($($run.ExitCode))." }
+          "ISCC=$(Join-Path $folder "ISCC.exe")" >> $env:GITHUB_ENV
+
+      - name: Build installer
+        run: |
+          $version = (Select-String Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches.Groups[1].Value
+          & $env:ISCC /Q "/DVersion=$version" installer\some.iss
+          if ($LASTEXITCODE -ne 0) { throw "The installer couldn't be built." }
+          Get-ChildItem target\release\some.exe, target\release\libmpv-2.dll, target\installer | ForEach-Object { "{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+
+      - name: Install and uninstall
+        run: |
+          $setup = Get-ChildItem target\installer\*-setup.exe
+          $folder = Join-Path $env:LOCALAPPDATA "Programs\Some"
+          $run = Start-Process $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "The installer failed ($($run.ExitCode))." }
+          foreach ($file in "some.exe", "libmpv-2.dll", "LICENSE.txt", "libmpv.txt") {
+            if (-not (Test-Path (Join-Path $folder $file))) { throw "$file wasn't installed." }
+          }
+          $run = Start-Process (Join-Path $folder "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Uninstalling failed ($($run.ExitCode))." }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: some-windows-installer
+          path: desktop/target/installer/*-setup.exe
+          if-no-files-found: error
+          retention-days: 7
+          # The installer is compressed already.
+          compression-level: 0

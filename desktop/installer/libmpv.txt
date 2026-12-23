@@ -1,0 +1,10 @@
+libmpv-2.dll is mpv (https://mpv.io) with the libraries built into it, FFmpeg among them.
+It plays the sound and the video, and is under the GNU General Public License. LICENSE.txt
+has the text of version 3.
+
+It is an unchanged build from https://github.com/shinchiro/mpv-winbuild-cmake
+  release 20261210, mpv-dev-x86_64-20261210-git-afd386480c.7z
+
+Its source code:
+  mpv, commit afd386480c   https://github.com/mpv-player/mpv
+  the build and its parts  https://github.com/shinchiro/mpv-winbuild-cmake

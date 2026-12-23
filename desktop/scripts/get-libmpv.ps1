@@ -5,6 +5,7 @@
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
+# installer/libmpv.txt names this build too.
 $release = "20261210"
 $name = "mpv-dev-x86_64-$release-git-afd386480c.7z"
 $hash = "9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5"
