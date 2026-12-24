@@ -74,9 +74,9 @@ the end of its section.
 - **Every list is asked for with a `Query`**, also to be played or queued as a whole (`gather.rs`). What
   its page has loaded is taken over from there, and the rest joins what plays.
 - **What can be done with items is in `actions.rs`**, once for menus, buttons, and selections.
-- **The texts are in `i18n/`, shared with the phone**: see [The texts of both apps](../../docs/i18n.md).
-  `build/texts.rs` writes a function from each, so the compiler finds a text that isn't there, one that
-  gets the wrong values, and one nothing uses.
+- **The texts the phone has too are in `../i18n/`, the others in `i18n/`**: see
+  [The texts of the apps](../../docs/i18n.md). `build/texts.rs` writes a function from each, so the
+  compiler finds a text that isn't there, one that gets the wrong values, and one nothing uses.
 - **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.

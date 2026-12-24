@@ -85,7 +85,7 @@ android {
     sourceSets {
         named("main") {
             // The texts that the desktop app has too. The ones only this app has are in its own folder.
-            res.directories += "$i18n/common"
+            res.directories += i18n
         }
     }
     splits {
@@ -101,7 +101,7 @@ android {
         // The app's languages: English, and those the texts are translated into. Libraries' other
         // translations are left out, so the system's app language list offers only these.
         localeFilters += "en"
-        localeFilters += file("$i18n/common").list().orEmpty()
+        localeFilters += file(i18n).list().orEmpty()
             .filter { it.startsWith("values-") }
             .map { it.removePrefix("values-") }
         // Lists them for the per-app language setting; the default one is in resources.properties.

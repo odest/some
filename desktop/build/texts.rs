@@ -1,4 +1,4 @@
-//! Writes a function for each text in the folder `i18n`, which has them the way Android does: see
+//! Writes a function for each text in the folders `i18n`, which have them the way Android does: see
 //! `docs/i18n.md`. What is wrong with a text stops the build here, before anyone reads it.
 
 use std::{
@@ -12,7 +12,7 @@ use std::{
 use roxmltree::{Document, Node};
 
 /// The folders the desktop app has its texts from: those both apps have, and its own.
-const FOLDERS: [&str; 2] = ["../i18n/common", "i18n"];
+const FOLDERS: [&str; 2] = ["../i18n", "i18n"];
 /// The forms a text can have, besides the one for all other counts.
 const QUANTITIES: [&str; 5] = ["zero", "one", "two", "few", "many"];
 /// What the values that go into a text are called in its function, by their numbers.

@@ -37,7 +37,7 @@ Use `gradlew.bat` on Windows. Add `-PsomeEmulator=true` to build for an emulator
 ## Conventions
 
 - UI is written in Compose. Do not add XML layouts.
-- User-facing strings are in `../i18n/`, not in `app/src/main/res/`: those the desktop app has too in `common/`, the others in `mobile/`. Write each one in English and translate it into every language there. [The texts of both apps](../docs/i18n.md) has the rules.
+- User-facing strings that the desktop app has too are in `../i18n/`, the others in `app/src/main/res/`. Write each one in English and translate it into every language there. [The texts of the apps](../docs/i18n.md) has the rules.
 - Only `youtube/`, `download/`, and `recognition/` call the core, and never on the main thread: its calls wait for the answer. What screens show comes in the types of `youtube/`.
 - Whatever calls the core is tested in `app/src/androidTest/`, since the JVM can't load it. How YouTube's answers are read is tested in `../core`, with recorded ones.
 - After changing `bridge/`, also try a release build: it is shrunk, and what the bridge needs is kept by `app/src/main/keepRules/app.keep`.

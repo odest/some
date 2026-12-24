@@ -7,7 +7,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::{icu, system};
 
-/// The texts in the folder `i18n`, by their names there. `build/texts.rs` writes them.
+/// The texts in the folders `i18n`, by their names there. `build/texts.rs` writes them.
 // A count can make no difference in any language.
 #[allow(unused_variables)]
 pub mod texts {
