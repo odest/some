@@ -1,5 +1,6 @@
 //! Plays sound and video with mpv, on a thread of its own. Nothing here makes the caller wait.
 
+mod engine;
 mod frames;
 mod mpv;
 mod still;
@@ -10,14 +11,15 @@ use std::{
         Arc, Condvar, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
     },
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use gpui_kit::SharedTexture;
 use serde::Deserialize;
 
-use frames::{Frames, Newest, Pixels};
-use mpv::{Event, Mpv, Renderer, Value};
+use engine::{Engine, Screen};
+use frames::{Newest, Pixels};
+use mpv::{Event, Mpv, Value};
 
 use crate::tracks::About;
 pub use still::still;
@@ -280,36 +282,12 @@ impl Drop for Player {
     }
 }
 
-const POSITION: u64 = 1;
-const LENGTH: u64 = 2;
-const STARVED: u64 = 3;
-const ENDED: u64 = 4;
-const LOADED: u64 = 5;
-const RATE: u64 = 6;
-const CHANNELS: u64 = 7;
-const TRACKS: u64 = 8;
 /// The commands sent that are answered with [`Event::Done`] start at this number.
 const COMMANDS: u64 = 100;
 
 /// How many of mpv's warnings are written down for each thing it plays. Without a connection it
 /// has one for every part.
 const MOST_WARNINGS: u32 = 20;
-
-/// How long a new size has to stay before frames are drawn in it, so that dragging the window's
-/// edge doesn't make new textures all the time.
-const SIZE_RESTS: Duration = Duration::from_millis(80);
-
-/// A video's output, which goes before the mpv it draws.
-struct Output {
-    renderer: Renderer,
-    frames: Frames,
-    /// The size asked for last, and when it was
-    asked: Option<(Pixels, Instant)>,
-    /// Whether frames went by without being drawn
-    missed: bool,
-    /// Whether there is anything to see: mpv would draw black.
-    filled: bool,
-}
 
 /// How far opening a file is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -404,54 +382,32 @@ fn run(
     } else {
         options.extend([("vid", "no"), ("audio-display", "no"), ("sid", "no")]);
     }
-    let mpv = Mpv::new(&options)?;
-    let signal = (&raw const shared.signal).cast_mut().cast();
-    // SAFETY: `shared` outlives `mpv`.
-    unsafe { mpv.on_events(wake, signal) };
-    mpv.watch_number(POSITION, c"time-pos")?;
-    mpv.watch_number(LENGTH, c"duration")?;
-    mpv.watch_flag(STARVED, c"paused-for-cache")?;
-    mpv.watch_flag(ENDED, c"eof-reached")?;
-    mpv.watch_number(LOADED, c"demuxer-cache-time")?;
-    mpv.watch_number(RATE, c"cache-speed")?;
-    mpv.watch_number(CHANNELS, c"audio-out-params/channel-count")?;
-    mpv.watch_text(TRACKS, c"track-list")?;
-    let mut output = match adapter {
-        Some(adapter) => {
-            let frames = Frames::new(&adapter).map_err(|error| error.to_string())?;
-            // SAFETY: `shared` outlives the renderer.
-            let renderer = unsafe { Renderer::new(&mpv, &frames.device, wake, signal) }?;
-            Some(Output {
-                renderer,
-                frames,
-                asked: None,
-                missed: false,
-                filled: false,
-            })
-        }
+    let mut screen = match &adapter {
+        Some(adapter) => Some(Screen::new(adapter)?),
         None => None,
     };
+    let mut engine = Engine::new(&options, shared, screen.as_ref())?;
 
-    let mut tracker = Tracker::default();
     let mut told = Status::default();
     while !shared.stop.load(Relaxed) {
         shared.signal.wait(Duration::from_millis(200));
         let orders = std::mem::take(&mut *shared.orders.lock().unwrap());
         for order in orders {
-            tracker.follow(order, &mpv, output.as_mut())?;
+            if let (Order::Show(size), Some(screen)) = (&order, &mut screen) {
+                screen.ask(*size);
+            }
+            engine.follow(order)?;
         }
-        while let Some(event) = mpv.event() {
-            tracker.note(event, &mpv)?;
-        }
+        engine.listen()?;
         {
             let mut status = shared.status.lock().unwrap();
             // An open or a seek that was ordered meanwhile already says where it goes.
             if shared.orders.lock().unwrap().is_empty() {
-                tracker.tell(&mut status);
+                engine.tracker.tell(&mut status);
             }
         }
-        let drawn = match &mut output {
-            Some(output) => output.draw(&tracker, &shared.newest)?,
+        let drawn = match &mut screen {
+            Some(screen) => engine.draw(screen, &shared.newest)?,
             None => false,
         };
         let status = shared.status.lock().unwrap().clone();
@@ -506,12 +462,7 @@ impl Tracker {
         };
     }
 
-    fn follow(
-        &mut self,
-        order: Order,
-        mpv: &Mpv,
-        output: Option<&mut Output>,
-    ) -> Result<(), String> {
+    fn follow(&mut self, order: Order, mpv: &Mpv) -> Result<(), String> {
         let word = |on: bool| if on { "yes" } else { "no" };
         match order {
             Order::Open(media) => {
@@ -534,18 +485,10 @@ impl Tracker {
                     media.source
                 };
                 mpv.command(number, &["loadfile", &source, "replace"])?;
-                if let Some(output) = output {
-                    output.filled = false;
-                    output.missed = false;
-                }
             }
             Order::Close => {
                 self.reset();
                 mpv.command(0, &["stop"])?;
-                if let Some(output) = output {
-                    output.filled = false;
-                    output.missed = false;
-                }
             }
             Order::Pause(paused) => mpv.set("pause", word(paused))?,
             Order::Seek(position) if self.opening == Opening::Done => self.seek(position, mpv)?,
@@ -567,11 +510,8 @@ impl Tracker {
                 };
                 mpv.set(property, id.map_or("no".into(), |id| id.to_string()))?;
             }
-            Order::Show(size) => {
-                if let Some(output) = output {
-                    output.asked = size.map(|size| (size, Instant::now()));
-                }
-            }
+            // The screen's
+            Order::Show(_) => {}
         }
         Ok(())
     }
@@ -600,21 +540,21 @@ impl Tracker {
             _ => None,
         };
         match event {
-            Event::Property(POSITION, value) => self.position = number(value),
-            Event::Property(LENGTH, value) => self.length = number(value),
-            Event::Property(LOADED, value) => self.loaded = number(value),
-            Event::Property(RATE, value) => {
+            Event::Property(engine::POSITION, value) => self.position = number(value),
+            Event::Property(engine::LENGTH, value) => self.length = number(value),
+            Event::Property(engine::LOADED, value) => self.loaded = number(value),
+            Event::Property(engine::RATE, value) => {
                 // Nothing comes in once enough is loaded, which says nothing of the connection.
                 if let Some(bytes) = number(value).filter(|bytes| *bytes > 0.) {
                     self.rate = Some(bytes * 8.);
                 }
             }
-            Event::Property(CHANNELS, value) => {
+            Event::Property(engine::CHANNELS, value) => {
                 self.channels = number(value).unwrap_or_default() as u32;
             }
-            Event::Property(STARVED, value) => self.starved = value == Value::Flag(true),
-            Event::Property(ENDED, value) => self.ended = value == Value::Flag(true),
-            Event::Property(TRACKS, Value::Text(list)) => {
+            Event::Property(engine::STARVED, value) => self.starved = value == Value::Flag(true),
+            Event::Property(engine::ENDED, value) => self.ended = value == Value::Flag(true),
+            Event::Property(engine::TRACKS, Value::Text(list)) => {
                 let list: Vec<Track> = serde_json::from_str(&list)
                     .inspect_err(|error| log::warn!("mpv's tracks can't be read: {error}"))
                     .unwrap_or_default();
@@ -705,35 +645,6 @@ impl Tracker {
     }
 }
 
-impl Output {
-    /// Draws the frame that is due, or the last one in a new size, and says whether it did.
-    fn draw(&mut self, tracker: &Tracker, newest: &Newest) -> Result<bool, String> {
-        let due = self.renderer.has_frame();
-        let Some((size, asked)) = self.asked.filter(|_| tracker.opening == Opening::Done) else {
-            if due {
-                self.renderer.skip()?;
-                self.missed = true;
-                self.filled = true;
-            }
-            return Ok(false);
-        };
-        let resize = size != self.frames.size()
-            && (self.frames.size() == (0, 0) || asked.elapsed() > SIZE_RESTS);
-        if resize {
-            self.frames
-                .resize(size)
-                .map_err(|error| error.to_string())?;
-        }
-        if !due && !((resize || self.missed) && self.filled) {
-            return Ok(false);
-        }
-        self.filled = true;
-        self.missed = false;
-        self.frames.draw(&self.renderer, tracker.turn, newest)?;
-        Ok(true)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -742,6 +653,7 @@ mod tests {
         Http,
         youtube::{Stream, YouTube},
     };
+    use std::time::Instant;
 
     /// Plays without a window, on any graphics card.
     struct Trial {
