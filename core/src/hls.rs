@@ -21,9 +21,12 @@ pub struct Quality {
 }
 
 impl Quality {
-    /// What the quality is called by: its shorter side, so a vertical 1080x1920 is 1080 too.
+    /// What the quality is called by: the shorter side of the 16:9 picture it fits in, whether that
+    /// lies or stands. So a wide 1920x960 is 1080, as on YouTube, and a vertical 1080x1920 is too.
     pub fn lines(&self) -> u32 {
-        self.width.min(self.height)
+        let shorter = self.width.min(self.height);
+        let longer = self.width.max(self.height);
+        shorter.max((longer * 9 + 7) / 16)
     }
 
     /// Its name, such as "1080p60". The rate is only worth naming above the usual 30.
@@ -323,6 +326,29 @@ mod tests {
         assert!(to_save.is_h264());
         assert_eq!(to_save.name(), "1080p60");
         assert_eq!(tracks.sounds.len(), 1);
+    }
+
+    #[test]
+    fn a_wide_quality_is_named_by_its_width() {
+        let name = |width, height| {
+            let line = format!(
+                "#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS=\"avc1\",RESOLUTION={width}x{height},FRAME-RATE=30"
+            );
+            quality(&line, "https://a").unwrap().name()
+        };
+        // Twice as wide as high
+        assert_eq!(name(3840, 1920), "2160p");
+        assert_eq!(name(1920, 960), "1080p");
+        assert_eq!(name(854, 428), "480p");
+        assert_eq!(name(426, 214), "240p");
+        // As wide as in the cinema
+        assert_eq!(name(2560, 1066), "1440p");
+        // Standing, and taller than 16:9
+        assert_eq!(name(1080, 1920), "1080p");
+        assert_eq!(name(886, 1920), "1080p");
+        // Less wide than 16:9
+        assert_eq!(name(1440, 1080), "1080p");
+        assert_eq!(name(1080, 1080), "1080p");
     }
 
     #[test]
