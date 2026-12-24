@@ -1,10 +1,10 @@
 name: Release
 
 # The apps are released on their own, as mobile-v1.2.3 and desktop-v1.2.3. On every push to main,
-# release-please keeps a release PR up to date for each app with changes in its folder (version
-# bump + the app's CHANGELOG.md from conventional commits). Merging that PR tags the release and
-# creates the GitHub release; the app is then built and its files are added to that release: the
-# APKs for the mobile app, the Windows installer for the desktop app.
+# release-please keeps a release PR up to date for each app with changes in its folder or in core/
+# (version bump + the app's CHANGELOG.md from conventional commits). Merging that PR tags the
+# release and creates the GitHub release; the app is then built and its files are added to that
+# release: the APKs for the mobile app, the Windows installer for the desktop app.
 #
 # The builds run in this workflow because a release created with GITHUB_TOKEN doesn't start
 # other workflows, so `on: release` would never fire without a PAT.
@@ -43,6 +43,36 @@ jobs:
       desktop_tag: ${{ steps.release.outputs['desktop--tag_name'] }}
       prs: ${{ steps.release.outputs.prs }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # The whole history, without the contents of its files.
+          fetch-depth: 0
+          filter: blob:none
+          # Needed to push to main.
+          persist-credentials: true
+
+      # The shared core is released as part of the apps, but release-please only looks at which folders
+      # a commit touches, so one in core/ alone would release neither. A commit without files counts for
+      # both, so each feature or fix in core/ alone is repeated as one, once.
+      - name: Repeat the core's changes for both apps
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          before=$(git rev-parse HEAD)
+          repeated=$(git log --format='%(trailers:key=Core-Commit,valueonly)')
+          for commit in $(git rev-list --reverse --no-merges HEAD -- core); do
+            subject=$(git log -1 --format=%s "$commit")
+            if [[ "$subject" =~ ^(feat|fix|perf)(\(.+\))?!?: && "$repeated" != *"$commit"* ]] &&
+              git diff-tree --quiet "$commit^" "$commit" -- mobile desktop; then
+              git commit --quiet --allow-empty -m "$subject" -m "Core-Commit: $commit"
+              echo "Repeated $subject"
+            fi
+          done
+          if [[ "$(git rev-parse HEAD)" != "$before" ]]; then
+            git push origin HEAD:main
+          fi
+
       - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
         with:

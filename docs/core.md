@@ -52,6 +52,10 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   library's types that two screens used directly.
 - **A Takeout zip is unpacked in Kotlin**, and the core reads the list in it: the core needs a file it
   can move around in, and not every Android app that shares one gives that.
+- **The core has no version of its own**, since it is only released inside the apps. release-please
+  looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
+  `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that
+  also touches one app counts for that app alone, so keep the core's changes in commits of their own.
 - **`-PsomeEmulator=true`** adds an APK for `x86_64`. Without it the two released ones are built.
 
 ## Done
@@ -73,11 +77,6 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 - NewPipe Extractor, InnerTubeX, and what only they needed are gone from the Android app: ktor,
   nanojson, desugaring, JitPack, and their keep rules.
 - The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.
-
-## Next
-
-- release-please looks for changes in `mobile/` and `desktop/`. A fix in `core/` alone opens no release
-  pull request for either app.
 
 ## Stuck
 
