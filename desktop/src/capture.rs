@@ -378,6 +378,10 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "refresh" => app.refresh(cx),
         "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
         "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),
+        "recognition" => app.ask(Dialog::Recognition),
+        "identifying" => app.pick("recognition", 1),
+        "found" => app.pick("recognition", 2),
+        "not-found" => app.pick("recognition", 3),
         _ => match state.split_once(':') {
             Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
             Some(("filter", filter)) => {

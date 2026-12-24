@@ -127,6 +127,21 @@ pub const TEXTS: &[(&str, &str)] = &[
         "Search for videos, channels, and playlists on YouTube, and for songs on YouTube Music.",
         "YouTube'da video, kanal ve oynatma listesi, YouTube Music'te şarkı ara.",
     ),
+    // Identifying music
+    ("Identify music", "Müziği tanı"),
+    ("Listening…", "Dinleniyor…"),
+    (
+        "Keep your microphone near the music.",
+        "Mikrofonu müziğe yaklaştır.",
+    ),
+    ("Identifying…", "Tanınıyor…"),
+    ("Looking for a match.", "Eşleşme aranıyor."),
+    ("No match found", "Eşleşme bulunamadı"),
+    (
+        "Move closer to the music and try again.",
+        "Müziğe yaklaşıp tekrar dene.",
+    ),
+    ("Search for it", "Şarkıyı ara"),
     // Channels and subscriptions
     ("Shorts", "Shorts"),
     ("Live", "Canlı"),
