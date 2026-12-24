@@ -60,11 +60,16 @@ fun TrackSelectionList(
     }
 }
 
-/** [qualities] as radio choices after an "Auto" choice, for a panel. Picking one calls [onDone] after it. */
+/**
+ * [qualities] as radio choices after an "Auto" choice, for a panel. Picking one calls [onDone]
+ * after it.
+ *
+ * @param picked The one picked now, or null for Auto.
+ */
 @Composable
 fun QualitySelectionList(
     qualities: List<VideoQuality>,
-    isAuto: Boolean,
+    picked: VideoQuality?,
     onSelect: (VideoQuality) -> Unit,
     onSelectAuto: () -> Unit,
     onDone: () -> Unit,
@@ -73,7 +78,7 @@ fun QualitySelectionList(
         item {
             TrackRow(
                 label = stringResource(R.string.player_quality_auto),
-                selected = isAuto,
+                selected = picked == null,
                 onClick = {
                     onSelectAuto()
                     onDone()
@@ -83,7 +88,7 @@ fun QualitySelectionList(
         items(qualities) { quality ->
             TrackRow(
                 label = qualityLabel(quality),
-                selected = !isAuto && quality.option.isSelected,
+                selected = quality == picked,
                 onClick = {
                     onSelect(quality)
                     onDone()
