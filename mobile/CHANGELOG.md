@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.27.0](https://github.com/opensome/some/compare/mobile-v0.26.0...mobile-v0.27.0) (2026-12-24)
+
+
+### Features
+
+* **core:** find a channel by any of its addresses ([6906ad5](https://github.com/opensome/some/commit/6906ad58cda7a1b50bef376af7ea449a59229612))
+* **core:** go on with a download that was cut short ([ca14cba](https://github.com/opensome/some/commit/ca14cba34e10f8572544fc486090733c1e3ff02e))
+* **core:** open the mixes YouTube makes from a video ([ef2e04b](https://github.com/opensome/some/commit/ef2e04b047bcd40521b6224a1750a34d49ab4de0))
+* **mobile:** build the shared core into the app ([72150ce](https://github.com/opensome/some/commit/72150cec5dfacff33f7b64d01ff97e0a4a9a0c3b))
+* **mobile:** download through the core ([d02c46a](https://github.com/opensome/some/commit/d02c46a41bf4d659a0b162237a232cb976874917))
+* **mobile:** get streams, sounds, and chapters from the core ([7f0da58](https://github.com/opensome/some/commit/7f0da585155250c328aace744a7255e5a7900f07))
+* **mobile:** list YouTube Music through the core ([18f1cde](https://github.com/opensome/some/commit/18f1cdee3aa9e1947a2b9590dd4eb191d6cdc76b))
+* **mobile:** list YouTube through the core ([a3f11a4](https://github.com/opensome/some/commit/a3f11a49bf6c18becad21e9c152b0ed2ed61d958))
+* **mobile:** play songs through the core ([9471ed2](https://github.com/opensome/some/commit/9471ed2983d3da2b95a8835e9d7a4c68df1f16da))
+* **mobile:** play videos through the core ([b72a469](https://github.com/opensome/some/commit/b72a469f06299af9b821d53e99294b90a3f2fd88))
+* **mobile:** read subscriptions with the core ([d72ed9a](https://github.com/opensome/some/commit/d72ed9a14dfc71417e39df47850a373017bc251c))
+* share one YouTube core between both apps ([e4d4a47](https://github.com/opensome/some/commit/e4d4a470a1b22d4dcea3374fab4c5b7c6ddc75fe))
+
+
+### Bug Fixes
+
+* **core:** link videos by several channels to the first of them ([40c37db](https://github.com/opensome/some/commit/40c37dbacce83e150bbfc67e3e19d59b23c28557))
+
+
+### Refactoring
+
+* move the Android project into mobile ([baec79f](https://github.com/opensome/some/commit/baec79f456d4d82bcb15c420cfb48be8ac16702f))
+
 ## [0.26.0](https://github.com/opensome/some/compare/v0.25.0...v0.26.0) (2026-12-21)
 
 
