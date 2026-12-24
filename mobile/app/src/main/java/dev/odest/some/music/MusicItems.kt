@@ -11,6 +11,7 @@ import android.os.Bundle
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import dev.odest.some.library.LocalSong
 import dev.odest.some.library.MediaThumbnail
 import dev.odest.some.ui.components.coverSeed
@@ -30,13 +31,17 @@ private const val EXTRA_ARTIST_NAMES = "dev.odest.some.ARTIST_NAMES"
 
 /**
  * The scheme of a YouTube Music song's URI, such as "ytmusic:dQw4w9WgXcQ". [PlaybackService] turns
- * it into the song's audio URL when the song starts loading, since those URLs expire.
+ * it into the URL of the song's audio when the song starts loading, since those URLs expire.
  */
 internal const val YOUTUBE_MUSIC_SCHEME = "ytmusic"
 
 /** The video ID of a YouTube Music song's URI, or null for other URIs. */
 internal val Uri.youTubeMusicVideoId: String?
     get() = if (scheme == YOUTUBE_MUSIC_SCHEME) schemeSpecificPart else null
+
+/** Sets what is played. A YouTube Music song comes as an HLS list, which its URI alone doesn't tell the player. */
+internal fun MediaItem.Builder.setPlayedUri(uri: Uri?): MediaItem.Builder =
+    setUri(uri).setMimeType(if (uri?.youTubeMusicVideoId != null) MimeTypes.APPLICATION_M3U8 else null)
 
 /** The song as a queue item for [PlaybackService]. */
 fun LocalSong.toMediaItem(): MediaItem = MediaItem.Builder()
@@ -64,7 +69,7 @@ fun MusicTrack.toMediaItem(startsRadio: Boolean = false, collection: MusicCollec
     val uri = Uri.fromParts(YOUTUBE_MUSIC_SCHEME, videoId, null)
     return MediaItem.Builder()
         .setMediaId(uri.toString())
-        .setUri(uri)
+        .setPlayedUri(uri)
         .setRequestMetadata(
             MediaItem.RequestMetadata.Builder()
                 .setMediaUri(uri)

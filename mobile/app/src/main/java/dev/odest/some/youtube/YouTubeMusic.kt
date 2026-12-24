@@ -432,23 +432,18 @@ object YouTubeMusic {
         return RadioPage(page.songs.map { it.toTrack() }, watch.playlistId, page.next, album)
     }
 
-    /**
-     * The audio of the song with [videoId]. SABR streams are left out, since ExoPlayer can't play
-     * them on its own.
-     */
-    suspend fun audioStream(videoId: String): MusicAudioStream = audioStream(videoId, AudioQuality.HIGH)
+    /** The URL of the audio of the song with [videoId], an HLS list. */
+    suspend fun audioStream(videoId: String): String = SharedCore.ask { sound(videoId) }
 
     /**
      * The best M4A (AAC) audio of the song with [videoId], for saving as a file the device's
      * players and media scanner read as is.
      */
-    suspend fun m4aStream(videoId: String): MusicAudioStream = audioStream(videoId, AudioQuality.MP4)
-
-    private suspend fun audioStream(videoId: String, quality: AudioQuality): MusicAudioStream = withContext(Dispatchers.IO) {
+    suspend fun m4aStream(videoId: String): MusicAudioStream = withContext(Dispatchers.IO) {
         val stream = extractor.extract(
             videoId = videoId,
             hints = ContentHints(wantVideo = false).withStreamCapabilities(allowSabr = false),
-            audioQuality = quality,
+            audioQuality = AudioQuality.MP4,
         ) ?: throw IOException("No playable audio for $videoId")
         MusicAudioStream(
             url = stream.audioUrl,

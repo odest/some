@@ -27,17 +27,15 @@ class YouTubeMusicTest {
         songs.forEach(::println)
         assertTrue("No trending songs", songs.isNotEmpty())
 
-        val stream = YouTubeMusic.audioStream(songs.first().videoId)
-        println("client=${stream.clientName} mime=${stream.mimeType} boundedRange=${stream.requireBoundedRange} expires=${stream.expiresAtMs}")
-
+        val url = YouTubeMusic.audioStream(songs.first().videoId)
+        // Its parts are played from there by PlaybackTest.
         val request = Request.Builder()
-            .url(stream.url)
-            .apply { stream.headers.forEach { (name, value) -> header(name, value) } }
-            .header("Range", "bytes=0-65535")
+            .url(url)
+            .header("User-Agent", checkNotNull(YouTube.userAgentFor(url)) { "Not from YouTube: $url" })
             .build()
         OkHttpClient().newCall(request).execute().use { response ->
             assertTrue("Audio request answered HTTP ${response.code}", response.isSuccessful)
-            assertTrue("Audio response was empty", response.body.bytes().isNotEmpty())
+            assertTrue("Audio response wasn't an HLS list", response.body.string().startsWith("#EXTM3U"))
         }
     }
 
