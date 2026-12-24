@@ -6,7 +6,7 @@ The Android app. The [instructions for the whole repository](../AGENTS.md) apply
 
 - Kotlin, Jetpack Compose, Material 3 Expressive
 - Single module: `:app`
-- YouTube and YouTube Music come from the [shared core](../docs/core.md), in Rust, through `bridge/`. Gradle builds both and writes their Kotlin side, `dev.odest.some.core`.
+- YouTube, YouTube Music, and song recognition come from the [shared core](../docs/core.md), in Rust, through `bridge/`. Gradle builds both and writes their Kotlin side, `dev.odest.some.core`.
 - Package and application ID: `dev.odest.some`
 - `minSdk` 26
 - Dependency versions live in `gradle/libs.versions.toml`. Add new libraries there and reference them through `libs.*` in `app/build.gradle.kts`.
@@ -38,7 +38,7 @@ Use `gradlew.bat` on Windows. Add `-PsomeEmulator=true` to build for an emulator
 
 - UI is written in Compose. Do not add XML layouts.
 - Keep user-facing strings in `res/values/strings.xml` (English, the default) and translate each one into Turkish in `res/values-tr/strings.xml`. Mark strings that never change, such as the app name or "720p", `translatable="false"`. A new language goes into `localeFilters` in `app/build.gradle.kts`.
-- Only `youtube/` and `download/` call the core, and never on the main thread: its calls wait for the answer. What screens show comes in the types of `youtube/`.
+- Only `youtube/`, `download/`, and `recognition/` call the core, and never on the main thread: its calls wait for the answer. What screens show comes in the types of `youtube/`.
 - Whatever calls the core is tested in `app/src/androidTest/`, since the JVM can't load it. How YouTube's answers are read is tested in `../core`, with recorded ones.
 - After changing `bridge/`, also try a release build: it is shrunk, and what the bridge needs is kept by `app/src/main/keepRules/app.keep`.
 - Request only the permissions a feature needs, and declare them in the manifest alongside the feature that uses them.

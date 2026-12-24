@@ -15,8 +15,8 @@ import java.io.IOException
 class MicrophoneException(message: String) : IOException(message)
 
 /**
- * The sound around the phone, through its microphone, as the 16 kHz mono 16-bit audio signatures
- * are made from. Android converts from whatever the microphone records at; every device supports
+ * The sound around the phone, through its microphone, as the 16 kHz mono 16-bit audio the shared
+ * core recognises songs in. Android converts from whatever the microphone records at; every device supports
  * recording at 16 kHz.
  */
 internal object Microphone {
@@ -24,11 +24,13 @@ internal object Microphone {
     private const val CHANNEL = AudioFormat.CHANNEL_IN_MONO
     private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
 
-    /** A tenth of a second, in samples: how much each chunk holds. */
-    private const val CHUNK_SAMPLES = ShazamSignature.SAMPLE_RATE / 10
+    private const val SAMPLE_RATE = 16_000
 
     /** Room for a second of audio, so a busy moment doesn't lose any. */
-    private const val BUFFER_BYTES = ShazamSignature.SAMPLE_RATE * Short.SIZE_BYTES
+    private const val BUFFER_BYTES = SAMPLE_RATE * Short.SIZE_BYTES
+
+    /** How much each chunk holds: a tenth of a second. */
+    const val CHUNK_BYTES = BUFFER_BYTES / 10
 
     /**
      * Records while collected, in chunks of a tenth of a second, and stops once collection stops.
@@ -36,12 +38,12 @@ internal object Microphone {
      * @throws MicrophoneException If the microphone can't be opened or read.
      */
     @RequiresPermission(Manifest.permission.RECORD_AUDIO)
-    fun listen(): Flow<ShortArray> = flow {
-        val minBuffer = AudioRecord.getMinBufferSize(ShazamSignature.SAMPLE_RATE, CHANNEL, ENCODING)
-        if (minBuffer <= 0) throw MicrophoneException("Can't record at ${ShazamSignature.SAMPLE_RATE} Hz ($minBuffer)")
+    fun listen(): Flow<ByteArray> = flow {
+        val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL, ENCODING)
+        if (minBuffer <= 0) throw MicrophoneException("Can't record at ${SAMPLE_RATE} Hz ($minBuffer)")
         val record = AudioRecord(
             MediaRecorder.AudioSource.MIC,
-            ShazamSignature.SAMPLE_RATE,
+            SAMPLE_RATE,
             CHANNEL,
             ENCODING,
             maxOf(minBuffer, BUFFER_BYTES),
@@ -53,7 +55,7 @@ internal object Microphone {
                 throw MicrophoneException("Couldn't start recording")
             }
             while (true) {
-                val chunk = ShortArray(CHUNK_SAMPLES)
+                val chunk = ByteArray(CHUNK_BYTES)
                 var filled = 0
                 while (filled < chunk.size) {
                     val read = record.read(chunk, filled, chunk.size - filled)
