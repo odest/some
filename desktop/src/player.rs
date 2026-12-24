@@ -7,6 +7,7 @@ mod still;
 
 use std::{
     ffi::c_void,
+    path::PathBuf,
     sync::{
         Arc, Condvar, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
@@ -338,6 +339,7 @@ fn run(
     tell: &async_channel::Sender<()>,
 ) -> Result<(), String> {
     let fonts = fonts();
+    let shaders = cache().join("shaders").to_string_lossy().into_owned();
     let mut options = vec![
         ("idle", "yes"),
         ("ytdl", "no"),
@@ -364,6 +366,8 @@ fn run(
             ("vo", "libmpv"),
             ("hwdec", "d3d11va"),
             ("video-timing-offset", "0"),
+            // Compiling them took a fifth of a second before the first frame.
+            ("gpu-shader-cache-dir", &shaders),
             ("sub-auto", "no"),
             // As on the phone, only those a file wants shown start by themselves.
             ("subs-match-os-language", "no"),
@@ -423,11 +427,16 @@ fn run(
     Ok(())
 }
 
+/// The folder for what mpv takes from files.
+fn cache() -> PathBuf {
+    let folder = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
+    folder.join("Some")
+}
+
 /// The folder with the font of subtitles. mpv only takes it from a file.
 fn fonts() -> String {
     const FONT: &[u8] = include_bytes!("../assets/fonts/Roboto-Regular.ttf");
-    let folder = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
-    let folder = folder.join("Some").join("fonts");
+    let folder = cache().join("fonts");
     let path = folder.join("Roboto-Regular.ttf");
     let known = std::fs::metadata(&path).is_ok_and(|about| about.len() == FONT.len() as u64);
     if !known {
