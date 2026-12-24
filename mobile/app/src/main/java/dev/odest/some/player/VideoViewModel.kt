@@ -513,10 +513,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     }
 }
 
-/**
- * Reads local files and the web, sending YouTube the User-Agent its streams need, the way
- * NewPipe does.
- */
+/** Reads local files and the web, sending YouTube the User-Agent its streams need. */
 @androidx.annotation.OptIn(UnstableApi::class)
 internal fun youTubeDataSourceFactory(context: Context): DataSource.Factory {
     val http = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->

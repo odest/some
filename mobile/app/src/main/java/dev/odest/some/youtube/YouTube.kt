@@ -1,25 +1,29 @@
 package dev.odest.some.youtube
 
 import android.content.res.Resources
+import android.util.Log
 import androidx.core.net.toUri
 import dev.odest.some.core.ChannelTab
+import dev.odest.some.core.CoreException
 import dev.odest.some.core.Item
 import dev.odest.some.core.Items
 import dev.odest.some.core.Playlist
 import dev.odest.some.core.Search
+import dev.odest.some.core.Storyboard as CoreStoryboard
 import dev.odest.some.core.Video
+import dev.odest.some.core.streamAgent
+import dev.odest.some.share.parseYouTubeLink
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.localization.ContentCountry
 import org.schabi.newpipe.extractor.localization.Localization
-import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
-import org.schabi.newpipe.extractor.services.youtube.YoutubeStreamHelper
 import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamSegment
 import org.schabi.newpipe.extractor.stream.StreamType
 import java.io.IOException
 import java.time.Instant
@@ -28,7 +32,6 @@ import org.schabi.newpipe.extractor.MediaFormat
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
-import org.schabi.newpipe.extractor.stream.Frameset
 import org.schabi.newpipe.extractor.stream.Stream
 import org.schabi.newpipe.extractor.stream.VideoStream
 
@@ -226,30 +229,18 @@ class PlayableVideo(
  */
 data class Chapter(val title: String, val startMs: Long, val thumbnailUrl: String?)
 
-/**
- * The sharpest of the storyboards YouTube offers, such as 160x90 frames over 80x45 ones; they
- * cover the same frames. Null if there is none or it is malformed.
- */
-private fun List<Frameset>.storyboard(): Storyboard? {
-    val frames = filter { it.urls.isNotEmpty() }.maxByOrNull { it.frameWidth } ?: return null
-    return runCatching {
-        Storyboard(
-            pageUrls = frames.urls,
-            frameWidth = frames.frameWidth,
-            frameHeight = frames.frameHeight,
-            frameCount = frames.totalCount,
-            frameDurationMs = frames.durationPerFrame,
-            columns = frames.framesPerPageX,
-            rows = frames.framesPerPageY,
-        )
-    }.getOrNull()
-}
-
-/** The chapters YouTube lists, in order, keeping one per start time. */
-private fun List<StreamSegment>.chapters(): List<Chapter> =
-    sortedBy { it.startTimeSeconds }
-        .distinctBy { it.startTimeSeconds }
-        .map { Chapter(title = it.title.orEmpty(), startMs = it.startTimeSeconds * 1_000L, thumbnailUrl = it.previewUrl) }
+/** The storyboard as the app draws it, or null if it is malformed. */
+private fun CoreStoryboard.toStoryboard(): Storyboard? = runCatching {
+    Storyboard(
+        pageUrls = pages,
+        frameWidth = width,
+        frameHeight = height,
+        frameCount = count,
+        frameDurationMs = interval,
+        columns = columns,
+        rows = rows,
+    )
+}.getOrNull()
 
 /** Fetches YouTube content anonymously, through the core Some's apps share. */
 object YouTube {
@@ -469,39 +460,34 @@ object YouTube {
      * The video or live stream at [streamUrl], ready to play. YouTube serves an adaptive HLS
      * manifest for both, with every quality in it.
      */
-    suspend fun playableVideo(streamUrl: String): PlayableVideo = withContext(Dispatchers.IO) {
-        initialized
-        val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
-        val isLive = info.streamType == StreamType.LIVE_STREAM
+    suspend fun playableVideo(streamUrl: String): PlayableVideo = coroutineScope {
+        val videoId = requireNotNull(parseYouTubeLink(streamUrl)?.videoId) { "Not a video's address: $streamUrl" }
+        val chapters = async { chapters(videoId) }
+        val stream = SharedCore.ask { stream(videoId) }
         PlayableVideo(
-            videoId = info.id,
-            hlsUrl = info.hlsUrl.ifEmpty { throw ExtractionException("No HLS manifest for $streamUrl") },
-            title = info.name,
-            isLive = isLive,
-            channelName = info.uploaderName?.takeIf { it.isNotBlank() },
-            storyboard = if (isLive) null else info.previewFrames.storyboard(),
-            chapters = if (isLive) emptyList() else info.streamSegments.chapters(),
+            videoId = stream.id,
+            hlsUrl = stream.list,
+            title = stream.title,
+            isLive = stream.live,
+            channelName = stream.channel,
+            storyboard = stream.storyboard?.toStoryboard(),
+            chapters = if (stream.live) emptyList() else chapters.await(),
         )
     }
 
-    /**
-     * The HLS manifest of the video [videoId], from YouTube's player alone. [playableVideo] also
-     * fetches the title, description and related videos, which made it take two to three times
-     * longer; Shorts have what they show from the feed already.
-     */
-    suspend fun hlsUrl(videoId: String): String = withContext(Dispatchers.IO) {
-        initialized
-        val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
-            ServiceList.YouTube.contentCountry,
-            ServiceList.YouTube.localization,
-            videoId,
-            YoutubeParsingHelper.generateContentPlaybackNonce(),
-        )
-        val status = response.getObject("playabilityStatus").getString("status")
-        if (status != "OK") throw ContentNotAvailableException("$videoId is $status")
-        response.getObject("streamingData").getString("hlsManifestUrl")?.ifEmpty { null }
-            ?: throw ExtractionException("No HLS manifest for $videoId")
+    /** The chapters of the video [videoId], or none if they can't be fetched, since it plays without them. */
+    private suspend fun chapters(videoId: String): List<Chapter> = try {
+        SharedCore.ask { chapters(videoId) }.map { Chapter(title = it.title, startMs = it.start * 1_000, thumbnailUrl = it.thumbnail) }
+    } catch (e: CoreException) {
+        Log.w(TAG, "Couldn't load the chapters of $videoId", e)
+        emptyList()
     }
+
+    /**
+     * The HLS manifest of the video [videoId], without what [playableVideo] fetches along with it;
+     * Shorts have what they show from the feed already.
+     */
+    suspend fun hlsUrl(videoId: String): String = SharedCore.ask { stream(videoId) }.list
 
     /**
      * What to download for the video at [streamUrl]: at most 1080p H.264 with the best AAC audio,
@@ -543,7 +529,11 @@ object YouTube {
 
     private fun Stream.toDownloadStream(itag: Int) = DownloadStream(
         url = content,
-        headers = userAgentFor(content)?.let { mapOf("User-Agent" to it) }.orEmpty(),
+        headers = if (YoutubeParsingHelper.isVisionOsStreamingUrl(content)) {
+            mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(null))
+        } else {
+            emptyMap()
+        },
         itag = itag,
     )
 
@@ -552,8 +542,12 @@ object YouTube {
 
     /**
      * The User-Agent YouTube expects when fetching [url], or null for the player's default.
-     * Streams for the visionOS client must be fetched as that client, as NewPipe does.
+     * Streams must be fetched as the client the core got their address as.
      */
     fun userAgentFor(url: String): String? =
-        if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) YoutubeParsingHelper.getVisionOsUserAgent(null) else null
+        if (url.toUri().host.orEmpty().endsWith(".googlevideo.com")) streamAgent else null
+
+    private val streamAgent by lazy { streamAgent() }
+
+    private const val TAG = "YouTube"
 }
