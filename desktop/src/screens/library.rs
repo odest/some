@@ -243,52 +243,20 @@ fn list_tile(ui: &Ui, item: &Item, video: bool) -> Div {
 
 /// The tile that makes a playlist.
 fn create_tile(ui: &Ui, video: bool) -> Div {
-    let cover = if video {
-        // In line with the covers beside it.
-        Cover {
-            below_stack: true,
-            ..Cover::wide(Face::Room("add"))
-        }
-    } else {
-        Cover::square(Face::Room("add"))
-    };
-    column()
-        .relative()
-        .min_w_0()
-        .gap(rem(8.))
-        .pb(rem(4.))
-        .child(cover.draw(false, None))
-        .child(
-            line(
-                TypeRole::TitleSmall,
-                ColorRole::ON_SURFACE,
-                texts::library_create_playlist(),
-            )
-            .px(rem(4.)),
-        )
-        .child(create_tap(ui, COVER_CORNER))
+    create_cover(ui, video, 8., TypeRole::TitleSmall)
 }
 
-/// The same among cards.
+/// The same among cards, which have their titles as those beside it do.
 fn create_card(ui: &Ui) -> Div {
-    let corner = if ui.wide {
-        COVER_CORNER
-    } else {
-        CONTAINER_CORNER
-    };
+    if ui.wide {
+        return create_cover(ui, true, 12., TypeRole::TitleMedium);
+    }
     row()
         .relative()
-        .map(|card| {
-            if ui.wide {
-                // As high as the covers beside it.
-                card.aspect_ratio(16. / 9.).mt(rem(ITEM_GAP))
-            } else {
-                // As high as the card beside it.
-                card.size_full()
-            }
-        })
+        // As high as the card beside it.
+        .size_full()
         .justify_center()
-        .child(dashed_outline(corner))
+        .child(dashed_outline(CONTAINER_CORNER))
         .child(
             column()
                 .items_center()
@@ -300,7 +268,29 @@ fn create_card(ui: &Ui) -> Div {
                     texts::library_create_playlist(),
                 )),
         )
-        .child(create_tap(ui, corner))
+        .child(create_tap(ui, CONTAINER_CORNER))
+}
+
+/// Room for a cover, and what a press on it does `gap` dp under it.
+fn create_cover(ui: &Ui, video: bool, gap: f32, role: TypeRole) -> Div {
+    let cover = if video {
+        // In line with the covers beside it.
+        Cover {
+            below_stack: true,
+            ..Cover::wide(Face::Room("add"))
+        }
+    } else {
+        Cover::square(Face::Room("add"))
+    };
+    let title = texts::library_create_playlist();
+    column()
+        .relative()
+        .min_w_0()
+        .gap(rem(gap))
+        .pb(rem(4.))
+        .child(cover.draw(false, None))
+        .child(line(role, ColorRole::ON_SURFACE, title).px(rem(4.)))
+        .child(create_tap(ui, COVER_CORNER))
 }
 
 fn create_tap(ui: &Ui, corner: f32) -> impl IntoElement {
