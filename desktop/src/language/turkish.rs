@@ -43,13 +43,6 @@ pub const TEXTS: &[(&str, &str)] = &[
     ("{} past search", "{} geçmiş arama"),
     ("{} past searches", "{} geçmiş arama"),
     ("No past searches", "Geçmiş arama yok"),
-    ("{} min. ago", "{} dk. önce"),
-    ("{} hr. ago", "{} sa. önce"),
-    ("{} day ago", "{} gün önce"),
-    ("{} days ago", "{} gün önce"),
-    ("{} wk. ago", "{} hf. önce"),
-    ("{} mo. ago", "{} ay önce"),
-    ("{} yr. ago", "{} yıl önce"),
     // What there is
     ("Video", "Video"),
     ("Music", "Müzik"),

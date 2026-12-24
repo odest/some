@@ -75,8 +75,13 @@ mod spoken {
 /// it is one they aren't in.
 pub use spoken::code;
 
-pub fn is_turkish() -> bool {
+fn is_turkish() -> bool {
     code() == "tr"
+}
+
+/// The code of the language the app's own texts are in.
+pub fn of_texts() -> &'static str {
+    if is_turkish() { "tr" } else { "en" }
 }
 
 /// Speaks `language` from now on.

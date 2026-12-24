@@ -1,8 +1,8 @@
 //! What the sound tracks and the subtitles of a video are called in its options.
 
 use crate::{
+    icu,
     language::{phrase, t},
-    system,
 };
 
 /// What a track says about itself.
@@ -50,8 +50,8 @@ fn language(code: &str) -> Option<[String; 2]> {
     let known = LIBRARIES.iter().find(|(library, _)| *library == code);
     let code = known.map_or(code, |(_, code)| code);
     Some([
-        system::language_name(code, false)?,
-        system::language_name(code, true)?,
+        icu::language_name(code, false)?,
+        icu::language_name(code, true)?,
     ])
 }
 

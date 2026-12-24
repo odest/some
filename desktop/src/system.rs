@@ -1,8 +1,6 @@
 //! What Windows knows about its user, its clipboard for files, and its pointer.
 
-use std::{
-    cmp::Ordering, ffi::CString, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr,
-};
+use std::{cmp::Ordering, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr};
 
 use windows::{
     Win32::{
@@ -10,7 +8,7 @@ use windows::{
         Globalization::{
             CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
             GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
-            NORM_LINGUISTIC_CASING, UErrorCode, uloc_getDisplayLanguage, uloc_getDisplayName,
+            NORM_LINGUISTIC_CASING,
         },
         System::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
@@ -19,13 +17,11 @@ use windows::{
         },
         UI::{Shell::DROPFILES, WindowsAndMessaging::ShowCursor},
     },
-    core::{Error, Owned, PCSTR, PCWSTR, PWSTR, Result},
+    core::{Error, Owned, PCWSTR, PWSTR, Result},
 };
 
-use crate::language;
-
 /// The text in a buffer Windows filled, up to its first zero.
-fn text(buffer: &[u16]) -> String {
+pub fn text(buffer: &[u16]) -> String {
     let end = buffer.iter().position(|letter| *letter == 0);
     String::from_utf16_lossy(&buffer[..end.unwrap_or(buffer.len())])
 }
@@ -68,27 +64,6 @@ pub fn language() -> String {
         Some(language) if !language.is_empty() => language.to_lowercase(),
         _ => "en".into(),
     }
-}
-
-/// What the language of `code`, such as "tr" or "en-US", is called in the language of the app, with
-/// its region if `whole`.
-pub fn language_name(code: &str, whole: bool) -> Option<String> {
-    let code = CString::new(code).ok()?;
-    let app = if language::is_turkish() { c"tr" } else { c"en" };
-    let [code, app] = [code.as_c_str(), app].map(|text| PCSTR(text.as_ptr().cast()));
-    let mut buffer = [0; 128];
-    let size = buffer.len() as i32;
-    let mut status = UErrorCode(0);
-    let ask = if whole {
-        uloc_getDisplayName
-    } else {
-        uloc_getDisplayLanguage
-    };
-    // SAFETY: the texts end with a zero, and the buffer's length goes along.
-    unsafe { ask(code, app, buffer.as_mut_ptr(), size, &mut status) };
-    // Below zero are only remarks.
-    let name = text(&buffer);
-    (status.0 <= 0 && !name.is_empty()).then_some(name)
 }
 
 /// Compares text as the user's language orders it, whether in capitals or not.
@@ -171,15 +146,6 @@ mod tests {
             .collect();
         let names = String::from_utf16(&names).unwrap();
         assert_eq!(names, "C:\\Music\\şarkı.mp3\0D:\\b.mp4\0\0");
-    }
-
-    #[test]
-    fn languages_have_names() {
-        let name = |code, whole| language_name(code, whole).unwrap();
-        assert_eq!(name("tr", false), "Turkish");
-        assert_eq!(name("pt-BR", false), "Portuguese");
-        assert_eq!(name("pt-BR", true), "Portuguese (Brazil)");
-        assert_eq!(name("deu", false), "German");
     }
 
     #[test]
