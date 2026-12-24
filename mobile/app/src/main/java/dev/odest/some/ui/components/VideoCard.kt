@@ -127,7 +127,7 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
                     countFormat.format(views),
                 )
             }
-            listOfNotNull(count, video.publishedAt?.let { relativeUploadTime(it, System.currentTimeMillis(), timeFormat) } ?: video.uploaded).joinToString(" · ")
+            listOfNotNull(count, video.publishedAt?.let { relativeUploadTime(it, System.currentTimeMillis(), timeFormat) }).joinToString(" · ")
         }
         text
     }

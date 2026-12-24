@@ -157,6 +157,7 @@ impl Source for Samples {
             live,
             seconds: (!live).then_some(777),
             storyboard: None,
+            list: String::new(),
             tracks: Tracks::read(&list),
         })
     }
@@ -222,7 +223,7 @@ impl Source for Samples {
         progress: &dyn Fn(f32),
     ) -> some_core::Result<()> {
         progress(0.5);
-        std::fs::write(path, include_bytes!("../crates/core/tests/data/song.m4a"))?;
+        std::fs::write(path, include_bytes!("../../core/tests/data/song.m4a"))?;
         progress(1.);
         Ok(())
     }

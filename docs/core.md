@@ -1,0 +1,84 @@
+# The shared core
+
+How both apps reach YouTube and YouTube Music, what was decided on the way, and where the work of
+moving the Android app onto it stands. Read this first after a break.
+
+## Structure
+
+```
+core/             some-core: YouTube and YouTube Music, in Rust, for both apps
+desktop/          uses it as a Rust dependency
+mobile/bridge/    some-bridge: what Kotlin sees of it, through UniFFI
+mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
+```
+
+- `some-core` knows nothing of either app's interface, nor of Android.
+- `some-bridge` only translates: it holds no logic YouTube's answers need.
+
+## Decisions
+
+- **The core stays in the desktop's Cargo workspace** (`members = ["../core"]`), so its tests run with
+  the versions the desktop ships, from either folder, and there is no third lock file.
+- **One `rust-toolchain.toml`, at the root**, so every Rust folder is built with the same version.
+- **TLS**: Windows keeps its own. Elsewhere it is rustls with Mozilla's roots inside the library.
+  Android 8.0 doesn't know Google's own roots, only the older one that vouches for them until January
+  2028, so asking the system (rustls-platform-verifier) would stop working there one day, and it needs
+  a Kotlin part and a start-up call besides. rustls's cryptography is aws-lc-rs: 600 KB more than ring,
+  whose use rustls has deprecated, and the NDK's clang is all it needs.
+- **The bridge is UniFFI 0.33 with JNA** (`java_8_compatible`, since minSdk is below 28); its bindings
+  without JNA are still experimental. `mobile/bridge` is a workspace of its own, with a release profile
+  made for size. It copies the core's types into its own, because a video or song of the core can hold
+  a file on this computer, and because Kotlin is easier to write with `Long` than with `ULong`.
+- **Gradle builds it**: `buildBridge` runs Cargo for every ABI and `generateBridgeKotlin` runs the
+  generator in `mobile/bridge/bindgen`, so its version always matches the library's. Both build types
+  use Cargo's release profile: what is tried is what ships. Output is in `mobile/build/rust`, which git
+  already ignores.
+- **YouTube is asked in English** by both apps. The Android app always was: NewPipe Extractor only
+  supports `en-GB`, whatever language is passed to it. The app words counts and dates itself.
+- **Region**: the app language's, else the device's, else `US` for YouTube and YouTube Music alike.
+  NewPipe Extractor fell back to `GB`.
+- **YouTube Music is asked in the app's language**, as it was, since it words its shelves itself. Artists
+  without a page of their own are named too, where the old library left them out of a song's line.
+- **Songs play as HLS**, the core's address of their sound: AAC of 128 kbit/s, where the old library
+  gave Opus of about 145. YouTube has no Opus in HLS, and addresses of whole files break off after the
+  first megabyte. The address is looked up when the player opens the song and kept for an hour. If it
+  stops working on the way, it is looked up again and the song goes on from where it was.
+- **Downloads keep the parts that have come** in a folder of the app, so one goes on after a failure or
+  after the app was closed, and the core writes the file from them once all are there. The desktop saves
+  straight into the file and keeps none. The tags are still written in Kotlin, as before.
+- **R8 needs rules for JNA** (`mobile/app/src/main/keepRules/app.keep`), which ships none.
+- **The Android side keeps its own types** (`YouTubeVideo`, `SearchItem`, …), which screens and saved
+  lists use, and only fills them differently. `YouTubeChannel` and `YouTubePlaylist` stand in for the
+  library's types that two screens used directly.
+- **A Takeout zip is unpacked in Kotlin**, and the core reads the list in it: the core needs a file it
+  can move around in, and not every Android app that shares one gives that.
+- **The core has no version of its own**, since it is only released inside the apps. release-please
+  looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
+  `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that
+  also touches one app counts for that app alone, so keep the core's changes in commits of their own.
+- **`-PsomeEmulator=true`** adds an APK for `x86_64`. Without it the two released ones are built.
+
+## Done
+
+- The core moved from `desktop/crates/core` to `core/`.
+- Gate 1: a YouTube search through the bridge finds videos, page after page, on an emulator with memory
+  pages of 16 KB (`SharedCoreTest`). Every `.so` in the APKs is aligned to them.
+- Gate 2: a video, a song, and a live stream play in Media3 from the core's HLS addresses, and go on
+  after seeking to their middle and their end (`PlaybackTest`).
+- YouTube in the Android app: search with its filters and suggestions, channels and their lists,
+  playlists, mixes, live streams, the subscriptions' feed and pictures, reading subscriptions, videos,
+  Shorts, chapters, storyboards, and subtitles. Compared field by field with what the old library gave
+  for the same requests.
+
+- YouTube Music in the Android app: home and its moods, explore, search, artists, albums, playlists,
+  radios, the queue, and playing.
+- Downloads of songs and videos. The pictures of a downloaded video are the same, bit by bit, as those
+  the old library's download gave.
+- NewPipe Extractor, InnerTubeX, and what only they needed are gone from the Android app: ktor,
+  nanojson, desugaring, JitPack, and their keep rules.
+- The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.
+
+## Stuck
+
+- YouTube Music answers 403 for some ten minutes after about a hundred requests for queues in a few
+  minutes. Run its tests one at a time, with pauses.

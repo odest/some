@@ -6,14 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.odest.some.core.CoreException
+import dev.odest.some.core.readSubscriptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.exceptions.ExtractionException
-import org.schabi.newpipe.extractor.services.youtube.extractors.YoutubeSubscriptionExtractor
 import java.io.InputStream
+import java.util.zip.ZipInputStream
 
 /**
  * A subscribed YouTube channel, kept as YouTube's own Takeout keeps it, so the list can go back out
@@ -23,34 +23,46 @@ import java.io.InputStream
 data class Subscription(val channelId: String, val name: String)
 
 /**
- * Reads the channels out of a Google Takeout export with NewPipe Extractor: `subscriptions.csv`,
- * or the Takeout zip that holds it.
+ * Reads the channels out of a Google Takeout export: `subscriptions.csv`, whose name differs by
+ * language, or the Takeout zip that holds it. The zip is read from its start only as far as the
+ * list, since it can be large and not every app that shares a file lets it be read out of order.
  *
- * @param type The file's MIME type, if known.
- * @param fileName The file's name, used when its MIME type doesn't say whether it is a CSV or a zip.
- * @throws ExtractionException if the file holds no subscriptions.
+ * @throws CoreException.Unreadable if the file holds no subscriptions.
  */
-fun parseSubscriptions(input: InputStream, type: String?, fileName: String?): List<Subscription> {
-    val extractor = YoutubeSubscriptionExtractor(ServiceList.YouTube)
-    return extractor.fromInputStream(input, sourceType(type, fileName))
-        .mapNotNull { item ->
-            val channelId = item.url().substringAfter(CHANNEL_PATH, missingDelimiterValue = "")
-                .substringBefore('/')
-                .substringBefore('?')
-            if (channelId.isEmpty()) null else Subscription(channelId, item.name())
+fun parseSubscriptions(input: InputStream): List<Subscription> {
+    val file = input.buffered()
+    file.mark(ZIP_START.size)
+    val start = ByteArray(ZIP_START.size) { file.read().toByte() }
+    file.reset()
+    if (!start.contentEquals(ZIP_START)) return channels(file.readBytes())
+
+    val zip = ZipInputStream(file)
+    generateSequence { zip.nextEntry }
+        .filter { it.name.endsWith(".csv", ignoreCase = true) }
+        .forEach { _ ->
+            try {
+                return channels(zip.readBytes())
+            } catch (_: CoreException.Unreadable) {
+                // Takeout has lists of other things too, such as comments.
+            }
         }
-        .distinctBy(Subscription::channelId)
+    throw CoreException.Unreadable("No subscriptions in the zip")
 }
 
-private const val CHANNEL_PATH = "/channel/"
+/** What every zip starts with. */
+private val ZIP_START = "PK".toByteArray()
+
+/** The channels in the `subscriptions.csv` that [list] holds. */
+private fun channels(list: ByteArray): List<Subscription> =
+    readSubscriptions(list).map { Subscription(channelId = it.id, name = it.name) }
 
 /** The address Takeout gives each channel in `subscriptions.csv`. */
 private const val TAKEOUT_CHANNEL_URL = "http://www.youtube.com/channel/"
 
 /**
  * [channels] as Google Takeout writes `subscriptions.csv`, which Some, NewPipe and LibreTube all
- * read back. Like Takeout, the names aren't quoted; the readers split the line at its commas, so a
- * name with a comma comes back cut short, but the channel itself is kept.
+ * read back. Like Takeout, the names aren't quoted; the others split the line at its commas, so a
+ * name with a comma comes back cut short there, but the channel itself is kept.
  */
 fun subscriptionsCsv(channels: List<Subscription>): String = buildString {
     append("Channel Id,Channel Url,Channel Title\n")
@@ -58,20 +70,6 @@ fun subscriptionsCsv(channels: List<Subscription>): String = buildString {
         append(channel.channelId).append(',')
         append(TAKEOUT_CHANNEL_URL).append(channel.channelId).append(',')
         append(channel.name.replace('\n', ' ')).append('\n')
-    }
-}
-
-/**
- * The extractor knows a file by a few exact MIME types, but devices report others for the same
- * files, such as `application/x-zip-compressed`, so the type is narrowed to `zip` or `csv`.
- */
-private fun sourceType(type: String?, fileName: String?): String {
-    val mime = type.orEmpty().lowercase()
-    val extension = fileName.orEmpty().substringAfterLast('.', "").lowercase()
-    return when {
-        "zip" in mime || extension == "zip" -> "zip"
-        "csv" in mime || "comma-separated" in mime || extension == "csv" -> "csv"
-        else -> mime
     }
 }
 

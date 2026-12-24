@@ -175,7 +175,6 @@ fun KeptVideo.toYouTubeVideo(): YouTubeVideo? = if (isLocal) {
         isLive = isLive,
         durationSeconds = durationSeconds,
         viewCount = null,
-        uploaded = null,
         channelUrl = channelUrl,
     )
 }

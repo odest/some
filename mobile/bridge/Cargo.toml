@@ -1,0 +1,27 @@
+[workspace]
+members = ["bindgen"]
+
+[package]
+name = "some-bridge"
+description = "What the Android app sees of some-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+some-core = { path = "../../core" }
+# Writes the Kotlin side of the calls. MPL-2.0.
+uniffi = { version = "0.33", default-features = false, features = ["macro-scaffolding"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+# The Kotlin side is generated from the library's symbols; Gradle strips them from the app.
+strip = "debuginfo"

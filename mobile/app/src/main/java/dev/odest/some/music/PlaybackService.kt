@@ -9,12 +9,11 @@ import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
-import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -26,8 +25,9 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dev.odest.some.MainActivity
 import dev.odest.some.R
+import dev.odest.some.core.CoreException
+import dev.odest.some.player.youTubeDataSourceFactory
 import dev.odest.some.widget.NowPlayingPublisher
-import dev.odest.some.youtube.MusicAudioStream
 import dev.odest.some.youtube.RadioPage
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
@@ -36,6 +36,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import kotlin.random.Random
 
 /**
@@ -82,6 +83,10 @@ class PlaybackService : MediaSessionService() {
                     keepAddedUpcoming(player)
                 }
             }
+
+            override fun onPlayerError(error: PlaybackException) {
+                recoverExpired(player, error)
+            }
         })
         // Tapping the notification brings the app forward, like its launcher icon, rather than
         // stacking a second copy of it.
@@ -119,36 +124,49 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private class CachedStream(val stream: MusicAudioStream, val expiresAtMs: Long)
+    private class CachedStream(val url: String, val foundAtMs: Long) {
+        val isFresh get() = System.currentTimeMillis() - foundAtMs < STREAM_LIFETIME_MS
+    }
 
     /** The audio streams of YouTube Music songs played lately, by video ID. */
     private val streams = LruCache<String, CachedStream>(STREAM_CACHE_SIZE)
 
     /**
-     * Reads songs on the device as they are, and YouTube Music songs from their audio URL. That
-     * URL is looked up when the song starts loading and reused for its seeks, which open the
-     * source again.
+     * Reads songs on the device as they are, and YouTube Music songs from the URL of their audio,
+     * which is looked up when the song starts loading and reused when it is played again soon.
      */
     @OptIn(UnstableApi::class)
-    private fun dataSourceFactory(): DataSource.Factory {
-        val http = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->
+    private fun dataSourceFactory(): DataSource.Factory =
+        ResolvingDataSource.Factory(youTubeDataSourceFactory(this)) { dataSpec ->
             val videoId = dataSpec.uri.youTubeMusicVideoId ?: return@Factory dataSpec
-            val stream = audioStream(videoId)
-            dataSpec.withUri(stream.url.toUri()).withAdditionalHeaders(stream.headers)
+            dataSpec.withUri(audioStream(videoId).toUri())
         }
-        // Its own schemes go to the HTTP source, where the resolver above handles "ytmusic:".
-        return DefaultDataSource.Factory(this, http)
-    }
 
     /** Runs on the player's loading thread, which may block. */
-    private fun audioStream(videoId: String): MusicAudioStream {
-        val now = System.currentTimeMillis()
-        streams.get(videoId)?.let { cached ->
-            if (now < cached.expiresAtMs - EXPIRY_MARGIN_MS) return cached.stream
+    private fun audioStream(videoId: String): String {
+        streams.get(videoId)?.takeIf { it.isFresh }?.let { return it.url }
+        val url = try {
+            runBlocking { YouTubeMusic.audioStream(videoId) }
+        } catch (e: CoreException.Network) {
+            // The player tries again after an IOException, but gives up after any other.
+            throw IOException(e)
         }
-        val stream = runBlocking { YouTubeMusic.audioStream(videoId) }
-        streams.put(videoId, CachedStream(stream, stream.expiresAtMs ?: (now + FALLBACK_STREAM_LIFETIME_MS)))
-        return stream
+        streams.put(videoId, CachedStream(url, System.currentTimeMillis()))
+        return url
+    }
+
+    /**
+     * Goes on with a song whose audio has expired, such as one paused overnight, from where it
+     * was. Its audio is a list of parts with URLs of their own, so it is looked up again as a whole.
+     */
+    private fun recoverExpired(player: Player, error: PlaybackException) {
+        if (error.errorCode != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS) return
+        val videoId = player.currentMediaItem?.requestMetadata?.mediaUri?.youTubeMusicVideoId ?: return
+        // What was just looked up can't have expired, so asking again wouldn't help.
+        if (streams.get(videoId)?.isFresh == true) return
+        Log.i(TAG, "Looking the audio of $videoId up again")
+        streams.remove(videoId)
+        player.prepare()
     }
 
     /** The queue's media IDs as of the last shuffle order set, to tell the songs added since. */
@@ -285,7 +303,7 @@ class PlaybackService : MediaSessionService() {
             }
             return Futures.immediateFuture(
                 mediaItems.mapTo(mutableListOf()) { item ->
-                    item.buildUpon().setUri(item.requestMetadata.mediaUri).build()
+                    item.buildUpon().setPlayedUri(item.requestMetadata.mediaUri).build()
                 },
             )
         }
@@ -299,10 +317,7 @@ class PlaybackService : MediaSessionService() {
 
         const val STREAM_CACHE_SIZE = 16
 
-        /** Streams are looked up again this long before they expire, so a seek doesn't hit a dead URL. */
-        const val EXPIRY_MARGIN_MS = 5 * 60_000L
-
-        /** How long a stream is trusted when YouTube doesn't say when it expires. */
-        const val FALLBACK_STREAM_LIFETIME_MS = 60 * 60_000L
+        /** How long a stream is trusted. YouTube lets it be read for about six hours. */
+        const val STREAM_LIFETIME_MS = 60 * 60_000L
     }
 }

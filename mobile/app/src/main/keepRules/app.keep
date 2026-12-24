@@ -1,25 +1,13 @@
 # Keeps class names readable in release crash logs. Code is still shrunk and optimized.
 -dontobfuscate
 
-# NewPipe Extractor ships no consumer rules; these are the ones its README asks apps to add.
-# It runs YouTube's player JavaScript with Rhino, which looks up its classes by reflection.
--keep class org.mozilla.javascript.** { *; }
--keep class org.mozilla.classfile.ClassFileWriter
--dontwarn org.mozilla.javascript.tools.**
-# rhino-engine refers to the JSR-223 scripting API and dynalink, which Android lacks.
--dontwarn javax.script.**
--dontwarn jdk.dynalink.**
-# Rhino uses java.beans, which Android lacks, only when JSON.stringify gets a Java bean.
--dontwarn java.beans.**
-
-# The extractor loads the patterns for relative upload dates ("3 days ago") by class name.
--keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
-
-
-# NewPipe's generated protobuf-lite messages (playlist and channel continuations) are read by reflection by field name; R8 would otherwise remove or rename those fields.
--keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite {
-    <fields>;
-}
+# JNA, which calls the shared core, ships no consumer rules. Its native part looks its classes up by
+# name, and reads the fields and the order of what is passed to the core by reflection.
+-keep class com.sun.jna.* { *; }
+-keep class * extends com.sun.jna.Structure { *; }
+-keep interface * extends com.sun.jna.Callback { *; }
+# It can also draw into AWT windows, which Android lacks.
+-dontwarn java.awt.**
 
 # Glance creates the widgets' button callbacks by reflection, through their no-argument constructor.
 -keep class * implements androidx.glance.appwidget.action.ActionCallback {

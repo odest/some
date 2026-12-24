@@ -1,0 +1,11 @@
+# How the Kotlin side is written.
+[crate-roots]
+some_bridge = "."
+
+[defaults.bindings.kotlin]
+package_name = "dev.odest.some.core"
+cdylib_name = "some_bridge"
+generate_immutable_records = true
+android = true
+# Android 8 has neither of the cleaners newer versions offer.
+java_8_compatible = true

@@ -5,13 +5,13 @@ the end of its section.
 
 ## Structure
 
-- **Our own YouTube and YouTube Music access, in `crates/core` (`some-core`).** No YouTube library is
+- **Our own YouTube and YouTube Music access, in `core/` (`some-core`).** No YouTube library is
   a dependency. The crate knows nothing of the interface, so it can move to a repository of its own.
 - **The core's calls block.** They run on threads made for waiting (`blocking::unblock`), never on the
   interface's. It keeps the core free of an async runtime, which GPUI would not share anyway.
 - **HTTP with `ureq` over Windows' own TLS.** `ureq` is small and blocking. With Windows' TLS no C
   library has to be built, and the certificates Windows trusts are trusted.
-- **Tests read recorded answers** in `crates/core/tests/data`, cut down to what is read and without
+- **Tests read recorded answers** in `core/tests/data`, cut down to what is read and without
   anything about who asked. Tests that ask YouTube itself are ignored by default:
   `cargo test -p some-core -- --ignored` runs them.
 - **A page asks for its list by drawing it.** `Feeds` answers with what is there and asks for the rest

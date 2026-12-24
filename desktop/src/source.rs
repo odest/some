@@ -1,6 +1,7 @@
 //! Where what the app shows comes from.
 
 use std::{
+    fs::File,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
     thread,
@@ -359,13 +360,16 @@ impl Source for Online {
             (Query::Live, None) => Ok(self.youtube.live()?.into()),
             (Query::AllMusic(words), _) => {
                 let found = self.music().search(words)?;
+                let best = found.best.into_iter().map(|best| best.item);
+                let brought = found.brought.into_iter().map(|brought| brought.item);
+                let groups = music::by_kind(brought.chain(found.rest));
                 let shelf = |(kind, items): (_, Vec<music::Item>)| Shelf {
                     title: words::kind(kind).to_owned(),
                     items: items.into_iter().map(Media::from).collect(),
                 };
                 Ok(Part {
-                    items: found.best.into_iter().map(Media::from).collect(),
-                    shelves: found.groups.into_iter().map(shelf).collect(),
+                    items: best.map(Media::from).collect(),
+                    shelves: groups.into_iter().map(shelf).collect(),
                     ..Part::default()
                 })
             }
@@ -412,7 +416,9 @@ impl Source for Online {
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> Result<()> {
-        self.youtube.save(stream, saving, path, stop, progress)
+        let file = File::create(path)?;
+        self.youtube
+            .save(stream, saving, file, None, stop, progress)
     }
 
     fn file(&self, url: &str) -> Result<Vec<u8>> {
@@ -468,7 +474,7 @@ impl From<music::Item> for Media {
     fn from(item: music::Item) -> Self {
         match item {
             music::Item::Song(song) => Self::Song(song),
-            music::Item::Video(video) => Self::Video(video),
+            music::Item::Video(clip) => Self::Video(clip.video),
             music::Item::Collection(collection) => Self::Music(collection),
             music::Item::Artist(artist) => Self::Artist(artist),
             music::Item::Podcast(podcast) => Self::Videos(podcast),
