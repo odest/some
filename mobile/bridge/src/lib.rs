@@ -3,11 +3,13 @@
 //!
 //! Calls block until the answer is there, so Kotlin makes them on `Dispatchers.IO`.
 
+mod music;
 mod youtube;
 
 use std::fmt;
 
 use some_core::Http;
+use some_core::music::Music;
 use some_core::youtube::YouTube;
 
 uniffi::setup_scaffolding!();
@@ -16,15 +18,19 @@ uniffi::setup_scaffolding!();
 #[derive(uniffi::Object)]
 pub struct Core {
     youtube: YouTube,
+    music: Music,
 }
 
 #[uniffi::export]
 impl Core {
-    /// `region` is two letters, such as "TR".
+    /// `region` is two letters, such as "TR". `language` is what YouTube Music names its shelves
+    /// and counts in, such as "tr".
     #[uniffi::constructor]
-    pub fn new(region: &str) -> Self {
+    pub fn new(region: &str, language: &str) -> Self {
+        let http = Http::default();
         Self {
-            youtube: YouTube::new(Http::default(), region),
+            youtube: YouTube::new(http.clone(), region),
+            music: Music::new(http, region).speaking(language),
         }
     }
 }

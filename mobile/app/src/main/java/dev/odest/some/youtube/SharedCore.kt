@@ -18,7 +18,10 @@ internal object SharedCore {
     private fun current(): Core = synchronized(this) {
         val locale = Locale.getDefault()
         current?.takeIf { it.first == locale }?.second
-            ?: Core(region = contentRegion(locale).ifEmpty { "US" }).also { current = locale to it }
+            ?: Core(
+                region = contentRegion(locale).ifEmpty { "US" },
+                language = locale.language.ifEmpty { "en" },
+            ).also { current = locale to it }
     }
 
     /** What the core answers to [question]. It waits for YouTube, so it is asked on a thread made for that. */

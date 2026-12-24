@@ -6,10 +6,16 @@ import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.Locale
 
-/** Talks to YouTube Music over the network, to check that InnerTubeX works from this app. */
+/** Talks to YouTube Music over the network, to check that the core works from this app. */
 class YouTubeMusicTest {
+
+    /** YouTube Music only shows songs on its home page to those whose region it knows. */
+    @Before
+    fun speakInARegion() = Locale.setDefault(Locale.US)
 
     /** A song that is surely on YouTube Music today, so no real name is written here. */
     private suspend fun trendingSong(): MusicTrack =
