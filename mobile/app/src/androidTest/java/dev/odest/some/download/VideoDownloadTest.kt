@@ -1,49 +1,87 @@
 package dev.odest.some.download
 
-import dev.odest.some.youtube.YouTube
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.os.ParcelFileDescriptor
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.odest.some.core.Download
+import dev.odest.some.core.Saving
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import java.io.File
-import java.io.RandomAccessFile
 
-/** Picks and downloads a YouTube video's streams, as a download does on the device before muxing. */
+/** Downloads a YouTube video into one file, as a download does. */
+@RunWith(AndroidJUnit4::class)
 class VideoDownloadTest {
 
-    @Test
-    fun picksAvcVideoUpTo1080pAndM4aAudio() = runBlocking {
-        val download = YouTube.videoDownload("https://www.youtube.com/watch?v=aqz-KE-bpKQ")
-        println("${download.title}: ${download.parts.map { it.itag }}")
-        assertEquals(2, download.parts.size)
-        // 1080p60 or 1080p H.264, then the original M4A audio.
-        assertTrue(download.parts[0].itag in setOf(299, 137))
-        assertEquals(140, download.parts[1].itag)
+    private val folder = File(InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "video-download-test")
+    private val parts = File(folder, "parts")
+
+    @After
+    fun deleteFiles() {
+        folder.deleteRecursively()
     }
 
     @Test
-    fun downloadsAndResumesParts() = runBlocking {
-        // "Me at the zoo": short, so both parts download quickly.
-        val download = YouTube.videoDownload("https://www.youtube.com/watch?v=jNQXAC9IVRw")
-        for (part in download.parts) {
-            val file = File.createTempFile("part-${part.itag}", ".part").apply { deleteOnExit() }
-            val remote = RemoteFile(part.url, part.headers, chunkBytes = 256L * 1024)
-            var reportedTotal = 0L
-            remote.downloadTo(file) { _, total -> reportedTotal = total }
-            assertTrue(file.length() > 0)
-            assertEquals(reportedTotal, file.length())
-            val whole = file.readBytes()
+    fun downloadsAvcVideoWithAacAudioAndResumes() = runBlocking {
+        // "Me at the zoo": short, so it downloads quickly.
+        startDownload("jNQXAC9IVRw", Saving.VIDEO).use { download ->
+            var reported = 0f
+            download.fetchInto(parts) { reported = it }
+            assertEquals(1f, reported, 0.001f)
+            val whole = download.written("whole.mp4")
+            assertEquals(listOf("audio/mp4a-latm", "video/avc"), whole.formats().map { it.getString(MediaFormat.KEY_MIME) }.sortedBy { it })
+            whole.formats().forEach { assertEquals(19.0, it.getLong(MediaFormat.KEY_DURATION) / 1e6, 1.0) }
 
-            // A download cut off halfway carries on from where it stopped.
-            RandomAccessFile(file, "rw").use { it.setLength(whole.size / 2L) }
-            remote.downloadTo(file)
-            assertArrayEquals(whole, file.readBytes())
-
-            // A finished one has nothing left to fetch.
-            remote.downloadTo(file)
-            assertEquals(whole.size.toLong(), file.length())
-            println("itag ${part.itag}: ${whole.size} bytes")
+            // A download cut off halfway fetches only what is missing.
+            val files = parts.listFiles().orEmpty().sortedBy { it.name }
+            val (missing, kept) = files.withIndex().partition { it.index % 2 == 0 }
+            missing.forEach { it.value.delete() }
+            val times = kept.map { it.value.lastModified() }
+            Thread.sleep(1_100)
+            download.fetchInto(parts)
+            assertEquals(files, parts.listFiles().orEmpty().sortedBy { it.name })
+            assertEquals(times, kept.map { it.value.lastModified() })
+            assertArrayEquals(whole.readBytes(), download.written("resumed.mp4").readBytes())
         }
+    }
+
+    @Test
+    fun endsAtOnceWhenCancelled() = runBlocking {
+        // Ten minutes long, so it can't be done before it is cancelled.
+        startDownload("aqz-KE-bpKQ", Saving.VIDEO).use { download ->
+            val started = CompletableDeferred<Unit>()
+            val fetching = launch(Dispatchers.Default) {
+                download.fetchInto(parts) { if (it > 0) started.complete(Unit) }
+            }
+            started.await()
+            val start = System.nanoTime()
+            fetching.cancelAndJoin()
+            assertTrue((System.nanoTime() - start) / 1e9 < 2)
+            assertTrue(download.fraction() < 0.5f)
+        }
+    }
+
+    private suspend fun Download.written(name: String): File {
+        val file = File(folder, name)
+        val mode = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
+        ParcelFileDescriptor.open(file, mode).use { writeTo(it, parts) }
+        return file
+    }
+
+    private fun File.formats(): List<MediaFormat> {
+        val extractor = MediaExtractor()
+        extractor.setDataSource(path)
+        return List(extractor.trackCount, extractor::getTrackFormat).also { extractor.release() }
     }
 }

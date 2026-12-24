@@ -1,14 +1,5 @@
 package dev.odest.some.youtube
 
-import com.metrolist.innertubex.InnerTube
-import com.metrolist.innertubex.cipher.PlayerConfigRepository
-import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
-import com.metrolist.innertubex.cipher.YouTubeCipherService
-import com.metrolist.innertubex.extraction.AudioQuality
-import com.metrolist.innertubex.extraction.ContentHints
-import com.metrolist.innertubex.extraction.InnerTubeExtractor
-import com.metrolist.innertubex.extraction.YtConfigParserImpl
-import com.metrolist.innertubex.models.YouTubeLocale
 import dev.odest.some.core.Artist
 import dev.odest.some.core.Clip
 import dev.odest.some.core.Collection
@@ -20,17 +11,8 @@ import dev.odest.some.core.MusicSearch
 import dev.odest.some.core.Shelf
 import dev.odest.some.core.Song
 import dev.odest.some.core.Watch
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.serialization.kotlinx.json.json
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import java.io.IOException
-import java.util.Locale
 
 /** A song on YouTube Music. */
 @Serializable
@@ -88,22 +70,6 @@ sealed interface MusicShelf {
 /** YouTube Music's home page: the moods it can be narrowed to, and its shelves. */
 @Serializable
 data class MusicHome(val moods: List<MusicMood>, val shelves: List<MusicShelf>)
-
-/**
- * A song's audio as YouTube serves it. Fetch [url] with [headers]. When [requireBoundedRange] is
- * set, YouTube only answers range requests of at most [rangeChunkSizeBytes].
- */
-class MusicAudioStream(
-    val url: String,
-    val headers: Map<String, String>,
-    val mimeType: String?,
-    val requireBoundedRange: Boolean,
-    val rangeChunkSizeBytes: Long,
-    /** When [url] stops working, in epoch milliseconds, or null if YouTube doesn't say. */
-    val expiresAtMs: Long?,
-    /** The InnerTube client the stream was extracted with, for diagnostics. */
-    val clientName: String,
-)
 
 /** Where a button on YouTube Music starts playing: a playlist, from a song of it if given. */
 data class MusicWatch(val videoId: String?, val playlistId: String, internal val params: String?)
@@ -266,35 +232,6 @@ object YouTubeMusic {
 
     private const val BYLINE_DOT = " • "
 
-    // InnerTubeX sends its request bodies as serializable classes and leaves the JSON setup to us.
-    private val httpClient by lazy {
-        HttpClient(OkHttp) {
-            install(ContentNegotiation) {
-                json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true })
-            }
-        }
-    }
-
-    private val innerTubeClient by lazy { InnerTube(httpClient) }
-
-    // Content follows the app's language and region, as on the YouTube side, and picks up a
-    // language picked in Settings on the next request.
-    private val innerTube: InnerTube
-        get() = innerTubeClient.apply {
-            val locale = Locale.getDefault()
-            this.locale = YouTubeLocale(gl = contentRegion(locale).ifEmpty { "US" }, hl = locale.language.ifEmpty { "en" })
-        }
-
-    private val extractor by lazy {
-        val configStore = RemotePlayerConfigStore(httpClient, PlayerConfigRepository.disabled())
-        val cipher = YouTubeCipherService(httpClient, configStore)
-        InnerTubeExtractor(
-            configParser = YtConfigParserImpl(httpClient, innerTube, configStore, cipherService = cipher),
-            cipherService = cipher,
-            innerTube = innerTube,
-        )
-    }
-
     /**
      * YouTube Music's home page as it shows without an account, narrowed to [mood] if given.
      * Without an account the page has no more shelves to load past the first ones.
@@ -434,27 +371,6 @@ object YouTubeMusic {
 
     /** The URL of the audio of the song with [videoId], an HLS list. */
     suspend fun audioStream(videoId: String): String = SharedCore.ask { sound(videoId) }
-
-    /**
-     * The best M4A (AAC) audio of the song with [videoId], for saving as a file the device's
-     * players and media scanner read as is.
-     */
-    suspend fun m4aStream(videoId: String): MusicAudioStream = withContext(Dispatchers.IO) {
-        val stream = extractor.extract(
-            videoId = videoId,
-            hints = ContentHints(wantVideo = false).withStreamCapabilities(allowSabr = false),
-            audioQuality = AudioQuality.MP4,
-        ) ?: throw IOException("No playable audio for $videoId")
-        MusicAudioStream(
-            url = stream.audioUrl,
-            headers = stream.headers,
-            mimeType = stream.mimeType,
-            requireBoundedRange = stream.requireBoundedRange,
-            rangeChunkSizeBytes = stream.rangeChunkSizeBytes,
-            expiresAtMs = stream.expiresAt?.toEpochMilliseconds(),
-            clientName = stream.clientName,
-        )
-    }
 
     /** Radio mode for a song's watch playlist, as ytmusicapi sends it. */
     private const val RADIO_PARAMS = "wAEB"

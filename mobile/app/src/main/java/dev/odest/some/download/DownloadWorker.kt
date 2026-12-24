@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -14,16 +15,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import dev.odest.some.R
-import dev.odest.some.share.YouTubeLink
-import dev.odest.some.youtube.LiveStreamDownloadException
+import dev.odest.some.core.CoreException
+import dev.odest.some.core.Saving
 import dev.odest.some.youtube.MusicTrack
-import dev.odest.some.youtube.VideoDownload
-import dev.odest.some.youtube.YouTube
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -35,8 +32,8 @@ import java.io.IOException
 /**
  * Downloads one song or video, as [Downloads] asks, and saves it into the shared Music or Movies
  * folder. It runs as a foreground service with a notification that shows its progress and can
- * cancel it. A failed attempt is retried; a video's parts keep what has arrived, so a retry, or a
- * download whose links expired, carries on where it stopped.
+ * cancel it. A failed attempt is retried; the parts that have arrived are kept, so a retry carries
+ * on where it stopped.
  */
 internal class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -44,8 +41,11 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
     private val videoId = requireNotNull(inputData.getString(KEY_VIDEO_ID))
 
     /** The download's files in progress, kept apart from the cache, which the system may clear meanwhile. */
-    private val partsFolder = File(context.filesDir, "downloads")
+    private val downloadsFolder = File(context.filesDir, "downloads")
     private val partsPrefix = key.replace(':', '_')
+
+    /** The parts that have arrived. */
+    private val partsFolder = File(downloadsFolder, partsPrefix)
 
     private var notifications = DownloadNotifications(context, key, inputData.getString(KEY_TITLE) ?: videoId)
 
@@ -111,12 +111,15 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         val name = listOfNotNull(song.artists, song.title).joinToString(" - ")
         retitle(name)
 
-        // The stream's client may differ from one extraction to the next, so the song starts over.
-        val audio = File(partsFolder.apply { mkdirs() }, "$partsPrefix.m4a").apply { delete() }
-        YouTubeMusic.m4aStream(videoId).toRemoteFile().downloadTo(audio) { saved, total ->
-            fraction.value = saved.toFloat() / total
+        val audio = File(downloadsFolder, "$partsPrefix.m4a")
+        startDownload(videoId, Saving.SOUND).use { download ->
+            download.fetchInto(partsFolder) { fraction.value = it }
+            fraction.value = null
+            val mode = ParcelFileDescriptor.MODE_READ_WRITE or
+                ParcelFileDescriptor.MODE_CREATE or
+                ParcelFileDescriptor.MODE_TRUNCATE
+            ParcelFileDescriptor.open(audio, mode).use { download.writeTo(it, partsFolder) }
         }
-        fraction.value = null
         val tags = SongTags(
             title = song.title,
             artist = song.artists,
@@ -153,67 +156,19 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
     private suspend fun lookUpSong(): SongDetails {
         val track = try {
             YouTubeMusic.track(videoId)
-        } catch (e: IOException) {
+        } catch (e: CoreException) {
             throw TrackNotFoundException(e)
         }
         return SongDetails(track.title, track.artists, track.album, track.artworkUrl ?: track.thumbnailUrl)
     }
 
     /** Downloads the video with [id], which a song's download may have looked up in place of its own. */
-    private suspend fun downloadVideo(id: String) {
-        val url = YouTubeLink.Video(id).url
-        var download = YouTube.videoDownload(url)
-        retitle(download.title)
-
-        partsFolder.mkdirs()
-        val files = download.parts.map { File(partsFolder, "$partsPrefix-${it.itag}.part") }
-        var renewals = 0
-        while (true) {
-            try {
-                downloadParts(download, files)
-                break
-            } catch (e: ExpiredUrlException) {
-                // The links last hours; a long or resumed download asks YouTube for new ones.
-                if (++renewals > MAX_URL_RENEWALS) throw e
-                Log.i(TAG, "Links of $key expired, renewing")
-                val renewed = YouTube.videoDownload(url)
-                if (renewed.parts.map { it.itag } != download.parts.map { it.itag }) {
-                    files.forEach { it.delete() }
-                    throw IOException("Streams of $key changed")
-                }
-                download = renewed
-            }
-        }
-
+    private suspend fun downloadVideo(id: String) = startDownload(id, Saving.VIDEO).use { download ->
+        val title = download.title()
+        retitle(title)
+        download.fetchInto(partsFolder) { fraction.value = it }
         fraction.value = null
-        saveMedia(applicationContext, MediaKind.VIDEO, fileName(download.title)) { descriptor ->
-            if (files.size == 2) {
-                muxVideo(video = files[0], audio = files[1], output = descriptor.fileDescriptor)
-            } else {
-                withContext(Dispatchers.IO) {
-                    files[0].inputStream().use { input ->
-                        FileOutputStream(descriptor.fileDescriptor).use { input.copyTo(it) }
-                    }
-                }
-            }
-        }
-    }
-
-    /** Downloads the video's parts together, so both their sizes are known early for the progress. */
-    private suspend fun downloadParts(download: VideoDownload, files: List<File>) = coroutineScope {
-        val saved = LongArray(files.size) { files[it].length() }
-        val totals = LongArray(files.size)
-        download.parts.mapIndexed { index, part ->
-            async {
-                RemoteFile(part.url, part.headers).downloadTo(files[index]) { partSaved, partTotal ->
-                    synchronized(saved) {
-                        saved[index] = partSaved
-                        totals[index] = partTotal
-                        if (totals.all { it > 0 }) fraction.value = saved.sum().toFloat() / totals.sum()
-                    }
-                }
-            }
-        }.awaitAll()
+        saveMedia(applicationContext, MediaKind.VIDEO, fileName(title)) { download.writeTo(it, partsFolder) }
     }
 
     private suspend fun retitle(title: String) {
@@ -283,7 +238,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
     }
 
     private fun deleteParts() {
-        partsFolder.listFiles { file -> file.name.startsWith(partsPrefix) }?.forEach { it.delete() }
+        downloadsFolder.listFiles { file -> file.name.startsWith(partsPrefix) }?.forEach { it.deleteRecursively() }
     }
 
     private class SongDetails(val title: String, val artists: String?, val album: String?, val coverUrl: String?)
@@ -310,7 +265,6 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         const val KIND_SONG_VIDEO = "songVideo"
 
         private const val MAX_ATTEMPTS = 3
-        private const val MAX_URL_RENEWALS = 3
 
         /** How far a download moves before its notification is updated. */
         private const val NOTIFICATION_STEP_PERCENT = 5

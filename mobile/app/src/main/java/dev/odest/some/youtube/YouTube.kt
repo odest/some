@@ -13,27 +13,10 @@ import dev.odest.some.core.Storyboard as CoreStoryboard
 import dev.odest.some.core.Video
 import dev.odest.some.core.streamAgent
 import dev.odest.some.share.parseYouTubeLink
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.exceptions.ExtractionException
-import org.schabi.newpipe.extractor.localization.ContentCountry
-import org.schabi.newpipe.extractor.localization.Localization
-import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
-import org.schabi.newpipe.extractor.stream.StreamInfo
-import org.schabi.newpipe.extractor.stream.StreamType
-import java.io.IOException
 import java.time.Instant
 import java.util.Locale
-import org.schabi.newpipe.extractor.MediaFormat
-import org.schabi.newpipe.extractor.stream.AudioStream
-import org.schabi.newpipe.extractor.stream.AudioTrackType
-import org.schabi.newpipe.extractor.stream.DeliveryMethod
-import org.schabi.newpipe.extractor.stream.Stream
-import org.schabi.newpipe.extractor.stream.VideoStream
 
 /**
  * The region YouTube content is for: the app language's, or the device's when the language picked
@@ -188,18 +171,6 @@ class YouTubePlaylist internal constructor(
     internal val videos: BrowsePage,
 )
 
-/** One file of a [VideoDownload], fetched with [headers]. Its [itag] names YouTube's format. */
-class DownloadStream(val url: String, val headers: Map<String, String>, val itag: Int)
-
-/**
- * The files that make up a downloaded video: video and audio to mux, in that order, or a single
- * file that already holds both.
- */
-class VideoDownload(val title: String, val parts: List<DownloadStream>)
-
-/** Live streams can't be downloaded; they have no file, only a feed that keeps going. */
-class LiveStreamDownloadException(url: String) : IOException("$url is live")
-
 /** A video or Short from a subscribed channel's feed, and when it was published, if known. */
 class FeedVideo(val video: YouTubeVideo, val publishedAt: Instant?, val isShort: Boolean)
 
@@ -289,26 +260,6 @@ object YouTube {
 
     /** The videos and live streams among [items]. */
     internal fun videos(items: List<SearchItem>): List<YouTubeVideo> = items.mapNotNull { (it as? SearchItem.Video)?.video }
-
-    /** The locale the content was last set up for, or null before NewPipe is set up. */
-    private var contentLocale: Locale? = null
-
-    /**
-     * Sets up NewPipe on first use. Content follows the app's language and region, which are the
-     * device's unless a language is picked in Settings, so a change is picked up on the next request.
-     */
-    private val initialized: Unit
-        get() = synchronized(this) {
-            val locale = Locale.getDefault()
-            if (locale == contentLocale) return
-            val country = contentRegion(locale).takeIf { it.isNotEmpty() }?.let(::ContentCountry) ?: ContentCountry.DEFAULT
-            if (contentLocale == null) {
-                NewPipe.init(OkHttpDownloader(), Localization.fromLocale(locale), country)
-            } else {
-                NewPipe.setupLocalization(Localization.fromLocale(locale), country)
-            }
-            contentLocale = locale
-        }
 
     /** The first page of streams that are live now. */
     suspend fun liveStreams(): LiveStreamsPage = SharedCore.ask { live() }.toLiveStreamsPage()
@@ -488,57 +439,6 @@ object YouTube {
      * Shorts have what they show from the feed already.
      */
     suspend fun hlsUrl(videoId: String): String = SharedCore.ask { stream(videoId) }.list
-
-    /**
-     * What to download for the video at [streamUrl]: at most 1080p H.264 with the best AAC audio,
-     * which mux into an MP4 every player opens without converting either. Above 1080p YouTube
-     * only has VP9 and AV1. Videos without separate streams in those formats come as the one
-     * stream that holds both.
-     *
-     * @throws LiveStreamDownloadException for live streams, which have no file to download.
-     */
-    suspend fun videoDownload(streamUrl: String): VideoDownload = withContext(Dispatchers.IO) {
-        initialized
-        val info = StreamInfo.getInfo(ServiceList.YouTube, streamUrl)
-        if (info.streamType != StreamType.VIDEO_STREAM) throw LiveStreamDownloadException(streamUrl)
-
-        val video = info.videoOnlyStreams
-            .filter { it.isDownloadable() && it.format == MediaFormat.MPEG_4 && it.codec.orEmpty().startsWith("avc1") }
-            .filter { it.height <= MAX_DOWNLOAD_HEIGHT }
-            .maxWithOrNull(compareBy<VideoStream> { it.height }.thenBy { it.fps }.thenBy { it.bitrate })
-        // Dubbed videos have an audio track per language; the original is the one to keep.
-        val audio = info.audioStreams
-            .filter { it.isDownloadable() && it.format == MediaFormat.M4A }
-            .maxWithOrNull(
-                compareBy<AudioStream> { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
-                    .thenBy { it.averageBitrate },
-            )
-        val parts = if (video != null && audio != null) {
-            listOf(video.toDownloadStream(video.itag), audio.toDownloadStream(audio.itag))
-        } else {
-            val muxed = info.videoStreams
-                .filter { it.isDownloadable() && it.format == MediaFormat.MPEG_4 }
-                .maxByOrNull { it.height }
-                ?: throw ExtractionException("No downloadable stream for $streamUrl")
-            listOf(muxed.toDownloadStream(muxed.itag))
-        }
-        VideoDownload(title = info.name, parts = parts)
-    }
-
-    private fun Stream.isDownloadable() = isUrl && deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
-
-    private fun Stream.toDownloadStream(itag: Int) = DownloadStream(
-        url = content,
-        headers = if (YoutubeParsingHelper.isVisionOsStreamingUrl(content)) {
-            mapOf("User-Agent" to YoutubeParsingHelper.getVisionOsUserAgent(null))
-        } else {
-            emptyMap()
-        },
-        itag = itag,
-    )
-
-    /** The highest resolution YouTube serves in H.264. */
-    private const val MAX_DOWNLOAD_HEIGHT = 1080
 
     /**
      * The User-Agent YouTube expects when fetching [url], or null for the player's default.
