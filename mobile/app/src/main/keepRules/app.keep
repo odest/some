@@ -21,6 +21,14 @@
     <fields>;
 }
 
+# JNA, which calls the shared core, ships no consumer rules. Its native part looks its classes up by
+# name, and reads the fields and the order of what is passed to the core by reflection.
+-keep class com.sun.jna.* { *; }
+-keep class * extends com.sun.jna.Structure { *; }
+-keep interface * extends com.sun.jna.Callback { *; }
+# It can also draw into AWT windows, which Android lacks.
+-dontwarn java.awt.**
+
 # Glance creates the widgets' button callbacks by reflection, through their no-argument constructor.
 -keep class * implements androidx.glance.appwidget.action.ActionCallback {
     public <init>();
