@@ -2,7 +2,6 @@ package dev.odest.some.ui.settings
 
 import android.app.Application
 import android.net.Uri
-import android.provider.OpenableColumns
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -181,11 +180,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun read(uri: Uri): List<Subscription> = withContext(Dispatchers.IO) {
         val resolver = getApplication<Application>().contentResolver
-        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        }
         val stream = checkNotNull(resolver.openInputStream(uri)) { "Couldn't open $uri" }
-        stream.use { parseSubscriptions(it, resolver.getType(uri), name) }
+        stream.use(::parseSubscriptions)
     }
 
     private fun <T> Flow<T>.stateInScope(): StateFlow<T?> =
