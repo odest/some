@@ -8,6 +8,7 @@ edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-only"
 publish = false
+build = "build/main.rs"
 
 [[bin]]
 name = "some"
@@ -63,6 +64,8 @@ windows = { version = "0.62", features = [
 ] }
 
 [build-dependencies]
+# Reads the app's texts.
+roxmltree = "0.21"
 winresource = "0.1"
 
 [dev-dependencies]

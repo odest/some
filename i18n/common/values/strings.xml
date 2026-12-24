@@ -252,6 +252,8 @@
     <string name="player_seek_forward">Forward 10 seconds</string>
     <!-- The video fills the screen and loses its edges -->
     <string name="player_zoom_fill">Zoomed to fill</string>
+    <!-- The video fits into the screen as a whole -->
+    <string name="player_zoom_original">Original</string>
     <string name="player_quality">Quality</string>
     <!-- The quality is chosen by the app -->
     <string name="player_quality_auto">Auto</string>

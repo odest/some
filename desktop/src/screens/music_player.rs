@@ -109,7 +109,7 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
                 .bg(color(ColorRole::PRIMARY_CONTAINER))
                 .child(tap(
                     "mini-player",
-                    t("Now playing"),
+                    texts::music_now_playing(),
                     all(32.),
                     ui.act(|app, _, _| app.toggle_player()),
                 ))
@@ -191,9 +191,9 @@ fn wavy_ring(progress: f32, playing: bool) -> Canvas<()> {
 
 pub fn play_symbol(app: &SomeApp) -> (&'static str, &'static str) {
     if app.playing {
-        ("pause", t("Pause"))
+        ("pause", texts::player_pause())
     } else {
-        ("play_arrow", t("Play"))
+        ("play_arrow", texts::player_play())
     }
 }
 
@@ -228,7 +228,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         )
         .child(tap(
             "mini-player",
-            t("Now playing"),
+            texts::music_now_playing(),
             all(COVER_CORNER),
             ui.act(|app, _, _| app.toggle_player()),
         ));
@@ -241,13 +241,13 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
     };
     let (before, after) = if video {
         (
-            step("replay", "replay_10", t("Back 10 seconds"), -STEP),
-            step("forward", "forward_10", t("Forward 10 seconds"), STEP),
+            step("replay", "replay_10", texts::player_seek_back(), -STEP),
+            step("forward", "forward_10", texts::player_seek_forward(), STEP),
         )
     } else {
         (
-            tipped("previous", t("Previous"), skip_button(app, ui, false)),
-            tipped("next", t("Next"), skip_button(app, ui, true)),
+            tipped("previous", texts::previous(), skip_button(app, ui, false)),
+            tipped("next", texts::next(), skip_button(app, ui, true)),
         )
     };
     let (symbol, label) = play_symbol(app);
@@ -264,7 +264,7 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
         .when(roomy && !video, |controls| {
             controls.child(tipped(
                 "shuffle-queue",
-                t("Shuffle"),
+                texts::shuffle(),
                 shuffle_button(app, ui),
             ))
         })
@@ -282,16 +282,16 @@ pub fn bar(app: &SomeApp, ui: &Ui) -> Div {
     let ink = color(ColorRole::PRIMARY).into();
     let track = color(ColorRole::OUTLINE_VARIANT).into();
     let queue = (!video).then(|| {
-        let button = IconButton::new("show-queue", icon("queue_music"), t("Up next"))
+        let button = IconButton::new("show-queue", icon("queue_music"), texts::music_up_next())
             .toggle(true)
             .selected(app.queue_open)
             .on_click(ui.act(|app, _, _| app.toggle_queue()));
-        tipped("show-queue", t("Up next"), button)
+        tipped("show-queue", texts::music_up_next(), button)
     });
     let (symbol, label) = if app.player_open {
-        ("keyboard_arrow_down", t("Minimize player"))
+        ("keyboard_arrow_down", texts::music_collapse())
     } else {
-        ("keyboard_arrow_up", t("Open player"))
+        ("keyboard_arrow_up", texts::music_open_player())
     };
     let open = IconButton::new("open-player", icon(symbol), label)
         .on_click(ui.act(|app, _, _| app.toggle_player()));
@@ -366,7 +366,7 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
     let shut = IconButton::new(
         "collapse",
         icon("keyboard_arrow_down"),
-        t("Minimize player"),
+        texts::music_collapse(),
     )
     .on_click(ui.act(|app, _, _| app.close_player()));
     let playing = Playing::of(app);
@@ -386,7 +386,7 @@ pub fn now_playing(app: &SomeApp, ui: &Ui) -> Div {
                         .h(rem(PAGE_BAR))
                         .flex_shrink_0()
                         .px(rem(16.))
-                        .child(tip(shut, "collapse", t("Minimize player")))
+                        .child(tip(shut, "collapse", texts::music_collapse()))
                         .child(
                             row()
                                 .flex_1()
@@ -438,9 +438,14 @@ fn artist_line(app: &SomeApp, ui: &Ui, details: SharedString) -> Div {
             )
             .truncate(),
         )
-        .children(
-            page.map(|page| tap("playing-artist", t("Go to artist"), all(16.), ui.open(page))),
-        )
+        .children(page.map(|page| {
+            tap(
+                "playing-artist",
+                texts::artist_open(),
+                all(16.),
+                ui.open(page),
+            )
+        }))
 }
 
 /// The full-window player of a phone's layout, over a blurred cover.
@@ -485,7 +490,7 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
     let song = app.deck.queue.current().map(|song| &song.media);
     let artists = song.map(Media::artists).unwrap_or_default();
     let artists = artists.into_iter().map(|page| {
-        MaterialMenuItem::new(phrase("Go to {}", page.name()))
+        MaterialMenuItem::new(texts::open_page(page.name()))
             .leading(menu_icon(icon("person")))
             .on_click(ui.act(move |app, _, _| {
                 app.open_menu = None;
@@ -502,7 +507,7 @@ fn song_options(app: &SomeApp, ui: &Ui) -> MenuPopup {
         ui,
         "player-options",
         icon("more_vert"),
-        t("Options"),
+        texts::options(),
         app.open_menu == Some("player-options"),
         actions
             .iter()
@@ -523,14 +528,14 @@ fn source(app: &SomeApp, ui: &Ui) -> Option<Div> {
         .py(rem(4.))
         .child(tap(
             "source",
-            t("Open source collection"),
+            texts::music_open_source(),
             all(16.),
             ui.open(Page::Collection(list.clone())),
         ))
         .child(text(
             TypeRole::LabelMedium,
             ColorRole::ON_SURFACE_VARIANT,
-            t("Playing from"),
+            texts::music_playing_from(),
         ))
         .child(
             row()
@@ -554,7 +559,7 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
     let shut = IconButton::new(
         "collapse",
         icon("keyboard_arrow_down"),
-        t("Minimize player"),
+        texts::music_collapse(),
     )
     .on_click(ui.act(|app, _, _| app.close_player()));
     row()
@@ -562,7 +567,7 @@ fn top_bar(app: &SomeApp, ui: &Ui) -> Div {
         .h(rem(TOP_BAR))
         .flex_shrink_0()
         .px(rem(16.))
-        .child(tip(shut, "collapse", t("Minimize player")))
+        .child(tip(shut, "collapse", texts::music_collapse()))
         .child(
             row()
                 .flex_1()
@@ -708,7 +713,10 @@ fn seek(app: &SomeApp, playing: &Playing) -> Div {
     };
     column()
         .w_full()
-        .child(MaterialSlider::new(&app.music_position, t("Position")))
+        .child(MaterialSlider::new(
+            &app.music_position,
+            texts::player_position(),
+        ))
         .child(
             row()
                 .w_full()
@@ -721,9 +729,9 @@ fn seek(app: &SomeApp, playing: &Playing) -> Div {
 /// The button to the next song, or the one before.
 fn skip_button(app: &SomeApp, ui: &Ui, next: bool) -> IconButton {
     let (id, symbol, label) = if next {
-        ("next", "skip_next", t("Next"))
+        ("next", "skip_next", texts::next())
     } else {
-        ("previous", "skip_previous", t("Previous"))
+        ("previous", "skip_previous", texts::previous())
     };
     IconButton::new(id, filled(symbol), label)
         // The one before is also a way back to the start of the song.
@@ -732,7 +740,7 @@ fn skip_button(app: &SomeApp, ui: &Ui, next: bool) -> IconButton {
 }
 
 fn shuffle_button(app: &SomeApp, ui: &Ui) -> IconButton {
-    IconButton::new("shuffle-queue", icon("shuffle"), t("Shuffle"))
+    IconButton::new("shuffle-queue", icon("shuffle"), texts::shuffle())
         .toggle(true)
         .selected(app.deck.queue.is_shuffled())
         .on_click(ui.act(|app, _, cx| app.shuffle_queue(cx)))
@@ -741,9 +749,9 @@ fn shuffle_button(app: &SomeApp, ui: &Ui) -> IconButton {
 /// The symbol and the name of how the queue repeats.
 fn repeat_way(app: &SomeApp) -> (&'static str, &'static str) {
     match app.deck.queue.repeat {
-        Repeat::Off => ("repeat", t("Repeat off")),
-        Repeat::All => ("repeat", t("Repeat all")),
-        Repeat::One => ("repeat_one", t("Repeat one")),
+        Repeat::Off => ("repeat", texts::music_repeat_off()),
+        Repeat::All => ("repeat", texts::music_repeat_all()),
+        Repeat::One => ("repeat_one", texts::music_repeat_one()),
     }
 }
 
@@ -765,9 +773,9 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
                 ButtonSize::Medium
             });
         if next {
-            tip(button, "next", t("Next"))
+            tip(button, "next", texts::next())
         } else {
-            tip(button, "previous", t("Previous"))
+            tip(button, "previous", texts::previous())
         }
     };
     let (symbol, label) = play_symbol(app);
@@ -782,7 +790,11 @@ fn transport(app: &SomeApp, ui: &Ui, compact: bool) -> Div {
     row()
         .w_full()
         .justify_between()
-        .child(tip(shuffle_button(app, ui), "shuffle-queue", t("Shuffle")))
+        .child(tip(
+            shuffle_button(app, ui),
+            "shuffle-queue",
+            texts::shuffle(),
+        ))
         .child(
             row()
                 .gap(rem(ITEM_GAP))
@@ -819,7 +831,7 @@ fn queue_rows(app: &SomeApp, ui: &Ui) -> Div {
 
 /// The songs up next, beside the page of a wide window.
 pub fn queue_pane(app: &SomeApp, ui: &Ui) -> Div {
-    let close = IconButton::new("close-queue", icon("close"), t("Close"))
+    let close = IconButton::new("close-queue", icon("close"), texts::close())
         .on_click(ui.act(|app, _, _| app.toggle_queue()));
     column()
         .size_full()
@@ -829,8 +841,8 @@ pub fn queue_pane(app: &SomeApp, ui: &Ui) -> Div {
                 .flex_shrink_0()
                 .pl(rem(24.))
                 .pr(rem(12.))
-                .child(header(t("Up next")).flex_1().min_w_0())
-                .child(tip(close, "close-queue", t("Close"))),
+                .child(header(texts::music_up_next()).flex_1().min_w_0())
+                .child(tip(close, "close-queue", texts::close())),
         )
         .child(scroll_area(ui, "queue", queue_rows(app, ui).pb(rem(12.))).mx(rem(12.)))
 }
@@ -849,9 +861,9 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     .max(0.);
     let height = ui.height - TITLE_BAR - ITEM_GAP;
     let (symbol, label) = if app.queue_open {
-        ("keyboard_arrow_down", t("Hide queue"))
+        ("keyboard_arrow_down", texts::music_hide_queue())
     } else {
-        ("keyboard_arrow_up", t("Up next"))
+        ("keyboard_arrow_up", texts::music_up_next())
     };
     let handle = row()
         .relative()
@@ -888,7 +900,7 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
                 .child(handle)
                 .when(shown > 0.01, |sheet| {
                     sheet
-                        .child(div().px(rem(24.)).child(header(t("Up next"))))
+                        .child(div().px(rem(24.)).child(header(texts::music_up_next())))
                         .child(scroll_area(ui, "queue", rows).mx(rem(16.)).mb(rem(16.)))
                 }),
         )

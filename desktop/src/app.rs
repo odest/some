@@ -60,11 +60,11 @@ pub enum Tab {
 
 impl Tab {
     /// Each tab with its key, label, and icon.
-    pub const ALL: [(Self, &'static str, &'static str, &'static str); 4] = [
-        (Self::Home, "home", n("Home"), "home"),
-        (Self::Search, "search", n("Search"), "search"),
-        (Self::Library, "library", n("Library"), "folder"),
-        (Self::Settings, "settings", n("Settings"), "settings"),
+    pub const ALL: [(Self, &'static str, TextFn, &'static str); 4] = [
+        (Self::Home, "home", texts::tab_home, "home"),
+        (Self::Search, "search", texts::tab_search, "search"),
+        (Self::Library, "library", texts::tab_library, "folder"),
+        (Self::Settings, "settings", texts::tab_settings, "settings"),
     ];
 }
 
@@ -95,13 +95,13 @@ impl Page {
     /// The name of what it is about.
     pub fn name(&self) -> &str {
         match self {
-            Self::Subscriptions => t("Subscriptions"),
+            Self::Subscriptions => texts::subscriptions(),
             Self::Channel(channel) => &channel.name,
             Self::Collection(collection) => &collection.title,
             Self::Artist(artist) => &artist.name,
             Self::VideoPlaylist(playlist) => &playlist.title,
-            Self::Playlists => t("Playlists"),
-            Self::Saved => t("Saved"),
+            Self::Playlists => texts::playlists(),
+            Self::Saved => texts::library_saved(),
             Self::Kept(_) => "",
         }
     }
@@ -390,8 +390,11 @@ impl SomeApp {
     pub fn new(services: Services, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut input =
             |hint: &'static str| cx.new(|cx| InputState::new(window, cx).placeholder(hint));
-        let (search, channel_search, name_input) =
-            (input(t("Search")), input(t("Search")), input(""));
+        let (search, channel_search, name_input) = (
+            input(texts::search_hint()),
+            input(texts::search_hint()),
+            input(""),
+        );
         for state in [&search, &channel_search, &name_input] {
             // What is typed decides what can be pressed beside it.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
@@ -1122,9 +1125,11 @@ impl SomeApp {
                     page_bar(ui, title, Some(switcher), None)
                 };
                 match self.tab {
-                    Tab::Home => under_bar(bar(t("Home")), screens::home::page(self, ui)),
+                    Tab::Home => under_bar(bar(texts::tab_home()), screens::home::page(self, ui)),
                     Tab::Search => screens::search::page(self, ui, window, cx),
-                    Tab::Library => under_bar(bar(t("Library")), screens::library::page(self, ui)),
+                    Tab::Library => {
+                        under_bar(bar(texts::tab_library()), screens::library::page(self, ui))
+                    }
                     Tab::Settings => screens::settings::page(self, ui),
                 }
             }
@@ -1135,7 +1140,7 @@ impl SomeApp {
             .child(page)
             .children(self.refreshing.as_ref().map(|_| {
                 let refreshing =
-                    LoadingIndicator::new("refreshing", t("Refreshing")).contained(true);
+                    LoadingIndicator::new("refreshing", texts::refreshing()).contained(true);
                 row()
                     .absolute()
                     .top(rem(PAGE_BAR + ITEM_GAP))
@@ -1207,14 +1212,14 @@ impl SomeApp {
         const CAPTION: f32 = 162.;
         let rail_open = self.rail_open(width);
         let (symbol, label) = if rail_open {
-            ("menu_open", t("Collapse navigation"))
+            ("menu_open", texts::navigation_collapse())
         } else {
-            ("menu", t("Expand navigation"))
+            ("menu", texts::navigation_expand())
         };
         let menu = IconButton::new("menu", icon(symbol), label)
             .on_click(ui.act(|app, _, _| app.toggle_rail()));
         let menu = self.fits_open_rail(width).then(|| tip(menu, "menu", label));
-        let back = IconButton::new("back", icon("arrow_back"), t("Back"))
+        let back = IconButton::new("back", icon("arrow_back"), texts::back())
             .disabled(!self.can_go_back())
             .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
         let start = row()
@@ -1229,7 +1234,7 @@ impl SomeApp {
                     .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, "Some").mr(rem(8.)))
             })
             .children(menu.map(|menu| title_bar_control(div()).child(menu)))
-            .child(title_bar_control(div()).child(tip(back, "back", t("Back"))))
+            .child(title_bar_control(div()).child(tip(back, "back", texts::back())))
             .child(title_bar_control(div()).child(self.refresh_button(ui)));
         let field = (width * 0.4).clamp(200., 520.);
         row()
@@ -1243,11 +1248,11 @@ impl SomeApp {
 
     /// Refreshes the page, as F5 does.
     fn refresh_button(&self, ui: &Ui) -> impl IntoElement {
-        let button = IconButton::new("refresh", icon("refresh"), t("Refresh"))
+        let button = IconButton::new("refresh", icon("refresh"), texts::refresh())
             .disabled(!self.can_refresh())
             .on_click(ui.act(|app, _, cx| app.refresh(cx)));
         let button = div().debug_selector(|| "refresh".into()).child(button);
-        tip(button, "refresh", format!("{} (F5)", t("Refresh")))
+        tip(button, "refresh", format!("{} (F5)", texts::refresh()))
     }
 
     /// The full-window player of a phone's layout, sliding up as it opens and down as it closes,
@@ -1477,10 +1482,10 @@ impl Render for SomeApp {
             "title-bar",
             px(bar),
             CaptionLabels {
-                minimize: t("Minimize").into(),
-                maximize: t("Maximize").into(),
-                restore: t("Restore").into(),
-                close: t("Close").into(),
+                minimize: texts::window_minimize().into(),
+                maximize: texts::window_maximize().into(),
+                restore: texts::window_restore().into(),
+                close: texts::close().into(),
             },
         )
         .absolute()
@@ -1491,11 +1496,11 @@ impl Render for SomeApp {
         .children(top)
         .when(!wide && !self.player_open, |title| {
             let back = (!self.pages.is_empty()).then(|| {
-                let back = IconButton::new("back", icon("arrow_back"), t("Back"))
+                let back = IconButton::new("back", icon("arrow_back"), texts::back())
                     .on_click(ui.act(|app, window, cx| app.step_back(window, cx)));
                 title_bar_control(div())
                     .ml(rem(-12.))
-                    .child(tip(back, "back", t("Back")))
+                    .child(tip(back, "back", texts::back()))
             });
             title.child(
                 row()
@@ -1559,7 +1564,7 @@ impl Render for SomeApp {
                     .when(wide && foot == PANE_GAP, |body| body.pb(rem(PANE_GAP)))
                     .when(!wide, |body| {
                         body.child(
-                            NavigationBar::new("bar", t("Navigation"))
+                            NavigationBar::new("bar", texts::navigation())
                                 .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
                                 .selected(nav_item(self.tab).value().clone())
                                 .on_change(ui.on(|app, key: &SharedString, window, cx| {

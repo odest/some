@@ -1,0 +1,67 @@
+<resources>
+    <!-- The window -->
+    <string name="window_minimize">Simge durumuna küçült</string>
+    <string name="window_maximize">Ekranı kapla</string>
+    <string name="window_restore">Önceki boyut</string>
+    <string name="navigation">Gezinme</string>
+    <string name="navigation_expand">Gezinmeyi genişlet</string>
+    <string name="navigation_collapse">Gezinmeyi daralt</string>
+    <string name="refresh">Yenile</string>
+    <string name="refreshing">Yenileniyor</string>
+    <string name="loading">Yükleniyor</string>
+
+    <!-- Lists that are empty or couldn't be loaded -->
+    <string name="live_empty">YouTube\'daki canlı yayınlar burada görünür.</string>
+    <string name="home_music_empty">YouTube Music\'in önerdikleri burada görünür.</string>
+    <string name="home_feed_empty">Aboneliklerinin yükledikleri burada görünür.</string>
+    <string name="subscriptions_empty_message">Abone olduğun kanallar burada görünür.</string>
+    <string name="artist_empty">YouTube Music\'te bu sanatçıdan bir şey yok.</string>
+    <string name="channel_empty">Bu kanalın burada gösterecek bir şeyi yok.</string>
+    <string name="channel_load_error">Kanal yüklenemedi</string>
+    <string name="songs_empty">İçinde çalınabilecek şarkı yok.</string>
+    <string name="songs_load_error">Şarkılar yüklenemedi</string>
+    <string name="playlist_videos_empty">Bu oynatma listesinde gösterilebilecek video yok.</string>
+    <string name="playlist_load_error">Oynatma listesi yüklenemedi</string>
+    <string name="load_failed">Yüklenemedi. Bağlantını kontrol edip tekrar dene.</string>
+
+    <!-- Identifying the song that plays around the user -->
+    <string name="recognition_listening_message">Mikrofonu müziğe yaklaştır.</string>
+    <string name="recognition_no_microphone">Mikrofon bulunamadı</string>
+    <string name="recognition_no_microphone_message">Bir mikrofon bağlayıp tekrar dene.</string>
+    <string name="recognition_microphone_blocked_message">Windows ayarlarından masaüstü uygulamalarına izin ver.</string>
+
+    <!-- What can be done with songs and videos -->
+    <string name="podcast">Podcast</string>
+    <string name="playlists_all">Tüm oynatma listeleri</string>
+    <string name="subscriptions_import">İçe aktar</string>
+    <string name="open_page">%1$s sayfasına git</string>
+    <string name="download">İndir</string>
+    <string name="download_cancel">İndirmeyi iptal et</string>
+
+    <!-- Short messages after something was done -->
+    <string name="track_playing_next">Sıradaki olarak eklendi</string>
+    <string name="liked">Beğenildi</string>
+    <string name="saved">Kaydedildi</string>
+    <string name="video_watch_later_added">Sonra izle\'ye eklendi</string>
+    <string name="removed">Kaldırıldı</string>
+    <string name="link_copied">Bağlantı kopyalandı</string>
+    <string name="links_copied">Bağlantılar kopyalandı</string>
+    <string name="file_copied">Dosya kopyalandı</string>
+    <string name="files_copied">Dosyalar kopyalandı</string>
+    <string name="copy_failed">Kopyalanamadı</string>
+
+    <!-- The players -->
+    <string name="music_open_player">Oynatıcıyı aç</string>
+    <string name="music_hide_queue">Sırayı gizle</string>
+    <string name="track_unavailable">Bu şarkı çalınamıyor</string>
+    <string name="track_play_failed">Çalınamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="player_position">Konum</string>
+    <string name="player_go_live">Canlıya git</string>
+    <string name="player_quality_auto_at">Otomatik (%1$s)</string>
+    <string name="player_subtitles_error">Altyazı yüklenemedi</string>
+    <string name="player_full_screen">Tam ekran</string>
+    <string name="player_exit_full_screen">Tam ekrandan çık</string>
+
+    <!-- Settings -->
+    <string name="settings_video_quality_summary">Otomatik, bağlantına göre ayarlanır</string>
+</resources>

@@ -6,59 +6,30 @@ use some_core::music;
 
 use crate::{
     icu::{self, Unit, short},
-    language::{n, phrase, t},
+    language::texts,
 };
 
-/// `number`, which is what `count` is written as, in the text for one or for more.
-fn counted(count: u64, number: String, one: &'static str, other: &'static str) -> String {
-    phrase(if count == 1 { one } else { other }, number)
-}
-
 pub fn views(count: u64) -> String {
-    counted(count, short(count), n("{} view"), n("{} views"))
+    texts::view_count(count, short(count))
 }
 
 pub fn watching(count: u64) -> String {
-    phrase("{} watching", short(count))
+    texts::watching_count(count, short(count))
 }
 
 pub fn subscribers(count: u64) -> String {
-    subscribed(count, short(count))
+    texts::subscriber_count(count, short(count))
 }
 
 /// The same with the count in full.
 pub fn all_subscribers(count: u64) -> String {
-    subscribed(count, icu::full(count as f64))
-}
-
-fn subscribed(count: u64, number: String) -> String {
-    counted(count, number, n("{} subscriber"), n("{} subscribers"))
-}
-
-pub fn videos(count: u64) -> String {
-    counted(count, count.to_string(), n("{} video"), n("{} videos"))
-}
-
-pub fn channels(count: usize) -> String {
-    let count = count as u64;
-    counted(count, count.to_string(), n("{} channel"), n("{} channels"))
-}
-
-pub fn songs(count: usize) -> String {
-    let count = count as u64;
-    counted(count, count.to_string(), n("{} song"), n("{} songs"))
-}
-
-/// How many songs of a list are there, while more follow.
-pub fn songs_so_far(count: usize) -> String {
-    phrase("{}+ songs", count.to_string())
+    texts::subscriber_count(count, icu::full(count as f64))
 }
 
 pub fn past_searches(count: usize) -> String {
-    let (count, one, other) = (count as u64, n("{} past search"), n("{} past searches"));
     match count {
-        0 => t("No past searches").into(),
-        _ => counted(count, count.to_string(), one, other),
+        0 => texts::settings_search_history_none().into(),
+        count => texts::settings_search_history_count(count as u64),
     }
 }
 
@@ -117,12 +88,12 @@ fn age(seconds: i64) -> String {
 pub fn kind(kind: music::Search) -> &'static str {
     use music::Search;
     match kind {
-        Search::Songs => t("Songs"),
-        Search::Videos => t("Videos"),
-        Search::Albums => t("Albums"),
-        Search::Playlists => t("Playlists"),
-        Search::Artists => t("Artists"),
-        Search::Podcasts => t("Podcasts"),
+        Search::Songs => texts::songs(),
+        Search::Videos => texts::videos(),
+        Search::Albums => texts::albums(),
+        Search::Playlists => texts::playlists(),
+        Search::Artists => texts::artists(),
+        Search::Podcasts => texts::podcasts(),
     }
 }
 
@@ -154,12 +125,15 @@ mod tests {
         );
         assert_eq!(all_subscribers(1_240_000), "1,240,000 subscribers");
         assert_eq!(all_subscribers(12), "12 subscribers");
-        assert_eq!((views(1), videos(2)), ("1 view".into(), "2 videos".into()));
+        assert_eq!(
+            (views(1), views(1_200)),
+            ("1 view".into(), "1.2K views".into())
+        );
     }
 
     #[test]
     fn turkish_has_words_and_signs_of_its_own() {
-        speak(Language::Turkish);
+        speak(Language::Known("tr"));
         let words = [
             999,
             1_234,

@@ -212,7 +212,7 @@ fn notice(app: &SomeApp, ui: &Ui) -> Option<Div> {
     };
     if film.phase == Phase::Failed {
         let retry = material_button("retry-video", ButtonVariant::Tonal)
-            .child(t("Retry"))
+            .child(texts::retry())
             .on_click(ui.act(|app, _, cx| app.retry_film(cx)));
         return Some(
             middle()
@@ -220,23 +220,17 @@ fn notice(app: &SomeApp, ui: &Ui) -> Option<Div> {
                 .gap(rem(8.))
                 .text_center()
                 .bg(black().opacity(0.6))
-                .child(white_text(
-                    TypeRole::TitleMedium,
-                    t("Couldn't load this video"),
-                ))
+                .child(white_text(TypeRole::TitleMedium, texts::video_load_error()))
                 .child(
-                    white_text(
-                        TypeRole::BodyMedium,
-                        t("It may have been removed or restricted, or your connection may have dropped."),
-                    )
-                    .max_w(rem(400.)),
+                    white_text(TypeRole::BodyMedium, texts::video_load_error_message())
+                        .max_w(rem(400.)),
                 )
                 .child(actions().pt(rem(8.)).child(retry)),
         );
     }
     let waiting = film.is_waiting() && app.playing;
     waiting.then(|| {
-        middle().child(LoadingIndicator::new("video-loading", t("Loading")).contained(true))
+        middle().child(LoadingIndicator::new("video-loading", texts::loading()).contained(true))
     })
 }
 
@@ -270,7 +264,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
             ui,
             "close-video",
             "arrow_back",
-            t("Back"),
+            texts::back(),
             |app, _| app.close_player(),
         ))
         .child(
@@ -282,7 +276,7 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
             ui,
             "video-options",
             "more_vert",
-            t("Options"),
+            texts::options(),
             |app, _| app.panel = Some(Panel::Options),
         ));
     let notice = notice(app, ui);
@@ -292,9 +286,19 @@ pub fn player(app: &SomeApp, ui: &Ui) -> Div {
         row().absolute().inset_0().justify_center().child(
             actions()
                 .gap(rem(24.))
-                .child(skip("replay", "replay_10", t("Back 10 seconds"), -STEP))
+                .child(skip(
+                    "replay",
+                    "replay_10",
+                    texts::player_seek_back(),
+                    -STEP,
+                ))
                 .child(play_button(app, ui, IconButtonVariant::Filled))
-                .child(skip("forward", "forward_10", t("Forward 10 seconds"), STEP)),
+                .child(skip(
+                    "forward",
+                    "forward_10",
+                    texts::player_seek_forward(),
+                    STEP,
+                )),
         )
     });
     let failed = app.film.phase == Phase::Failed;
@@ -353,11 +357,11 @@ pub fn live_button(app: &SomeApp, ui: &Ui, ink: Hsla) -> Div {
         .child(
             type_role(div(), TypeRole::LabelLarge)
                 .text_color(if now { ink } else { ink.opacity(0.6) })
-                .child(t("LIVE")),
+                .child(texts::live_badge()),
         )
         .child(tap(
             "go-live",
-            t("Go to live"),
+            texts::player_go_live(),
             all(20.),
             ui.act(|app, _, cx| app.go_live(cx)),
         ))
@@ -385,7 +389,7 @@ fn chapter_button(app: &SomeApp, ui: &Ui) -> Option<Div> {
             .child(icon("keyboard_arrow_right").size(rem(20.)).color(white()))
             .child(tap(
                 "chapters",
-                t("Chapters"),
+                texts::player_chapters(),
                 all(20.),
                 ui.act(move |app, _, _| {
                     if beside {
@@ -511,9 +515,9 @@ fn above(at: f32, (height, item): (f32, Div)) -> Canvas<AnyElement> {
 /// Says what was skipped, and offers it back.
 fn skip_notice(ui: &Ui, skip: &Skip) -> Div {
     let message = match skip.kind {
-        sponsorblock::Kind::Sponsor => t("Sponsor skipped"),
-        sponsorblock::Kind::Promotion => t("Self-promotion skipped"),
-        sponsorblock::Kind::Reminder => t("Reminder skipped"),
+        sponsorblock::Kind::Sponsor => texts::player_skipped_sponsor(),
+        sponsorblock::Kind::Promotion => texts::player_skipped_self_promotion(),
+        sponsorblock::Kind::Reminder => texts::player_skipped_interaction(),
     };
     row().absolute().child(
         row()
@@ -537,11 +541,11 @@ fn skip_notice(ui: &Ui, skip: &Skip) -> Div {
                     .child(text(
                         TypeRole::LabelLarge,
                         ColorRole::INVERSE_PRIMARY,
-                        t("Undo"),
+                        texts::undo(),
                     ))
                     .child(tap(
                         "undo-skip",
-                        t("Undo"),
+                        texts::undo(),
                         all(20.),
                         ui.act(|app, _, cx| app.undo_skip(cx)),
                     )),
@@ -552,7 +556,7 @@ fn skip_notice(ui: &Ui, skip: &Skip) -> Div {
 /// `rate` as it is put in the options.
 fn speed_name(speed: f32) -> SharedString {
     if speed == 1. {
-        t("Normal").into()
+        texts::player_speed_normal().into()
     } else {
         format!("{speed}x").into()
     }
@@ -577,7 +581,7 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
         settings.push(Setting {
             panel: Panel::Speed,
             symbol: "speed",
-            title: t("Playback speed"),
+            title: texts::player_speed(),
             choices: SPEEDS.map(speed_name).into(),
             picked: SPEEDS
                 .iter()
@@ -590,7 +594,7 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
         (about.len() > 1).then(|| Setting {
             panel: Panel::Audio,
             symbol: "graphic_eq",
-            title: t("Audio"),
+            title: texts::player_audio_tracks(),
             choices: names(&about).into_iter().map(Into::into).collect(),
             picked,
             pick,
@@ -600,8 +604,8 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
         (!about.is_empty()).then(|| Setting {
             panel: Panel::Subtitles,
             symbol: "subtitles",
-            title: t("Subtitles"),
-            choices: [t("Off").to_owned()]
+            title: texts::player_subtitles(),
+            choices: [texts::player_track_off().to_owned()]
                 .into_iter()
                 .chain(names(&about))
                 .map(Into::into)
@@ -627,14 +631,16 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
     };
     if tracks.qualities.len() > 1 {
         let auto = match film.playing_quality() {
-            Some(quality) if film.quality.is_none() => phrase("Auto ({})", quality.name()),
-            _ => t("Auto").into(),
+            Some(quality) if film.quality.is_none() => {
+                texts::player_quality_auto_at(quality.name())
+            }
+            _ => texts::player_quality_auto().into(),
         };
         let qualities = tracks.qualities.iter().map(|quality| quality.name());
         settings.push(Setting {
             panel: Panel::Quality,
             symbol: "high_quality",
-            title: t("Quality"),
+            title: texts::player_quality(),
             choices: [auto]
                 .into_iter()
                 .chain(qualities)
@@ -670,13 +676,13 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
 /// what can be done with the video under its settings.
 fn panel_content(app: &SomeApp, ui: &Ui, panel: Panel, actions: bool) -> (&'static str, Div) {
     match panel {
-        Panel::Options => return (t("Options"), options(app, ui, actions)),
-        Panel::Chapters => return (t("Chapters"), chapters(app, ui)),
+        Panel::Options => return (texts::options(), options(app, ui, actions)),
+        Panel::Chapters => return (texts::player_chapters(), chapters(app, ui)),
         _ => {}
     }
     let mut settings = settings(app).into_iter();
     let Some(setting) = settings.find(|setting| setting.panel == panel) else {
-        return (t("Options"), options(app, ui, actions));
+        return (texts::options(), options(app, ui, actions));
     };
     let content = segments(setting.choices.len(), |index, corners| {
         let selected = index == setting.picked;
@@ -702,19 +708,19 @@ fn panel_content(app: &SomeApp, ui: &Ui, panel: Panel, actions: bool) -> (&'stat
 }
 
 fn panel_bar(ui: &Ui, panel: Panel, title: &'static str) -> Div {
-    let close = IconButton::new("panel-close", icon("close"), t("Close"))
+    let close = IconButton::new("panel-close", icon("close"), texts::close())
         .on_click(ui.act(|app, _, _| app.panel = None));
     row()
         .w_full()
         .flex_shrink_0()
         .px(rem(12.))
         .when(!matches!(panel, Panel::Options | Panel::Chapters), |bar| {
-            let back = IconButton::new("panel-back", icon("arrow_back"), t("Back"))
+            let back = IconButton::new("panel-back", icon("arrow_back"), texts::back())
                 .on_click(ui.act(|app, _, _| app.panel = Some(Panel::Options)));
-            bar.child(tip(back, "panel-back", t("Back")))
+            bar.child(tip(back, "panel-back", texts::back()))
         })
         .child(header(title).flex_1().min_w_0().px(rem(8.)))
-        .child(tip(close, "panel-close", t("Close")))
+        .child(tip(close, "panel-close", texts::close()))
 }
 
 /// The player's options, or its chapters, over a phone's layout.
@@ -724,7 +730,7 @@ pub fn panel(app: &SomeApp, ui: &Ui) -> MaterialSideSheet {
         .open(!ui.wide && app.player_open && app.panel.is_some())
         .modal(true)
         .width(rems(25.))
-        .label(t("Options"))
+        .label(texts::options())
         .on_dismiss(move |window, cx| shut(&(), window, cx));
     let Some(panel) = app.panel.filter(|_| !ui.wide) else {
         return sheet;
@@ -808,13 +814,13 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
         .child(button(
             "replay",
             "replay_10",
-            t("Back 10 seconds"),
+            texts::player_seek_back(),
             |app, cx| app.step(-STEP, cx),
         ))
         .child(button(
             "forward",
             "forward_10",
-            t("Forward 10 seconds"),
+            texts::player_seek_forward(),
             |app, cx| app.step(STEP, cx),
         ))
         .map(|foot| {
@@ -830,20 +836,23 @@ fn stage(app: &SomeApp, ui: &Ui, height: f32) -> Div {
         .child(button(
             "video-options",
             "settings",
-            t("Options"),
+            texts::options(),
             |app, _| app.panel = Some(Panel::Options),
         ))
         .child(if full {
             button(
                 "full-window",
                 "fullscreen_exit",
-                t("Exit full screen"),
+                texts::player_exit_full_screen(),
                 |app, _| app.full = false,
             )
         } else {
-            button("full-window", "fullscreen", t("Full screen"), |app, _| {
-                app.full = true
-            })
+            button(
+                "full-window",
+                "fullscreen",
+                texts::player_full_screen(),
+                |app, _| app.full = true,
+            )
         });
     let controls = column().size_full().justify_end().child(
         column()
@@ -903,7 +912,7 @@ pub fn full(app: &SomeApp, ui: &Ui) -> Div {
             ui,
             "leave-full",
             "arrow_back",
-            t("Back"),
+            texts::back(),
             |app, _| app.full = false,
         ))
         .child(
@@ -962,10 +971,10 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         Some((id, symbol, label, done, press))
     };
     let buttons = [
-        act("like-video", t("Like"), Action::Like),
-        act("later", t("Watch later"), Action::Later),
-        act("add-video", t("Add to playlist"), Action::Add),
-        act("share-video", t("Share"), Action::Share),
+        act("like-video", texts::music_like(), Action::Like),
+        act("later", texts::library_watch_later(), Action::Later),
+        act("add-video", texts::playlist_add(), Action::Add),
+        act("share-video", texts::share(), Action::Share),
     ];
     // Only the first keeps its label where they would run out of room.
     let labels = if width >= 860. { 4 } else { 1 };
@@ -1012,8 +1021,9 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         let button = button_menu(
             ui,
             KEY,
-            IconButton::new(KEY, icon("download"), t("Download")).variant(IconButtonVariant::Tonal),
-            t("Download"),
+            IconButton::new(KEY, icon("download"), texts::download())
+                .variant(IconButtonVariant::Tonal),
+            texts::download(),
             app.open_menu == Some(KEY),
             downloads,
         );
@@ -1038,7 +1048,7 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         .children(by.and_then(By::page).map(|page| {
             tap(
                 "video-channel",
-                t("Go to channel"),
+                texts::collection_open_channel(),
                 all(COVER_CORNER),
                 ui.open(page),
             )
@@ -1084,7 +1094,7 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
         .child(stage(app, ui, height))
         .child(words);
     let side = two.then(|| {
-        let close = IconButton::new("close-chapters", icon("close"), t("Close"))
+        let close = IconButton::new("close-chapters", icon("close"), texts::close())
             .on_click(ui.act(|app, _, _| app.chapters_closed = true));
         column()
             .flex_1()
@@ -1094,8 +1104,8 @@ pub fn watch(app: &SomeApp, ui: &Ui) -> Div {
                 row()
                     .w_full()
                     .flex_shrink_0()
-                    .child(header(t("Chapters")).flex_1().min_w_0())
-                    .child(tip(close, "close-chapters", t("Close"))),
+                    .child(header(texts::player_chapters()).flex_1().min_w_0())
+                    .child(tip(close, "close-chapters", texts::close())),
             )
             .child(scroll_area(
                 ui,
@@ -1386,14 +1396,14 @@ pub fn shorts(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div 
                     ui,
                     "close-short",
                     "arrow_back",
-                    t("Back"),
+                    texts::back(),
                     |app, _| app.close_player(),
                 ))
                 .child(picture_button(
                     ui,
                     "short-options",
                     "more_vert",
-                    t("Options"),
+                    texts::options(),
                     |app, _| app.panel = Some(Panel::Options),
                 )),
         )
@@ -1440,13 +1450,13 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
                 .child(button(
                     "previous-short",
                     "keyboard_arrow_up",
-                    t("Previous"),
+                    texts::previous(),
                     |app, cx| app.turn_short(-1, cx),
                 ))
                 .child(button(
                     "next-short",
                     "keyboard_arrow_down",
-                    t("Next"),
+                    texts::next(),
                     |app, cx| app.turn_short(1, cx),
                 )),
         )
@@ -1457,16 +1467,16 @@ pub fn shorts_page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) ->
                 .child(button(
                     "add-short",
                     "library_add",
-                    t("Add to playlist"),
+                    texts::playlist_add(),
                     |app, cx| app.act(Action::Add, app.film.media_items(), cx),
                 ))
-                .child(button("share-short", "share", t("Share"), |app, cx| {
+                .child(button("share-short", "share", texts::share(), |app, cx| {
                     app.act(Action::Share, app.film.media_items(), cx)
                 }))
                 .child(button(
                     "short-options",
                     "more_vert",
-                    t("Options"),
+                    texts::options(),
                     |app, _| app.panel = Some(Panel::Options),
                 )),
         );

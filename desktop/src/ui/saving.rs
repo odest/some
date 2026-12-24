@@ -7,7 +7,10 @@ use super::*;
 use crate::media::Media;
 
 fn ring(id: impl Into<ElementId>, progress: f32, side: f32) -> CircularProgress {
-    let ring = CircularProgress::new((id.into(), "download"), t("Downloading"));
+    let ring = CircularProgress::new(
+        (id.into(), "download"),
+        texts::download_notification_progress(),
+    );
     ring.wavy().size(side).value(Some(progress))
 }
 
@@ -32,7 +35,7 @@ fn full_ring(item: &Item, progress: f32, side: f32) -> Div {
                 .inset_0()
                 .child(ring(item.id(), progress, side)),
         )
-        .child(type_role(div(), role).child(phrase("{}%", percent.to_string())))
+        .child(type_role(div(), role).child(texts::percent(percent.to_string())))
 }
 
 /// What the cover of `item`, with corners of `corner` dp, is covered with while it is saved.

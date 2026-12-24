@@ -47,7 +47,7 @@ pub fn region() -> String {
     }
 }
 
-/// The language the user has Windows in, such as "tr".
+/// The language the user has Windows in, such as "tr-TR".
 pub fn language() -> String {
     let (mut count, mut length) = (0, 0);
     let mut names = |buffer| {
@@ -60,9 +60,11 @@ pub fn language() -> String {
     let mut buffer = vec![0; names(None).unwrap_or(0) as usize];
     let _ = names(Some(PWSTR(buffer.as_mut_ptr())));
     // The one the user likes best is the first of the list.
-    match text(&buffer).split('-').next() {
-        Some(language) if !language.is_empty() => language.to_lowercase(),
-        _ => "en".into(),
+    let language = text(&buffer);
+    if language.is_empty() {
+        "en".into()
+    } else {
+        language
     }
 }
 
@@ -130,7 +132,8 @@ mod tests {
     #[test]
     fn windows_answers_in_codes() {
         assert_eq!(region().len(), 2);
-        assert!((2..=3).contains(&language().len()));
+        let language = language();
+        assert!((2..=3).contains(&language.split('-').next().unwrap().len()));
     }
 
     #[test]

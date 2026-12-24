@@ -38,10 +38,11 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let found = Items::new(found);
     let clear = (!query.is_empty()).then(|| {
         let state = app.channel_search.clone();
-        let clear = IconButton::new("clear-channels", icon("close"), t("Clear")).on_click(ui.act(
-            move |_, window, cx| state.update(cx, |state, cx| state.set_value("", window, cx)),
-        ));
-        tip(clear, "clear-channels", t("Clear"))
+        let clear =
+            IconButton::new("clear-channels", icon("close"), texts::clear()).on_click(ui.act(
+                move |_, window, cx| state.update(cx, |state, cx| state.set_value("", window, cx)),
+            ));
+        tip(clear, "clear-channels", texts::clear())
     });
     let field = search_field(
         &app.channel_search,
@@ -51,7 +52,7 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     .density(SearchFieldDensity::Dense);
     let bar = page_bar(
         ui,
-        t("Subscriptions"),
+        texts::subscriptions(),
         None,
         Some(
             row()
@@ -65,15 +66,15 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         empty_state(
             ShapeKind::SoftBurst,
             "subscriptions",
-            t("No subscriptions"),
-            t("Channels you subscribe to show up here."),
+            texts::subscriptions_empty(),
+            texts::subscriptions_empty_message(),
         )
     } else if found.is_empty() {
         empty_state(
             ShapeKind::SoftBurst,
             "search_off",
-            t("No results"),
-            t("Try different words."),
+            texts::search_no_results(),
+            texts::search_no_results_message(),
         )
     } else if !ui.wide {
         long_list(ui, "subscription", found.len(), |at, corners| {
@@ -107,7 +108,7 @@ fn channel_row(
     .corners(corners)
     .selected(checked);
     if let Some(time) = app.subscriptions.upload(item.media().id()) {
-        row = row.details(phrase("Uploaded {}", words::ago(time)));
+        row = row.details(texts::subscriptions_last_upload(words::ago(time)));
     }
     let row = if let Some(check) = ending(checked, false, None) {
         row.ending(check)
@@ -119,11 +120,11 @@ fn channel_row(
             IconButton::new(
                 ("unsubscribe", index),
                 icon("person_remove"),
-                t("Unsubscribe"),
+                texts::subscriptions_unsubscribe(),
             )
             .on_click(ui.act(move |app, _, _| app.ask_about(Dialog::Unsubscribe, itself.clone()))),
             ("unsubscribe", index),
-            t("Unsubscribe"),
+            texts::subscriptions_unsubscribe(),
         ))
     };
     let ui = ui.clone();
@@ -133,7 +134,7 @@ fn channel_row(
             move |_, _| {
                 let from = item.clone();
                 MaterialMenu::new((item.id(), "items")).item(
-                    MaterialMenuItem::new(t("Select"))
+                    MaterialMenuItem::new(texts::select())
                         .leading(menu_icon(icon("check_circle")))
                         .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
                 )

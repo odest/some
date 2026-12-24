@@ -11,7 +11,6 @@ use crate::{
     microphone::Failure,
     recognition::{Match, Recognition, words as words_of},
     ui::*,
-    words,
 };
 
 /// The open dialog, if one is.
@@ -35,10 +34,10 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             .headline(title)
             .content(body(
                 TextField::new("playlist-name", &app.name_input)
-                    .label(t("Name"))
+                    .label(texts::name())
                     .w_full(),
             ))
-            .action(button("cancel", t("Cancel")))
+            .action(button("cancel", texts::cancel()))
             .action(
                 material_button("name-done", ButtonVariant::Text)
                     .child(action)
@@ -48,42 +47,51 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
     };
     match app.dialog {
         None => base,
-        Some(Dialog::NewPlaylist { .. }) => name(t("New playlist"), t("Create")),
-        Some(Dialog::RenamePlaylist(_)) => name(t("Rename playlist"), t("Save")),
+        Some(Dialog::NewPlaylist { .. }) => name(texts::library_new_playlist(), texts::create()),
+        Some(Dialog::RenamePlaylist(_)) => name(
+            texts::playlist_rename_title(),
+            texts::playlist_rename_save(),
+        ),
         Some(Dialog::DeletePlaylist(kept)) => confirm(
             ui,
             "delete",
-            phrase("Delete {}?", app.library.title(kept)),
-            t("Only the playlist is deleted. What was in it stays where it was."),
-            t("Delete"),
+            texts::delete_title(app.library.title(kept)),
+            texts::playlist_delete_message(),
+            texts::delete(),
             move |app, _| app.delete_playlist(kept),
         ),
         Some(Dialog::DeleteFiles) => {
             let files = app.subject.clone();
             let (title, message) = match files.as_slice() {
                 [file] => (
-                    phrase("Delete {}?", file.title()),
-                    t("The file is permanently deleted from this device."),
+                    texts::delete_title(file.title()),
+                    texts::delete_file_message(),
                 ),
                 _ => (
-                    phrase("Delete {} files?", files.len().to_string()),
-                    t("The files are permanently deleted from this device."),
+                    texts::delete_files_title(files.len() as u64),
+                    texts::delete_files_message(),
                 ),
             };
-            confirm(ui, "delete", title, message, t("Delete"), move |app, cx| {
-                app.delete_files(files.clone(), cx)
-            })
+            confirm(
+                ui,
+                "delete",
+                title,
+                message,
+                texts::delete(),
+                move |app, cx| app.delete_files(files.clone(), cx),
+            )
         }
         Some(Dialog::Unsubscribe) => {
             let channels = app.subject.clone();
+            let count = channels.len() as u64;
             let (title, message) = match channels.as_slice() {
                 [channel] => (
-                    phrase("Unsubscribe from {}?", channel.title()),
-                    t("Its videos leave your Home feed."),
+                    texts::subscriptions_unsubscribe_title(channel.title()),
+                    texts::subscriptions_unsubscribe_message(),
                 ),
                 _ => (
-                    phrase("Unsubscribe from {} channels?", channels.len().to_string()),
-                    t("Their videos leave your Home feed."),
+                    texts::subscriptions_unsubscribe_channels_title(count),
+                    texts::subscriptions_unsubscribe_channels_message(count),
                 ),
             };
             confirm(
@@ -91,40 +99,31 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                 "person_remove",
                 title,
                 message,
-                t("Unsubscribe"),
+                texts::subscriptions_unsubscribe(),
                 move |app, cx| app.unsubscribe(&channels, cx),
             )
         }
-        Some(Dialog::RemoveSubscriptions) => {
-            let message = match app.subscriptions.len() {
-                1 => t("The channel you're subscribed to and its saved videos are removed from this device.").into(),
-                count => phrase(
-                    "The {} channels you're subscribed to and their saved videos are removed from this device.",
-                    count.to_string(),
-                ),
-            };
-            confirm(
-                ui,
-                "delete",
-                t("Remove subscriptions?").into(),
-                message,
-                t("Remove"),
-                SomeApp::remove_subscriptions,
-            )
-        }
+        Some(Dialog::RemoveSubscriptions) => confirm(
+            ui,
+            "delete",
+            texts::settings_remove_subscriptions_title().into(),
+            texts::settings_remove_subscriptions_message(app.subscriptions.len() as u64),
+            texts::remove(),
+            SomeApp::remove_subscriptions,
+        ),
         Some(Dialog::ClearHistory) => confirm(
             ui,
             "history",
-            t("Clear search history?").into(),
-            t("Your past searches are removed from this device."),
-            t("Clear"),
+            texts::settings_clear_search_history_title().into(),
+            texts::settings_clear_search_history_message(),
+            texts::clear(),
             |app, _| app.forget_searches(),
         ),
         Some(Dialog::AddToPlaylist) => base
             .width(400.)
-            .headline(t("Add to playlist"))
+            .headline(texts::playlist_add())
             .content(body(playlists(app, ui))),
-        Some(Dialog::Recognition) => base.label(t("Identify music")).content(body(
+        Some(Dialog::Recognition) => base.label(texts::recognition_button()).content(body(
             app.recognition()
                 .map_or_else(div, |state| recognition(state, ui)),
         )),
@@ -142,7 +141,7 @@ fn confirm(
 ) -> MaterialDialog {
     let close = ui.on(|app, _: &(), _, _| app.dialog = None);
     let cancel = material_button("cancel", ButtonVariant::Text)
-        .child(t("Cancel"))
+        .child(texts::cancel())
         .on_click(ui.act(|app, _, _| app.dialog = None));
     let confirm = material_button("confirm", ButtonVariant::Text)
         .child(action)
@@ -173,7 +172,8 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
     let lists: Vec<&Media> = lists.iter().rev().collect();
     segments(lists.len() + 1, |index, corners| {
         let Some(at) = index.checked_sub(1) else {
-            let new = icon_row("new-playlist", "add", t("Create playlist")).corners(corners);
+            let new =
+                icon_row("new-playlist", "add", texts::library_create_playlist()).corners(corners);
             return new.on_click(ui.act(move |app, window, cx| {
                 let items = app.subject.clone();
                 app.ask_name(Dialog::NewPlaylist { videos }, items, "".into(), window, cx);
@@ -185,7 +185,7 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
         let kept = own.kept;
         let has_all = app.library.holds(kept, &app.subject);
         let count = if videos {
-            words::videos(own.count as u64)
+            texts::video_count(own.count as u64)
         } else {
             own.details.to_string()
         };
@@ -214,24 +214,24 @@ fn recognition(state: &Recognition, ui: &Ui) -> Div {
     const SIDE: f32 = 160.;
     let failed = |symbol| shaped_icon("recognition-failed", ShapeKind::SoftBurst, symbol, SIDE);
     let retry = || {
-        choice("retry", ButtonVariant::Filled, "refresh", t("Retry"))
+        choice("retry", ButtonVariant::Filled, "refresh", texts::retry())
             .on_click(ui.act(|app, _, cx| app.recognize(cx)))
     };
     let (picture, title, details, choices) = match state {
         Recognition::Listening => (
             listening(SIDE),
-            t("Listening…").into(),
-            t("Keep your microphone near the music.").into(),
+            texts::recognition_listening().into(),
+            texts::recognition_listening_message().into(),
             Vec::new(),
         ),
         Recognition::Identifying => (
             row().size(rem(SIDE)).justify_center().child(
-                LoadingIndicator::new("identifying", t("Identifying…"))
+                LoadingIndicator::new("identifying", texts::recognition_identifying())
                     .contained(true)
                     .size(SIDE * 0.75),
             ),
-            t("Identifying…").into(),
-            t("Looking for a match.").into(),
+            texts::recognition_identifying().into(),
+            texts::recognition_identifying_message().into(),
             Vec::new(),
         ),
         Recognition::Found(song, on_music) => (
@@ -242,41 +242,41 @@ fn recognition(state: &Recognition, ui: &Ui) -> Div {
         ),
         Recognition::Unknown => (
             failed("music_off"),
-            t("No match found").into(),
-            t("Move closer to the music and try again.").into(),
+            texts::recognition_not_found().into(),
+            texts::recognition_not_found_message().into(),
             vec![retry()],
         ),
         Recognition::Unheard(Failure::Missing) => (
             failed("mic_off"),
-            t("No microphone found").into(),
-            t("Connect one and try again.").into(),
+            texts::recognition_no_microphone().into(),
+            texts::recognition_no_microphone_message().into(),
             vec![retry()],
         ),
         Recognition::Unheard(Failure::Forbidden) => (
             failed("mic_off"),
-            t("Couldn't use the microphone").into(),
-            t("Let desktop apps use it in the settings of Windows.").into(),
+            texts::recognition_microphone_error().into(),
+            texts::recognition_microphone_blocked_message().into(),
             vec![
                 retry(),
                 choice(
                     "microphone-settings",
                     ButtonVariant::Tonal,
                     "settings",
-                    t("Open settings"),
+                    texts::open_settings(),
                 )
                 .on_click(|_, _, cx| cx.open_url("ms-settings:privacy-microphone")),
             ],
         ),
         Recognition::Unheard(Failure::Other) => (
             failed("mic_off"),
-            t("Couldn't use the microphone").into(),
-            t("Another app may be using it.").into(),
+            texts::recognition_microphone_error().into(),
+            texts::recognition_microphone_error_message().into(),
             vec![retry()],
         ),
         Recognition::Failed => (
             failed("error"),
-            t("Couldn't identify the song").into(),
-            t("Check your connection and try again.").into(),
+            texts::recognition_error().into(),
+            texts::load_error_message().into(),
             vec![retry()],
         ),
     };
@@ -357,19 +357,24 @@ fn song_choices(song: &Recognized, on_music: &Match, ui: &Ui) -> Vec<MaterialBut
             "search-found",
             ButtonVariant::Tonal,
             "search",
-            t("Search for it"),
+            texts::recognition_search(),
         )
         .on_click(ui.act(move |app, window, cx| {
             app.dialog = None;
             app.search_for(words.clone(), window, cx);
         }))
     };
-    let play = choice("play-found", ButtonVariant::Filled, "play_arrow", t("Play"));
+    let play = choice(
+        "play-found",
+        ButtonVariant::Filled,
+        "play_arrow",
+        texts::recognition_play(),
+    );
     let download = choice(
         "download-found",
         ButtonVariant::Tonal,
         "music_note",
-        t("Download as music"),
+        texts::track_download_music(),
     );
     match on_music {
         Match::Missing => vec![search],

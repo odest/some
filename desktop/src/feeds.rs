@@ -12,7 +12,7 @@ use some_core::Result;
 
 use crate::{
     app::{Page, SomeApp},
-    language::t,
+    language::texts,
     media::{Items, Media},
     source::{About, Part, Query, Shelf},
 };
@@ -375,7 +375,7 @@ impl SomeApp {
             let answer = away(cx, move || source.part(&asked, None)).await;
             let _ = app.update(cx, |app, cx| {
                 if !app.change_feed(&query, |feeds| feeds.renew(&query, answer)) {
-                    app.say(t("Couldn't refresh."), cx);
+                    app.say(texts::home_refresh_failed(), cx);
                 }
                 cx.notify();
             });

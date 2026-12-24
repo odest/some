@@ -219,6 +219,7 @@
     <string name="player_seek_back">10 saniye geri</string>
     <string name="player_seek_forward">10 saniye ileri</string>
     <string name="player_zoom_fill">Ekranı doldur</string>
+    <string name="player_zoom_original">Orijinal</string>
     <string name="player_quality">Kalite</string>
     <string name="player_quality_auto">Otomatik</string>
     <string name="player_speed">Oynatma hızı</string>

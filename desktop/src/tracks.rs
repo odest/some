@@ -1,9 +1,6 @@
 //! What the sound tracks and the subtitles of a video are called in its options.
 
-use crate::{
-    icu,
-    language::{phrase, t},
-};
+use crate::{icu, language::texts};
 
 /// What a track says about itself.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -57,10 +54,10 @@ fn language(code: &str) -> Option<[String; 2]> {
 
 fn channels(count: u32) -> Option<&'static str> {
     match count {
-        1 => Some(t("Mono")),
-        2 => Some(t("Stereo")),
-        6 => Some(t("5.1 surround")),
-        8 => Some(t("7.1 surround")),
+        1 => Some(texts::player_audio_mono()),
+        2 => Some(texts::player_audio_stereo()),
+        6 => Some(texts::player_audio_surround_5_1()),
+        8 => Some(texts::player_audio_surround_7_1()),
         _ => None,
     }
 }
@@ -77,11 +74,13 @@ pub fn names(tracks: &[About]) -> Vec<String> {
             let language = track.language.as_deref().and_then(language);
             let extra = title.clone().filter(|_| language.is_some());
             let [short, long] = language.unwrap_or_else(|| {
-                let number = || phrase("Track {}", (index + 1).to_string());
+                let number = || texts::player_track_number((index + 1).to_string());
                 let name = title.unwrap_or_else(number);
                 [name.clone(), name]
             });
-            let original = track.original.then(|| t("Original").to_owned());
+            let original = track
+                .original
+                .then(|| texts::player_audio_original().to_owned());
             let extra = extra.filter(|_| !track.original);
             let sound = track.channels.and_then(channels).map(str::to_owned);
             let join = |parts: [Option<String>; 4]| {

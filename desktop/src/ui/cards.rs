@@ -36,14 +36,14 @@ pub fn video_badge(video: &Video) -> Option<Div> {
 }
 
 pub fn live_badge() -> Div {
-    cover_badge(t("LIVE"), None)
+    cover_badge(texts::live_badge(), None)
         .bottom(rem(8.))
         .bg(color(ColorRole::ERROR))
         .text_color(color(ColorRole::ON_ERROR))
 }
 
 pub fn count_badge(videos: u64) -> Div {
-    cover_badge(words::videos(videos), Some("playlist_play")).bottom(rem(8.))
+    cover_badge(texts::video_count(videos), Some("playlist_play")).bottom(rem(8.))
 }
 
 /// The columns `min` dp wide cards take in `width` dp.
@@ -617,9 +617,9 @@ pub fn playlist_card(ui: &Ui, item: &Item) -> Div {
     let (videos, details) = match media {
         Media::Videos(playlist) => {
             let kind = if playlist.mix {
-                t("Mix")
+                texts::search_mix()
             } else {
-                t("Playlist")
+                texts::playlist()
             };
             let details = match &playlist.channel {
                 Some(channel) => format!("{kind} · {channel}"),

@@ -27,10 +27,9 @@ use some_core::{
 use crate::{
     app::{Kept, Page, SomeApp, Tab},
     feeds::away,
-    language::{phrase, t},
+    language::texts,
     media::{Items, Media, Own},
     shell::{self, Shell},
-    words,
 };
 
 /// What the files said is kept as this, so that they are only read again once they change.
@@ -467,16 +466,16 @@ impl Group {
     /// As the lists of them show it.
     fn shown(&self) -> Own {
         let unknown = match self.kept {
-            Kept::Artist(_) => t("Unknown artist"),
-            Kept::Folder(_) => t("Unknown folder"),
-            _ => t("Unknown album"),
+            Kept::Artist(_) => texts::unknown_artist(),
+            Kept::Folder(_) => texts::unknown_folder(),
+            _ => texts::unknown_album(),
         };
         let details = match self.kept {
             Kept::Album(_) => match &self.artist {
                 Some(artist) => artist.clone(),
-                None => t("Unknown artist").into(),
+                None => texts::unknown_artist().into(),
             },
-            _ => words::songs(self.songs.len()),
+            _ => texts::song_count(self.songs.len() as u64),
         };
         let cover = self.songs.last().and_then(Media::picture);
         Own {
@@ -653,10 +652,10 @@ impl SomeApp {
                 app.forget_everywhere(&gone);
                 match left.as_slice() {
                     [] => {}
-                    [(one, _)] => app.say(phrase("Couldn't delete {}", one.title()), cx),
+                    [(one, _)] => app.say(texts::delete_failed(one.title()), cx),
                     many => {
-                        let count = many.len().to_string();
-                        app.say(phrase("Couldn't delete {} files", count), cx);
+                        let count = many.len() as u64;
+                        app.say(texts::delete_files_failed(count), cx);
                     }
                 }
                 app.look_through_device(cx);

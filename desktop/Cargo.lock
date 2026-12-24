@@ -7080,6 +7080,7 @@ dependencies = [
  "image",
  "log",
  "raw-window-handle",
+ "roxmltree",
  "serde",
  "serde_json",
  "some-core",

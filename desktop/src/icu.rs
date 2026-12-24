@@ -1,4 +1,4 @@
-//! How a language writes numbers and times, and what it calls other languages. Windows' own copy of
+//! How a language writes numbers and times, tells one from many, and what it calls other languages. Windows' own copy of
 //! ICU knows it for every language, as Android's does for the mobile app.
 
 use std::{
@@ -13,14 +13,15 @@ use windows::{
         UDAT_REL_UNIT_DAY, UDAT_REL_UNIT_HOUR, UDAT_REL_UNIT_MINUTE, UDAT_REL_UNIT_MONTH,
         UDAT_REL_UNIT_WEEK, UDAT_REL_UNIT_YEAR, UDAT_STYLE_SHORT, UDISPCTX_CAPITALIZATION_NONE,
         UErrorCode, UNUM_DECIMAL, UNUM_DECIMAL_COMPACT_SHORT, UNUM_MAX_FRACTION_DIGITS,
-        UNumberFormatStyle, URelativeDateTimeFormatter, URelativeDateTimeUnit,
-        uloc_getDisplayLanguage, uloc_getDisplayName, unum_close, unum_formatDouble, unum_open,
-        unum_setAttribute, ureldatefmt_close, ureldatefmt_formatNumeric, ureldatefmt_open,
+        UNumberFormatStyle, UPLURAL_TYPE_CARDINAL, UPluralRules, URelativeDateTimeFormatter,
+        URelativeDateTimeUnit, uloc_getDisplayLanguage, uloc_getDisplayName, unum_close,
+        unum_formatDouble, unum_open, unum_setAttribute, uplrules_close, uplrules_openForType,
+        uplrules_select, ureldatefmt_close, ureldatefmt_formatNumeric, ureldatefmt_open,
     },
     core::PCSTR,
 };
 
-use crate::{language, system::text};
+use crate::{language::of_texts, system::text};
 
 /// What time is counted in.
 #[derive(Clone, Copy)]
@@ -44,6 +45,17 @@ impl Unit {
             Self::Year => UDAT_REL_UNIT_YEAR,
         }
     }
+}
+
+/// The form a language has for a count: English only one for 1 and one for all others.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Plural {
+    Zero,
+    One,
+    Two,
+    Few,
+    Many,
+    Other,
 }
 
 /// Something ICU opened, and how it is closed.
@@ -93,6 +105,7 @@ struct Writer {
     short: Option<Numbers>,
     full: Option<Numbers>,
     ages: Option<Opened<URelativeDateTimeFormatter>>,
+    plurals: Option<Opened<UPluralRules>>,
 }
 
 impl Writer {
@@ -114,20 +127,24 @@ impl Writer {
             // SAFETY: the code ends with a zero. Without numbers of ours it takes the language's.
             unsafe { ureldatefmt_open(code, ptr::null_mut(), style, context, status) }
         };
+        let plurals = |code, status| {
+            // SAFETY: the code ends with a zero.
+            unsafe { uplrules_openForType(code, UPLURAL_TYPE_CARDINAL, status) }
+        };
         Self {
             short: numbers(UNUM_DECIMAL_COMPACT_SHORT),
             full,
             ages: Opened::new(language, ages, |at| unsafe { ureldatefmt_close(at) }),
+            plurals: Opened::new(language, plurals, |at| unsafe { uplrules_close(at) }),
         }
     }
 }
 
-/// What `write` writes in the language of the app's texts.
-fn with<T>(write: impl FnOnce(&Writer) -> T) -> T {
+/// What `write` writes in `language`.
+fn with<T>(language: &'static str, write: impl FnOnce(&Writer) -> T) -> T {
     thread_local! {
         static WRITERS: RefCell<HashMap<&'static str, Writer>> = RefCell::default();
     }
-    let language = language::of_texts();
     WRITERS.with_borrow_mut(|writers| {
         write(
             writers
@@ -152,12 +169,14 @@ fn number(numbers: Option<&Numbers>, number: f64) -> String {
 
 /// `count` cut down to at most two or three digits, such as "1.2K".
 pub fn short(count: u64) -> String {
-    with(|writer| number(writer.short.as_ref(), count as f64))
+    with(of_texts(), |writer| {
+        number(writer.short.as_ref(), count as f64)
+    })
 }
 
 /// `amount` in full, such as "1,240,000", with one digit after the comma unless that is a zero.
 pub fn full(amount: f64) -> String {
-    with(|writer| number(writer.full.as_ref(), amount))
+    with(of_texts(), |writer| number(writer.full.as_ref(), amount))
 }
 
 /// That something was `amount` of `unit` ago, such as "2 hr. ago".
@@ -171,23 +190,56 @@ pub fn ago(amount: i64, unit: Unit) -> String {
             }
         })
     };
-    with(|writer| writer.ages.as_ref().and_then(ago)).unwrap_or_default()
+    with(of_texts(), |writer| writer.ages.as_ref().and_then(ago)).unwrap_or_default()
+}
+
+/// The form that `language` has for `count`.
+pub fn plural(language: &'static str, count: u64) -> Plural {
+    let select = |plurals: &Opened<UPluralRules>| {
+        written(|buffer, size, status| {
+            // SAFETY: as with a number.
+            unsafe { uplrules_select(plurals.at.as_ptr(), count as f64, buffer, size, status) }
+        })
+    };
+    let form = with(language, |writer| writer.plurals.as_ref().and_then(select));
+    match form.as_deref() {
+        Some("zero") => Plural::Zero,
+        Some("one") => Plural::One,
+        Some("two") => Plural::Two,
+        Some("few") => Plural::Few,
+        Some("many") => Plural::Many,
+        _ => Plural::Other,
+    }
 }
 
 /// What the language of `code`, such as "tr" or "en-US", is called in the language of the app, with
 /// its region if `whole`.
 pub fn language_name(code: &str, whole: bool) -> Option<String> {
-    let [code, app] = [code, language::of_texts()].map(CString::new);
-    let (code, app) = (code.ok()?, app.ok()?);
+    name_in(of_texts(), code, whole)
+}
+
+/// What the language of `code` is called in itself, as a list of languages shows it.
+pub fn own_name(code: &str) -> Option<String> {
+    let name = name_in(code, code, true)?;
+    // Many languages write it small within a sentence.
+    let mut letters = name.chars();
+    let first = letters.next()?;
+    Some(first.to_uppercase().chain(letters).collect())
+}
+
+/// What the language of `code` is called in `language`.
+fn name_in(language: &str, code: &str, whole: bool) -> Option<String> {
+    let [code, language] = [code, language].map(CString::new);
+    let (code, language) = (code.ok()?, language.ok()?);
     let ask = if whole {
         uloc_getDisplayName
     } else {
         uloc_getDisplayLanguage
     };
     written(|buffer, size, status| {
-        let [code, app] = [&code, &app].map(|text| PCSTR(text.as_ptr().cast()));
+        let [code, language] = [&code, &language].map(|text| PCSTR(text.as_ptr().cast()));
         // SAFETY: the texts end with a zero, and the buffer's length goes along.
-        unsafe { ask(code, app, buffer, size, status) }
+        unsafe { ask(code, language, buffer, size, status) }
     })
 }
 
@@ -203,5 +255,17 @@ mod tests {
         assert_eq!(name("pt-BR", false), "Portuguese");
         assert_eq!(name("pt-BR", true), "Portuguese (Brazil)");
         assert_eq!(name("deu", false), "German");
+        assert_eq!(own_name("tr").unwrap(), "Türkçe");
+        assert_eq!(own_name("pt-BR").unwrap(), "Português (Brasil)");
+    }
+
+    #[test]
+    fn languages_have_forms_of_their_own() {
+        let forms = |language| [0, 1, 2, 5, 21].map(|count| plural(language, count));
+        use Plural::*;
+        assert_eq!(forms("en"), [Other, One, Other, Other, Other]);
+        assert_eq!(forms("ru"), [Many, One, Few, Many, One]);
+        assert_eq!(forms("ar"), [Zero, One, Two, Few, Many]);
+        assert_eq!(forms("ja"), [Other; 5]);
     }
 }

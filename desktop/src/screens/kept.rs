@@ -11,25 +11,18 @@ use crate::{
     media::{Items, Media},
     screens::collection::{detail, video_words},
     ui::*,
-    words,
 };
 
 /// What the page of `kept` says while there is nothing in it, under an icon.
 fn blank(kept: Kept) -> (&'static str, &'static str) {
     match kept {
-        Kept::LikedSongs => ("favorite", t("Songs you like show up here.")),
-        Kept::LikedVideos => ("favorite", t("Videos you like show up here.")),
-        Kept::WatchLater => ("schedule", t("Videos you save for later show up here.")),
-        Kept::Songs(_) => (
-            "queue_music",
-            t("What you add to this playlist shows up here."),
-        ),
-        Kept::Videos(_) => (
-            "playlist_play",
-            t("What you add to this playlist shows up here."),
-        ),
+        Kept::LikedSongs => ("favorite", texts::library_liked_empty()),
+        Kept::LikedVideos => ("favorite", texts::library_liked_videos_empty()),
+        Kept::WatchLater => ("schedule", texts::library_watch_later_empty()),
+        Kept::Songs(_) => ("queue_music", texts::playlist_empty()),
+        Kept::Videos(_) => ("playlist_play", texts::playlist_empty()),
         Kept::Album(_) | Kept::Artist(_) | Kept::Folder(_) => {
-            ("music_note", t("No music on this device."))
+            ("music_note", texts::library_no_music())
         }
     }
 }
@@ -62,9 +55,9 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
         title: title.clone(),
         picture: picture.map(str::to_owned),
         details: vec![detail(if videos {
-            words::videos(items.len() as u64)
+            texts::video_count(items.len() as u64)
         } else {
-            words::songs(items.len())
+            texts::song_count(items.len() as u64)
         })],
         actions: play_actions(
             !items.is_empty(),
@@ -85,7 +78,7 @@ pub fn page(app: &SomeApp, ui: &Ui, kept: Kept) -> Div {
     detail_page(ui, "kept", about, cover, |ui| {
         if items.is_empty() {
             let (symbol, message) = blank(kept);
-            return empty_state(ShapeKind::SoftBurst, symbol, t("Nothing here yet"), message);
+            return empty_state(ShapeKind::SoftBurst, symbol, texts::empty_title(), message);
         }
         if !videos {
             return song_rows(ui, "kept-song", &items, select, &Then::Rest(None));
@@ -103,20 +96,20 @@ fn playlist_options(app: &SomeApp, ui: &Ui, kept: Kept, name: &SharedString) -> 
         MaterialMenuItem::new(label).leading(menu_icon(icon(symbol)))
     };
     let name = name.clone();
-    let rename = item("edit", t("Rename")).on_click(ui.act(move |app, window, cx| {
+    let rename = item("edit", texts::playlist_rename()).on_click(ui.act(move |app, window, cx| {
         app.open_menu = None;
         let dialog = Dialog::RenamePlaylist(kept);
         app.ask_name(dialog, Items::default(), name.clone(), window, cx);
     }));
-    let delete = item("delete", t("Delete playlist")).on_click(ui.act(move |app, _, _| {
+    let delete = item("delete", texts::playlist_delete()).on_click(ui.act(move |app, _, _| {
         app.open_menu = None;
         app.ask(Dialog::DeletePlaylist(kept));
     }));
     button_menu(
         ui,
         KEY,
-        big_icon_button(KEY, icon("more_vert"), t("Options")).w_full(),
-        t("Options"),
+        big_icon_button(KEY, icon("more_vert"), texts::options()).w_full(),
+        texts::options(),
         app.open_menu == Some(KEY),
         [rename, delete],
     )

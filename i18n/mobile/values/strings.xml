@@ -67,7 +67,6 @@
     <string name="share_open_failed">Couldn\'t open this link.</string>
 
     <string name="player_seek_seconds">%1$d s</string>
-    <string name="player_zoom_original">Original</string>
     <string name="player_quality_resolution" translatable="false">%1$dp</string>
     <string name="player_quality_resolution_fps" translatable="false">%1$dp%2$d</string>
     <string name="player_speed_value" translatable="false">%1$sx</string>

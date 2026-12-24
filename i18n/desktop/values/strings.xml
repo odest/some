@@ -1,0 +1,78 @@
+<resources>
+    <!-- The window -->
+    <string name="window_minimize">Minimize</string>
+    <string name="window_maximize">Maximize</string>
+    <!-- Gives the window its size from before it was maximized -->
+    <string name="window_restore">Restore</string>
+    <!-- The bar with the app's tabs, for screen readers -->
+    <string name="navigation">Navigation</string>
+    <string name="navigation_expand">Expand navigation</string>
+    <string name="navigation_collapse">Collapse navigation</string>
+    <string name="refresh">Refresh</string>
+    <string name="refreshing">Refreshing</string>
+    <string name="loading">Loading</string>
+
+    <!-- Lists that are empty or couldn't be loaded -->
+    <string name="live_empty">What is live on YouTube shows up here.</string>
+    <string name="home_music_empty">What YouTube Music suggests shows up here.</string>
+    <string name="home_feed_empty">What your subscriptions upload shows up here.</string>
+    <string name="subscriptions_empty_message">Channels you subscribe to show up here.</string>
+    <string name="artist_empty">YouTube Music has nothing by this artist.</string>
+    <string name="channel_empty">This channel has nothing to show here.</string>
+    <string name="channel_load_error">Couldn\'t load the channel</string>
+    <!-- Of an album or a playlist -->
+    <string name="songs_empty">There is no song in it that can be played.</string>
+    <string name="songs_load_error">Couldn\'t load the songs</string>
+    <string name="playlist_videos_empty">There is no video in this playlist that can be shown.</string>
+    <string name="playlist_load_error">Couldn\'t load the playlist</string>
+    <!-- What was to be played or put into the queue -->
+    <string name="load_failed">Couldn\'t load it. Check your connection and try again.</string>
+
+    <!-- Identifying the song that plays around the user -->
+    <string name="recognition_listening_message">Keep your microphone near the music.</string>
+    <string name="recognition_no_microphone">No microphone found</string>
+    <string name="recognition_no_microphone_message">Connect one and try again.</string>
+    <string name="recognition_microphone_blocked_message">Let desktop apps use it in the settings of Windows.</string>
+
+    <!-- What can be done with songs and videos -->
+    <!-- What a search result is, before its channel -->
+    <string name="podcast">Podcast</string>
+    <string name="playlists_all">All playlists</string>
+    <!-- On the button that picks the file with the subscriptions -->
+    <string name="subscriptions_import">Import</string>
+    <!-- %1$s is an artist -->
+    <string name="open_page">Go to %1$s</string>
+    <string name="download">Download</string>
+    <string name="download_cancel">Cancel download</string>
+
+    <!-- Short messages after something was done -->
+    <string name="track_playing_next">Playing next</string>
+    <string name="liked">Liked</string>
+    <string name="saved">Saved</string>
+    <string name="video_watch_later_added">Saved to Watch later</string>
+    <!-- From a list, or from what is liked or saved -->
+    <string name="removed">Removed</string>
+    <string name="link_copied">Link copied</string>
+    <string name="links_copied">Links copied</string>
+    <string name="file_copied">File copied</string>
+    <string name="files_copied">Files copied</string>
+    <string name="copy_failed">Couldn\'t copy</string>
+
+    <!-- The players -->
+    <string name="music_open_player">Open player</string>
+    <string name="music_hide_queue">Hide queue</string>
+    <string name="track_unavailable">This song can\'t be played</string>
+    <string name="track_play_failed">Couldn\'t play it. Check your connection and try again.</string>
+    <!-- How far a song or video has played, for screen readers -->
+    <string name="player_position">Position</string>
+    <!-- Goes on with what a live stream shows right now -->
+    <string name="player_go_live">Go to live</string>
+    <!-- %1$s is the quality the app has chosen, such as 1080p -->
+    <string name="player_quality_auto_at">Auto (%1$s)</string>
+    <string name="player_subtitles_error">Couldn\'t load the subtitles</string>
+    <string name="player_full_screen">Full screen</string>
+    <string name="player_exit_full_screen">Exit full screen</string>
+
+    <!-- Settings -->
+    <string name="settings_video_quality_summary">Auto adapts to your connection</string>
+</resources>

@@ -66,7 +66,6 @@
     <string name="share_open_failed">Bu bağlantı açılamadı.</string>
 
     <string name="player_seek_seconds">%1$d sn</string>
-    <string name="player_zoom_original">Orijinal</string>
     <string name="player_lock">Kilitle</string>
     <string name="player_unlock">Kilidi aç</string>
     <string name="player_swipe_to_unlock">Kilidi açmak için kaydır</string>

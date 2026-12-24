@@ -6,7 +6,7 @@ use some_core::Saving;
 use crate::{
     app::{Dialog, Kept, Page, SomeApp},
     downloads::{Running, can_be_saved},
-    language::t,
+    language::texts,
     library::Library,
     media::{Items, Media},
     system::copy_files,
@@ -78,22 +78,22 @@ impl Action {
 
     pub fn label(self) -> &'static str {
         match self {
-            Self::Like => t("Like"),
-            Self::Unlike => t("Remove like"),
-            Self::Later => t("Save to Watch later"),
-            Self::NotLater => t("Remove from Watch later"),
-            Self::Next => t("Play next"),
-            Self::Queue => t("Add to queue"),
-            Self::Add => t("Add to playlist"),
-            Self::Remove => t("Remove from this playlist"),
-            Self::AsMusic => t("Download as music"),
-            Self::AsVideo => t("Download as video"),
-            Self::NotMusic | Self::NotVideo => t("Cancel download"),
-            Self::Save => t("Save"),
-            Self::Forget => t("Remove from saved"),
-            Self::Share => t("Share"),
-            Self::Delete => t("Delete"),
-            Self::Unsubscribe => t("Unsubscribe"),
+            Self::Like => texts::music_like(),
+            Self::Unlike => texts::music_unlike(),
+            Self::Later => texts::video_watch_later_add(),
+            Self::NotLater => texts::video_watch_later_remove(),
+            Self::Next => texts::track_play_next(),
+            Self::Queue => texts::track_add_to_queue(),
+            Self::Add => texts::playlist_add(),
+            Self::Remove => texts::playlist_remove(),
+            Self::AsMusic => texts::track_download_music(),
+            Self::AsVideo => texts::track_download_video(),
+            Self::NotMusic | Self::NotVideo => texts::download_cancel(),
+            Self::Save => texts::collection_save(),
+            Self::Forget => texts::collection_unsave(),
+            Self::Share => texts::share(),
+            Self::Delete => texts::delete(),
+            Self::Unsubscribe => texts::subscriptions_unsubscribe(),
         }
     }
 }
@@ -132,33 +132,33 @@ impl SomeApp {
             Action::NotVideo => return self.stop_downloads(&items, Saving::Video),
             Action::Like => {
                 self.like(&items, true);
-                t("Liked")
+                texts::liked()
             }
             Action::Unlike => {
                 self.like(&items, false);
-                t("Removed")
+                texts::removed()
             }
             Action::Later => {
                 self.keep(Kept::WatchLater, &items, true);
-                t("Saved to Watch later")
+                texts::video_watch_later_added()
             }
             Action::NotLater => {
                 self.keep(Kept::WatchLater, &items, false);
-                t("Removed")
+                texts::removed()
             }
             Action::Save => {
                 self.save(&items, true);
-                t("Saved@done")
+                texts::saved()
             }
             Action::Forget => {
                 self.save(&items, false);
-                t("Removed")
+                texts::removed()
             }
             Action::Remove => {
                 if let Some(Page::Kept(kept)) = self.pages.last() {
                     self.keep(*kept, &items, false);
                 }
-                t("Removed")
+                texts::removed()
             }
         };
         self.say(done, cx);
@@ -172,11 +172,11 @@ impl SomeApp {
             .collect();
         if !files.is_empty() {
             let message = match copy_files(&files) {
-                Ok(()) if files.len() == 1 => t("File copied"),
-                Ok(()) => t("Files copied"),
+                Ok(()) if files.len() == 1 => texts::file_copied(),
+                Ok(()) => texts::files_copied(),
                 Err(error) => {
                     log::warn!("couldn't copy files: {error}");
-                    t("Couldn't copy")
+                    texts::copy_failed()
                 }
             };
             return self.say(message, cx);
@@ -184,9 +184,9 @@ impl SomeApp {
         let links: Vec<String> = items.iter().filter_map(link).collect();
         cx.write_to_clipboard(ClipboardItem::new_string(links.join("\n")));
         let message = if links.len() == 1 {
-            t("Link copied")
+            texts::link_copied()
         } else {
-            t("Links copied")
+            texts::links_copied()
         };
         self.say(message, cx);
     }

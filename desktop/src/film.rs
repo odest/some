@@ -20,7 +20,7 @@ use some_core::{
 use crate::{
     app::{Player as Open, SomeApp},
     feeds::away,
-    language::t,
+    language::texts,
     media::{self, Items},
     player::{Media, Player, State, Status, Track, TrackKind},
 };
@@ -1131,7 +1131,7 @@ impl SomeApp {
                     Err(error) => {
                         log::warn!("couldn't get the subtitles: {error}");
                         app.film.subtitles = None;
-                        app.say(t("Couldn't load the subtitles"), cx);
+                        app.say(texts::player_subtitles_error(), cx);
                     }
                 }
                 cx.notify();

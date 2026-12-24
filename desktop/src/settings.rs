@@ -7,7 +7,7 @@ use some_core::Store;
 use crate::{
     app::SomeApp,
     feeds::Feeds,
-    language::{self, Language, t},
+    language::{self, Language, texts},
     theme::Mode,
 };
 
@@ -56,7 +56,7 @@ impl SomeApp {
         language::speak(language);
         for search in [&self.search, &self.channel_search] {
             search.update(cx, |search, cx| {
-                search.set_placeholder(t("Search"), window, cx)
+                search.set_placeholder(texts::search_hint(), window, cx)
             });
         }
         // YouTube Music has answered in the other one.

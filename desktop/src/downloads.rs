@@ -25,7 +25,7 @@ use some_core::{
 use crate::{
     app::SomeApp,
     feeds::away,
-    language::{phrase, t},
+    language::texts,
     media::{Items, Media},
     pictures::largest,
     source::{Services, Source},
@@ -320,12 +320,12 @@ impl SomeApp {
             .filter_map(|media| Some((media, Wanted::of(media, saving)?)))
             .collect();
         if wanted.is_empty() {
-            return self.say(t("Live streams can't be downloaded."), cx);
+            return self.say(texts::download_live_unsupported(), cx);
         }
         for (media, wanted) in wanted {
             self.start_download(media, wanted, cx);
         }
-        self.say(t("Downloading"), cx);
+        self.say(texts::download_notification_progress(), cx);
     }
 
     /// Ends the downloads of `items`, which leaves nothing of them behind.
@@ -425,18 +425,18 @@ impl SomeApp {
     ) {
         match result {
             Ok(name) => {
-                self.say(phrase("Downloaded {}", name), cx);
+                self.say(texts::download_done(name), cx);
                 if self.device.is_known() {
                     self.look_through_device(cx);
                 }
             }
             Err(Failure::Stopped) => {}
-            Err(Failure::Live) => self.say(t("Live streams can't be downloaded."), cx),
-            Err(Failure::NoSong) => self.say(t("Couldn't find this song."), cx),
-            Err(Failure::NoVideo) => self.say(t("This song has no video."), cx),
+            Err(Failure::Live) => self.say(texts::download_live_unsupported(), cx),
+            Err(Failure::NoSong) => self.say(texts::download_not_found(), cx),
+            Err(Failure::NoVideo) => self.say(texts::download_no_video(), cx),
             Err(Failure::Other(reason)) => {
                 log::error!("couldn't download {title}: {reason}");
-                self.say(phrase("Couldn't download {}", title), cx);
+                self.say(texts::download_failed(title), cx);
             }
         }
     }

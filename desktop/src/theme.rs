@@ -13,7 +13,7 @@ use gpui_kit_material::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::language::n;
+use crate::language::{TextFn, texts};
 
 const SEED: u32 = 0x5B8C3E;
 
@@ -54,10 +54,10 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const ALL: [(Self, &'static str, &'static str); 3] = [
-        (Self::System, "system", n("System")),
-        (Self::Light, "light", n("Light")),
-        (Self::Dark, "dark", n("Dark")),
+    pub const ALL: [(Self, &'static str, TextFn); 3] = [
+        (Self::System, "system", texts::settings_theme_system),
+        (Self::Light, "light", texts::settings_theme_light),
+        (Self::Dark, "dark", texts::settings_theme_dark),
     ];
 
     pub fn key(self) -> &'static str {

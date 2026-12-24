@@ -7,7 +7,7 @@ use gpui_kit::*;
 
 use crate::{
     app::{Player, SomeApp},
-    language::t,
+    language::texts,
 };
 
 /// How far two fingers have to spread, or come together.
@@ -30,9 +30,9 @@ impl Zoom {
     pub fn told(&self) -> Option<&'static str> {
         self.telling.as_ref()?;
         Some(if self.fills {
-            t("Zoomed to fill")
+            texts::player_zoom_fill()
         } else {
-            t("Original")
+            texts::player_zoom_original()
         })
     }
 }

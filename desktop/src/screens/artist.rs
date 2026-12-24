@@ -11,12 +11,8 @@ use crate::{
 };
 
 const BLANK: Blank = Blank {
-    failed: n("Couldn't load music"),
-    empty: (
-        "music_note",
-        n("Nothing here yet"),
-        n("YouTube Music has nothing by this artist."),
-    ),
+    failed: texts::home_music_error_title,
+    empty: ("music_note", texts::empty_title, texts::artist_empty),
 };
 
 pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
@@ -65,10 +61,10 @@ fn head(ui: &Ui, artist: &Artist, page: Option<&ArtistPage>) -> Div {
     };
     let shuffle = primary_button("shuffle-artist", ButtonVariant::Filled)
         .icon(icon("shuffle"))
-        .child(t("Shuffle"));
+        .child(texts::shuffle());
     let mix = primary_button("mix-artist", ButtonVariant::Tonal)
         .icon(icon("radio"))
-        .child(t("Mix"));
+        .child(texts::artist_mix());
     let mix = page
         .and_then(|page| page.mix.as_ref())
         .map(|watch| start(mix, Some(watch)));
