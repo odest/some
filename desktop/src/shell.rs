@@ -81,14 +81,17 @@ fn library(id: &GUID) -> Result<Vec<PathBuf>> {
     }
 }
 
-/// Where the user has music and videos: the folders of Windows' two libraries for them, and the one
-/// for downloads. None is inside another.
+/// Where the user has music and videos: the folders of Windows' two libraries for them, the user's
+/// own for each, and the one for downloads. None is inside another.
 pub fn media_folders() -> Vec<PathBuf> {
     let _shell = Shell::enter();
-    let known = |id: &GUID, folder: Option<PathBuf>| match library(id) {
-        Ok(folders) if !folders.is_empty() => folders,
+    let known = |id: &GUID, folder: Option<PathBuf>| {
         // There are none if the user deleted the library.
-        _ => folder.into_iter().collect(),
+        let mut folders = library(id).unwrap_or_default();
+        // It can be without the user's own folder, or with nothing but one that is gone. What is
+        // saved goes to that folder then.
+        folders.extend(folder);
+        folders
     };
     let folders = [
         known(&FOLDERID_MusicLibrary, dirs::audio_dir()),
@@ -118,8 +121,10 @@ pub fn save_folder(saving: Saving) -> Option<PathBuf> {
 
 /// `folders` without those that are in another one of them.
 fn outermost(mut folders: Vec<PathBuf>) -> Vec<PathBuf> {
-    folders.sort();
-    folders.dedup_by(|folder, outer| folder.starts_with(outer));
+    // Windows doesn't tell upper and lower case apart, and names a folder in more than one way.
+    let same = |folder: &PathBuf| PathBuf::from(folder.to_string_lossy().to_lowercase());
+    folders.sort_by_cached_key(same);
+    folders.dedup_by(|folder, outer| same(folder).starts_with(same(outer)));
     folders
 }
 
@@ -228,7 +233,12 @@ mod tests {
 
     #[test]
     fn a_folder_in_another_is_looked_through_once() {
-        let folders = [r"C:\Users\me\Music", r"D:\Films", r"C:\Users\me\Music\New"];
+        let folders = [
+            r"C:\Users\me\Music",
+            r"D:\Films",
+            r"C:\Users\me\Music\New",
+            r"c:\users\me\music",
+        ];
         let folders = outermost(folders.map(PathBuf::from).to_vec());
         assert_eq!(
             folders,
@@ -241,5 +251,15 @@ mod tests {
         let folders = media_folders();
         assert!(!folders.is_empty());
         assert!(folders.iter().all(|folder| folder.is_absolute()));
+    }
+
+    #[test]
+    fn what_is_saved_is_found_again() {
+        let folders = media_folders();
+        for saved in [Saving::Sound, Saving::Video].map(save_folder) {
+            let saved = saved.unwrap();
+            let found = folders.iter().any(|folder| saved.starts_with(folder));
+            assert!(found, "{saved:?} isn't in {folders:?}");
+        }
     }
 }
