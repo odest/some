@@ -34,7 +34,7 @@ fn newest(app: &SomeApp, ui: &Ui) -> Div {
         State::Loading(Some(share)) => return progress(share),
         State::Failed => {
             return failed(
-                t("Couldn't load your subscriptions"),
+                texts::home_feed_error(),
                 ui.act(|app, _, cx| app.update_subscriptions(cx)),
             );
         }
@@ -44,8 +44,8 @@ fn newest(app: &SomeApp, ui: &Ui) -> Div {
         return empty_state(
             ShapeKind::SoftBurst,
             "smart_display",
-            t("Nothing here yet"),
-            t("What your subscriptions upload shows up here."),
+            texts::empty_title(),
+            texts::home_feed_empty(),
         );
     }
     let channels = list.channels.iter().take(CHANNELS).cloned().collect();
@@ -60,7 +60,7 @@ fn newest(app: &SomeApp, ui: &Ui) -> Div {
     column()
         .gap(rem(16.))
         .child(titled(
-            t("Subscriptions"),
+            texts::subscriptions(),
             Some(show_all("all-subscriptions", ui.open(Page::Subscriptions))),
             strip,
         ))
@@ -79,7 +79,7 @@ fn progress(share: f32) -> Div {
             .justify_center()
             .child(
                 div().absolute().inset_0().child(
-                    CircularProgress::new("subscriptions-progress", t("Loading"))
+                    CircularProgress::new("subscriptions-progress", texts::loading())
                         .value(Some(share))
                         .wavy()
                         .size(SIDE),
@@ -92,12 +92,8 @@ fn progress(share: f32) -> Div {
 /// What Home shows while there are no subscriptions.
 fn live_streams(app: &SomeApp, ui: &Ui) -> Div {
     const BLANK: Blank = Blank {
-        failed: n("Couldn't load live streams"),
-        empty: (
-            "live_tv",
-            n("Nothing here yet"),
-            n("What is live on YouTube shows up here."),
-        ),
+        failed: texts::live_load_error,
+        empty: ("live_tv", texts::empty_title, texts::live_empty),
     };
     let found = app.feeds.get(&Query::Live);
     feed(ui, &Query::Live, &found, &BLANK, |streams| {
@@ -108,12 +104,8 @@ fn live_streams(app: &SomeApp, ui: &Ui) -> Div {
 /// What YouTube Music shows anyone: shelves for every mood, or for the picked one.
 fn music(app: &SomeApp, ui: &Ui) -> Div {
     const BLANK: Blank = Blank {
-        failed: n("Couldn't load music"),
-        empty: (
-            "music_note",
-            n("Nothing here yet"),
-            n("What YouTube Music suggests shows up here."),
-        ),
+        failed: texts::home_music_error_title,
+        empty: ("music_note", texts::empty_title, texts::home_music_empty),
     };
     let whole = Query::MusicHome(None);
     let start = app.feeds.get(&whole);
@@ -150,7 +142,7 @@ fn music_group(ui: &Ui, key: &'static str, shelf: &Shelf) -> Div {
     let play = songs.then(|| {
         material_button((ElementId::from(key), "play"), ButtonVariant::Text)
             .icon(filled("play_arrow"))
-            .child(t("Play all"))
+            .child(texts::play_all())
             .on_click(ui.play_all(&shelf.items, false))
             .into_any_element()
     });

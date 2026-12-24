@@ -38,7 +38,7 @@ fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
     };
     let artists = || {
         let named = |page: Page| {
-            MaterialMenuItem::new(phrase("Go to {}", page.name()))
+            MaterialMenuItem::new(texts::open_page(page.name()))
                 .leading(menu_icon(icon("person")))
                 .on_click(ui.open(page))
         };
@@ -46,10 +46,10 @@ fn media_items(ui: &Ui, of: &Item) -> Vec<MaterialMenuItem> {
     };
     let channel = || {
         let page = media.channel()?.page()?;
-        Some(item("account_circle", t("Go to channel")).on_click(ui.open(page)))
+        Some(item("account_circle", texts::collection_open_channel()).on_click(ui.open(page)))
     };
-    let play_all = || item("play_arrow", t("Play all")).on_click(ui.play_list(media, false));
-    let shuffle = || item("shuffle", t("Shuffle")).on_click(ui.play_list(media, true));
+    let play_all = || item("play_arrow", texts::play_all()).on_click(ui.play_list(media, false));
+    let shuffle = || item("shuffle", texts::shuffle()).on_click(ui.play_list(media, true));
     use Action::*;
     match media.kind() {
         Kind::Song => all(&[Like, Next, Queue, Add, Remove, AsMusic, AsVideo])
@@ -92,7 +92,7 @@ pub fn item_menu(ui: &Ui, item: &Item) -> impl IntoElement + use<> {
             let after = if item.media().file().is_some() { 2 } else { 1 };
             items.insert(
                 items.len() - after,
-                MaterialMenuItem::new(t("Select"))
+                MaterialMenuItem::new(texts::select())
                     .leading(menu_icon(icon("check_circle")))
                     .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
             );
@@ -148,28 +148,29 @@ pub fn choice_menu(
     app: &SomeApp,
     ui: &Ui,
     key: &'static str,
-    labels: &[&'static str],
+    labels: impl IntoIterator<Item = SharedString>,
     picked: usize,
     pick: fn(&mut SomeApp, usize, &mut Window, &mut Context<SomeApp>),
 ) -> MenuPopup {
+    let labels: Vec<SharedString> = labels.into_iter().collect();
     MenuPopup::new(
         (ElementId::from(key), "popup"),
         div().debug_selector(move || key.into()).child(
             material_button((ElementId::from(key), "button"), ButtonVariant::Tonal)
                 .icon(icon("arrow_drop_down"))
                 .icon_position(ButtonIconPosition::Trailing)
-                .child(labels[picked]),
+                .child(labels[picked].clone()),
         ),
-        MaterialMenu::new((ElementId::from(key), "menu")).items(labels.iter().enumerate().map(
-            |(index, label)| {
-                MaterialMenuItem::new(*label)
+        MaterialMenu::new((ElementId::from(key), "menu")).items(
+            labels.into_iter().enumerate().map(|(index, label)| {
+                MaterialMenuItem::new(label)
                     .selected(index == picked)
                     .on_click(ui.act(move |app, window, cx| {
                         pick(app, index, window, cx);
                         app.open_menu = None;
                     }))
-            },
-        )),
+            }),
+        ),
     )
     .anchor(Anchor::TopRight)
     .open(app.open_menu == Some(key))
@@ -178,13 +179,13 @@ pub fn choice_menu(
 
 /// Picks the order of `list`. Picking the current one again turns it around.
 pub fn sort_button(app: &SomeApp, ui: &Ui, list: &'static Listing) -> MenuPopup {
-    let button = IconButton::new(list.key, icon("sort"), t("Sort by"));
+    let button = IconButton::new(list.key, icon("sort"), texts::list_sort());
     sort_menu(app, ui, list, button)
 }
 
 /// The same among the buttons of a page about one thing.
 pub fn wide_sort_button(app: &SomeApp, ui: &Ui, list: &'static Listing) -> MenuPopup {
-    let button = big_icon_button(list.key, icon("sort"), t("Sort by")).w_full();
+    let button = big_icon_button(list.key, icon("sort"), texts::list_sort()).w_full();
     sort_menu(app, ui, list, button)
 }
 
@@ -199,7 +200,7 @@ fn sort_menu(app: &SomeApp, ui: &Ui, list: &'static Listing, button: IconButton)
         ui,
         list.key,
         button,
-        t("Sort by"),
+        texts::list_sort(),
         app.open_menu == Some(list.key),
         list.sorts.iter().map(|sort| {
             let selected = *sort == order.sort;

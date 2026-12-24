@@ -13,9 +13,9 @@ use crate::{
 /// What a list says in place of its items.
 pub struct Blank {
     /// The title once it couldn't be loaded.
-    pub failed: &'static str,
+    pub failed: TextFn,
     /// The icon, the title, and a line of help once there is nothing in it.
-    pub empty: (&'static str, &'static str, &'static str),
+    pub empty: (&'static str, TextFn, TextFn),
 }
 
 /// The list for `query`: `draw` draws what is there. Until then it says how that goes.
@@ -32,10 +32,10 @@ pub fn feed(
     }
     match feed.state {
         State::Loading => loading(),
-        State::Failed => failed(t(blank.failed), retry(ui, query)),
+        State::Failed => failed((blank.failed)(), retry(ui, query)),
         State::Ready => {
             let (symbol, title, message) = blank.empty;
-            empty_state(ShapeKind::SoftBurst, symbol, t(title), t(message))
+            empty_state(ShapeKind::SoftBurst, symbol, title(), message())
         }
     }
 }
@@ -46,7 +46,7 @@ pub fn loading() -> Div {
         .w_full()
         .justify_center()
         .py(rem(96.))
-        .child(LoadingIndicator::new("loading", t("Loading")))
+        .child(LoadingIndicator::new("loading", texts::loading()))
 }
 
 /// What a page shows once its content couldn't be loaded. `retry` tries again.
@@ -54,7 +54,7 @@ pub fn failed(
     title: &'static str,
     retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> Div {
-    let help = t("Check your connection and try again.");
+    let help = texts::load_error_message();
     empty_state(ShapeKind::SoftBurst, "cloud_off", title, help)
         .child(retry_button(retry).mt(rem(16.)))
 }
@@ -62,7 +62,7 @@ pub fn failed(
 fn retry_button(retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Div {
     row().justify_center().child(
         material_button("retry", ButtonVariant::Filled)
-            .child(t("Retry"))
+            .child(texts::retry())
             .on_click(retry),
     )
 }
@@ -80,12 +80,12 @@ fn list_end(ui: &Ui, query: &Query, feed: &Feed) -> Option<Div> {
         .gap(rem(ITEM_GAP))
         .py(rem(24.));
     match feed.state {
-        State::Loading => Some(end.child(LoadingIndicator::new("loading-more", t("Loading")))),
+        State::Loading => Some(end.child(LoadingIndicator::new("loading-more", texts::loading()))),
         State::Failed => Some(
             end.child(text(
                 TypeRole::BodyMedium,
                 ColorRole::ON_SURFACE_VARIANT,
-                t("Check your connection and try again."),
+                texts::load_error_message(),
             ))
             .child(retry_button(retry(ui, query))),
         ),

@@ -360,7 +360,7 @@ fun SearchScreen(
                             },
                             shapes = IconButtonDefaults.shapes(),
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
                         }
                     }
                 }
@@ -603,8 +603,8 @@ fun SearchScreen(
 
 /** What the search results show, in switcher order. */
 private enum class SearchSection(override val label: Int, override val icon: ImageVector) : PagerSection {
-    VIDEOS(R.string.search_videos, Icons.Outlined.SmartDisplay),
-    MUSIC(R.string.search_music, Icons.Outlined.MusicNote),
+    VIDEOS(R.string.video, Icons.Outlined.SmartDisplay),
+    MUSIC(R.string.music, Icons.Outlined.MusicNote),
 }
 
 /** Between the search bar and the button to its right. */
@@ -987,7 +987,7 @@ private fun MusicFilterChips(
         items = MusicFilters,
         selected = selected,
         key = { it?.name ?: KEY_FILTER_ALL },
-        label = { stringResource(it?.title ?: R.string.search_music_all) },
+        label = { stringResource(it?.title ?: R.string.search_all) },
         onSelect = onSelect,
         modifier = modifier,
     )
@@ -1190,13 +1190,13 @@ private fun MusicResultSection(
 
 private val MusicSearchSection.Kind.title: Int
     get() = when (this) {
-        MusicSearchSection.Kind.TOP_RESULT -> R.string.search_music_top_result
-        MusicSearchSection.Kind.SONGS -> R.string.search_music_songs
-        MusicSearchSection.Kind.VIDEOS -> R.string.search_music_videos
-        MusicSearchSection.Kind.ALBUMS -> R.string.search_music_albums
-        MusicSearchSection.Kind.PLAYLISTS -> R.string.search_music_playlists
-        MusicSearchSection.Kind.ARTISTS -> R.string.search_music_artists
-        MusicSearchSection.Kind.PODCASTS -> R.string.search_music_podcasts
+        MusicSearchSection.Kind.TOP_RESULT -> R.string.search_top_result
+        MusicSearchSection.Kind.SONGS -> R.string.songs
+        MusicSearchSection.Kind.VIDEOS -> R.string.videos
+        MusicSearchSection.Kind.ALBUMS -> R.string.albums
+        MusicSearchSection.Kind.PLAYLISTS -> R.string.playlists
+        MusicSearchSection.Kind.ARTISTS -> R.string.artists
+        MusicSearchSection.Kind.PODCASTS -> R.string.podcasts
     }
 
 /** Results as rows of one segmented group under [title]; the best match, if it leads, larger. */
@@ -1237,7 +1237,7 @@ private fun TopResult(item: MusicSearchItem, shape: Shape, isCurrent: Boolean, o
     when (item) {
         is MusicSearchItem.Song -> TopResultRow(
             title = item.track.title,
-            subtitle = listOfNotNull(stringResource(R.string.search_kind_song), item.track.artists, item.track.album)
+            subtitle = listOfNotNull(stringResource(R.string.song), item.track.artists, item.track.album)
                 .joinToString(" • "),
             thumbnailUrl = item.track.thumbnailUrl,
             coverShape = coverShape(item.track.videoId.hashCode().toLong()),
@@ -1311,7 +1311,7 @@ private fun MusicResultItemRow(
             onLongClick = onLongClick,
             isCurrent = isCurrent,
             supportingText = if (showKind) {
-                listOfNotNull(stringResource(R.string.search_kind_song), item.track.artists).joinToString(" • ")
+                listOfNotNull(stringResource(R.string.song), item.track.artists).joinToString(" • ")
             } else {
                 item.track.artists.orEmpty()
             },
@@ -1363,9 +1363,9 @@ private val VideoFilters = listOf(null, SearchKind.VIDEOS, SearchKind.CHANNELS, 
 
 private val SearchKind.title: Int
     get() = when (this) {
-        SearchKind.VIDEOS -> R.string.search_youtube_videos
-        SearchKind.CHANNELS -> R.string.search_youtube_channels
-        SearchKind.PLAYLISTS -> R.string.search_youtube_playlists
+        SearchKind.VIDEOS -> R.string.videos
+        SearchKind.CHANNELS -> R.string.channels
+        SearchKind.PLAYLISTS -> R.string.playlists
     }
 
 /**
@@ -1382,7 +1382,7 @@ private fun VideoFilterChips(
         items = VideoFilters,
         selected = selected,
         key = { it?.name ?: KEY_FILTER_ALL },
-        label = { stringResource(it?.title ?: R.string.search_music_all) },
+        label = { stringResource(it?.title ?: R.string.search_all) },
         onSelect = onSelect,
         modifier = modifier,
     )

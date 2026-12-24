@@ -108,13 +108,13 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
             PlayerMenuAction(Icons.Outlined.Person, stringResource(R.string.artist_open_named, link.name)) {
                 choose { openArtist(link) }
             }
-        } + PlayerMenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
+        } + PlayerMenuAction(Icons.Outlined.Share, stringResource(R.string.share)) {
             choose { context.shareSong(track.videoId) }
         }
         local != null -> listOf(
             likeAction,
             addAction,
-            PlayerMenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
+            PlayerMenuAction(Icons.Outlined.Share, stringResource(R.string.share)) {
                 choose { context.shareFile(local.uri, local.title, "audio/*") }
             },
         )

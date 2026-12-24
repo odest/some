@@ -425,7 +425,7 @@ private fun SongShelf(
     Column {
         ShelfHeader(shelf.title) {
             IconButton(onClick = onPlayAll, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.home_music_play_all))
+                Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.play_all))
             }
         }
         val gridState = rememberLazyGridState()

@@ -47,7 +47,7 @@ internal fun rememberVideoActions(url: String, title: String?, isLive: Boolean, 
                 requestDownload { Downloads.downloadSong(context, id) }
             }
         },
-        PlayerAction(Icons.Outlined.Share, R.string.track_share) {
+        PlayerAction(Icons.Outlined.Share, R.string.share) {
             val send = Intent(Intent.ACTION_SEND)
                 .setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, url)

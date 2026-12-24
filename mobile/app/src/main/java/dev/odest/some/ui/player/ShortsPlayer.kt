@@ -176,7 +176,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
                     .padding(PlayerChromeInset),
             ) {
                 IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes(), colors = onImageIconButtonColors()) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
             }
             AnimatedVisibility(
@@ -189,7 +189,7 @@ fun ShortsPlayer(viewModel: ShortsViewModel, session: ShortsSession, onClose: ()
                     .padding(PlayerChromeInset),
             ) {
                 IconButton(onClick = { openSheet = TrackSheet.OPTIONS }, shapes = IconButtonDefaults.shapes(), colors = onImageIconButtonColors()) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options))
                 }
             }
 

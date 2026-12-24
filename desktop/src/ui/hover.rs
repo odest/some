@@ -123,18 +123,18 @@ fn item_buttons(ui: &Ui, item: &Item) -> Div {
         .when(item.select.is_some(), |buttons| {
             let id = ElementId::from((item.id(), "select"));
             buttons.child(tip(
-                small(id.clone(), "check_circle", t("Select"))
+                small(id.clone(), "check_circle", texts::select())
                     .on_click(ui.act(move |app, _, _| app.selection = Selection::start(&from))),
                 id,
-                t("Select"),
+                texts::select(),
             ))
         })
         .child(tip(
-            small(more.clone(), "more_vert", t("Options")).on_click(move |event, _, cx| {
+            small(more.clone(), "more_vert", texts::options()).on_click(move |event, _, cx| {
                 handle.toggle_at(event, cx);
             }),
             more,
-            t("Options"),
+            texts::options(),
         ))
 }
 
@@ -190,12 +190,12 @@ pub fn cover_buttons(ui: &Ui, item: &Item, aspect: f32, top: f32) -> Option<Reve
                                 IconButton::new(
                                     (item.id(), "play"),
                                     filled("play_arrow"),
-                                    t("Play all"),
+                                    texts::play_all(),
                                 )
                                 .variant(IconButtonVariant::Filled)
                                 .on_click(ui.play_list(item.media(), false)),
                                 (item.id(), "play"),
-                                t("Play all"),
+                                texts::play_all(),
                             )),
                     )
                 }),

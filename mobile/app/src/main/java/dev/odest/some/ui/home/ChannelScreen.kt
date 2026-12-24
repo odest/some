@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -243,7 +244,7 @@ internal fun ChannelScreen(
                             Text(channel?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
 
                                 url.substringAfterLast('/').takeIf { channel != null && it.startsWith("@") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                                channel?.subscriberCount?.let { Text(stringResource(R.string.channel_subscribers, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                channel?.subscriberCount?.let { Text(pluralStringResource(R.plurals.subscriber_count, it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
                         }
                     }
@@ -281,7 +282,7 @@ internal fun ChannelScreen(
             navigationIcon = {
                 IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(),
                     modifier = Modifier.padding(start = IconButtonEdgeInset)) {
-                    Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.player_back))
+                    Icon(Icons.AutoMirrored.Default.ArrowBack, stringResource(R.string.back))
                 }
             },
             collapsedHeight = HeaderHeight + EdgePadding * 2,
@@ -297,13 +298,13 @@ internal fun ChannelScreen(
                         PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 0.dp, containerColor = Color.Transparent) {
                             tabs.forEachIndexed { index, channelTab ->
                                 val label = when (channelTab) {
-                                    ChannelTab.VIDEOS -> R.string.channel_videos
+                                    ChannelTab.VIDEOS -> R.string.videos
                                     ChannelTab.SHORTS -> R.string.channel_shorts
                                     ChannelTab.LIVE -> R.string.channel_live
                                     ChannelTab.RELEASES -> R.string.channel_releases
-                                    ChannelTab.PODCASTS -> R.string.channel_podcasts
+                                    ChannelTab.PODCASTS -> R.string.podcasts
                                     ChannelTab.COURSES -> R.string.channel_courses
-                                    ChannelTab.PLAYLISTS -> R.string.channel_playlists
+                                    ChannelTab.PLAYLISTS -> R.string.playlists
                                 }
                                 Tab(selected = index == pager.currentPage,
                                     onClick = { scope.launch { pager.animateScrollToPage(index) } },

@@ -4,105 +4,32 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use some_core::music;
 
-use crate::language::{is_turkish, n, phrase, t};
-
-/// `amount` with one digit after the comma, unless that is a zero.
-fn tenths(amount: f64) -> String {
-    let words = format!("{}", (amount * 10.).round() / 10.);
-    if is_turkish() {
-        words.replace('.', ",")
-    } else {
-        words
-    }
-}
-
-/// `count` cut down to at most two or three digits, such as "1.2K".
-pub fn short(count: u64) -> String {
-    const UNITS: [(u64, &str, &str); 4] = [
-        (1_000_000_000_000, "T", " Tn"),
-        (1_000_000_000, "B", " Mr"),
-        (1_000_000, "M", " Mn"),
-        (1_000, "K", " B"),
-    ];
-    // What rounds up to the next unit is written in it.
-    let unit = UNITS
-        .iter()
-        .find(|(size, ..)| count * 2 >= size * 2 - size / 1000);
-    let Some((size, english, turkish)) = unit else {
-        return count.to_string();
-    };
-    let unit = if is_turkish() { turkish } else { english };
-    let amount = count as f64 / *size as f64;
-    if amount < 9.95 {
-        format!("{}{unit}", tenths(amount))
-    } else {
-        format!("{}{unit}", amount.round())
-    }
-}
-
-/// `count` in full, such as "1,240,000".
-pub fn full(count: u64) -> String {
-    let digits = count.to_string();
-    let mut words = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            words.push(if is_turkish() { '.' } else { ',' });
-        }
-        words.push(digit);
-    }
-    words
-}
-
-/// `number`, which is what `count` is written as, in the text for one or for more.
-fn counted(count: u64, number: String, one: &'static str, other: &'static str) -> String {
-    phrase(if count == 1 { one } else { other }, number)
-}
+use crate::{
+    icu::{self, Unit, short},
+    language::texts,
+};
 
 pub fn views(count: u64) -> String {
-    counted(count, short(count), n("{} view"), n("{} views"))
+    texts::view_count(count, short(count))
 }
 
 pub fn watching(count: u64) -> String {
-    phrase("{} watching", short(count))
+    texts::watching_count(count, short(count))
 }
 
 pub fn subscribers(count: u64) -> String {
-    subscribed(count, short(count))
+    texts::subscriber_count(count, short(count))
 }
 
 /// The same with the count in full.
 pub fn all_subscribers(count: u64) -> String {
-    subscribed(count, full(count))
-}
-
-fn subscribed(count: u64, number: String) -> String {
-    counted(count, number, n("{} subscriber"), n("{} subscribers"))
-}
-
-pub fn videos(count: u64) -> String {
-    counted(count, count.to_string(), n("{} video"), n("{} videos"))
-}
-
-pub fn channels(count: usize) -> String {
-    let count = count as u64;
-    counted(count, count.to_string(), n("{} channel"), n("{} channels"))
-}
-
-pub fn songs(count: usize) -> String {
-    let count = count as u64;
-    counted(count, count.to_string(), n("{} song"), n("{} songs"))
-}
-
-/// How many songs of a list are there, while more follow.
-pub fn songs_so_far(count: usize) -> String {
-    phrase("{}+ songs", count.to_string())
+    texts::subscriber_count(count, icu::full(count as f64))
 }
 
 pub fn past_searches(count: usize) -> String {
-    let (count, one, other) = (count as u64, n("{} past search"), n("{} past searches"));
     match count {
-        0 => t("No past searches").into(),
-        _ => counted(count, count.to_string(), one, other),
+        0 => texts::settings_search_history_none().into(),
+        count => texts::settings_search_history_count(count as u64),
     }
 }
 
@@ -124,11 +51,12 @@ pub fn size(bytes: u64) -> String {
         ..1_000_000. => (kilobytes / 1000., "MB"),
         _ => (kilobytes / 1_000_000., "GB"),
     };
-    if amount < 9.95 && unit == "GB" {
-        format!("{} {unit}", tenths(amount))
+    let amount = if amount < 9.95 && unit == "GB" {
+        amount
     } else {
-        format!("{} {unit}", amount.round())
-    }
+        amount.round()
+    };
+    format!("{} {unit}", icu::full(amount))
 }
 
 /// Seconds since 1970.
@@ -145,28 +73,27 @@ pub fn ago(time: i64) -> String {
 
 fn age(seconds: i64) -> String {
     let minutes = (seconds / 60).max(1);
-    let (amount, words) = match minutes {
-        ..60 => (minutes, n("{} min. ago")),
-        60..1_440 => (minutes / 60, n("{} hr. ago")),
-        1_440..2_880 => (1, n("{} day ago")),
-        2_880..10_080 => (minutes / 1_440, n("{} days ago")),
-        10_080..43_200 => (minutes / 10_080, n("{} wk. ago")),
-        43_200..525_600 => (minutes / 43_200, n("{} mo. ago")),
-        _ => (minutes / 525_600, n("{} yr. ago")),
+    let (amount, unit) = match minutes {
+        ..60 => (minutes, Unit::Minute),
+        60..1_440 => (minutes / 60, Unit::Hour),
+        1_440..10_080 => (minutes / 1_440, Unit::Day),
+        10_080..43_200 => (minutes / 10_080, Unit::Week),
+        43_200..525_600 => (minutes / 43_200, Unit::Month),
+        _ => (minutes / 525_600, Unit::Year),
     };
-    phrase(words, amount.to_string())
+    icu::ago(amount, unit)
 }
 
 /// What a search calls the results of one `kind`.
 pub fn kind(kind: music::Search) -> &'static str {
     use music::Search;
     match kind {
-        Search::Songs => t("Songs"),
-        Search::Videos => t("Videos"),
-        Search::Albums => t("Albums"),
-        Search::Playlists => t("Playlists"),
-        Search::Artists => t("Artists"),
-        Search::Podcasts => t("Podcasts"),
+        Search::Songs => texts::songs(),
+        Search::Videos => texts::videos(),
+        Search::Albums => texts::albums(),
+        Search::Playlists => texts::playlists(),
+        Search::Artists => texts::artists(),
+        Search::Podcasts => texts::podcasts(),
     }
 }
 
@@ -196,14 +123,17 @@ mod tests {
                 "0", "999", "1K", "1.2K", "10K", "23K", "560K", "1M", "1.3M", "2.1B"
             ]
         );
-        assert_eq!(full(1_240_000), "1,240,000");
-        assert_eq!(full(12), "12");
-        assert_eq!((views(1), videos(2)), ("1 view".into(), "2 videos".into()));
+        assert_eq!(all_subscribers(1_240_000), "1,240,000 subscribers");
+        assert_eq!(all_subscribers(12), "12 subscribers");
+        assert_eq!(
+            (views(1), views(1_200)),
+            ("1 view".into(), "1.2K views".into())
+        );
     }
 
     #[test]
     fn turkish_has_words_and_signs_of_its_own() {
-        speak(Language::Turkish);
+        speak(Language::Known("tr"));
         let words = [
             999,
             1_234,
@@ -213,6 +143,8 @@ mod tests {
             1_000_000_000_000,
         ]
         .map(short);
+        // Their spaces keep the line from breaking there.
+        let words = words.map(|words| words.replace('\u{a0}', " "));
         assert_eq!(words, ["999", "1,2 B", "23 B", "1,3 Mn", "2,1 Mr", "1 Tn"]);
         assert_eq!(all_subscribers(1_240_000), "1.240.000 abone");
         assert_eq!(

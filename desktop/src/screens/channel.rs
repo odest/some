@@ -12,23 +12,19 @@ use crate::{
 };
 
 const BLANK: Blank = Blank {
-    failed: n("Couldn't load the channel"),
-    empty: (
-        "video_library",
-        n("Nothing here yet"),
-        n("This channel has nothing to show here."),
-    ),
+    failed: texts::channel_load_error,
+    empty: ("video_library", texts::empty_title, texts::channel_empty),
 };
 
 fn label(tab: Tab) -> &'static str {
     match tab {
-        Tab::Videos => t("Videos"),
-        Tab::Shorts => t("Shorts"),
-        Tab::Live => t("Live"),
-        Tab::Podcasts => t("Podcasts"),
-        Tab::Courses => t("Courses"),
-        Tab::Releases => t("Releases"),
-        Tab::Playlists => t("Playlists"),
+        Tab::Videos => texts::videos(),
+        Tab::Shorts => texts::channel_shorts(),
+        Tab::Live => texts::channel_live(),
+        Tab::Podcasts => texts::podcasts(),
+        Tab::Courses => texts::channel_courses(),
+        Tab::Releases => texts::channel_releases(),
+        Tab::Playlists => texts::playlists(),
     }
 }
 
@@ -73,14 +69,14 @@ fn head(app: &SomeApp, ui: &Ui, channel: &Channel, page: Option<&ChannelPage>) -
     let itself = channel.clone();
     let subscribe = if app.subscriptions.holds(&channel.id) {
         primary_button("subscribe", ButtonVariant::Tonal)
-            .child(t("Unsubscribe"))
+            .child(texts::subscriptions_unsubscribe())
             .on_click(ui.act(move |app, _, _| {
                 let channel = Media::Channel(itself.clone());
                 app.ask_about(Dialog::Unsubscribe, Items::new(vec![channel]))
             }))
     } else {
         primary_button("subscribe", ButtonVariant::Filled)
-            .child(t("Subscribe"))
+            .child(texts::channel_subscribe())
             // The name is kept with it, and a link to the channel may not have said it.
             .disabled(channel.name.is_empty())
             .on_click(ui.act(move |app, _, cx| app.subscribe(&itself, cx)))
@@ -148,7 +144,7 @@ fn tabs(ui: &Ui, page: &ChannelPage, open: Tab) -> Option<Div> {
     }
     let id = page.channel.id.clone();
     let lists = page.tabs.clone();
-    let tabs = MaterialTabs::new("channel-tabs", t("Channel"))
+    let tabs = MaterialTabs::new("channel-tabs", texts::channel())
         .scrollable(true)
         .items(
             lists

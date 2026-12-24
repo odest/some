@@ -43,7 +43,7 @@ fun DownloadProgress(progress: Float, modifier: Modifier = Modifier, textColor: 
     Box(modifier, contentAlignment = Alignment.Center) {
         CircularWavyProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxSize())
         Text(
-            text = stringResource(R.string.download_percent, (shown * 100).toInt()),
+            text = stringResource(R.string.percent, (shown * 100).toInt()),
             style = MaterialTheme.typography.labelMedium,
             color = textColor,
         )

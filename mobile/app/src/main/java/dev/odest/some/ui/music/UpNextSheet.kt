@@ -204,7 +204,7 @@ private fun QueueRow(item: MediaItem, isCurrent: Boolean, shape: Shape, onClick:
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+                    text = metadata.artist?.toString() ?: stringResource(R.string.unknown_artist),
                     style = MaterialTheme.typography.bodyMedium,
                     color = musicRowSupportingColor(isCurrent),
                     maxLines = 1,

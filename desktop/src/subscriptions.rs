@@ -19,7 +19,7 @@ use some_core::{
 use crate::{
     app::SomeApp,
     feeds::away,
-    language::t,
+    language::texts,
     media::{Items, Media},
     source::Source,
     words,
@@ -506,7 +506,7 @@ impl SomeApp {
                 let _ = app.update(cx, |app, cx| {
                     app.end_update(found, cx);
                     if came == 0 && app.subscriptions.state != State::Failed {
-                        app.say(t("Couldn't refresh."), cx);
+                        app.say(texts::home_refresh_failed(), cx);
                     }
                 });
             }
@@ -539,7 +539,7 @@ impl SomeApp {
     pub fn forget_newest(&mut self, cx: &mut Context<Self>) {
         let work = self.work();
         cx.background_spawn(async move { work.forget() }).detach();
-        self.say(t("Saved videos cleared"), cx);
+        self.say(texts::settings_feed_cleared(), cx);
     }
 
     /// Lets the user pick a file with channels, and adds those to the subscriptions.
@@ -548,7 +548,7 @@ impl SomeApp {
             files: true,
             directories: false,
             multiple: false,
-            prompt: Some(t("Import").into()),
+            prompt: Some(texts::subscriptions_import().into()),
         });
         self.subscriptions.importing = Some(cx.spawn(async move |app, cx| {
             let Ok(Ok(Some(files))) = files.await else {
@@ -600,8 +600,8 @@ impl SomeApp {
             let _ = app.update(cx, |app, cx| {
                 app.say(
                     match written {
-                        Ok(()) => t("Subscriptions exported"),
-                        Err(_) => t("Couldn't export subscriptions"),
+                        Ok(()) => texts::settings_subscriptions_exported(),
+                        Err(_) => texts::settings_subscriptions_export_failed(),
                     },
                     cx,
                 );

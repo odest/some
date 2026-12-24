@@ -11,6 +11,7 @@ mod downloads;
 mod feeds;
 mod film;
 mod gather;
+mod icu;
 mod language;
 mod library;
 mod local;

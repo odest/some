@@ -149,9 +149,9 @@ fun TrackMenu(
         }
     } + listOfNotNull(
         onSelect?.let { select ->
-            MenuAction(Icons.Outlined.CheckCircle, stringResource(R.string.library_select)) { choose(select) }
+            MenuAction(Icons.Outlined.CheckCircle, stringResource(R.string.select)) { choose(select) }
         },
-        MenuAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
+        MenuAction(Icons.Outlined.Share, stringResource(R.string.share)) {
             choose { context.share(track) }
         },
     )

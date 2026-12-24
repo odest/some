@@ -75,7 +75,7 @@ internal fun SkipNoticePill(
                     onClick = onUndo,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.inversePrimary),
                 ) {
-                    Text(stringResource(R.string.player_skip_undo))
+                    Text(stringResource(R.string.undo))
                 }
             }
         }

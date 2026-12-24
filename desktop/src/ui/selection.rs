@@ -251,14 +251,14 @@ pub fn selection_toolbar(
     let main = IconButton::new("primary-action", symbol, primary.label())
         .disabled(fitting.is_none())
         .on_click(end(primary));
-    let close = IconButton::new("end-selection", icon("close"), t("Close"))
+    let close = IconButton::new("end-selection", icon("close"), texts::close())
         .on_click(ui.act(|app, _, _| app.selection = None));
     let (all_symbol, all_label) = if everything {
-        ("deselect", t("Clear selection"))
+        ("deselect", texts::clear_selection())
     } else if partly_loaded {
-        ("select_all", t("Select all loaded"))
+        ("select_all", texts::select_loaded())
     } else {
-        ("select_all", t("Select all"))
+        ("select_all", texts::select_all())
     };
     let all = IconButton::new("select-all", icon(all_symbol), all_label).on_click(ui.act(
         move |app, _, _| {
@@ -277,12 +277,12 @@ pub fn selection_toolbar(
         .rounded_full()
         .shadow_lg()
         .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
-        .child(tip(close, "end-selection", t("Close")))
+        .child(tip(close, "end-selection", texts::close()))
         .child(
             text(
                 TypeRole::TitleMedium,
                 ColorRole::ON_SURFACE,
-                phrase("{} selected", selection.picked.len().to_string()),
+                texts::selected_count(selection.picked.len().to_string()),
             )
             .px(rem(ITEM_GAP))
             .whitespace_nowrap(),
@@ -308,7 +308,7 @@ pub fn selection_toolbar(
         ui,
         "selected-more",
         icon("more_vert"),
-        t("Options"),
+        texts::options(),
         more_open,
         actions.iter().map(|action| {
             MaterialMenuItem::new(action.label())

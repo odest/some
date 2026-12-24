@@ -108,7 +108,7 @@ fun BoxScope.CoverBadges(
 @Composable
 private fun CountBadge(count: Long, modifier: Modifier) {
     CoverBadge(
-        text = pluralStringResource(R.plurals.search_video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count),
+        text = pluralStringResource(R.plurals.video_count, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), count),
         container = ImageBadgeColor,
         content = OnImage,
         modifier = modifier,

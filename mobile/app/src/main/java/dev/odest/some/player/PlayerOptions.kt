@@ -138,7 +138,7 @@ internal fun BoxScope.PlayerSheets(
     // One panel per sheet, so each keeps its content while it slides away.
     AdaptiveSheet(
         visible = openSheet == TrackSheet.OPTIONS,
-        title = stringResource(R.string.player_options),
+        title = stringResource(R.string.options),
         onDismiss = {
             onOpenSheetChange(nextSheet)
             nextSheet = null

@@ -74,9 +74,9 @@ the end of its section.
 - **Every list is asked for with a `Query`**, also to be played or queued as a whole (`gather.rs`). What
   its page has loaded is taken over from there, and the rest joins what plays.
 - **What can be done with items is in `actions.rs`**, once for menus, buttons, and selections.
-- **The code has its texts in English, in `t("…")`.** `language/turkish.rs` has them in Turkish, in the
-  phone's words. A test reads the code and fails for a text that isn't there, or one nothing uses. Where
-  the same English words mean two things, what follows an `@` tells them apart.
+- **The texts the phone has too are in `../i18n/`, the others in `i18n/`**: see
+  [The texts of the apps](../../docs/i18n.md). `build/texts.rs` writes a function from each, so the
+  compiler finds a text that isn't there, one that gets the wrong values, and one nothing uses.
 - **What is kept says nothing that changes by the day.** A liked video is kept without its views and its
   age, which would be wrong soon, and playlists hold songs and videos whole, so they show without a
   network.
@@ -124,8 +124,9 @@ the end of its section.
 - **Thumbnails of videos come from Windows**, which keeps them for the Explorer too. mpv makes those it
   can't: it has nothing for HEVC until that is installed from the Store.
 - **Only subtitles inside a video are offered**, not files beside it, as on the phone.
-- **Languages are named by Windows' copy of ICU**, since it can do so in the app's language, which may be
-  another than Windows'.
+- **Windows' copy of ICU names languages, writes numbers and ages, and tells one from many**, since it can
+  do so in the app's language, which may be another than Windows'. Android does it with the same library,
+  so both apps say the same.
 - **Files that are only in OneDrive show by their name.** Reading them would download them.
 - **A deleted file is gone from every list too**, and isn't in the recycle bin, as the dialog says. The
   phone deletes for good as well.

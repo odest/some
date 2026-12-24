@@ -365,7 +365,7 @@ private fun SongListPage(
                         // How many songs, below the title as on an album's page.
                         if (shown.isNotEmpty()) {
                             Text(
-                                pluralStringResource(R.plurals.collection_count, shown.size, shown.size),
+                                pluralStringResource(R.plurals.song_count, shown.size, shown.size),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -384,7 +384,7 @@ private fun SongListPage(
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
-                                Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlay(shown.shuffled(), 0) },
@@ -392,7 +392,7 @@ private fun SongListPage(
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
-                                Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
+                                Icon(Icons.Filled.Shuffle, stringResource(R.string.shuffle))
                             }
                         }
                     }

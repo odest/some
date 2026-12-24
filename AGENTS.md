@@ -12,12 +12,13 @@ Scope is deliberately narrow. Implement only what the current features need, and
 core/      YouTube and YouTube Music access and song recognition both apps share, in Rust
 mobile/    Android app
 desktop/   Windows app, in Rust
+i18n/      The texts both apps have, in every language
 assets/    Logo, README badges and screenshots
-docs/      UI design and feature guides, and the shared core
+docs/      UI design and feature guides, the shared core and the texts
 tools/     Logo and badge generators, screenshot tools
 ```
 
-Before working in `mobile/`, read [its instructions](mobile/AGENTS.md). Before changing how either app reaches YouTube, read [The shared core](docs/core.md).
+Before working in `mobile/` or `desktop/`, read its instructions: [mobile](mobile/AGENTS.md), [desktop](desktop/AGENTS.md). Before changing how either app reaches YouTube, read [The shared core](docs/core.md). Before adding or changing what either app says, read [The texts of the apps](docs/i18n.md).
 
 ## Conventions
 

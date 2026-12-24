@@ -13,10 +13,9 @@ use some_core::{
 
 use crate::{
     app::{Kept, Page, SomeApp},
-    language::t,
+    language::texts,
     media::{Items, Media, Own},
     views::{Listing, Order, Sort},
-    words,
 };
 
 /// What each list is kept as.
@@ -213,9 +212,9 @@ impl Library {
 
     pub fn title(&self, kept: Kept) -> SharedString {
         match kept {
-            Kept::LikedSongs => t("Liked songs").into(),
-            Kept::LikedVideos => t("Liked videos").into(),
-            Kept::WatchLater => t("Watch later").into(),
+            Kept::LikedSongs => texts::library_liked_songs().into(),
+            Kept::LikedVideos => texts::library_liked_videos().into(),
+            Kept::WatchLater => texts::library_watch_later().into(),
             _ => self
                 .playlist(kept)
                 .map(|list| list.name.clone())
@@ -264,7 +263,7 @@ impl Library {
             kept,
             title: self.title(kept),
             named: true,
-            details: words::songs(items.len()).into(),
+            details: texts::song_count(items.len() as u64).into(),
             count: items.len(),
             covers: covers
                 .map(|item| item.picture().map(str::to_owned))

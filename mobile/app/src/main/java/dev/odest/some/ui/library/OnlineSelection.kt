@@ -91,7 +91,7 @@ internal fun TrackSelectionToolbar(
             LibraryAction(Icons.Outlined.SmartDisplay, R.string.track_download_video, opensPanel = true) {
                 requestDownload { selected.forEach { Downloads.downloadSongVideo(context, it.videoId) } }
             },
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+            LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareLinks(selected.map { "https://music.youtube.com/watch?v=${it.videoId}" })
             },
         ),
@@ -178,7 +178,7 @@ internal fun YouTubeVideoSelectionToolbar(
             if (downloadable.isEmpty()) null else LibraryAction(Icons.Outlined.MusicNote, R.string.track_download_music, opensPanel = true) {
                 requestDownload { downloadable.forEach { (id, _) -> Downloads.downloadSong(context, id) } }
             },
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+            LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareLinks(selected.map { it.url })
             },
         ),

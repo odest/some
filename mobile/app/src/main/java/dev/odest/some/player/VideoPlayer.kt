@@ -589,7 +589,7 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(), colors = onImageIconButtonColors()) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
             }
             Text(
                 text = title.orEmpty(),
@@ -610,7 +610,7 @@ private fun Controls(
                     shapes = IconButtonDefaults.shapes(),
                     colors = onImageIconButtonColors(),
                 ) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
+                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options))
                 }
             }
         }
@@ -850,7 +850,7 @@ private fun LiveButton(atLiveEdge: Boolean, onClick: () -> Unit) {
                 ),
         )
         Spacer(Modifier.width(6.dp))
-        Text(text = stringResource(R.string.player_live), style = MaterialTheme.typography.labelLarge)
+        Text(text = stringResource(R.string.live_badge), style = MaterialTheme.typography.labelLarge)
     }
 }
 

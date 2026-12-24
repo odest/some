@@ -23,7 +23,7 @@ pub fn rail(
     // A closing rail keeps its labels until it is about as narrow as without them.
     let open = open || width > RAIL_WIDTH + 40.;
     let is_shortcut = open && page.is_some_and(|page| SHORTCUTS.iter().any(|(at, ..)| at == page));
-    let item = |(tab, key, label, symbol): (Tab, &'static str, &'static str, &'static str)| {
+    let item = |(tab, key, label, symbol): (Tab, &'static str, TextFn, &'static str)| {
         let selected = tab == selected && !is_shortcut;
         let press = ui.act(move |app, window, cx| app.press_tab(tab, window, cx));
         if open {
@@ -33,7 +33,7 @@ pub fn rail(
                 icon(symbol)
             };
             let symbol = |ink| glyph(symbol, 24., ink).into_any_element();
-            wide_item(key, t(label), symbol, selected, press).into_any_element()
+            wide_item(key, label(), symbol, selected, press).into_any_element()
         } else {
             NavigationItem::new(key, nav_item(tab))
                 .selected(selected)
@@ -54,14 +54,14 @@ pub fn rail(
     let lists = open.then(|| {
         column()
             .w_full()
-            .child(title(t("Playlists")))
+            .child(title(texts::playlists()))
             .children(SHORTCUTS.into_iter().map(|(at, key, label, symbol)| {
                 let selected = page == Some(&at);
                 let symbol = |ink| glyph(icon(symbol), 24., ink).into_any_element();
                 let press = ui.act(move |app, _, _| app.go_to(Tab::Library, at.clone()));
-                wide_item(key, t(label), symbol, selected, press)
+                wide_item(key, label(), symbol, selected, press)
             }))
-            .children((!subscriptions.is_empty()).then(|| title(t("Subscriptions"))))
+            .children((!subscriptions.is_empty()).then(|| title(texts::subscriptions())))
             .children(subscriptions.iter().take(CHANNELS).enumerate().filter_map(
                 |(index, channel)| {
                     let at = channel.page()?;
@@ -79,7 +79,7 @@ pub fn rail(
         .id("rail")
         .debug_selector(|| "rail".into())
         .role(Role::Navigation)
-        .aria_label(t("Navigation"))
+        .aria_label(texts::navigation())
         .relative()
         .w(rem(width))
         .h_full()
@@ -99,32 +99,32 @@ pub fn rail(
 }
 
 /// The lists of the library that an open rail leads to.
-const SHORTCUTS: [(Page, &str, &str, &str); 5] = [
+const SHORTCUTS: [(Page, &str, TextFn, &str); 5] = [
     (
         Page::Kept(Kept::LikedSongs),
         "rail-songs",
-        n("Liked songs"),
+        texts::library_liked_songs,
         "favorite",
     ),
     (
         Page::Kept(Kept::LikedVideos),
         "rail-videos",
-        n("Liked videos"),
+        texts::library_liked_videos,
         "thumb_up",
     ),
     (
         Page::Kept(Kept::WatchLater),
         "rail-later",
-        n("Watch later"),
+        texts::library_watch_later,
         "schedule",
     ),
     (
         Page::Playlists,
         "rail-playlists",
-        n("All playlists"),
+        texts::playlists_all,
         "queue_music",
     ),
-    (Page::Saved, "rail-saved", n("Saved"), "bookmark"),
+    (Page::Saved, "rail-saved", texts::library_saved, "bookmark"),
 ];
 
 fn wide_item(
@@ -164,5 +164,5 @@ pub fn nav_item(tab: Tab) -> NavItem {
         .find(|(item, ..)| *item == tab)
         .expect("every tab is listed");
     let symbol = gpui_kit_material::icons::Symbol::named(symbol).expect("a Material Symbol");
-    NavItem::new(key, t(label), NavIcon::symbol(symbol))
+    NavItem::new(key, label(), NavIcon::symbol(symbol))
 }

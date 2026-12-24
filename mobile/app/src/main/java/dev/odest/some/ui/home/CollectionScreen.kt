@@ -168,8 +168,8 @@ internal fun CollectionScreen(
                         // header of its own.
                         if (tracks.isNotEmpty()) {
                             Text(
-                                if (model.hasNext) stringResource(R.string.collection_count_more, tracks.size)
-                                else pluralStringResource(R.plurals.collection_count, tracks.size, tracks.size),
+                                if (model.hasNext) stringResource(R.string.song_count_more, tracks.size)
+                                else pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -188,7 +188,7 @@ internal fun CollectionScreen(
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
-                                Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlay(tracks.shuffled(), 0) },
@@ -196,7 +196,7 @@ internal fun CollectionScreen(
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
-                                Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
+                                Icon(Icons.Filled.Shuffle, stringResource(R.string.shuffle))
                             }
                             SaveButton(savedMusic(collection), Modifier.size(PrimaryActionHeight), enabled = tracks.isNotEmpty())
                         }

@@ -45,7 +45,7 @@ private enum class PlaylistPanel { MENU, RENAME, DELETE }
 internal fun PlaylistOptionsButton(name: String, onRename: (String) -> Unit, onDelete: () -> Unit) {
     var panel by rememberSaveable { mutableStateOf<PlaylistPanel?>(null) }
     IconButton(onClick = { panel = PlaylistPanel.MENU }, shapes = IconButtonDefaults.shapes()) {
-        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
+        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options))
     }
     when (panel) {
         PlaylistPanel.MENU -> {
@@ -85,16 +85,16 @@ internal fun PlaylistOptionsButton(name: String, onRename: (String) -> Unit, onD
         PlaylistPanel.RENAME -> RenamePlaylistSheet(name, onRename = onRename, onDismiss = { panel = null })
         PlaylistPanel.DELETE -> AlertDialog(
             onDismissRequest = { panel = null },
-            title = { Text(stringResource(R.string.library_delete_title, name)) },
+            title = { Text(stringResource(R.string.delete_title, name)) },
             text = { Text(stringResource(R.string.playlist_delete_message)) },
             confirmButton = {
                 TextButton(onClick = {
                     panel = null
                     onDelete()
-                }) { Text(stringResource(R.string.library_delete)) }
+                }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { panel = null }) { Text(stringResource(R.string.library_delete_cancel)) }
+                TextButton(onClick = { panel = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
         null -> Unit

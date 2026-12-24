@@ -141,7 +141,7 @@ internal fun SongSelectionToolbar(
                 added = false
                 adding = true
             },
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+            LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareFiles(selected.map { MediaFile(it.uri, it.title) }, "audio/*")
             },
         ),
@@ -188,7 +188,7 @@ internal fun VideoSelectionToolbar(
                 added = false
                 adding = true
             },
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+            LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareFiles(selected.map { MediaFile(it.uri, it.title) }, "video/*")
             },
         ),
@@ -263,7 +263,7 @@ internal fun <K> SelectionToolbar(
                 }
             },
         ) {
-            SheetTitle(stringResource(R.string.library_selected_count, count))
+            SheetTitle(stringResource(R.string.selected_count, count))
         }
     }
     HorizontalFloatingToolbar(
@@ -276,7 +276,7 @@ internal fun <K> SelectionToolbar(
             Icon(Icons.Outlined.Close, stringResource(R.string.close))
         }
         Text(
-            stringResource(R.string.library_selected_count, count),
+            stringResource(R.string.selected_count, count),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -291,9 +291,9 @@ internal fun <K> SelectionToolbar(
                 imageVector = if (allSelected) Icons.Outlined.Deselect else Icons.Outlined.SelectAll,
                 contentDescription = stringResource(
                     when {
-                        allSelected -> R.string.library_clear_selection
-                        partial -> R.string.library_select_loaded
-                        else -> R.string.library_select_all
+                        allSelected -> R.string.clear_selection
+                        partial -> R.string.select_loaded
+                        else -> R.string.select_all
                     },
                 ),
             )
@@ -332,7 +332,7 @@ internal fun <K> SelectionToolbar(
             exit = fadeOut() + shrinkHorizontally(),
         ) {
             IconButton(onClick = { showMore = true }, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.Filled.MoreVert, stringResource(R.string.player_options))
+                Icon(Icons.Filled.MoreVert, stringResource(R.string.options))
             }
         }
     }

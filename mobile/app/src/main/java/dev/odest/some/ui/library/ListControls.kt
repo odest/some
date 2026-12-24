@@ -181,7 +181,7 @@ internal fun songSortLabel(sort: SongSort): String = stringResource(
     when (sort) {
         SongSort.RECENT -> R.string.list_sort_recent
         SongSort.TITLE -> R.string.list_sort_title
-        SongSort.ARTIST -> R.string.list_sort_artist
+        SongSort.ARTIST -> R.string.artist
         SongSort.LENGTH -> R.string.list_sort_length
     },
 )
@@ -201,7 +201,7 @@ internal fun keptVideoSortLabel(sort: KeptVideoSort): String = stringResource(
     when (sort) {
         KeptVideoSort.RECENT -> R.string.list_sort_recent
         KeptVideoSort.TITLE -> R.string.list_sort_title
-        KeptVideoSort.CHANNEL -> R.string.list_sort_channel
+        KeptVideoSort.CHANNEL -> R.string.channel
         KeptVideoSort.LENGTH -> R.string.list_sort_length
     },
 )
@@ -211,7 +211,7 @@ internal fun keptVideoSortLabel(sort: KeptVideoSort): String = stringResource(
 internal fun groupSortLabel(kind: DeviceGroupKind, sort: GroupSort): String = stringResource(
     when (sort) {
         GroupSort.RECENT -> R.string.list_sort_recent
-        GroupSort.NAME -> if (kind == DeviceGroupKind.ALBUM) R.string.list_sort_title else R.string.list_sort_name
+        GroupSort.NAME -> if (kind == DeviceGroupKind.ALBUM) R.string.list_sort_title else R.string.name
     },
 )
 
@@ -227,6 +227,6 @@ internal fun collectionSortLabel(sort: CollectionSort): String = stringResource(
 internal fun subscriptionSortLabel(sort: SubscriptionSort): String = stringResource(
     when (sort) {
         SubscriptionSort.LAST_UPLOAD -> R.string.list_sort_last_upload
-        SubscriptionSort.NAME -> R.string.list_sort_name
+        SubscriptionSort.NAME -> R.string.name
     },
 )

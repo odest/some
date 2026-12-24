@@ -278,7 +278,7 @@ internal fun ChannelCard(channel: SearchItem.Channel, modifier: Modifier = Modif
                     channel.subscriberCount?.let { count ->
                         Text(
                             text = pluralStringResource(
-                                R.plurals.search_subscribers,
+                                R.plurals.subscriber_count,
                                 count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                                 countFormat.format(count),
                             ),
@@ -374,7 +374,7 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, mod
         )
         CollectionMenu(menu, onDismiss = { menuOpen = false })
     }
-    val kind = stringResource(if (playlist.isMix) R.string.search_mix else R.string.search_playlist)
+    val kind = stringResource(if (playlist.isMix) R.string.search_mix else R.string.playlist)
     VideoCard(
         title = playlist.title,
         // Search results don't carry the maker's picture, so the maker goes in the details instead

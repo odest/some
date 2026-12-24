@@ -11,7 +11,7 @@ use some_core::{
 
 use crate::{
     app::{Kept, Page},
-    language::t,
+    language::texts,
     source::Query,
     words,
 };
@@ -252,7 +252,7 @@ impl By {
 /// Everyone a song is by.
 pub fn artists(song: &Song) -> SharedString {
     if song.artists.is_empty() {
-        return t("Unknown artist").into();
+        return texts::unknown_artist().into();
     }
     names(&song.artists).into()
 }

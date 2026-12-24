@@ -196,9 +196,9 @@ import kotlinx.coroutines.launch
  * by [kind], with the order kept in [list].
  */
 private enum class DeviceMusicView(val label: Int, val kind: DeviceGroupKind?, val list: OrderedList) {
-    SONGS(R.string.search_music_songs, null, OrderedList.DEVICE_SONGS),
-    ALBUMS(R.string.search_music_albums, DeviceGroupKind.ALBUM, OrderedList.DEVICE_ALBUMS),
-    ARTISTS(R.string.search_music_artists, DeviceGroupKind.ARTIST, OrderedList.DEVICE_ARTISTS),
+    SONGS(R.string.songs, null, OrderedList.DEVICE_SONGS),
+    ALBUMS(R.string.albums, DeviceGroupKind.ALBUM, OrderedList.DEVICE_ALBUMS),
+    ARTISTS(R.string.artists, DeviceGroupKind.ARTIST, OrderedList.DEVICE_ARTISTS),
     FOLDERS(R.string.library_folders, DeviceGroupKind.FOLDER, OrderedList.DEVICE_FOLDERS),
 }
 
@@ -209,8 +209,8 @@ private val ChipsToListGap = 8.dp
 
 /** The kinds of media the Library tab shows, in switcher order. */
 private enum class LibrarySection(override val label: Int, override val icon: ImageVector) : PagerSection {
-    VIDEOS(R.string.library_videos, Icons.Outlined.SmartDisplay),
-    MUSIC(R.string.library_music, Icons.Outlined.MusicNote),
+    VIDEOS(R.string.video, Icons.Outlined.SmartDisplay),
+    MUSIC(R.string.music, Icons.Outlined.MusicNote),
 }
 
 /**
@@ -250,7 +250,7 @@ internal fun LibraryScreen(
     val likedStore = remember(context) { LikedSongs(context) }
     val liked by likedStore.items.collectAsStateWithLifecycle(initialValue = emptyList())
     val likedTitle = stringResource(R.string.library_liked_songs)
-    val likedSubtitle = pluralStringResource(R.plurals.collection_count, liked.size, liked.size)
+    val likedSubtitle = pluralStringResource(R.plurals.song_count, liked.size, liked.size)
     val likedCard = MusicCollection(LIKED_ID, likedTitle, likedSubtitle, null)
     // The app's own video lists, the liked ones and watch later, lead the video playlists the same way.
     val videoListCards = VideoListKind.entries.map { rememberVideoListCard(it) }
@@ -297,7 +297,7 @@ internal fun LibraryScreen(
     val videoPlaylistsStore = remember(context) { VideoPlaylists(context) }
     val videoPlaylists by videoPlaylistsStore.playlists.collectAsStateWithLifecycle(initialValue = emptyList())
     var newPlaylistFor by rememberSaveable { mutableStateOf<SavedKind?>(null) }
-    val playlistsTitle = stringResource(R.string.library_playlists)
+    val playlistsTitle = stringResource(R.string.playlists)
     val newPlaylistLabel = stringResource(R.string.library_create_playlist)
     // Each playlist's cover by its card's ID; null while it is empty, for its icon to stand in.
     val musicCovers = remember(musicPlaylists) { musicPlaylists.associate { playlistId(it.id) to it.musicCover() } }
@@ -305,7 +305,7 @@ internal fun LibraryScreen(
     // The liked songs first, then the playlists made here, the newest first.
     val musicListCards = listOf(likedCard) + musicPlaylists.asReversed().map { playlist ->
         val count = playlist.items.size
-        MusicCollection(playlistId(playlist.id), playlist.name, pluralStringResource(R.plurals.collection_count, count, count), null)
+        MusicCollection(playlistId(playlist.id), playlist.name, pluralStringResource(R.plurals.song_count, count, count), null)
     }
     // The app's own video lists first, then the playlists made here, the newest first. Their
     // count is on the cover, so they need no line below the title.
@@ -676,7 +676,7 @@ internal fun LocalSongMenu(
     }
     LibraryMenu(
         title = song.title,
-        subtitle = song.artist ?: stringResource(R.string.music_unknown_artist),
+        subtitle = song.artist ?: stringResource(R.string.unknown_artist),
         actions = listOfNotNull(
             LibraryAction(like.icon, like.label) { like.toggle() },
             // The queue first, then the playlists, so the two kinds of list don't mix.
@@ -684,9 +684,9 @@ internal fun LocalSongMenu(
             LibraryAction(Icons.AutoMirrored.Outlined.QueueMusic, R.string.track_add_to_queue) { player.addToQueue(song) },
             liked?.let { LibraryAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, opensPanel = true) { adding = true } },
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
-            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.library_select, onClick = it) },
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(song.uri, song.title, "audio/*") },
-            LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onClick = onDelete),
+            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.select, onClick = it) },
+            LibraryAction(Icons.Outlined.Share, R.string.share) { context.shareFile(song.uri, song.title, "audio/*") },
+            LibraryAction(Icons.Outlined.Delete, R.string.delete, onClick = onDelete),
         ),
         onDismiss = onDismiss,
     ) {
@@ -727,9 +727,9 @@ internal fun LocalVideoMenu(
             LibraryAction(like.icon, like.label) { like.toggle() },
             LibraryAction(Icons.Outlined.LibraryAdd, R.string.playlist_add, opensPanel = true) { adding = true },
             onRemoveFromPlaylist?.let { LibraryAction(Icons.Outlined.RemoveCircleOutline, R.string.playlist_remove, onClick = it) },
-            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.library_select, onClick = it) },
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) { context.shareFile(video.uri, video.title, "video/*") },
-            LibraryAction(Icons.Outlined.Delete, R.string.library_delete, onClick = onDelete),
+            onSelect?.let { LibraryAction(Icons.Outlined.CheckCircle, R.string.select, onClick = it) },
+            LibraryAction(Icons.Outlined.Share, R.string.share) { context.shareFile(video.uri, video.title, "video/*") },
+            LibraryAction(Icons.Outlined.Delete, R.string.delete, onClick = onDelete),
         ),
         onDismiss = onDismiss,
     ) {
@@ -907,7 +907,7 @@ private fun AllSaved(
     selection: KeptSelection? = null,
 ) {
     val gap = if (isVideo) VideoCardGap else ItemGap
-    val playlistLabel = stringResource(R.string.search_playlist)
+    val playlistLabel = stringResource(R.string.playlist)
     // The collection whose menu is open, with the menu.
     var menu by remember { mutableStateOf<Pair<String, MenuCollection>?>(null) }
     val selecting = selection?.active == true
@@ -929,7 +929,7 @@ private fun AllSaved(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                 }
                 Spacer(Modifier.width(ItemGap))
                 Text(
@@ -1248,9 +1248,9 @@ private fun MusicList(
 @Composable
 internal fun groupTitle(group: DeviceGroup): String = group.name ?: stringResource(
     when (group.kind) {
-        DeviceGroupKind.ALBUM -> R.string.library_unknown_album
-        DeviceGroupKind.ARTIST -> R.string.music_unknown_artist
-        DeviceGroupKind.FOLDER -> R.string.library_unknown_folder
+        DeviceGroupKind.ALBUM -> R.string.unknown_album
+        DeviceGroupKind.ARTIST -> R.string.unknown_artist
+        DeviceGroupKind.FOLDER -> R.string.unknown_folder
     },
 )
 
@@ -1260,8 +1260,8 @@ internal fun groupTitle(group: DeviceGroup): String = group.name ?: stringResour
  */
 @Composable
 private fun groupSubtitle(group: DeviceGroup): String = when (group.kind) {
-    DeviceGroupKind.ALBUM -> group.mainArtist ?: stringResource(R.string.music_unknown_artist)
-    else -> pluralStringResource(R.plurals.collection_count, group.songs.size, group.songs.size)
+    DeviceGroupKind.ALBUM -> group.mainArtist ?: stringResource(R.string.unknown_artist)
+    else -> pluralStringResource(R.plurals.song_count, group.songs.size, group.songs.size)
 }
 
 /** A group's picture: one of its songs' covers, or nothing for a folder, which shows its icon. */
@@ -1364,7 +1364,7 @@ private fun SongGridItem(song: LocalSong, isCurrent: Boolean, checked: Boolean, 
                 }
             }
         }
-        ItemText(song.title, song.artist ?: stringResource(R.string.music_unknown_artist))
+        ItemText(song.title, song.artist ?: stringResource(R.string.unknown_artist))
     }
 }
 
@@ -1409,7 +1409,7 @@ internal fun SongRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = song.artist ?: stringResource(R.string.music_unknown_artist),
+                    text = song.artist ?: stringResource(R.string.unknown_artist),
                     style = MaterialTheme.typography.bodyMedium,
                     color = musicRowSupportingColor(highlighted),
                     maxLines = 1,

@@ -149,12 +149,12 @@ fun VideoMenu(
             null
         },
         onSelect?.let { select ->
-            VideoAction(Icons.Outlined.CheckCircle, R.string.library_select) {
+            VideoAction(Icons.Outlined.CheckCircle, R.string.select) {
                 select()
                 close()
             }
         },
-        VideoAction(Icons.Outlined.Share, R.string.track_share) {
+        VideoAction(Icons.Outlined.Share, R.string.share) {
             context.share(video)
             close()
         },

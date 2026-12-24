@@ -100,8 +100,8 @@ import dev.odest.some.ui.components.rememberVideoDetails
 
 /** What the Home tab shows, in switcher order. */
 private enum class HomeSection(override val label: Int, override val icon: ImageVector) : PagerSection {
-    VIDEOS(R.string.home_videos, Icons.Outlined.SmartDisplay),
-    MUSIC(R.string.home_music, Icons.Outlined.MusicNote),
+    VIDEOS(R.string.video, Icons.Outlined.SmartDisplay),
+    MUSIC(R.string.music, Icons.Outlined.MusicNote),
 }
 
 /**
@@ -273,7 +273,7 @@ private fun FeedLoading(progress: Float?, modifier: Modifier) {
             Box(contentAlignment = Alignment.Center) {
                 CircularWavyProgressIndicator(progress = { progress }, modifier = Modifier.size(FeedProgressSize))
                 Text(
-                    text = stringResource(R.string.home_feed_progress, (progress * 100).toInt()),
+                    text = stringResource(R.string.percent, (progress * 100).toInt()),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -456,7 +456,7 @@ private fun LiveStreamList(
         val countFormat = CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT)
         val text: (Long) -> String = { count ->
             resources.getQuantityString(
-                R.plurals.live_watching,
+                R.plurals.watching_count,
                 count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                 countFormat.format(count),
             )

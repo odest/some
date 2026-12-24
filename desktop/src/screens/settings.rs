@@ -12,14 +12,14 @@ use crate::{
 };
 
 /// What a video can start in at most, with the lines of it.
-const QUALITIES: [(&str, Option<u32>); 7] = [
-    (n("Auto"), None),
-    ("2160p", Some(2160)),
-    ("1440p", Some(1440)),
-    ("1080p", Some(1080)),
-    ("720p", Some(720)),
-    ("480p", Some(480)),
-    ("360p", Some(360)),
+const QUALITIES: [Option<u32>; 7] = [
+    None,
+    Some(2160),
+    Some(1440),
+    Some(1080),
+    Some(720),
+    Some(480),
+    Some(360),
 ];
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
@@ -29,107 +29,136 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let list = &app.subscriptions;
     let quality = QUALITIES
         .iter()
-        .position(|(_, lines)| *lines == app.settings.quality)
+        .position(|lines| *lines == app.settings.quality)
         .unwrap_or(0);
-    let language = Language::ALL
-        .iter()
-        .position(|(language, _)| *language == app.settings.language)
+    let language = Language::all()
+        .position(|language| language == app.settings.language)
         .unwrap_or(0);
     let importing = list.import == Import::Reading;
     let has_channels = !list.is_empty() && !importing;
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(group(
-            t("Appearance"),
+            texts::settings_section_appearance(),
             vec![
                 Entry::Theme(themes(app, ui).into_any_element()),
                 Entry::Opens(
-                    icon_row("language-row", "language", t("Language")).trailing(choice_menu(
-                        app,
-                        ui,
-                        "language",
-                        &Language::ALL.map(|(_, label)| t(label)),
-                        language,
-                        |app, index, window, cx| app.speak(Language::ALL[index].0, window, cx),
-                    )),
+                    icon_row("language-row", "language", texts::settings_language()).trailing(
+                        choice_menu(
+                            app,
+                            ui,
+                            "language",
+                            Language::all().map(|language| language.name().into()),
+                            language,
+                            |app, index, window, cx| {
+                                let picked = Language::all().nth(index).unwrap_or_default();
+                                app.speak(picked, window, cx)
+                            },
+                        ),
+                    ),
                     Box::new(menu("language")),
                 ),
             ],
         ))
         .child(group(
-            t("Playback"),
+            texts::settings_section_playback(),
             vec![
                 Entry::Opens(
-                    icon_row("quality-row", "high_quality", t("Default video quality"))
-                        .details(t("Auto adapts to your connection"))
-                        .trailing(choice_menu(
-                            app,
-                            ui,
-                            "quality",
-                            &QUALITIES.map(|(label, _)| t(label)),
-                            quality,
-                            |app, index, _, _| {
-                                app.set(|settings| settings.quality = QUALITIES[index].1)
-                            },
-                        )),
+                    icon_row(
+                        "quality-row",
+                        "high_quality",
+                        texts::settings_video_quality(),
+                    )
+                    .details(texts::settings_video_quality_summary())
+                    .trailing(choice_menu(
+                        app,
+                        ui,
+                        "quality",
+                        QUALITIES.map(|lines| match lines {
+                            Some(lines) => format!("{lines}p").into(),
+                            None => texts::player_quality_auto().into(),
+                        }),
+                        quality,
+                        |app, index, _, _| app.set(|settings| settings.quality = QUALITIES[index]),
+                    )),
                     Box::new(menu("quality")),
                 ),
                 Entry::Opens(
-                    icon_row("sponsorblock", "fast_forward", "SponsorBlock")
-                        .details(t("Skip sponsors, self-promotion and reminders"))
-                        .trailing(skip_switch(app, ui)),
+                    icon_row(
+                        "sponsorblock",
+                        "fast_forward",
+                        texts::settings_sponsorblock(),
+                    )
+                    .details(texts::settings_sponsorblock_summary())
+                    .trailing(skip_switch(app, ui)),
                     Box::new(ui.act(|app, _, _| app.set_skips(!app.settings.skips))),
                 ),
             ],
         ))
         .child(group(
-            t("Subscriptions"),
+            texts::subscriptions(),
             vec![
                 Entry::Opens(
-                    icon_row("import", "subscriptions", t("Import YouTube subscriptions"))
-                        .details(match list.import {
-                            Import::Reading => t("Importing…").into(),
-                            Import::Failed => t("Couldn't import this file.").into(),
-                            Import::None if list.is_empty() => {
-                                t("Choose subscriptions.csv or a Google Takeout zip").into()
-                            }
-                            Import::None => words::channels(list.len()),
-                        })
-                        .failed(list.import == Import::Failed)
-                        .enabled(!importing),
+                    icon_row(
+                        "import",
+                        "subscriptions",
+                        texts::settings_import_subscriptions(),
+                    )
+                    .details(match list.import {
+                        Import::Reading => texts::settings_subscriptions_importing().into(),
+                        Import::Failed => texts::settings_subscriptions_failed().into(),
+                        Import::None if list.is_empty() => {
+                            texts::settings_subscriptions_none().into()
+                        }
+                        Import::None => texts::channel_count(list.len() as u64),
+                    })
+                    .failed(list.import == Import::Failed)
+                    .enabled(!importing),
                     Box::new(ui.act(|app, _, cx| app.import_subscriptions(cx))),
                 ),
                 Entry::Opens(
-                    icon_row("export", "file_upload", t("Export subscriptions"))
-                        .details(t("As subscriptions.csv, the way YouTube exports it"))
-                        .enabled(has_channels),
+                    icon_row(
+                        "export",
+                        "file_upload",
+                        texts::settings_export_subscriptions(),
+                    )
+                    .details(texts::settings_export_subscriptions_summary())
+                    .enabled(has_channels),
                     Box::new(ui.act(|app, _, cx| app.export_subscriptions(cx))),
                 ),
                 Entry::Opens(
-                    icon_row("clear-feed", "cleaning_services", t("Clear saved videos"))
-                        .details(t("Videos are fetched again on the next refresh"))
-                        .enabled(has_channels),
+                    icon_row(
+                        "clear-feed",
+                        "cleaning_services",
+                        texts::settings_clear_feed(),
+                    )
+                    .details(texts::settings_clear_feed_summary())
+                    .enabled(has_channels),
                     Box::new(ui.act(|app, _, cx| app.forget_newest(cx))),
                 ),
                 Entry::Opens(
-                    icon_row("remove", "delete", t("Remove subscriptions"))
-                        .details(t("Home shows live streams again"))
+                    icon_row("remove", "delete", texts::settings_remove_subscriptions())
+                        .details(texts::settings_remove_subscriptions_summary())
                         .enabled(has_channels),
                     Box::new(ask(Dialog::RemoveSubscriptions)),
                 ),
             ],
         ))
         .child(group(
-            t("Search@settings"),
+            texts::settings_section_search(),
             vec![Entry::Opens(
-                icon_row("clear-history", "history", t("Clear search history"))
-                    .details(words::past_searches(app.searches.len()))
-                    .enabled(!app.searches.is_empty()),
+                icon_row(
+                    "clear-history",
+                    "history",
+                    texts::settings_clear_search_history(),
+                )
+                .details(words::past_searches(app.searches.len()))
+                .enabled(!app.searches.is_empty()),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
         ));
     under_bar(
-        page_bar(ui, t("Settings"), None, None),
+        page_bar(ui, texts::tab_settings(), None, None),
         scroll_page(ui, "settings", FULL_WIDTH, 8., content),
     )
 }
@@ -198,7 +227,7 @@ fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
                 .child(text(
                     TypeRole::TitleMedium,
                     ColorRole::ON_SURFACE,
-                    t("Theme"),
+                    texts::settings_theme(),
                 )),
         )
         .child(
@@ -219,8 +248,8 @@ fn skip_switch(app: &SomeApp, ui: &Ui) -> impl IntoElement {
 }
 
 fn themes(app: &SomeApp, ui: &Ui) -> impl IntoElement {
-    ConnectedButtonGroup::new("themes", t("Theme"))
-        .options(Mode::ALL.map(|(_, key, label)| (key, t(label))))
+    ConnectedButtonGroup::new("themes", texts::settings_theme())
+        .options(Mode::ALL.map(|(_, key, label)| (key, label())))
         .selected(app.settings.theme.key())
         .variant(ButtonVariant::Filled)
         .full_width()

@@ -7,7 +7,7 @@ use some_core::Store;
 
 use crate::{
     app::SomeApp,
-    language::t,
+    language::texts,
     media::{Items, Media, artists},
     system,
 };
@@ -32,14 +32,14 @@ pub enum Sort {
 impl Sort {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Added => t("Date added"),
-            Self::Title => t("Title"),
-            Self::Name => t("Name"),
-            Self::Artist => t("Artist"),
-            Self::Channel => t("Channel"),
-            Self::Length => t("Length"),
-            Self::Size => t("Size"),
-            Self::Upload => t("Latest upload"),
+            Self::Added => texts::list_sort_recent(),
+            Self::Title => texts::list_sort_title(),
+            Self::Name => texts::name(),
+            Self::Artist => texts::artist(),
+            Self::Channel => texts::channel(),
+            Self::Length => texts::list_sort_length(),
+            Self::Size => texts::list_sort_size(),
+            Self::Upload => texts::list_sort_last_upload(),
         }
     }
 

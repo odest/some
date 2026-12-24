@@ -12,7 +12,7 @@ use crate::{
     actions::Action,
     app::Section,
     dimens::*,
-    language::t,
+    language::texts,
     pictures::{Form, picture, shape},
 };
 
@@ -477,7 +477,7 @@ pub fn show_all(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     material_button(id, ButtonVariant::Text)
-        .child(t("Show all"))
+        .child(texts::show_all())
         .on_click(on_click)
         .into_any_element()
 }
@@ -569,8 +569,8 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
         .child(
             row()
                 .h_full()
-                .child(segment(Section::Video, "smart_display", t("Video")))
-                .child(segment(Section::Music, "music_note", t("Music"))),
+                .child(segment(Section::Video, "smart_display", texts::video()))
+                .child(segment(Section::Music, "music_note", texts::music())),
         )
 }
 
@@ -622,16 +622,16 @@ pub fn play_actions<H: Fn(&ClickEvent, &mut Window, &mut App) + 'static>(
     play: impl Fn(bool) -> H,
     others: impl IntoIterator<Item = AnyElement>,
 ) -> PlayActions {
-    let shuffle = big_icon_button("shuffle", icon("shuffle"), t("Shuffle"))
+    let shuffle = big_icon_button("shuffle", icon("shuffle"), texts::shuffle())
         .w_full()
         .disabled(!is_something)
         .on_click(play(true));
-    let shuffle = tip(shuffle, "shuffle", t("Shuffle")).into_any_element();
+    let shuffle = tip(shuffle, "shuffle", texts::shuffle()).into_any_element();
     PlayActions {
         play: primary_button("play-all", ButtonVariant::Filled)
             .w_full()
             .icon(filled("play_arrow"))
-            .child(t("Play all"))
+            .child(texts::play_all())
             .disabled(!is_something)
             .on_click(play(false)),
         others: std::iter::once(shuffle).chain(others).collect(),

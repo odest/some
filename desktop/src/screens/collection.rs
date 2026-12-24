@@ -11,7 +11,6 @@ use crate::{
     media::{self, By, Items, Media},
     source::{About, Query},
     ui::*,
-    words,
 };
 
 /// A quiet line under a page's title.
@@ -30,7 +29,7 @@ fn made_by(app: &SomeApp, ui: &Ui, collection: &Collection) -> Option<AnyElement
         1 => words
             .child(tap(
                 KEY,
-                t("Go to artist"),
+                texts::artist_open(),
                 all(8.),
                 ui.open(artists.remove(0)),
             ))
@@ -59,28 +58,28 @@ fn made_by(app: &SomeApp, ui: &Ui, collection: &Collection) -> Option<AnyElement
 
 pub fn music(app: &SomeApp, ui: &Ui, collection: &Collection) -> Div {
     const BLANK: Blank = Blank {
-        failed: n("Couldn't load the songs"),
-        empty: (
-            "music_note",
-            n("Nothing here yet"),
-            n("There is no song in it that can be played."),
-        ),
+        failed: texts::songs_load_error,
+        empty: ("music_note", texts::empty_title, texts::songs_empty),
     };
     let query = Query::Songs(collection.clone());
     let found = app.feeds.get(&query);
     let list = Media::Music(collection.clone());
     let then = Then::Rest(Some(collection.clone()));
-    let queue = big_icon_button("queue-all", icon("queue_music"), t("Add to queue"))
-        .w_full()
-        .on_click(ui.act({
-            let list = Items::new(vec![list.clone()]);
-            move |app, _, cx| app.act(Action::Queue, list.clone(), cx)
-        }));
-    let queue = tip(queue, "queue-all", t("Add to queue"));
+    let queue = big_icon_button(
+        "queue-all",
+        icon("queue_music"),
+        texts::track_add_to_queue(),
+    )
+    .w_full()
+    .on_click(ui.act({
+        let list = Items::new(vec![list.clone()]);
+        move |app, _, cx| app.act(Action::Queue, list.clone(), cx)
+    }));
+    let queue = tip(queue, "queue-all", texts::track_add_to_queue());
     let count = match found.items.len() {
         0 => None,
-        count if found.more => Some(words::songs_so_far(count)),
-        count => Some(words::songs(count)),
+        count if found.more => Some(texts::song_count_more(count)),
+        count => Some(texts::song_count(count as u64)),
     };
     detail_page(
         ui,
@@ -133,7 +132,7 @@ fn author(ui: &Ui, channel: &By) -> AnyElement {
                 .children(channel.page().map(|page| {
                     tap(
                         "playlist-channel",
-                        t("Go to channel"),
+                        texts::collection_open_channel(),
                         all(16.),
                         ui.open(page),
                     )
@@ -145,11 +144,11 @@ fn author(ui: &Ui, channel: &By) -> AnyElement {
 pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
     const LIST: &str = "playlist-video";
     const BLANK: Blank = Blank {
-        failed: n("Couldn't load the playlist"),
+        failed: texts::playlist_load_error,
         empty: (
             "video_library",
-            n("Nothing here yet"),
-            n("There is no video in this playlist that can be shown."),
+            texts::empty_title,
+            texts::playlist_videos_empty,
         ),
     };
     let query = Query::Playlist(playlist.id.clone());
@@ -160,7 +159,7 @@ pub fn videos(app: &SomeApp, ui: &Ui, playlist: &Playlist) -> Div {
         _ => playlist,
     };
     let list = Media::Videos(playlist.clone());
-    let count = playlist.videos.map(words::videos);
+    let count = playlist.videos.map(texts::video_count);
     detail_page(
         ui,
         "video-playlist",

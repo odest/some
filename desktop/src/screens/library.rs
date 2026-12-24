@@ -10,7 +10,12 @@ use crate::{
     words,
 };
 
-const MUSIC_KINDS: [&str; 4] = [n("Songs"), n("Albums"), n("Artists"), n("Folders")];
+const MUSIC_KINDS: [TextFn; 4] = [
+    texts::songs,
+    texts::albums,
+    texts::artists,
+    texts::library_folders,
+];
 pub const DEVICE_VIDEOS: Listing = Listing::new(
     "device-videos",
     &[Sort::Added, Sort::Title, Sort::Size, Sort::Length],
@@ -48,15 +53,15 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let content = column()
         .gap(rem(GROUP_GAP))
         .child(titled(
-            t("Playlists"),
+            texts::playlists(),
             Some(show_all("all-playlists", ui.open(Page::Playlists))),
             shelf(ui, "library-playlists", video, &playlists(app, video), true),
         ))
         .child(if saved.is_empty() {
-            titled(t("Saved"), None, nothing_saved(video))
+            titled(texts::library_saved(), None, nothing_saved(video))
         } else {
             titled(
-                t("Saved"),
+                texts::library_saved(),
                 Some(show_all("all-saved", ui.open(Page::Saved))),
                 shelf(ui, "library-saved", video, &saved, false),
             )
@@ -103,7 +108,7 @@ fn nothing_saved(video: bool) -> Div {
     } else {
         (Cover::square(face), COLLECTION_WIDTH)
     };
-    let message = t("What you save shows up here.");
+    let message = texts::library_saved_empty();
     column()
         .w(rem(width))
         .gap(rem(8.))
@@ -117,7 +122,7 @@ pub fn all_playlists(app: &SomeApp, ui: &Ui) -> Div {
     all_page(
         app,
         ui,
-        t("Playlists"),
+        texts::playlists(),
         playlists_listing(video),
         &lists,
         true,
@@ -128,17 +133,27 @@ pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
     let video = app.section == Section::Video;
     let lists = saved(app, video);
     if lists.is_empty() {
-        let message = t("What you save shows up here.");
+        let message = texts::library_saved_empty();
         let blank = empty_state(
             ShapeKind::SoftBurst,
             "bookmark",
-            t("Nothing here yet"),
+            texts::empty_title(),
             message,
         );
-        let bar = page_bar(ui, t("Saved"), None, None);
-        return under_bar(bar, scroll_page(ui, t("Saved"), FULL_WIDTH, 0., blank));
+        let bar = page_bar(ui, texts::library_saved(), None, None);
+        return under_bar(
+            bar,
+            scroll_page(ui, texts::library_saved(), FULL_WIDTH, 0., blank),
+        );
     }
-    all_page(app, ui, t("Saved"), saved_listing(video), &lists, false)
+    all_page(
+        app,
+        ui,
+        texts::library_saved(),
+        saved_listing(video),
+        &lists,
+        false,
+    )
 }
 
 /// How an item of `lists` is told apart, which the tile that makes a playlist comes before.
@@ -220,8 +235,6 @@ fn list_tile(ui: &Ui, item: &Item, video: bool) -> Div {
     cover_tile(ui, item, cover, badge, details.map(Into::into))
 }
 
-const CREATE: &str = n("Create playlist");
-
 /// The tile that makes a playlist.
 fn create_tile(ui: &Ui, video: bool) -> Div {
     let cover = if video {
@@ -239,7 +252,14 @@ fn create_tile(ui: &Ui, video: bool) -> Div {
         .gap(rem(8.))
         .pb(rem(4.))
         .child(cover.draw(false, None))
-        .child(line(TypeRole::TitleSmall, ColorRole::ON_SURFACE, t(CREATE)).px(rem(4.)))
+        .child(
+            line(
+                TypeRole::TitleSmall,
+                ColorRole::ON_SURFACE,
+                texts::library_create_playlist(),
+            )
+            .px(rem(4.)),
+        )
         .child(create_tap(ui, COVER_CORNER))
 }
 
@@ -271,7 +291,7 @@ fn create_card(ui: &Ui) -> Div {
                 .child(text(
                     TypeRole::TitleMedium,
                     ColorRole::ON_SURFACE,
-                    t(CREATE),
+                    texts::library_create_playlist(),
                 )),
         )
         .child(create_tap(ui, corner))
@@ -280,7 +300,7 @@ fn create_card(ui: &Ui) -> Div {
 fn create_tap(ui: &Ui, corner: f32) -> impl IntoElement {
     tap(
         "create-playlist",
-        t(CREATE),
+        texts::library_create_playlist(),
         all(corner),
         ui.act(|app, window, cx| {
             let dialog = Dialog::NewPlaylist {
@@ -301,13 +321,13 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
     };
     let grid = app.views.is_grid(list);
     let (symbol, label) = if grid {
-        ("view_list", t("Show as list"))
+        ("view_list", texts::list_show_list())
     } else {
-        ("grid_view", t("Show as grid"))
+        ("grid_view", texts::list_show_grid())
     };
     let layout = IconButton::new("layout", icon(symbol), label)
         .on_click(ui.act(move |app, _, _| app.toggle_grid(list)));
-    let title = header(t("On this device")).child(header_action(
+    let title = header(texts::library_on_device()).child(header_action(
         row()
             .gap(rem(ITEM_GAP))
             .child(sort_button(app, ui, list))
@@ -316,10 +336,10 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
     let items = match app.section {
         _ if !app.device.is_known() => loading(),
         Section::Video if app.device.videos.is_empty() => {
-            nothing("video_library", t("No videos on this device."))
+            nothing("video_library", texts::library_no_videos())
         }
         Section::Music if app.device.songs.is_empty() => {
-            nothing("library_music", t("No music on this device."))
+            nothing("library_music", texts::library_no_music())
         }
         Section::Video => device_videos(app, ui, grid),
         Section::Music if kind == 0 => device_songs(app, ui, grid),
@@ -333,7 +353,7 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
                 ui,
                 "library-kind",
                 Some(kind),
-                MUSIC_KINDS.map(t),
+                MUSIC_KINDS.map(|kind| kind()),
             )))
         })
         .child(items)
@@ -341,7 +361,7 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
 
 /// What shows in place of what is on the computer when there is nothing.
 fn nothing(symbol: &'static str, message: &'static str) -> Div {
-    empty_state(ShapeKind::SoftBurst, symbol, t("Nothing here yet"), message)
+    empty_state(ShapeKind::SoftBurst, symbol, texts::empty_title(), message)
 }
 
 fn device_videos(app: &SomeApp, ui: &Ui, grid: bool) -> Div {

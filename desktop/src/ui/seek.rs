@@ -85,6 +85,6 @@ pub fn seek_bar(
                 .absolute()
                 .inset_0()
                 .opacity(0.)
-                .child(MaterialSlider::new(state, t("Position"))),
+                .child(MaterialSlider::new(state, texts::player_position())),
         )
 }
