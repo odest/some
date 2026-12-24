@@ -12,7 +12,7 @@ use std::{
 use roxmltree::{Document, Node};
 
 /// The folders the desktop app has its texts from: those both apps have, and its own.
-const FOLDERS: [&str; 2] = ["../i18n/common", "../i18n/desktop"];
+const FOLDERS: [&str; 2] = ["../i18n/common", "i18n"];
 /// The forms a text can have, besides the one for all other counts.
 const QUANTITIES: [&str; 5] = ["zero", "one", "two", "few", "many"];
 /// What the values that go into a text are called in its function, by their numbers.
