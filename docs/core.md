@@ -33,6 +33,15 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   generator in `mobile/bridge/bindgen`, so its version always matches the library's. Both build types
   use Cargo's release profile: what is tried is what ships. Output is in `mobile/build/rust`, which git
   already ignores.
+- **YouTube is asked in English** by both apps. The Android app always was: NewPipe Extractor only
+  supports `en-GB`, whatever language is passed to it. The app words counts and dates itself.
+- **Region**: the app language's, else the device's, else `US` for YouTube and YouTube Music alike.
+  NewPipe Extractor fell back to `GB`.
+- **The Android side keeps its own types** (`YouTubeVideo`, `SearchItem`, …), which screens and saved
+  lists use, and only fills them differently. `YouTubeChannel` and `YouTubePlaylist` stand in for the
+  library's types that two screens used directly.
+- **A Takeout zip is unpacked in Kotlin**, and the core reads the list in it: the core needs a file it
+  can move around in, and not every Android app that shares one gives that.
 - **`-PsomeEmulator=true`** adds an APK for `x86_64`. Without it the two released ones are built.
 
 ## Done
@@ -42,10 +51,14 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   pages of 16 KB (`SharedCoreTest`). Every `.so` in the APKs is aligned to them.
 - Gate 2: a video, a song, and a live stream play in Media3 from the core's HLS addresses, and go on
   after seeking to their middle and their end (`PlaybackTest`).
+- YouTube in the Android app: search with its filters and suggestions, channels and their lists,
+  playlists, mixes, live streams, the subscriptions' feed and pictures, reading subscriptions, videos,
+  Shorts, chapters, storyboards, and subtitles. Compared field by field with what the old library gave
+  for the same requests.
 
 ## Next
 
-- YouTube, YouTube Music, downloads; then the old libraries go.
+- YouTube Music, then downloads; then the old libraries go.
 
 ## Stuck
 
