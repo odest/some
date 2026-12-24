@@ -86,6 +86,26 @@ impl YouTube {
         }
     }
 
+    /// The ID of the channel at `address`, such as "https://www.youtube.com/@BlenderOfficial".
+    /// An address with a name in place of the ID has to be asked about.
+    pub fn channel_id(&self, address: &str) -> Result<String> {
+        if let Some(id) = id_in(address) {
+            return Ok(id.to_owned());
+        }
+        let page = json!({"url": address});
+        let answer = self
+            .0
+            .ask(Client::Web, "en", "navigation/resolve_url", page)
+            .map_err(|error| match error {
+                Error::Status(404) => Error::Unavailable("This channel does not exist.".into()),
+                error => error,
+            })?;
+        answer
+            .string("endpoint.browseEndpoint.browseId")
+            .filter(|id| id.starts_with("UC"))
+            .ok_or_else(|| Error::unreadable("not a channel's address"))
+    }
+
     /// What follows a [`Page`] of a channel's list or of a playlist.
     pub fn after(&self, next: &str) -> Result<Page<Item>> {
         // Any other list is asked for with a word of YouTube's, but a mix with several fields.
@@ -97,6 +117,12 @@ impl YouTube {
         // After the end YouTube answers without a list.
         Ok(items::following(&answer).unwrap_or_default())
     }
+}
+
+/// The channel's ID, if `address` has it.
+fn id_in(address: &str) -> Option<&str> {
+    let (_, id) = address.split_once("/channel/")?;
+    id.split(['/', '?', '#']).next().filter(|id| !id.is_empty())
 }
 
 fn tabs(answer: &Value) -> impl Iterator<Item = &Value> {
@@ -303,6 +329,17 @@ mod tests {
     }
 
     #[test]
+    fn an_address_with_an_id_is_not_asked_about() {
+        for end in ["", "/videos", "?view=0"] {
+            let address = format!("https://www.youtube.com/channel/{BLENDER}{end}");
+            assert_eq!(id_in(&address), Some(BLENDER));
+        }
+        for address in ["https://www.youtube.com/@BlenderOfficial", "/channel/", ""] {
+            assert_eq!(id_in(address), None);
+        }
+    }
+
+    #[test]
     fn a_channel_without_lists_has_none_open() {
         let id = "UCidyEq0ZC6rcqZmwKt_g_2g";
         let page = read(&answer("channel_topic"), id).unwrap();
@@ -327,6 +364,8 @@ mod tests {
     #[ignore = "asks YouTube"]
     fn youtube_still_lays_channels_out_this_way() {
         let youtube = YouTube::new(crate::Http::default(), "US");
+        let address = "https://www.youtube.com/@BlenderOfficial";
+        assert_eq!(youtube.channel_id(address).unwrap(), BLENDER);
         let page = youtube.channel(BLENDER, None).unwrap();
         assert_eq!(page.open, Some(Tab::Videos));
         assert!(page.list.items.len() > 10, "{page:?}");
