@@ -127,13 +127,13 @@ internal fun VideoPlaylistScreen(
                                 modifier = Modifier.weight(1f).height(PrimaryActionHeight)) {
                                 Icon(Icons.Default.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
-                                Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(onClick = { model.playAll(url) { onPlayAll(it.shuffled()) } },
                                 enabled = !selecting && videos.isNotEmpty() && !model.loading,
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight)) {
-                                Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
+                                Icon(Icons.Default.Shuffle, stringResource(R.string.shuffle))
                             }
                             SaveButton(
                                 SavedCollection(SavedKind.VIDEO, url, playlist?.title.orEmpty(),

@@ -120,7 +120,7 @@ internal class NowPlayingPublisher(
             context,
             NowPlaying(
                 title = metadata.title?.toString().orEmpty(),
-                artist = metadata.artist?.toString() ?: context.getString(R.string.music_unknown_artist),
+                artist = metadata.artist?.toString() ?: context.getString(R.string.unknown_artist),
                 artwork = artwork,
                 // Not isPlaying, which drops while buffering and would make the button flicker.
                 showPause = !Util.shouldShowPlayButton(player),

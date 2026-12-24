@@ -132,7 +132,7 @@ class NowPlayingWidget : GlanceAppWidget() {
     override suspend fun providePreview(context: Context, widgetCategory: Int) {
         val sample = NowPlaying(
             title = context.getString(R.string.widget_preview_title),
-            artist = context.getString(R.string.widget_preview_artist),
+            artist = context.getString(R.string.artist),
             artwork = null,
             showPause = true,
             hasNext = true,
@@ -399,7 +399,7 @@ private fun PlayPauseButton(showPause: Boolean, pill: Dp, modifier: GlanceModifi
 private fun PreviousButton(palette: Palette, corner: Dp, modifier: GlanceModifier) {
     WidgetIconButton(
         icon = R.drawable.ic_widget_previous,
-        contentDescription = LocalContext.current.getString(R.string.music_previous),
+        contentDescription = LocalContext.current.getString(R.string.previous),
         onClick = playbackAction(PlaybackCommand.PREVIOUS),
         container = palette.skipContainer,
         content = palette.skipContent,
@@ -412,7 +412,7 @@ private fun PreviousButton(palette: Palette, corner: Dp, modifier: GlanceModifie
 private fun NextButton(enabled: Boolean, palette: Palette, corner: Dp, modifier: GlanceModifier) {
     WidgetIconButton(
         icon = R.drawable.ic_widget_next,
-        contentDescription = LocalContext.current.getString(R.string.music_next),
+        contentDescription = LocalContext.current.getString(R.string.next),
         onClick = playbackAction(PlaybackCommand.NEXT),
         container = palette.skipContainer,
         content = palette.skipContent,

@@ -36,7 +36,7 @@ fun ConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )

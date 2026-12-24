@@ -337,7 +337,7 @@ private fun TopBar(
         }
         SourceTitle(sourceTitle, onOpenSource, Modifier.weight(1f))
         IconButton(onClick = onOpenMenu, shapes = IconButtonDefaults.shapes()) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.player_options))
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.options))
         }
     }
 }
@@ -461,7 +461,7 @@ private fun TitleAndArtist(nowPlaying: NowPlayingState) {
     // From the queued item, which changes at once on a skip, unlike the service's metadata.
     ArtistLinks(nowPlaying.mediaItem?.artistLinks.orEmpty()) { linkModifier ->
         Text(
-            text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+            text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.unknown_artist),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -522,7 +522,7 @@ private fun Controls(player: Player, compact: Boolean) {
             enabled = shuffle.isEnabled,
             shapes = IconButtonDefaults.toggleableShapes(),
         ) {
-            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.music_shuffle))
+            Icon(Icons.Filled.Shuffle, contentDescription = stringResource(R.string.shuffle))
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(TransportGap),
@@ -536,7 +536,7 @@ private fun Controls(player: Player, compact: Boolean) {
             ) {
                 Icon(
                     imageVector = Icons.Filled.SkipPrevious,
-                    contentDescription = stringResource(R.string.music_previous),
+                    contentDescription = stringResource(R.string.previous),
                     modifier = Modifier.size(skipIcon),
                 )
             }
@@ -560,7 +560,7 @@ private fun Controls(player: Player, compact: Boolean) {
             ) {
                 Icon(
                     imageVector = Icons.Filled.SkipNext,
-                    contentDescription = stringResource(R.string.music_next),
+                    contentDescription = stringResource(R.string.next),
                     modifier = Modifier.size(skipIcon),
                 )
             }

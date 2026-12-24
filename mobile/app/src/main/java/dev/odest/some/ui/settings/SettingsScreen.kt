@@ -209,7 +209,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection(R.string.settings_section_subscriptions) {
+        SettingsSection(R.string.subscriptions) {
             SettingsItem(
                 icon = Icons.Outlined.Subscriptions,
                 title = stringResource(R.string.settings_import_subscriptions),
@@ -218,7 +218,7 @@ fun SettingsScreen(
                     importState == ImportState.FAILED -> stringResource(R.string.settings_subscriptions_failed)
                     subscriptionCount == null -> null
                     channels == 0 -> stringResource(R.string.settings_subscriptions_none)
-                    else -> pluralStringResource(R.plurals.settings_subscriptions_count, channels, channels)
+                    else -> pluralStringResource(R.plurals.channel_count, channels, channels)
                 },
                 summaryColor = if (!importing && importState == ImportState.FAILED) {
                     MaterialTheme.colorScheme.error
@@ -283,7 +283,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection(R.string.settings_section_assistant) {
+        SettingsSection(R.string.assistant) {
             SettingsItem(
                 icon = Icons.Outlined.AutoAwesome,
                 title = stringResource(R.string.settings_assistant),
@@ -328,7 +328,7 @@ fun SettingsScreen(
             icon = Icons.Outlined.Delete,
             title = stringResource(R.string.settings_remove_subscriptions_title),
             message = pluralStringResource(R.plurals.settings_remove_subscriptions_message, channels, channels),
-            confirmLabel = stringResource(R.string.settings_remove),
+            confirmLabel = stringResource(R.string.remove),
             onConfirm = viewModel::removeSubscriptions,
             onDismiss = dismiss,
         )
@@ -336,7 +336,7 @@ fun SettingsScreen(
             icon = Icons.Outlined.History,
             title = stringResource(R.string.settings_clear_search_history_title),
             message = stringResource(R.string.settings_clear_search_history_message),
-            confirmLabel = stringResource(R.string.settings_clear),
+            confirmLabel = stringResource(R.string.clear),
             onConfirm = viewModel::clearSearchHistory,
             onDismiss = dismiss,
         )

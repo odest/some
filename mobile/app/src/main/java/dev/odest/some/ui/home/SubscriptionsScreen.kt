@@ -125,7 +125,7 @@ internal fun SubscriptionStrip(channels: List<FeedChannel>, modifier: Modifier =
     val openChannel = LocalOpenChannel.current
     val openAll = LocalOpenSubscriptions.current
     Column(modifier) {
-    ShelfHeader(stringResource(R.string.subscriptions_title)) { ShowAllButton(openAll) }
+    ShelfHeader(stringResource(R.string.subscriptions)) { ShowAllButton(openAll) }
     LazyRow(
         contentPadding = PaddingValues(horizontal = EdgePadding - StripItemInset),
         horizontalArrangement = Arrangement.spacedBy(ItemGap - StripItemInset * 2),
@@ -320,14 +320,14 @@ internal fun SubscriptionsScreen(
                 placeholder = { Text(stringResource(R.string.search_hint)) },
                 leadingIcon = {
                     IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 },
                 // Clearing what was typed, or while nothing is, the order of the channels.
                 trailingIcon = if (query.isNotEmpty()) {
                     {
                         IconButton(onClick = queryState::clearText, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.search_clear))
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
                         }
                     }
                 } else if (order != null && (state as? FeedUiState.Loaded)?.channels.orEmpty().size > 1) {

@@ -185,10 +185,10 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit, onSelect: 
                 choose { model.load(collection.collection, onAllLoaded = use, onFailure = failed) }
             }
             listOf(
-                CollectionAction(Icons.Outlined.PlayArrow, stringResource(R.string.home_music_play_all)) {
+                CollectionAction(Icons.Outlined.PlayArrow, stringResource(R.string.play_all)) {
                     withTracks { player.playMusic(it, collection.collection) }
                 },
-                CollectionAction(Icons.Outlined.Shuffle, stringResource(R.string.music_shuffle)) {
+                CollectionAction(Icons.Outlined.Shuffle, stringResource(R.string.shuffle)) {
                     withTracks { player.playMusic(it.shuffled(), collection.collection) }
                 },
                 CollectionAction(Icons.AutoMirrored.Outlined.PlaylistPlay, stringResource(R.string.track_play_next)) {
@@ -206,10 +206,10 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit, onSelect: 
         is MenuCollection.Video -> {
             val model: ChannelViewModel = viewModel(key = collection.url)
             listOfNotNull(
-                CollectionAction(Icons.Outlined.PlayArrow, stringResource(R.string.home_music_play_all)) {
+                CollectionAction(Icons.Outlined.PlayArrow, stringResource(R.string.play_all)) {
                     choose { model.playAll(collection.url, onFailure = failed, onReady = player.playVideos) }
                 },
-                CollectionAction(Icons.Outlined.Shuffle, stringResource(R.string.music_shuffle)) {
+                CollectionAction(Icons.Outlined.Shuffle, stringResource(R.string.shuffle)) {
                     choose { model.playAll(collection.url, onFailure = failed) { player.playVideos(it.shuffled()) } }
                 },
                 collection.channelUrl?.let { url ->
@@ -232,9 +232,9 @@ fun CollectionMenu(collection: MenuCollection, onDismiss: () -> Unit, onSelect: 
             }
         },
         onSelect?.let { select ->
-            CollectionAction(Icons.Outlined.CheckCircle, stringResource(R.string.library_select)) { choose(select) }
+            CollectionAction(Icons.Outlined.CheckCircle, stringResource(R.string.select)) { choose(select) }
         },
-        CollectionAction(Icons.Outlined.Share, stringResource(R.string.track_share)) {
+        CollectionAction(Icons.Outlined.Share, stringResource(R.string.share)) {
             choose { context.share(collection) }
         },
     )

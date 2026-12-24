@@ -122,7 +122,7 @@ fun rememberVideoDetails(): (YouTubeVideo) -> String {
         val text: (YouTubeVideo) -> String = { video ->
             val count = video.viewCount?.let { views ->
                 resources.getQuantityString(
-                    if (video.isLive) R.plurals.live_watching else R.plurals.search_views,
+                    if (video.isLive) R.plurals.watching_count else R.plurals.view_count,
                     views.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                     countFormat.format(views),
                 )

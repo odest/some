@@ -310,7 +310,7 @@ private fun Header(
                     Icon(Icons.Filled.Shuffle, null)
                 }
                 Spacer(Modifier.width(ItemGap))
-                Text(stringResource(R.string.music_shuffle), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.shuffle), style = MaterialTheme.typography.titleMedium)
             }
             if (mix != null) {
                 FilledTonalIconButton(

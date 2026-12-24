@@ -189,7 +189,7 @@ private fun PlayerPlaceholder(onBack: () -> Unit, modifier: Modifier, content: @
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                     .padding(PlayerChromeInset),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.player_back))
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
             }
         }
     }
@@ -272,7 +272,7 @@ fun VideoMiniPlayer(
                     modifier = Modifier.basicMarquee(),
                 )
                 video.isLive || video.channelName != null -> {
-                    val live = stringResource(R.string.player_live)
+                    val live = stringResource(R.string.live_badge)
                     val liveColor = MaterialTheme.colorScheme.error
                     Text(
                         // "LIVE · Channel" with LIVE in red, or just one of the two.

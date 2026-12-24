@@ -81,7 +81,7 @@ fun MiniPlayer(
                 modifier = Modifier.basicMarquee(),
             )
             Text(
-                text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.music_unknown_artist),
+                text = nowPlaying.metadata.artist?.toString() ?: stringResource(R.string.unknown_artist),
                 style = MaterialTheme.typography.bodyMedium,
                 // Quieter than the title, in the toolbar's own content color.
                 color = LocalContentColor.current.copy(alpha = MINI_PLAYER_SUPPORTING_ALPHA),

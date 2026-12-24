@@ -102,7 +102,7 @@ internal fun VideoPlaylistPanel(video: KeptVideo, close: () -> Unit) {
     var naming by rememberSaveable { mutableStateOf(false) }
     if (naming) {
         PlaylistNameForm(
-            confirmLabel = stringResource(R.string.library_new_playlist_create),
+            confirmLabel = stringResource(R.string.create),
             initialName = "",
             onConfirm = { name ->
                 choices.create(name)
@@ -131,7 +131,7 @@ private fun songChoices(songs: List<LikedSong>): PlaylistChoices {
         PickerRow(
             icon = Icons.AutoMirrored.Filled.QueueMusic,
             name = playlist.name,
-            count = pluralStringResource(R.plurals.collection_count, playlist.items.size, playlist.items.size),
+            count = pluralStringResource(R.plurals.song_count, playlist.items.size, playlist.items.size),
             isIn = isIn,
         ) { store.set(playlist.id, songs, !isIn) }
     }
@@ -149,7 +149,7 @@ private fun videoChoices(videos: List<KeptVideo>): PlaylistChoices {
         PickerRow(
             icon = Icons.AutoMirrored.Filled.PlaylistPlay,
             name = playlist.name,
-            count = pluralStringResource(R.plurals.search_video_count, playlist.items.size, playlist.items.size),
+            count = pluralStringResource(R.plurals.video_count, playlist.items.size, playlist.items.size),
             isIn = isIn,
         ) { store.set(playlist.id, videos, !isIn) }
     }

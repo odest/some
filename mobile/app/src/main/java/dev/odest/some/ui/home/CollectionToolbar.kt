@@ -24,7 +24,7 @@ internal fun CollectionToolbar(onBack: () -> Unit, action: @Composable () -> Uni
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.player_back))
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
         }
         action()
     }

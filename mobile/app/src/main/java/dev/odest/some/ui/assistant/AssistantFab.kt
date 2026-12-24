@@ -46,7 +46,7 @@ fun AssistantFab(onClick: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.toolbarContentColor) {
-            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.assistant_open))
+            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.assistant))
         }
     }
 }

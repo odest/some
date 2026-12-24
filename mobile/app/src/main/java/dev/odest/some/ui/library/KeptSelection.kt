@@ -99,10 +99,10 @@ internal fun KeptSongSelectionToolbar(
                 }
             },
             when {
-                tracks != null -> LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+                tracks != null -> LibraryAction(Icons.Outlined.Share, R.string.share) {
                     context.shareLinks(tracks.map { "https://music.youtube.com/watch?v=${it.videoId}" })
                 }
-                files != null -> LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+                files != null -> LibraryAction(Icons.Outlined.Share, R.string.share) {
                     context.shareFiles(files.map { MediaFile(it.uri, it.title) }, "audio/*")
                 }
                 else -> null
@@ -184,10 +184,10 @@ internal fun KeptVideoSelectionToolbar(
                 }
             },
             when {
-                selected.none { it.isLocal } -> LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+                selected.none { it.isLocal } -> LibraryAction(Icons.Outlined.Share, R.string.share) {
                     context.shareLinks(selected.map { it.id })
                 }
-                selected.all { it.isLocal } -> LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+                selected.all { it.isLocal } -> LibraryAction(Icons.Outlined.Share, R.string.share) {
                     context.shareFiles(selected.map { MediaFile(it.id.toUri(), it.title) }, "video/*")
                 }
                 else -> null
@@ -214,7 +214,7 @@ internal fun SavedSelectionToolbar(
         selection = selection,
         available = available,
         actions = listOf(
-            LibraryAction(Icons.Outlined.Share, R.string.track_share) {
+            LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareLinks(selected.map { MenuCollection.of(it).link })
             },
         ),

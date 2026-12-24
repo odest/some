@@ -54,7 +54,7 @@ private val KeyboardDownTimeout = 500.milliseconds
 internal fun NewPlaylistSheet(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     PlaylistNameSheet(
         title = stringResource(R.string.library_new_playlist),
-        confirmLabel = stringResource(R.string.library_new_playlist_create),
+        confirmLabel = stringResource(R.string.create),
         initialName = "",
         onConfirm = onCreate,
         onDismiss = onDismiss,
@@ -137,7 +137,7 @@ internal fun PlaylistNameForm(
     Column(modifier) {
         OutlinedTextField(
             state = name,
-            label = { Text(stringResource(R.string.library_new_playlist_name)) },
+            label = { Text(stringResource(R.string.name)) },
             lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,

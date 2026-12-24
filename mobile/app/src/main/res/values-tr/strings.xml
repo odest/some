@@ -1,13 +1,12 @@
 <resources>
-    <string name="channel_subscribers">%1$s abone</string>
     <string name="channel_subscribe">Abone ol</string>
     <string name="channel_shorts" translatable="false">Shorts</string>
     <string name="channel_live">Canlı</string>
-    <string name="channel_podcasts">Podcast\'ler</string>
+    <string name="podcasts">Podcast\'ler</string>
     <string name="channel_courses">Kurslar</string>
     <string name="channel_releases">Yayınlananlar</string>
-    <string name="channel_playlists">Oynatma listeleri</string>
-    <string name="channel_videos">Videolar</string>
+    <string name="playlists">Oynatma listeleri</string>
+    <string name="videos">Videolar</string>
     <string name="channel_by">%1$s tarafından</string>
     <string name="channel_video_count">Video: %1$d</string>
     <string name="tab_home">Ana sayfa</string>
@@ -22,15 +21,15 @@
     <string name="empty_settings">Ayarlar burada görünecek.</string>
     <string name="load_error_message">Bağlantını kontrol edip tekrar dene.</string>
 
-    <string name="home_videos">Video</string>
-    <string name="home_music">Müzik</string>
+    <string name="video">Video</string>
+    <string name="music">Müzik</string>
     <string name="home_music_error_title">Müzik yüklenemedi</string>
     <string name="home_music_load_failed">Müzik yüklenemedi.</string>
-    <string name="home_music_play_all">Tümünü çal</string>
+    <string name="play_all">Tümünü çal</string>
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
     <string name="live_load_error">Canlı yayınlar yüklenemedi</string>
     <string name="home_feed_error">Aboneliklerin yüklenemedi</string>
-    <string name="subscriptions_title">Abonelikler</string>
+    <string name="subscriptions">Abonelikler</string>
     <string name="subscriptions_unsubscribe">Abonelikten çık</string>
     <string name="subscriptions_last_upload">%1$s yüklendi</string>
     <string name="subscriptions_unsubscribe_title">%1$s aboneliğinden çıkılsın mı?</string>
@@ -45,38 +44,31 @@
     </plurals>
     <string name="subscriptions_empty">Abonelik yok</string>
     <string name="home_refresh_failed">Yenilenemedi.</string>
-    <string name="home_feed_progress">%%%1$d</string>
+    <string name="percent">%%%1$d</string>
     <string name="retry">Tekrar dene</string>
     <string name="video_load_error">Bu video yüklenemedi</string>
     <string name="video_load_error_message">Video kaldırılmış ya da kısıtlanmış olabilir veya bağlantın kopmuş olabilir.</string>
     <string name="live_badge">CANLI</string>
-    <plurals name="live_watching">
+    <plurals name="watching_count">
         <item quantity="one">%1$s kişi izliyor</item>
         <item quantity="other">%1$s kişi izliyor</item>
     </plurals>
 
     <string name="search_hint">Ara</string>
-    <string name="search_clear">Temizle</string>
+    <string name="clear">Temizle</string>
     <string name="search_remove_from_history">Geçmişten kaldır</string>
     <string name="search_fill">Aramayı düzenle</string>
     <string name="search_start">YouTube\'da video, kanal ve oynatma listesi, YouTube Music\'te şarkı ara.</string>
-    <string name="search_videos">Video</string>
-    <string name="search_music">Müzik</string>
     <string name="search_error">Arama yapılamadı</string>
     <string name="search_no_results">Sonuç yok</string>
     <string name="search_no_results_message">Farklı kelimelerle dene.</string>
-    <string name="search_youtube_videos">Videolar</string>
-    <string name="search_youtube_channels">Kanallar</string>
-    <string name="search_youtube_playlists">Oynatma listeleri</string>
-    <string name="search_music_top_result">En iyi sonuç</string>
-    <string name="search_music_songs">Şarkılar</string>
-    <string name="search_kind_song">Şarkı</string>
-    <string name="search_music_videos">Videolar</string>
-    <string name="search_music_albums">Albümler</string>
-    <string name="search_music_playlists">Oynatma listeleri</string>
-    <string name="search_music_artists">Sanatçılar</string>
-    <string name="search_music_podcasts">Podcast\'ler</string>
-    <string name="search_music_all">Tümü</string>
+    <string name="channels">Kanallar</string>
+    <string name="search_top_result">En iyi sonuç</string>
+    <string name="songs">Şarkılar</string>
+    <string name="song">Şarkı</string>
+    <string name="albums">Albümler</string>
+    <string name="artists">Sanatçılar</string>
+    <string name="search_all">Tümü</string>
     <string name="show_all">Tümünü göster</string>
     <string name="recognition_button">Müziği tanı</string>
     <string name="recognition_listening">Dinleniyor…</string>
@@ -92,22 +84,22 @@
     <string name="recognition_permission_message">Çevrende çalan müziği tanımak için mikrofona erişim izni ver.</string>
     <string name="recognition_play">Çal</string>
     <string name="recognition_search">Şarkıyı ara</string>
-    <plurals name="search_views">
+    <plurals name="view_count">
         <item quantity="one">%1$s izlenme</item>
         <item quantity="other">%1$s izlenme</item>
     </plurals>
-    <plurals name="search_subscribers">
+    <plurals name="subscriber_count">
         <item quantity="one">%1$s abone</item>
         <item quantity="other">%1$s abone</item>
     </plurals>
-    <plurals name="search_video_count">
+    <plurals name="video_count">
         <item quantity="one">%1$d video</item>
         <item quantity="other">%1$d video</item>
     </plurals>
-    <string name="search_playlist">Oynatma listesi</string>
+    <string name="playlist">Oynatma listesi</string>
     <string name="search_verified">Doğrulanmış</string>
 
-    <string name="assistant_open">Asistan</string>
+    <string name="assistant">Asistan</string>
     <string name="assistant_connecting">Bağlanıyor…</string>
     <string name="assistant_listening">Dinliyorum…</string>
     <string name="assistant_searching">Aranıyor…</string>
@@ -121,9 +113,7 @@
 
     <string name="settings_section_appearance">Görünüm</string>
     <string name="settings_section_playback">Oynatma</string>
-    <string name="settings_section_subscriptions">Abonelikler</string>
     <string name="settings_section_search">Arama</string>
-    <string name="settings_section_assistant">Asistan</string>
     <string name="settings_assistant">Asistanı kullan</string>
     <string name="settings_assistant_summary">Sesle bul, çal ve indir</string>
     <string name="settings_assistant_key_title">Gemini API anahtarı</string>
@@ -155,7 +145,7 @@
         <item quantity="one">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
         <item quantity="other">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
     </plurals>
-    <string name="settings_remove">Kaldır</string>
+    <string name="remove">Kaldır</string>
     <string name="settings_clear_search_history">Arama geçmişini temizle</string>
     <string name="settings_search_history_none">Geçmiş arama yok</string>
     <plurals name="settings_search_history_count">
@@ -164,11 +154,10 @@
     </plurals>
     <string name="settings_clear_search_history_title">Arama geçmişi temizlensin mi?</string>
     <string name="settings_clear_search_history_message">Geçmiş aramaların bu cihazdan kaldırılır.</string>
-    <string name="settings_clear">Temizle</string>
-    <string name="settings_cancel">İptal</string>
+    <string name="cancel">İptal</string>
     <string name="settings_import_subscriptions">YouTube aboneliklerini içe aktar</string>
     <string name="settings_subscriptions_none">subscriptions.csv dosyasını ya da Google Takeout zip\'ini seç</string>
-    <plurals name="settings_subscriptions_count">
+    <plurals name="channel_count">
         <item quantity="one">%1$d kanal</item>
         <item quantity="other">%1$d kanal</item>
     </plurals>
@@ -179,8 +168,6 @@
     <string name="settings_subscriptions_exported">Abonelikler dışa aktarıldı</string>
     <string name="settings_subscriptions_export_failed">Abonelikler dışa aktarılamadı</string>
 
-    <string name="library_videos">Video</string>
-    <string name="library_music">Müzik</string>
     <string name="library_video_permission_title">Bu cihazdaki videolar</string>
     <string name="library_music_permission_title">Bu cihazdaki müzikler</string>
     <string name="library_video_permission">Bu cihazdaki videoları göstermek için erişim izni ver.</string>
@@ -189,29 +176,28 @@
     <string name="open_settings">Ayarları aç</string>
     <string name="library_no_videos">Bu cihazda video yok.</string>
     <string name="library_no_music">Bu cihazda müzik yok.</string>
-    <string name="library_select">Seç</string>
-    <string name="library_select_all">Tümünü seç</string>
-    <string name="library_select_loaded">Yüklenenlerin tümünü seç</string>
-    <string name="library_clear_selection">Seçimi temizle</string>
-    <string name="library_selected_count">%1$d seçildi</string>
+    <string name="select">Seç</string>
+    <string name="select_all">Tümünü seç</string>
+    <string name="select_loaded">Yüklenenlerin tümünü seç</string>
+    <string name="clear_selection">Seçimi temizle</string>
+    <string name="selected_count">%1$d seçildi</string>
     <string name="library_delete_selected">Seçilenleri sil</string>
-    <string name="library_delete">Sil</string>
-    <string name="library_delete_title">%1$s silinsin mi?</string>
-    <string name="library_delete_message">Dosya bu cihazdan kalıcı olarak silinir.</string>
-    <string name="library_delete_cancel">İptal</string>
-    <string name="library_delete_failed">%1$s silinemedi</string>
-    <plurals name="library_delete_files_title"><item quantity="one">%1$d dosya silinsin mi?</item><item quantity="other">%1$d dosya silinsin mi?</item></plurals>
-    <string name="library_delete_files_message">Dosyalar bu cihazdan kalıcı olarak silinir.</string>
-    <plurals name="library_delete_files_failed"><item quantity="one">%1$d dosya silinemedi</item><item quantity="other">%1$d dosya silinemedi</item></plurals>
+    <string name="delete">Sil</string>
+    <string name="delete_title">%1$s silinsin mi?</string>
+    <string name="delete_file_message">Dosya bu cihazdan kalıcı olarak silinir.</string>
+    <string name="delete_failed">%1$s silinemedi</string>
+    <plurals name="delete_files_title"><item quantity="one">%1$d dosya silinsin mi?</item><item quantity="other">%1$d dosya silinsin mi?</item></plurals>
+    <string name="delete_files_message">Dosyalar bu cihazdan kalıcı olarak silinir.</string>
+    <plurals name="delete_files_failed"><item quantity="one">%1$d dosya silinemedi</item><item quantity="other">%1$d dosya silinemedi</item></plurals>
 
     <string name="music_now_playing">Şimdi çalıyor</string>
     <string name="music_collapse">Oynatıcıyı küçült</string>
     <string name="music_up_next">Sıradakiler</string>
     <string name="music_like">Beğen</string>
     <string name="music_unlike">Beğeniyi kaldır</string>
-    <string name="music_next">Sonraki</string>
-    <string name="music_previous">Önceki</string>
-    <string name="music_shuffle">Karıştır</string>
+    <string name="next">Sonraki</string>
+    <string name="previous">Önceki</string>
+    <string name="shuffle">Karıştır</string>
     <string name="collection_save">Kaydet</string>
     <string name="collection_unsave">Kaydedilenlerden kaldır</string>
     <string name="library_saved">Kaydedilenler</string>
@@ -226,27 +212,25 @@
     <string name="collection_open_channel">Kanala git</string>
     <string name="library_on_device">Bu cihazda</string>
     <string name="library_folders">Klasörler</string>
-    <string name="library_unknown_album">Bilinmeyen albüm</string>
-    <string name="library_unknown_folder">Bilinmeyen klasör</string>
+    <string name="unknown_album">Bilinmeyen albüm</string>
+    <string name="unknown_folder">Bilinmeyen klasör</string>
     <string name="list_sort">Sırala</string>
     <string name="list_sort_recent">Eklenme tarihi</string>
     <string name="list_sort_title">Başlık</string>
-    <string name="list_sort_artist">Sanatçı</string>
+    <string name="artist">Sanatçı</string>
     <string name="list_sort_length">Süre</string>
     <string name="list_sort_size">Boyut</string>
-    <string name="list_sort_channel">Kanal</string>
-    <string name="list_sort_name">Ad</string>
+    <string name="channel">Kanal</string>
+    <string name="name">Ad</string>
     <string name="list_sort_last_upload">Son yükleme</string>
     <string name="list_sort_ascending">Artan</string>
     <string name="list_sort_descending">Azalan</string>
     <string name="list_show_grid">Izgara olarak göster</string>
     <string name="list_show_list">Liste olarak göster</string>
     <string name="library_saved_empty">Kaydettiklerin burada görünür.</string>
-    <string name="library_playlists">Oynatma listeleri</string>
     <string name="library_new_playlist">Yeni liste</string>
     <string name="library_create_playlist">Liste oluştur</string>
-    <string name="library_new_playlist_name">Ad</string>
-    <string name="library_new_playlist_create">Oluştur</string>
+    <string name="create">Oluştur</string>
     <string name="playlist_add">Oynatma listesine ekle</string>
     <string name="playlist_in">Listede</string>
     <string name="playlist_remove">Bu oynatma listesinden çıkar</string>
@@ -259,25 +243,23 @@
     <string name="music_repeat_off">Tekrar kapalı</string>
     <string name="music_repeat_all">Tümünü tekrarla</string>
     <string name="music_repeat_one">Bu şarkıyı tekrarla</string>
-    <string name="music_unknown_artist">Bilinmeyen sanatçı</string>
+    <string name="unknown_artist">Bilinmeyen sanatçı</string>
 
     <string name="track_play_next">Sonra çal</string>
     <string name="track_add_to_queue">Sıraya ekle</string>
     <string name="track_download_music">Müzik olarak indir</string>
     <string name="track_download_video">Video olarak indir</string>
-    <string name="track_share">Paylaş</string>
+    <string name="share">Paylaş</string>
     <string name="download_done">%1$s indirildi</string>
     <string name="download_failed">%1$s indirilemedi</string>
     <string name="download_channel">İndirmeler</string>
     <string name="download_notification_progress">İndiriliyor</string>
     <string name="download_notification_done">İndirildi</string>
     <string name="download_notification_failed">İndirilemedi</string>
-    <string name="download_percent">%%%1$d</string>
     <string name="download_not_found">Bu şarkı bulunamadı.</string>
     <string name="download_live_unsupported">Canlı yayınlar indirilemez.</string>
     <string name="download_no_video">Bu şarkının videosu yok.</string>
     <string name="download_saving">Kaydediliyor</string>
-    <string name="download_cancel">İptal</string>
 
     <string name="share_play">Some\'da oynat</string>
     <string name="share_download_video">Some ile video olarak indir</string>
@@ -286,7 +268,7 @@
     <string name="share_download_unsupported">Yalnızca YouTube şarkıları ve videoları indirilebilir.</string>
     <string name="share_open_failed">Bu bağlantı açılamadı.</string>
 
-    <string name="player_back">Geri</string>
+    <string name="back">Geri</string>
     <string name="player_play">Oynat</string>
     <string name="player_pause">Duraklat</string>
     <string name="player_seek_back">10 saniye geri</string>
@@ -294,7 +276,6 @@
     <string name="player_seek_seconds">%1$d sn</string>
     <string name="player_zoom_fill">Ekranı doldur</string>
     <string name="player_zoom_original">Orijinal</string>
-    <string name="player_live">CANLI</string>
     <string name="player_quality">Kalite</string>
     <string name="player_quality_auto">Otomatik</string>
     <string name="player_speed">Oynatma hızı</string>
@@ -302,7 +283,7 @@
     <string name="player_audio_tracks">Ses</string>
     <string name="player_subtitles">Altyazı</string>
     <string name="player_chapters">Bölümler</string>
-    <string name="player_options">Seçenekler</string>
+    <string name="options">Seçenekler</string>
     <string name="player_lock">Kilitle</string>
     <string name="player_unlock">Kilidi aç</string>
     <string name="player_swipe_to_unlock">Kilidi açmak için kaydır</string>
@@ -310,7 +291,7 @@
     <string name="player_skipped_sponsor">Sponsor atlandı</string>
     <string name="player_skipped_self_promotion">Tanıtım atlandı</string>
     <string name="player_skipped_interaction">Hatırlatma atlandı</string>
-    <string name="player_skip_undo">Geri al</string>
+    <string name="undo">Geri al</string>
     <string name="settings_sponsorblock_summary">Sponsorları, tanıtımları ve hatırlatmaları atla</string>
     <string name="player_track_off">Kapalı</string>
     <string name="player_track_number">Parça %1$d</string>
@@ -319,8 +300,8 @@
     <string name="player_audio_stereo">Stereo</string>
     <string name="player_audio_surround_5_1">5.1 çevresel ses</string>
     <string name="player_audio_surround_7_1">7.1 çevresel ses</string>
-    <plurals name="collection_count"><item quantity="one">%1$d şarkı</item><item quantity="other">%1$d şarkı</item></plurals>
-    <string name="collection_count_more">%1$d+ şarkı</string>
+    <plurals name="song_count"><item quantity="one">%1$d şarkı</item><item quantity="other">%1$d şarkı</item></plurals>
+    <string name="song_count_more">%1$d+ şarkı</string>
     <string name="collection_empty">Gösterilecek şarkı yok.</string>
     <string name="collection_queued">Sıraya eklendi</string>
     <string name="collection_queue_failed">Sıraya eklenemedi.</string>
@@ -334,6 +315,5 @@
     <string name="widget_nothing_playing">Şu an bir şey çalmıyor</string>
     <string name="widget_pick_music">Müzik seçmek için dokun</string>
     <string name="widget_preview_title">Şarkı adı</string>
-    <string name="widget_preview_artist">Sanatçı</string>
     <string name="widget_search_description">Ana ekrandan video ve müzik ara ya da çalan şarkıyı tanı</string>
 </resources>

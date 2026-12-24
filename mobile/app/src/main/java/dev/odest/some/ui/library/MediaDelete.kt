@@ -75,8 +75,8 @@ internal fun rememberMediaFilesDelete(onDeleted: (List<Uri>) -> Unit): (List<Med
     var waiting by remember { mutableStateOf<List<MediaFile>?>(null) }
 
     val failed = { files: List<MediaFile> ->
-        val message = files.singleOrNull()?.let { resources.getString(R.string.library_delete_failed, it.title) }
-            ?: resources.getQuantityString(R.plurals.library_delete_files_failed, files.size, files.size)
+        val message = files.singleOrNull()?.let { resources.getString(R.string.delete_failed, it.title) }
+            ?: resources.getQuantityString(R.plurals.delete_files_failed, files.size, files.size)
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
     lateinit var delete: (List<MediaFile>) -> Unit
@@ -140,12 +140,12 @@ internal fun rememberMediaFilesDelete(onDeleted: (List<Uri>) -> Unit): (List<Med
             onDismissRequest = { confirming = null },
             title = {
                 Text(
-                    if (single != null) stringResource(R.string.library_delete_title, single.title)
-                    else pluralStringResource(R.plurals.library_delete_files_title, files.size, files.size),
+                    if (single != null) stringResource(R.string.delete_title, single.title)
+                    else pluralStringResource(R.plurals.delete_files_title, files.size, files.size),
                 )
             },
             text = {
-                Text(stringResource(if (single != null) R.string.library_delete_message else R.string.library_delete_files_message))
+                Text(stringResource(if (single != null) R.string.delete_file_message else R.string.delete_files_message))
             },
             confirmButton = {
                 TextButton(
@@ -162,12 +162,12 @@ internal fun rememberMediaFilesDelete(onDeleted: (List<Uri>) -> Unit): (List<Med
                         }
                     },
                 ) {
-                    Text(stringResource(R.string.library_delete))
+                    Text(stringResource(R.string.delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirming = null }) {
-                    Text(stringResource(R.string.library_delete_cancel))
+                    Text(stringResource(R.string.cancel))
                 }
             },
         )

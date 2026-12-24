@@ -341,7 +341,7 @@ private fun VideoListPage(
                         // How many videos, below the title as on a playlist's page.
                         if (shown.isNotEmpty()) {
                             Text(
-                                pluralStringResource(R.plurals.search_video_count, shown.size, shown.size),
+                                pluralStringResource(R.plurals.video_count, shown.size, shown.size),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
@@ -360,7 +360,7 @@ private fun VideoListPage(
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(ItemGap))
-                                Text(stringResource(R.string.home_music_play_all), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.play_all), style = MaterialTheme.typography.titleMedium)
                             }
                             FilledTonalIconButton(
                                 onClick = { onPlayAll(shown.shuffled()) },
@@ -368,7 +368,7 @@ private fun VideoListPage(
                                 shapes = IconButtonDefaults.shapes(),
                                 modifier = Modifier.size(PrimaryActionHeight),
                             ) {
-                                Icon(Icons.Filled.Shuffle, stringResource(R.string.music_shuffle))
+                                Icon(Icons.Filled.Shuffle, stringResource(R.string.shuffle))
                             }
                         }
                     }
