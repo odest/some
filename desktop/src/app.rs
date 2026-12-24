@@ -1662,6 +1662,35 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn an_empty_page_says_so_in_its_middle(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut fills = |change: fn(&mut SomeApp), top: f32| {
+            app.update(cx, |app, cx| {
+                change(app);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            let bounds = cx.debug_bounds("empty-state").expect("it is on screen");
+            let unit = cx.update(|window, _| window.rem_size());
+            let top = rem(top).to_pixels(unit);
+            // Over the window's margin and the foot of what scrolls.
+            let end = px(840.) - rem(PANE_GAP + 24.).to_pixels(unit);
+            assert!((bounds.top() - top).abs() <= px(1.), "{bounds:?}");
+            assert!((bounds.bottom() - end).abs() <= px(1.), "{bounds:?}");
+        };
+        // The search, a page under a bar, and a list beside what it is of.
+        fills(|app| app.tab = Tab::Search, TOP_BAR);
+        fills(
+            |app| {
+                app.library = Rc::default();
+                app.open(Page::Saved);
+            },
+            TOP_BAR + PAGE_BAR,
+        );
+        fills(|app| app.open(Page::Kept(Kept::LikedSongs)), TOP_BAR + 24.);
+    }
+
+    #[gpui_kit::test]
     fn a_song_brings_songs_like_it(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         app.update(cx, |app, cx| app.play_song(sample::a_song(3), cx));

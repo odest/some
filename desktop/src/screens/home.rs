@@ -72,7 +72,7 @@ fn newest(app: &SomeApp, ui: &Ui) -> Div {
 fn progress(share: f32) -> Div {
     const SIDE: f32 = 72.;
     let percent = format!("{}%", (share * 100.) as u32);
-    row().w_full().justify_center().py(rem(96.)).child(
+    waiting(
         row()
             .relative()
             .size(rem(SIDE))
@@ -125,6 +125,7 @@ fn music(app: &SomeApp, ui: &Ui) -> Div {
     };
     let titles = moods.iter().map(|mood| mood.title.clone());
     column()
+        .flex_grow(1.)
         .gap(rem(GROUP_GAP))
         .children((!moods.is_empty()).then(|| chips(ui, MOODS, mood, titles)))
         .child(feed(ui, &query, &found, &BLANK, |_| {

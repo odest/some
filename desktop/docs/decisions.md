@@ -103,6 +103,9 @@ the end of its section.
 - **A page about one thing has its cover, words, and buttons at its side, or centred over its list** as on
   the phone. All of its buttons are together. Play all has a row of its own where its label, which is
   longer in Turkish, would leave the others no room.
+- **What stands in for a page's content is in the middle of the room that is left**: that there is none,
+  that it couldn't be loaded, or that it is on its way. `scroll_page` makes what it holds as high as the
+  page for that, so whatever lies between the two has to grow too.
 - **The selection's toolbar floats over the page's foot**, unlike the phone's at the top. Pages have no
   bar there that it could stand in for, so it lay over the first items and the cover.
 - **Chapters are in one place at a time**: beside the video from 860 dp on, where the chapter's name opens

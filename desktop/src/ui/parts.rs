@@ -226,7 +226,8 @@ pub fn dashed_outline(corner: f32) -> impl IntoElement {
     .inset_0()
 }
 
-/// A page that scrolls, its content between the page's margins and at most `max` dp wide.
+/// A page that scrolls, its content between the page's margins and at most `max` dp wide. The
+/// content is at least as high as the page, so that what grows in it can lie in the middle.
 pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, content: Div) -> Div {
     let key = key.into();
     let scroller = ui.page_scroll(key.clone());
@@ -251,8 +252,9 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                 .restrict_scroll_to_axis()
                 .track_scroll(&scroller.handle)
                 .child(
-                    row().w_full().items_start().justify_center().child(
+                    column().w_full().min_h_full().items_center().child(
                         content
+                            .flex_grow(1.)
                             .w_full()
                             .max_w(rem(max + 2. * ui.inset()))
                             .px(rem(ui.inset()))
@@ -367,7 +369,8 @@ pub fn detail_page(
             .child(about.actions.draw(room))
             // The wheel over it scrolls the list too.
             .child(ui.scroll(key.clone()).wheel());
-        let list = scroll_page(beside, key, FULL_WIDTH, 24., list(beside));
+        let list = column().child(list(beside));
+        let list = scroll_page(beside, key, FULL_WIDTH, 24., list);
         return ground.child(
             div()
                 .relative()
@@ -574,7 +577,8 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
         )
 }
 
-/// What a page shows while it has nothing: an icon in a shape, a title, and a line of help.
+/// What a page shows while it has nothing: an icon in a shape, a title, and a line of help, in the
+/// middle of the room that is left.
 pub fn empty_state(
     shape: ShapeKind,
     symbol: &'static str,
@@ -582,8 +586,11 @@ pub fn empty_state(
     message: &'static str,
 ) -> Div {
     column()
+        .debug_selector(|| "empty-state".into())
+        .flex_grow(1.)
         .w_full()
         .items_center()
+        .justify_center()
         .gap(rem(8.))
         .py(rem(48.))
         .child(shaped_icon("empty-shape", shape, symbol, 128.).mb(rem(16.)))

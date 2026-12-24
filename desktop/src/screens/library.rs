@@ -143,7 +143,13 @@ pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
         let bar = page_bar(ui, texts::library_saved(), None, None);
         return under_bar(
             bar,
-            scroll_page(ui, texts::library_saved(), FULL_WIDTH, 0., blank),
+            scroll_page(
+                ui,
+                texts::library_saved(),
+                FULL_WIDTH,
+                0.,
+                column().child(blank),
+            ),
         );
     }
     all_page(
@@ -346,6 +352,7 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Div {
         Section::Music => device_groups(app, ui, kind, grid),
     };
     column()
+        .flex_grow(1.)
         .w_full()
         .child(title)
         .when(app.section == Section::Music, |group| {

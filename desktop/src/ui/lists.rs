@@ -42,11 +42,17 @@ pub fn feed(
 
 /// What a page shows while its content is on the way.
 pub fn loading() -> Div {
+    waiting(LoadingIndicator::new("loading", texts::loading()))
+}
+
+/// `indicator` in the middle of the room that is left on a page.
+pub fn waiting(indicator: impl IntoElement) -> Div {
     row()
+        .flex_grow(1.)
         .w_full()
         .justify_center()
-        .py(rem(96.))
-        .child(LoadingIndicator::new("loading", texts::loading()))
+        .py(rem(48.))
+        .child(indicator)
 }
 
 /// What a page shows once its content couldn't be loaded. `retry` tries again.

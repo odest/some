@@ -76,17 +76,15 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             }))
     });
     let Some(query) = &app.query else {
-        return column().size_full().children(bar).child(
-            row()
-                .flex_1()
-                .w_full()
-                .px(rem(ui.inset()))
-                .child(empty_state(
-                    ShapeKind::SoftBurst,
-                    "search",
-                    texts::empty_title(),
-                    texts::search_start(),
-                )),
+        let start = empty_state(
+            ShapeKind::SoftBurst,
+            "search",
+            texts::empty_title(),
+            texts::search_start(),
+        );
+        return under_bar(
+            column().w_full().children(bar),
+            scroll_page(ui, "search-start", FULL_WIDTH, 0., column().child(start)),
         );
     };
     let results = match app.section {
