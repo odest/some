@@ -29,7 +29,7 @@ class TrackOption(val group: Tracks.Group, val indices: List<Int>) {
  * frame rate. Tracks that differ only in codec collapse into one quality, and so do tracks at
  * [STANDARD_FRAME_RATE] or below, which are named by their resolution alone.
  *
- * @property resolution The shorter side in pixels, as in "720p".
+ * @property resolution The number in "720p", from [namedResolution].
  * @property frameRate Rounded frames per second when above [STANDARD_FRAME_RATE], as in "720p60";
  * otherwise 0.
  */
@@ -146,10 +146,18 @@ internal fun Tracks.videoQualities(): List<VideoQuality> =
         .groupBy { option ->
             val format = option.format
             val frameRate = if (format.frameRate > 0) Math.round(format.frameRate) else 0
-            minOf(format.width, format.height) to (frameRate.takeIf { it > STANDARD_FRAME_RATE } ?: 0)
+            namedResolution(format.width, format.height) to (frameRate.takeIf { it > STANDARD_FRAME_RATE } ?: 0)
         }
         .map { (key, options) -> VideoQuality(key.first, key.second, options.maxBy { it.format.bitrate }) }
         .sortedWith(compareByDescending<VideoQuality> { it.resolution }.thenByDescending { it.frameRate })
+
+/**
+ * What a quality of this size is called by: the shorter side of the 16:9 picture it fits in,
+ * whether that lies or stands. So a wide 1920x960 is 1080, as on YouTube, and a vertical 1080x1920
+ * is too.
+ */
+fun namedResolution(width: Int, height: Int): Int =
+    maxOf(minOf(width, height), (maxOf(width, height) * 9 + 7) / 16)
 
 /**
  * The resolution among [resolutions], best first, to start a video in when it should be at most
