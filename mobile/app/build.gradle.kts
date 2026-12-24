@@ -29,6 +29,9 @@ val appAbis = listOfNotNull(
     device?.firstOrNull { it in all }?.let(::listOf) ?: all
 }
 
+// The texts of both apps.
+val i18n = "../../i18n"
+
 android {
     namespace = "dev.odest.some"
     // Builds the C part of the shared core.
@@ -82,7 +85,7 @@ android {
     sourceSets {
         named("main") {
             // The texts: those that the desktop app has too, and the ones only this app has.
-            res.directories += listOf("../../i18n/common", "../../i18n/mobile")
+            res.directories += listOf("$i18n/common", "$i18n/mobile")
         }
     }
     splits {
@@ -95,9 +98,12 @@ android {
         }
     }
     androidResources {
-        // The app's languages. Libraries' other translations are left out, so the system's app
-        // language list offers only these.
-        localeFilters += listOf("en", "tr")
+        // The app's languages: English, and those the texts are translated into. Libraries' other
+        // translations are left out, so the system's app language list offers only these.
+        localeFilters += "en"
+        localeFilters += file("$i18n/common").list().orEmpty()
+            .filter { it.startsWith("values-") }
+            .map { it.removePrefix("values-") }
         // Lists them for the per-app language setting; the default one is in resources.properties.
         generateLocaleConfig = true
     }
