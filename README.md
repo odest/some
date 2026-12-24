@@ -206,7 +206,7 @@ Some is licensed under [GPL-3.0](LICENSE).
 - [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor): how YouTube is asked and its answers are read, ported to Rust
 - [mpv](https://mpv.io): playback in the desktop app
 - [SponsorBlock](https://sponsor.ajay.app): segment data, CC BY-NC-SA 4.0
-- [SongRec](https://github.com/marin-m/SongRec) by way of [Audile](https://github.com/AudileTeam/Audile): music recognition fingerprinting, ported to Kotlin.
+- [SongRec](https://github.com/marin-m/SongRec) by way of [Audile](https://github.com/AudileTeam/Audile): music recognition fingerprinting.
 
 ## Disclaimer
 
