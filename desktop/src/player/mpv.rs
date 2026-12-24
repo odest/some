@@ -208,6 +208,9 @@ pub struct Mpv {
     library: &'static Library,
 }
 
+// SAFETY: any thread may call mpv's functions, and `&mut` or ownership keeps it to one at a time.
+unsafe impl Send for Mpv {}
+
 impl Mpv {
     /// Starts mpv with these options, by name.
     pub fn new(options: &[(&str, &str)]) -> Result<Self, String> {

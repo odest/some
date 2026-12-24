@@ -21,6 +21,9 @@ pub const LOADED: u64 = 5;
 pub const RATE: u64 = 6;
 pub const CHANNELS: u64 = 7;
 pub const TRACKS: u64 = 8;
+pub const BEGAN: u64 = 9;
+pub const IDLE: u64 = 10;
+pub const CACHED: u64 = 11;
 
 /// How long a new size has to stay before frames are drawn in it, so that dragging the window's
 /// edge doesn't make new textures all the time.
@@ -56,7 +59,7 @@ pub struct Engine {
     /// Whether frames went by without being drawn
     missed: bool,
     /// Whether there is anything to see: mpv would draw black.
-    filled: bool,
+    pub filled: bool,
 }
 
 impl Engine {
@@ -78,6 +81,9 @@ impl Engine {
         mpv.watch_number(RATE, c"cache-speed")?;
         mpv.watch_number(CHANNELS, c"audio-out-params/channel-count")?;
         mpv.watch_text(TRACKS, c"track-list")?;
+        mpv.watch_number(BEGAN, c"demuxer-start-time")?;
+        mpv.watch_flag(IDLE, c"idle-active")?;
+        mpv.watch_text(CACHED, c"demuxer-cache-state")?;
         let renderer = match screen {
             Some(screen) => {
                 let device = &screen.frames.device;
@@ -111,23 +117,44 @@ impl Engine {
         Ok(())
     }
 
+    /// Lets the frame that is due go by. mpv would wait for it to be drawn.
+    pub fn pass(&mut self) -> Result<(), String> {
+        if let Some(renderer) = self
+            .renderer
+            .as_ref()
+            .filter(|renderer| renderer.has_frame())
+        {
+            renderer.skip()?;
+            self.missed = true;
+            self.filled = true;
+        }
+        Ok(())
+    }
+
+    /// Draws its first frame for nobody, since that one takes long, and lets the others go by.
+    pub fn rehearse(&mut self, screen: &mut Screen) -> Result<(), String> {
+        let first = !self.filled && screen.frames.size() != (0, 0);
+        let Some(renderer) = self.renderer.as_ref().filter(|_| first) else {
+            return self.pass();
+        };
+        if renderer.has_frame() {
+            let nobody = Newest::default();
+            screen.frames.draw(renderer, self.tracker.turn, &nobody)?;
+            self.missed = true;
+            self.filled = true;
+        }
+        Ok(())
+    }
+
     /// Draws the frame that is due, or the last one in a new size, and says whether it did.
     pub fn draw(&mut self, screen: &mut Screen, newest: &Newest) -> Result<bool, String> {
-        let Some(renderer) = &self.renderer else {
-            return Ok(false);
-        };
-        let due = renderer.has_frame();
         let asked = screen
             .asked
             .filter(|_| self.tracker.opening == Opening::Done);
-        let Some((size, asked)) = asked else {
-            if due {
-                renderer.skip()?;
-                self.missed = true;
-                self.filled = true;
-            }
-            return Ok(false);
+        let (Some((size, asked)), Some(renderer)) = (asked, &self.renderer) else {
+            return self.pass().map(|()| false);
         };
+        let due = renderer.has_frame();
         let frames = &mut screen.frames;
         let resize =
             size != frames.size() && (frames.size() == (0, 0) || asked.elapsed() > SIZE_RESTS);
@@ -141,5 +168,22 @@ impl Engine {
         self.missed = false;
         frames.draw(renderer, self.tracker.turn, newest)?;
         Ok(true)
+    }
+
+    /// Ends it, on a thread of its own: mpv can take a while to let go of a connection.
+    pub fn end(self, shared: &Arc<Shared>) {
+        let Self { renderer, mpv, .. } = self;
+        drop(renderer);
+        let shared = shared.clone();
+        let ended = std::thread::Builder::new()
+            .name("player's end".into())
+            .spawn(move || {
+                drop(mpv);
+                // mpv wakes the player with it until then.
+                drop(shared);
+            });
+        if let Err(error) = ended {
+            log::warn!("mpv was ended on the spot: {error}");
+        }
     }
 }
