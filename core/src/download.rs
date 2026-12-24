@@ -15,7 +15,7 @@ use std::{
 
 use crate::{
     Error, Http, Result,
-    hls::{self, Part},
+    hls::{self, Part, Quality},
     mp4::Mp4,
     segments::{Pictures, Sound},
     youtube::{Stream, YouTube},
@@ -46,60 +46,65 @@ enum Of {
     Sound,
 }
 
+/// A part to save, and where it is kept once it has come.
+struct Piece {
+    of: Of,
+    part: Part,
+    kept: Option<PathBuf>,
+}
+
+impl Piece {
+    /// Its bytes, which may have come before.
+    fn bytes(&self, http: &Http, stopped: &dyn Fn() -> bool) -> Result<Vec<u8>> {
+        let Some(kept) = &self.kept else {
+            return patiently(http, &self.part.url, stopped);
+        };
+        if stopped() {
+            return Err(Error::Stopped);
+        }
+        if let Ok(bytes) = fs::read(kept) {
+            return Ok(bytes);
+        }
+        let bytes = patiently(http, &self.part.url, stopped)?;
+        // Kept whole or not at all, even if the app ends right now
+        let coming = kept.with_extension("new");
+        fs::write(&coming, &bytes)?;
+        fs::rename(&coming, kept)?;
+        Ok(bytes)
+    }
+}
+
 impl YouTube {
-    /// Saves `stream` at `path`, and says how far it has come, from 0 to 1. It ends with
+    /// Writes `stream` into `file`, which is empty, and says how far it has come, from 0 to 1. What
+    /// the folder `kept` has of it isn't fetched, and what is fetched is kept there. It ends with
     /// [`Error::Stopped`] once `stop` is set, and leaves what it has written.
     pub fn save(
         &self,
         stream: &Stream,
         saving: Saving,
-        path: &Path,
+        file: File,
+        kept: Option<&Path>,
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> Result<()> {
-        if stream.live {
-            return Err(Error::Unavailable("it is live".to_owned()));
-        }
-        let mut parts = self.parts(stream, saving, stop)?;
         let mut pictures = stream
             .tracks
             .to_save
             .as_ref()
             .map(|quality| Pictures::new(quality.width, quality.height));
         let mut sound = Sound::default();
-        let file = BufWriter::with_capacity(1 << 20, File::create(path)?);
+        let file = BufWriter::with_capacity(1 << 20, file);
         let mut file = Mp4::new(file, saving == Saving::Sound)?;
-        let length = |parts: &[(Of, Part)]| parts.iter().map(|(_, part)| part.seconds).sum::<f64>();
-        let (whole, mut saved, mut done) = (length(&parts), 0., 0);
-
-        for renewal in 0.. {
-            let rest = &parts[done..];
-            let take = |(of, part): &(Of, Part), bytes: Vec<u8>| {
-                let (chunk, format) = match (of, &mut pictures) {
-                    (Of::Pictures, Some(pictures)) => (pictures.read(&bytes)?, &pictures.format),
-                    _ => (sound.read(&bytes)?, &sound.format),
-                };
-                if let Some(format) = format {
-                    file.write(format, &chunk)?;
-                }
-                done += 1;
-                saved += part.seconds;
-                progress((saved / whole.max(1.)) as f32);
-                Ok(())
+        self.each(stream, saving, kept, stop, progress, |of, bytes| {
+            let (chunk, format) = match (of, &mut pictures) {
+                (Of::Pictures, Some(pictures)) => (pictures.read(&bytes)?, &pictures.format),
+                _ => (sound.read(&bytes)?, &sound.format),
             };
-            match fetch(self.http(), rest, stop, take) {
-                Err(Error::Status(status)) if renewal < RENEWALS => {
-                    log::info!("a part of {} answered {status}, asking anew", stream.id);
-                    let anew = self.parts(&self.stream(&stream.id)?, saving, stop)?;
-                    if anew.len() != parts.len() {
-                        return Err(Error::unreadable("it isn't the same video anymore"));
-                    }
-                    parts = anew;
-                }
-                Err(error) => return Err(error),
-                Ok(()) => break,
+            match format {
+                Some(format) => file.write(format, &chunk),
+                None => Ok(()),
             }
-        }
+        })?;
         let file = file.finish()?;
         file.into_inner()
             .map_err(|error| error.into_error())?
@@ -107,8 +112,69 @@ impl YouTube {
         Ok(())
     }
 
+    /// Fetches into the folder `kept` what it doesn't have of `stream` yet, for [`Self::save`] to
+    /// write a file from. One that was cut short goes on where it was.
+    pub fn keep(
+        &self,
+        stream: &Stream,
+        saving: Saving,
+        kept: &Path,
+        stop: &AtomicBool,
+        progress: &dyn Fn(f32),
+    ) -> Result<()> {
+        fs::create_dir_all(kept)?;
+        self.each(stream, saving, Some(kept), stop, progress, |_, _| Ok(()))
+    }
+
+    /// Gives the parts of `stream` to `take` in the order of the file.
+    fn each(
+        &self,
+        stream: &Stream,
+        saving: Saving,
+        kept: Option<&Path>,
+        stop: &AtomicBool,
+        progress: &dyn Fn(f32),
+        mut take: impl FnMut(Of, Vec<u8>) -> Result<()>,
+    ) -> Result<()> {
+        if stream.live {
+            return Err(Error::Unavailable("it is live".to_owned()));
+        }
+        let mut pieces = self.pieces(stream, saving, kept, stop)?;
+        let whole: f64 = pieces.iter().map(|piece| piece.part.seconds).sum();
+        let (mut saved, mut done) = (0., 0);
+        for renewal in 0.. {
+            let rest = &pieces[done..];
+            let take = |piece: &Piece, bytes: Vec<u8>| {
+                take(piece.of, bytes)?;
+                done += 1;
+                saved += piece.part.seconds;
+                progress((saved / whole.max(1.)) as f32);
+                Ok(())
+            };
+            match fetch(self.http(), rest, stop, take) {
+                Err(Error::Status(status)) if renewal < RENEWALS => {
+                    log::info!("a part of {} answered {status}, asking anew", stream.id);
+                    let anew = self.pieces(&self.stream(&stream.id)?, saving, kept, stop)?;
+                    if anew.len() != pieces.len() {
+                        return Err(Error::unreadable("it isn't the same video anymore"));
+                    }
+                    pieces = anew;
+                }
+                Err(error) => return Err(error),
+                Ok(()) => break,
+            }
+        }
+        Ok(())
+    }
+
     /// The parts to save of `stream`, in the order of the file: by when they start.
-    fn parts(&self, stream: &Stream, saving: Saving, stop: &AtomicBool) -> Result<Vec<(Of, Part)>> {
+    fn pieces(
+        &self,
+        stream: &Stream,
+        saving: Saving,
+        kept: Option<&Path>,
+        stop: &AtomicBool,
+    ) -> Result<Vec<Piece>> {
         let tracks = &stream.tracks;
         let stopped = || stop.load(Ordering::Relaxed);
         let list = |url: &str| -> Result<Vec<Part>> {
@@ -132,21 +198,37 @@ impl YouTube {
                 [Some(pictures), sound].into_iter().flatten().collect()
             }
         };
-        let of = |(of, parts): (Of, Vec<Part>)| parts.into_iter().map(move |part| (of, part));
-        let mut parts: Vec<(Of, Part)> = parts.into_iter().flat_map(of).collect();
-        parts.sort_by(|(_, one), (_, other)| one.start.total_cmp(&other.start));
-        Ok(parts)
+        let quality = tracks.to_save.as_ref().map(Quality::name);
+        let pieces = |(of, parts): (Of, Vec<Part>)| {
+            // Parts of another quality, or cut elsewhere, don't fit together.
+            let track = match of {
+                Of::Pictures => quality.clone().unwrap_or_default(),
+                Of::Sound => "sound".to_owned(),
+            };
+            let track = format!("{track}-{}", parts.len());
+            parts
+                .into_iter()
+                .enumerate()
+                .map(move |(number, part)| Piece {
+                    of,
+                    part,
+                    kept: kept.map(|kept| kept.join(format!("{track}-{number}"))),
+                })
+        };
+        let mut pieces: Vec<Piece> = parts.into_iter().flat_map(pieces).collect();
+        pieces.sort_by(|one, other| one.part.start.total_cmp(&other.part.start));
+        Ok(pieces)
     }
 }
 
 const AGENT: [(&str, &str); 1] = [("User-Agent", YouTube::STREAM_AGENT)];
 
-/// Fetches some of `parts` at once, and gives them to `take` in their order.
+/// Fetches some of `pieces` at once, and gives them to `take` in their order.
 fn fetch(
     http: &Http,
-    parts: &[(Of, Part)],
+    pieces: &[Piece],
     stop: &AtomicBool,
-    mut take: impl FnMut(&(Of, Part), Vec<u8>) -> Result<()>,
+    mut take: impl FnMut(&Piece, Vec<u8>) -> Result<()>,
 ) -> Result<()> {
     let over = AtomicBool::new(false);
     let stopped = || stop.load(Ordering::Relaxed) || over.load(Ordering::Relaxed);
@@ -157,10 +239,10 @@ fn fetch(
                 let (send, fetched) = mpsc::sync_channel(1);
                 let stopped = &stopped;
                 scope.spawn(move || {
-                    for (_, part) in parts.iter().skip(first).step_by(AT_ONCE) {
-                        let part = patiently(http, &part.url, stopped);
-                        let failed = part.is_err();
-                        if send.send(part).is_err() || failed {
+                    for piece in pieces.iter().skip(first).step_by(AT_ONCE) {
+                        let bytes = piece.bytes(http, stopped);
+                        let failed = bytes.is_err();
+                        if send.send(bytes).is_err() || failed {
                             break;
                         }
                     }
@@ -169,9 +251,9 @@ fn fetch(
             })
             .collect();
         let mut threads_in_turn = threads.iter().cycle();
-        let result = parts.iter().try_for_each(|part| {
+        let result = pieces.iter().try_for_each(|piece| {
             let fetched = threads_in_turn.next().and_then(|thread| thread.recv().ok());
-            take(part, fetched.unwrap_or(Err(Error::Stopped))?)
+            take(piece, fetched.unwrap_or(Err(Error::Stopped))?)
         });
         // The threads end when nobody listens anymore, and don't read to the end before that.
         over.store(true, Ordering::Relaxed);
@@ -389,21 +471,29 @@ mod tests {
         address
     }
 
-    /// What is fetched of 12 parts, and how it ends.
-    fn fetched(failing: &[(&'static str, u16)], stop: bool) -> (Vec<String>, Result<()>) {
+    /// What is fetched of 12 parts, and how it ends. Parts are kept in the folder `kept`.
+    fn fetched(
+        failing: &[(&'static str, u16)],
+        stop: bool,
+        kept: Option<&Path>,
+    ) -> (Vec<String>, Result<()>) {
         let server = a_server(failing);
-        let part = |number: usize| Part {
-            start: 0.,
-            seconds: 1.,
-            url: format!("{server}/{number}"),
+        let piece = |number: usize| Piece {
+            of: Of::Sound,
+            part: Part {
+                start: 0.,
+                seconds: 1.,
+                url: format!("{server}/{number}"),
+            },
+            kept: kept.map(|kept| kept.join(number.to_string())),
         };
-        let parts: Vec<(Of, Part)> = (0..12).map(|number| (Of::Sound, part(number))).collect();
+        let pieces: Vec<Piece> = (0..12).map(piece).collect();
         let mut taken = Vec::new();
-        let take = |_: &(Of, Part), bytes: Vec<u8>| {
+        let take = |_: &Piece, bytes: Vec<u8>| {
             taken.push(String::from_utf8(bytes).unwrap());
             Ok(())
         };
-        let result = fetch(&Http::default(), &parts, &AtomicBool::new(stop), take);
+        let result = fetch(&Http::default(), &pieces, &AtomicBool::new(stop), take);
         (taken, result)
     }
 
@@ -411,11 +501,24 @@ mod tests {
     fn parts_come_in_order_whatever_fails_on_the_way() {
         let numbers =
             |count: usize| -> Vec<String> { (0..count).map(|it| format!("/{it}")).collect() };
-        assert_eq!(fetched(&[("/3", 503)], false), (numbers(12), Ok(())));
+        assert_eq!(fetched(&[("/3", 503)], false, None), (numbers(12), Ok(())));
         // An address that doesn't work anymore isn't asked again.
         let ended = Err(Error::Status(403));
-        assert_eq!(fetched(&[("/7", 403)], false), (numbers(7), ended));
-        assert_eq!(fetched(&[], true), (numbers(0), Err(Error::Stopped)));
+        assert_eq!(fetched(&[("/7", 403)], false, None), (numbers(7), ended));
+        assert_eq!(fetched(&[], true, None), (numbers(0), Err(Error::Stopped)));
+    }
+
+    #[test]
+    fn what_was_cut_short_goes_on_where_it_was() {
+        let folder = Folder::new("kept");
+        let numbers: Vec<String> = (0..12).map(|it| format!("/{it}")).collect();
+        let (taken, ended) = fetched(&[("/7", 403)], false, Some(&folder.0));
+        assert_eq!((taken.len(), ended), (7, Err(Error::Status(403))));
+
+        // Those that came aren't asked for again, or these would be missing.
+        let gone: Vec<(&str, u16)> = vec![("/0", 403), ("/3", 403), ("/6", 403)];
+        let all = fetched(&gone, false, Some(&folder.0));
+        assert_eq!(all, (numbers, Ok(())));
     }
 
     #[test]
@@ -444,8 +547,17 @@ mod tests {
                 last.set(now);
             };
             let stop = AtomicBool::new(false);
+            // A video goes through its kept parts, as on Android.
+            let kept = (saving == Saving::Video).then(|| folder.join("kept"));
+            if let Some(kept) = &kept {
+                youtube
+                    .keep(&stream, saving, kept, &stop, &progress)
+                    .unwrap();
+                assert!((last.replace(0.) - 1.).abs() < 0.001);
+            }
+            let file = File::create(&path).unwrap();
             youtube
-                .save(&stream, saving, &path, &stop, &progress)
+                .save(&stream, saving, file, kept.as_deref(), &stop, &progress)
                 .unwrap();
             assert!((last.get() - 1.).abs() < 0.001);
             let size = fs::metadata(&path).unwrap().len();

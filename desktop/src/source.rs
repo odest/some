@@ -1,6 +1,7 @@
 //! Where what the app shows comes from.
 
 use std::{
+    fs::File,
     path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError, atomic::AtomicBool},
     thread,
@@ -415,7 +416,9 @@ impl Source for Online {
         stop: &AtomicBool,
         progress: &dyn Fn(f32),
     ) -> Result<()> {
-        self.youtube.save(stream, saving, path, stop, progress)
+        let file = File::create(path)?;
+        self.youtube
+            .save(stream, saving, file, None, stop, progress)
     }
 
     fn file(&self, url: &str) -> Result<Vec<u8>> {
