@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.2.0](https://github.com/opensome/some/compare/desktop-v0.1.0...desktop-v0.2.0) (2026-12-24)
+
+
+### Features
+
+* **core:** find a channel by any of its addresses ([6906ad5](https://github.com/opensome/some/commit/6906ad58cda7a1b50bef376af7ea449a59229612))
+* **core:** go on with a download that was cut short ([ca14cba](https://github.com/opensome/some/commit/ca14cba34e10f8572544fc486090733c1e3ff02e))
+* **core:** keep what YouTube Music says of videos and best matches ([170488c](https://github.com/opensome/some/commit/170488c9ac92271610db0cccf3ff45a6006afc7c))
+* **core:** open a stream without reading its tracks ([da383e8](https://github.com/opensome/some/commit/da383e8d3a635e18532e275793f7a32ff848d170))
+* **core:** open the mixes YouTube makes from a video ([ef2e04b](https://github.com/opensome/some/commit/ef2e04b047bcd40521b6224a1750a34d49ab4de0))
+* **core:** reach YouTube outside of Windows ([ae5fc7c](https://github.com/opensome/some/commit/ae5fc7cf433f384b36756549814f5a6d622f5f96))
+* share one YouTube core between both apps ([e4d4a47](https://github.com/opensome/some/commit/e4d4a470a1b22d4dcea3374fab4c5b7c6ddc75fe))
+
+
+### Bug Fixes
+
+* **core:** link videos by several channels to the first of them ([40c37db](https://github.com/opensome/some/commit/40c37dbacce83e150bbfc67e3e19d59b23c28557))
+
+
+### Refactoring
+
+* move the core out of the desktop app ([228b66d](https://github.com/opensome/some/commit/228b66dca7e70dc13ef8d6ce85d88cfd58056b3a))
+
 ## 0.1.0 (2026-12-23)
 
 
