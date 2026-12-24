@@ -29,7 +29,7 @@ val appAbis = listOfNotNull(
     device?.firstOrNull { it in all }?.let(::listOf) ?: all
 }
 
-// The texts of both apps.
+// The texts both apps have.
 val i18n = "../../i18n"
 
 android {
@@ -84,8 +84,8 @@ android {
     }
     sourceSets {
         named("main") {
-            // The texts: those that the desktop app has too, and the ones only this app has.
-            res.directories += listOf("$i18n/common", "$i18n/mobile")
+            // The texts that the desktop app has too. The ones only this app has are in its own folder.
+            res.directories += "$i18n/common"
         }
     }
     splits {
