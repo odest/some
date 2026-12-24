@@ -87,11 +87,21 @@ Requires 64-bit Windows 10 or 11.
 - GPUI with [gpui-kit](https://github.com/longbridge/gpui-kit)
 - libmpv for playback
 
+**Both**
+
+- A shared core in Rust, which gets everything from YouTube and YouTube Music. The Android app calls it through [UniFFI](https://github.com/mozilla/uniffi-rs).
+
 ## Building
 
 ### Android
 
-Requires Android Studio or the Android SDK with a JDK. The Android project is in `mobile/`: open that folder in Android Studio, or run the commands from it.
+Requires Android Studio or the Android SDK with a JDK, and for the shared core [Rust](https://rustup.rs) and the NDK version that `ndkVersion` in `mobile/app/build.gradle.kts` names. Gradle builds the core along with the app. Add Rust's Android targets once, from the repository's folder:
+
+```sh
+rustup target add aarch64-linux-android armv7-linux-androideabi
+```
+
+The Android project is in `mobile/`: open that folder in Android Studio, or run the commands from it.
 
 ```sh
 cd mobile
@@ -100,7 +110,7 @@ cd mobile
 ./gradlew test             # run unit tests
 ```
 
-On Windows, use `gradlew.bat`.
+On Windows, use `gradlew.bat`. For an emulator, also add the target `x86_64-linux-android`, and pass `-PsomeEmulator=true` to Gradle or put `someEmulator=true` in your `~/.gradle/gradle.properties`.
 
 ### Desktop
 
@@ -193,8 +203,7 @@ cargo test --workspace     # run unit tests
 
 Some is licensed under [GPL-3.0](LICENSE).
 
-- [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor): YouTube
-- [InnerTubeX](https://github.com/MetrolistGroup/innertubex): YouTube Music
+- [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor): how YouTube is asked and its answers are read, ported to Rust
 - [mpv](https://mpv.io): playback in the desktop app
 - [SponsorBlock](https://sponsor.ajay.app): segment data, CC BY-NC-SA 4.0
 - [SongRec](https://github.com/marin-m/SongRec) by way of [Audile](https://github.com/AudileTeam/Audile): music recognition fingerprinting, ported to Kotlin.
