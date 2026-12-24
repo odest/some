@@ -91,6 +91,8 @@ fn continuation(body: &Value) -> Option<String> {
         .or_else(|| body.string("continuationCommand.innertubeCommand.continuationCommand.token"))
 }
 
+const CHANNEL_LINK: &str = "navigationEndpoint.browseEndpoint.browseId";
+
 fn video(body: &Value, now: i64) -> Option<Video> {
     // A premiere yet to start.
     if body.has("upcomingEventData") {
@@ -121,7 +123,13 @@ fn video(body: &Value, now: i64) -> Option<Video> {
         id: body.string("videoId")?,
         title: body.words("title").or_else(|| body.words("headline"))?,
         channel: owner.and_then(|path| body.words(path)),
-        channel_id: owner.and_then(|path| body.string(&format!("{path}.runs.0.navigationEndpoint.browseEndpoint.browseId"))),
+        channel_id: owner
+            .and_then(|path| body.string(&format!("{path}.runs.0.{CHANNEL_LINK}")))
+            // The names of several channels lead to a list of them, and the picture to the first.
+            .or_else(|| {
+                let picture = "channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer";
+                body.string(&format!("{picture}.{CHANNEL_LINK}"))
+            }),
         avatar: body
             .picture("channelThumbnailSupportedRenderers.channelThumbnailWithLinkRenderer.thumbnail.thumbnails")
             .or_else(|| body.picture("channelThumbnail.thumbnails"))

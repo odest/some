@@ -102,6 +102,30 @@ mod tests {
     }
 
     #[test]
+    fn a_video_by_several_channels_leads_to_the_first() {
+        let answer = json!([{"videoRenderer": {
+            "videoId": "WhWc3b3KhnY",
+            "title": {"simpleText": "Spring"},
+            "longBylineText": {"runs": [{
+                "text": "Blender Studio and Blender",
+                "navigationEndpoint": {"showDialogCommand": {}},
+            }]},
+            "channelThumbnailSupportedRenderers": {"channelThumbnailWithLinkRenderer": {
+                "navigationEndpoint": {"browseEndpoint": {"browseId": "UCz75RVbH8q2jdBJ4SnwuZZQ"}},
+            }},
+        }}]);
+        let page = items::page(answer.as_array().unwrap());
+        let video = videos(&page)[0];
+        assert_eq!(
+            (video.channel.as_deref(), video.channel_id.as_deref()),
+            (
+                Some("Blender Studio and Blender"),
+                Some("UCz75RVbH8q2jdBJ4SnwuZZQ")
+            )
+        );
+    }
+
+    #[test]
     fn everything_found_is_read_in_order() {
         let page = first(&read("search"), Search::All).unwrap();
         let ids: Vec<&str> = page.items.iter().map(Item::id).collect();
