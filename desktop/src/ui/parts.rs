@@ -322,6 +322,8 @@ pub fn detail_page(
     const WORDS: f32 = 320.;
     /// A cover less high than this says nothing.
     const LEAST: f32 = 88.;
+    /// What the side reaches into the list's margin, or it would cut off the buttons' shadows.
+    const SHADOW: f32 = 8.;
     let two_panes = ui.width >= TWO_PANES;
     let ground =
         div()
@@ -351,12 +353,14 @@ pub fn detail_page(
         let beside = &ui.sized(ui.width - ABOUT_WIDTH, ui.height);
         let side = column()
             .relative()
-            .w(rem(ABOUT_WIDTH))
+            .w(rem(ABOUT_WIDTH + SHADOW))
+            .mr(rem(-SHADOW))
             .h_full()
             .flex_shrink_0()
             .overflow_hidden()
             .pt(rem(24.))
             .pl(rem(24.))
+            .pr(rem(SHADOW))
             .gap(rem(20.))
             .children((height >= LEAST).then(|| cover(room, height)))
             .child(words)
