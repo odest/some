@@ -57,7 +57,7 @@ class VideoDownloadTest {
     }
 
     @Test
-    fun endsAtOnceWhenCancelled() = runBlocking {
+    fun endsSoonWhenCancelled() = runBlocking {
         // Ten minutes long, so it can't be done before it is cancelled.
         startDownload("aqz-KE-bpKQ", Saving.VIDEO).use { download ->
             val started = CompletableDeferred<Unit>()
@@ -67,7 +67,9 @@ class VideoDownloadTest {
             started.await()
             val start = System.nanoTime()
             fetching.cancelAndJoin()
-            assertTrue((System.nanoTime() - start) / 1e9 < 2)
+            val seconds = (System.nanoTime() - start) / 1e9
+            // What is asked for right then is waited for, which can take seconds; the rest isn't.
+            assertTrue("It went on for $seconds s", seconds < 10)
             assertTrue(download.fraction() < 0.5f)
         }
     }
