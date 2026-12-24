@@ -13,6 +13,7 @@ use some_core::{
     Error, Http, Page, Result, Saving, Store,
     hls::Subtitles,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
+    recognition::{Listening, Recognized, Shazam},
     sponsorblock::{Skip, SponsorBlock},
     youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
 };
@@ -20,7 +21,7 @@ use some_core::{
 use crate::{
     language,
     media::{Items, Media},
-    shell, system, words,
+    microphone, shell, system, words,
 };
 
 /// What a list asks for.
@@ -148,6 +149,9 @@ pub trait Source: Send + Sync {
         progress: &dyn Fn(f32),
     ) -> Result<()>;
 
+    /// The song in what is being heard, if it is known, as [`Shazam::recognize`] finds it.
+    fn recognize(&self, listening: &Listening) -> Result<Option<Recognized>>;
+
     /// The file at `url`.
     fn file(&self, url: &str) -> Result<Vec<u8>>;
 
@@ -171,6 +175,8 @@ pub struct Services {
     pub folders: Option<fn() -> Vec<PathBuf>>,
     /// Says where songs and videos are saved to, if they are really saved
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
+    /// Lets something hear the room until it has heard enough
+    pub microphone: fn(&Listening) -> std::result::Result<(), microphone::Failure>,
 }
 
 impl Services {
@@ -194,6 +200,7 @@ impl Services {
             plays: true,
             folders: Some(shell::media_folders),
             saved: Some(shell::save_folder),
+            microphone: microphone::record,
         }
     }
 }
@@ -260,6 +267,7 @@ struct Online {
     youtube: YouTube,
     music: Music,
     sponsorblock: SponsorBlock,
+    shazam: Shazam,
     http: Http,
     cache: Store,
     feeds: Feeds,
@@ -273,6 +281,7 @@ impl Online {
             youtube: YouTube::new(http.clone(), &region),
             music: Music::new(http.clone(), &region),
             sponsorblock: SponsorBlock::new(http.clone()),
+            shazam: Shazam::new(http.clone()),
             http,
             cache,
             feeds: Feeds::default(),
@@ -394,6 +403,10 @@ impl Source for Online {
 
     fn skips(&self, id: &str) -> Result<Vec<Skip>> {
         self.sponsorblock.skips(id)
+    }
+
+    fn recognize(&self, listening: &Listening) -> Result<Option<Recognized>> {
+        self.shazam.recognize(listening)
     }
 
     fn queue(&self, watch: &Watch, after: Option<&str>) -> Result<Page<Song>> {

@@ -112,9 +112,11 @@ the end of its section.
 
 ## Files on the computer
 
-- **They are looked for in the folders of Windows' Music and Videos libraries and in Downloads.** The
-  phone asks Android's index of media for all there is, which Windows has nothing like. Whoever keeps
-  media elsewhere adds the folder to the library in the Explorer.
+- **They are looked for in the folders of Windows' Music and Videos libraries, in the user's own Music
+  and Videos folders, and in Downloads.** The phone asks Android's index of media for all there is, which
+  Windows has nothing like. Whoever keeps media elsewhere adds the folder to the library in the Explorer.
+  A library can be without the user's own folder, or name only one that is gone, so that one is always
+  looked through.
 - **They are looked for again when the library is opened or the window is come back to**, and only files
   that changed are read again. What they say is kept in the folder for caches.
 - **`lofty` reads what songs say, and Windows what videos say.** Windows gives a wrong length for MP3
@@ -147,6 +149,14 @@ the end of its section.
   library. They are put together in the folder for caches and only moved there once they are whole.
 - **The rings on covers and on the video's page stand in for the phone's notification**, and "Cancel
   download" in the menus for its button.
+
+## Microphone
+
+- **It is heard as it is (`AUDCLNT_STREAMOPTIONS_RAW`).** The noise suppression many drivers have takes
+  music for noise: with it a song in the room came out as near silence, and nothing was recognized.
+- **WASAPI is used directly**, and turns the sound into what the fingerprint needs, 16 kHz in mono, so
+  no library for sound is added for it.
+- **It is open only while the dialog listens.** Closing the dialog lets go of it at once.
 
 ## Requests
 

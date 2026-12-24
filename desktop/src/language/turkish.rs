@@ -142,6 +142,22 @@ pub const TEXTS: &[(&str, &str)] = &[
         "Müziğe yaklaşıp tekrar dene.",
     ),
     ("Search for it", "Şarkıyı ara"),
+    ("Couldn't identify the song", "Şarkı tanınamadı"),
+    ("No microphone found", "Mikrofon bulunamadı"),
+    (
+        "Connect one and try again.",
+        "Bir mikrofon bağlayıp tekrar dene.",
+    ),
+    ("Couldn't use the microphone", "Mikrofon kullanılamadı"),
+    (
+        "Another app may be using it.",
+        "Başka bir uygulama kullanıyor olabilir.",
+    ),
+    (
+        "Let desktop apps use it in the settings of Windows.",
+        "Windows ayarlarından masaüstü uygulamalarına izin ver.",
+    ),
+    ("Open settings", "Ayarları aç"),
     // Channels and subscriptions
     ("Shorts", "Shorts"),
     ("Live", "Canlı"),

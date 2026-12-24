@@ -31,6 +31,7 @@ use crate::{
     local::Device,
     media::{self, Items, Media},
     pictures::{self, logo},
+    recognition::Recognizing,
     screens,
     settings::Settings,
     source::Services,
@@ -343,6 +344,8 @@ pub struct SomeApp {
     pub dialog: Option<Dialog>,
     /// What the dialog asks about.
     pub subject: Items,
+    /// The song that is listened to, while that dialog is open.
+    pub recognizing: Option<Recognizing>,
     /// Whether the dialog that just opened is typed in.
     naming: bool,
     /// The user closed the rail where the window's width would have it open.
@@ -481,6 +484,7 @@ impl SomeApp {
             query: None,
             searching: false,
             dialog: None,
+            recognizing: None,
             subject: Items::default(),
             naming: false,
             rail_closed: false,
@@ -1384,6 +1388,11 @@ impl Render for SomeApp {
             0.
         };
 
+        if self.dialog != Some(Dialog::Recognition) {
+            // Nobody waits for the song any more.
+            self.recognizing = None;
+        }
+
         let mut ui = self.ui.sized(width, height);
         ui.wide = wide;
         ui.has_mini = !wide && self.player.is_some();
@@ -1593,6 +1602,8 @@ impl Render for SomeApp {
 mod tests {
     use super::*;
     use crate::actions::Action;
+    use crate::microphone::Failure;
+    use crate::recognition::{Match, Recognition};
     use crate::sample;
     use crate::views::{Order, Sort};
     use core::prelude::v1::test;
@@ -2435,6 +2446,42 @@ mod tests {
         assert_eq!(wheel.turn(notch, after(1000)), Some(1));
         assert_eq!(wheel.turn(notch, after(1050)), None);
         assert_eq!(wheel.turn(notch, after(1300)), Some(1));
+    }
+
+    #[gpui_kit::test]
+    fn a_song_in_the_room_is_recognized_and_played(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        click(cx, "recognize");
+        app.read_with(cx, |app, _| {
+            let found = Match::Found(Box::new(sample::a_song(0)));
+            let found = Recognition::Found(sample::recognized(), found);
+            assert_eq!(app.recognition(), Some(&found));
+        });
+        app.update(cx, |app, cx| {
+            app.play_song(sample::a_song(0), cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.playing_song(), Some("song-0"));
+            assert!(app.dialog.is_none() && app.recognition().is_none());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_microphone_that_fails_is_told_about(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, _| {
+            app.services.microphone = |_| Err(Failure::Missing);
+        });
+        click(cx, "recognize");
+        app.read_with(cx, |app, _| {
+            let missing = Recognition::Unheard(Failure::Missing);
+            assert_eq!(app.recognition(), Some(&missing));
+        });
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| assert!(app.recognition().is_none()));
     }
 
     #[gpui_kit::test]

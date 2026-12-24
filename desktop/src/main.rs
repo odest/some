@@ -16,9 +16,11 @@ mod library;
 mod local;
 mod logging;
 mod media;
+mod microphone;
 mod pictures;
 mod player;
 mod queue;
+mod recognition;
 #[cfg(any(test, feature = "capture"))]
 mod sample;
 mod screens;

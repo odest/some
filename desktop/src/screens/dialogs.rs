@@ -1,10 +1,15 @@
+use std::time::Duration;
+
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
+use some_core::{Saving, recognition::Recognized};
 
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
-    media::Media,
+    media::{Items, Media},
+    microphone::Failure,
+    recognition::{Match, Recognition, words as words_of},
     ui::*,
     words,
 };
@@ -119,9 +124,10 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             .width(400.)
             .headline(t("Add to playlist"))
             .content(body(playlists(app, ui))),
-        Some(Dialog::Recognition) => base
-            .label(t("Identify music"))
-            .content(body(recognition(app, ui))),
+        Some(Dialog::Recognition) => base.label(t("Identify music")).content(body(
+            app.recognition()
+                .map_or_else(div, |state| recognition(state, ui)),
+        )),
     }
 }
 
@@ -203,51 +209,87 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
     })
 }
 
-/// Listening to the music in the room, and what it turned out to be. Nothing listens yet: pressing
-/// the shape goes on to the next state, and the song is a stand-in.
-fn recognition(app: &SomeApp, ui: &Ui) -> Div {
-    let state = app.picked("recognition").unwrap_or(0) % 4;
-    let shape = |id: &'static str, shape, symbol| {
-        shaped_icon(id, shape, symbol, 160.).child(tap(
-            "recognition-shape",
-            t("Identify music"),
-            all(80.),
-            ui.act(move |app, _, _| app.pick("recognition", state + 1)),
-        ))
+/// Listening to the music in the room, and what it turned out to be.
+fn recognition(state: &Recognition, ui: &Ui) -> Div {
+    const SIDE: f32 = 160.;
+    let failed = |symbol| shaped_icon("recognition-failed", ShapeKind::SoftBurst, symbol, SIDE);
+    let retry = || {
+        choice("retry", ButtonVariant::Filled, "refresh", t("Retry"))
+            .on_click(ui.act(|app, _, cx| app.recognize(cx)))
     };
-    let (art, title, details) = match state {
-        0 => (
-            shape("listening", ShapeKind::Cookie9Sided, "graphic_eq"),
-            t("Listening…"),
-            t("Keep your microphone near the music."),
+    let (picture, title, details, choices) = match state {
+        Recognition::Listening => (
+            listening(SIDE),
+            t("Listening…").into(),
+            t("Keep your microphone near the music.").into(),
+            Vec::new(),
         ),
-        1 => (
-            shape("identifying", ShapeKind::Cookie9Sided, "graphic_eq"),
-            t("Identifying…"),
-            t("Looking for a match."),
+        Recognition::Identifying => (
+            row().size(rem(SIDE)).justify_center().child(
+                LoadingIndicator::new("identifying", t("Identifying…"))
+                    .contained(true)
+                    .size(SIDE * 0.75),
+            ),
+            t("Identifying…").into(),
+            t("Looking for a match.").into(),
+            Vec::new(),
         ),
-        2 => (art(None, "found", "music_note", 160.), "Song", "Artist"),
-        _ => (
-            shape("not-found", ShapeKind::SoftBurst, "music_off"),
-            t("No match found"),
-            t("Move closer to the music and try again."),
+        Recognition::Found(song, on_music) => (
+            art(song.cover.as_deref(), &song.title, "music_note", SIDE),
+            SharedString::from(&song.title),
+            SharedString::from(&song.artist),
+            song_choices(song, on_music, ui),
+        ),
+        Recognition::Unknown => (
+            failed("music_off"),
+            t("No match found").into(),
+            t("Move closer to the music and try again.").into(),
+            vec![retry()],
+        ),
+        Recognition::Unheard(Failure::Missing) => (
+            failed("mic_off"),
+            t("No microphone found").into(),
+            t("Connect one and try again.").into(),
+            vec![retry()],
+        ),
+        Recognition::Unheard(Failure::Forbidden) => (
+            failed("mic_off"),
+            t("Couldn't use the microphone").into(),
+            t("Let desktop apps use it in the settings of Windows.").into(),
+            vec![
+                retry(),
+                choice(
+                    "microphone-settings",
+                    ButtonVariant::Tonal,
+                    "settings",
+                    t("Open settings"),
+                )
+                .on_click(|_, _, cx| cx.open_url("ms-settings:privacy-microphone")),
+            ],
+        ),
+        Recognition::Unheard(Failure::Other) => (
+            failed("mic_off"),
+            t("Couldn't use the microphone").into(),
+            t("Another app may be using it.").into(),
+            vec![retry()],
+        ),
+        Recognition::Failed => (
+            failed("error"),
+            t("Couldn't identify the song").into(),
+            t("Check your connection and try again.").into(),
+            vec![retry()],
         ),
     };
-    let button = |id: &'static str, variant, symbol, label: &'static str| {
-        material_button(id, variant)
-            .button_size(ButtonSize::Medium)
-            .w_full()
-            .icon(icon(symbol))
-            .child(label)
-    };
-    let choice = |id, variant, symbol, label| {
-        button(id, variant, symbol, label).on_click(ui.act(|app, _, _| app.dialog = None))
-    };
+    let choices = (!choices.is_empty()).then(|| {
+        let choices = column().w_full().gap(rem(ITEM_GAP)).children(choices);
+        // The dialog cuts its content off where it ends, and the last button's shadow with it.
+        choices.pb(rem(8.))
+    });
     column()
         .w_full()
         .items_center()
         .gap(rem(24.))
-        .child(art)
+        .child(picture)
         .child(
             column()
                 .w_full()
@@ -259,35 +301,89 @@ fn recognition(app: &SomeApp, ui: &Ui) -> Div {
                         .text_center(),
                 ),
         )
-        .when(state == 2, |sheet| {
-            sheet.child(
-                column()
-                    .w_full()
-                    .gap(rem(ITEM_GAP))
-                    .child(choice(
-                        "play-found",
-                        ButtonVariant::Filled,
-                        "play_arrow",
-                        t("Play"),
-                    ))
-                    .child(choice(
-                        "download-found",
-                        ButtonVariant::Tonal,
-                        "music_note",
-                        t("Download as music"),
-                    ))
-                    .child(choice(
-                        "search-found",
-                        ButtonVariant::Tonal,
-                        "search",
-                        t("Search for it"),
-                    )),
-            )
-        })
-        .when(state == 3, |sheet| {
-            sheet.child(
-                button("retry", ButtonVariant::Filled, "refresh", t("Retry"))
-                    .on_click(ui.act(|app, _, _| app.pick("recognition", 0))),
-            )
-        })
+        .children(choices)
+}
+
+/// A shape that breathes and slowly turns while the microphone listens.
+fn listening(side: f32) -> Div {
+    const BREATH: Duration = Duration::from_millis(1800);
+    const TURN: Duration = Duration::from_secs(12);
+    let shape = move |breath: f32, turn: f32| {
+        MaterialShape::new("listening", ShapeKind::Cookie9Sided)
+            .size(side * breath)
+            .rotation(turn * 360.)
+            .color(ColorRole::PRIMARY_CONTAINER)
+    };
+    let breathe = pulsating_between(0.88, 1.);
+    let breaths = TURN.as_secs_f32() / BREATH.as_secs_f32();
+    let shape = shape(1., 0.).with_animation(
+        "listening-turn",
+        Animation::new(TURN).repeat(),
+        move |_, turn| shape(breathe((turn * breaths.round()).fract()), turn),
+    );
+    row()
+        .relative()
+        .size(rem(side))
+        .flex_shrink_0()
+        .justify_center()
+        .child(shape)
+        .child(row().absolute().inset_0().justify_center().child(glyph(
+            icon("graphic_eq"),
+            side * 0.375,
+            ColorRole::ON_PRIMARY_CONTAINER,
+        )))
+}
+
+/// A button as wide as the dialog's content.
+fn choice(
+    id: &'static str,
+    variant: ButtonVariant,
+    symbol: &'static str,
+    label: &'static str,
+) -> MaterialButton {
+    material_button(id, variant)
+        .button_size(ButtonSize::Medium)
+        .w_full()
+        .icon(icon(symbol))
+        .child(label)
+}
+
+/// What can be done with the song that was heard. Playing and downloading wait until it is found on
+/// YouTube Music, and are left out if it isn't there.
+fn song_choices(song: &Recognized, on_music: &Match, ui: &Ui) -> Vec<MaterialButton> {
+    let search = {
+        let words = words_of(song);
+        choice(
+            "search-found",
+            ButtonVariant::Tonal,
+            "search",
+            t("Search for it"),
+        )
+        .on_click(ui.act(move |app, window, cx| {
+            app.dialog = None;
+            app.search_for(words.clone(), window, cx);
+        }))
+    };
+    let play = choice("play-found", ButtonVariant::Filled, "play_arrow", t("Play"));
+    let download = choice(
+        "download-found",
+        ButtonVariant::Tonal,
+        "music_note",
+        t("Download as music"),
+    );
+    match on_music {
+        Match::Missing => vec![search],
+        Match::Searching => vec![play.disabled(true), download.disabled(true), search],
+        Match::Found(found) => {
+            let (played, saved) = (found.clone(), found.clone());
+            let play =
+                play.on_click(ui.act(move |app, _, cx| app.play_song((*played).clone(), cx)));
+            let download = download.on_click(ui.act(move |app, _, cx| {
+                app.dialog = None;
+                let song = Items::new(vec![Media::Song((*saved).clone())]);
+                app.download(&song, Saving::Sound, cx);
+            }));
+            vec![play, download, search]
+        }
+    }
 }

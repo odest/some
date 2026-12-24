@@ -4,7 +4,7 @@ use gpui_kit_material::prelude::*;
 use some_core::{music, youtube::Search};
 
 use crate::{
-    app::{Dialog, Section, SomeApp},
+    app::{Section, SomeApp},
     dimens::*,
     feeds::Feed,
     media::{Items, Kind, Media, artists},
@@ -111,11 +111,13 @@ fn recognize_button(ui: &Ui, style: impl FnOnce(IconButton) -> IconButton) -> Ma
             if wide && app.searching {
                 app.close_search(window, cx);
             }
-            app.pick("recognition", 0);
-            app.ask(Dialog::Recognition);
+            app.recognize(cx);
         }),
     );
-    tip(style(button), "recognize", t("Identify music"))
+    let button = div()
+        .debug_selector(|| "recognize".into())
+        .child(style(button));
+    tip(button, "recognize", t("Identify music"))
 }
 
 pub fn search_field(
