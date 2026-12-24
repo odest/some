@@ -61,7 +61,6 @@ import dev.odest.some.ui.home.CollectionMenu
 import dev.odest.some.ui.home.LocalOpenChannel
 import dev.odest.some.ui.home.MenuCollection
 import dev.odest.some.ui.home.LocalOpenVideoPlaylist
-import dev.odest.some.ui.home.isSquare
 import dev.odest.some.youtube.SearchItem
 import dev.odest.some.youtube.Subscription
 import dev.odest.some.youtube.Subscriptions
@@ -362,7 +361,6 @@ private fun ChannelPicture(channel: SearchItem.Channel) {
 @Composable
 internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, modifier: Modifier = Modifier, showKind: Boolean = true) {
     val openPlaylist = LocalOpenVideoPlaylist.current
-    val square = isSquare(playlist.thumbnailWidth, playlist.thumbnailHeight)
     var menuOpen by remember { mutableStateOf(false) }
     if (menuOpen) {
         val menu = MenuCollection.Video(
@@ -372,7 +370,7 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, mod
             channelUrl = playlist.channelUrl,
             thumbnailUrl = playlist.thumbnailUrl,
             videoCount = playlist.videoCount,
-            squareThumbnail = square,
+            squareThumbnail = playlist.squareThumbnail,
         )
         CollectionMenu(menu, onDismiss = { menuOpen = false })
     }
@@ -393,7 +391,7 @@ internal fun PlaylistCard(playlist: SearchItem.Playlist, titleMinLines: Int, mod
         modifier = modifier,
         titleMinLines = titleMinLines,
         videoCount = playlist.videoCount,
-        squareThumbnail = square,
+        squareThumbnail = playlist.squareThumbnail,
         stacked = true,
     )
 }

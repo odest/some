@@ -1,3 +1,5 @@
+use std::io::Cursor;
+
 use some_core::Page;
 use some_core::youtube;
 
@@ -133,6 +135,86 @@ where
     }
 }
 
+/// One of a channel's lists, in the order YouTube shows them in.
+#[derive(Clone, Copy, uniffi::Enum)]
+pub enum ChannelTab {
+    Videos,
+    Shorts,
+    /// Live streams, past and present
+    Live,
+    /// Albums and singles
+    Releases,
+    Podcasts,
+    Courses,
+    Playlists,
+}
+
+impl From<ChannelTab> for youtube::Tab {
+    fn from(tab: ChannelTab) -> Self {
+        match tab {
+            ChannelTab::Videos => Self::Videos,
+            ChannelTab::Shorts => Self::Shorts,
+            ChannelTab::Live => Self::Live,
+            ChannelTab::Releases => Self::Releases,
+            ChannelTab::Podcasts => Self::Podcasts,
+            ChannelTab::Courses => Self::Courses,
+            ChannelTab::Playlists => Self::Playlists,
+        }
+    }
+}
+
+impl From<youtube::Tab> for ChannelTab {
+    fn from(tab: youtube::Tab) -> Self {
+        match tab {
+            youtube::Tab::Videos => Self::Videos,
+            youtube::Tab::Shorts => Self::Shorts,
+            youtube::Tab::Live => Self::Live,
+            youtube::Tab::Releases => Self::Releases,
+            youtube::Tab::Podcasts => Self::Podcasts,
+            youtube::Tab::Courses => Self::Courses,
+            youtube::Tab::Playlists => Self::Playlists,
+        }
+    }
+}
+
+/// A channel's page with one of its lists open.
+#[derive(uniffi::Record)]
+pub struct ChannelPage {
+    pub channel: Channel,
+    /// The wide picture at the top of its page
+    pub banner: Option<String>,
+    pub tabs: Vec<ChannelTab>,
+    /// The list that is open, or `None` if the channel has none
+    pub open: Option<ChannelTab>,
+    pub list: Items,
+}
+
+impl From<youtube::ChannelPage> for ChannelPage {
+    fn from(page: youtube::ChannelPage) -> Self {
+        Self {
+            channel: page.channel.into(),
+            banner: page.banner,
+            tabs: page.tabs.into_iter().map(ChannelTab::from).collect(),
+            open: page.open.map(ChannelTab::from),
+            list: page.list.into(),
+        }
+    }
+}
+
+/// A playlist's page with the start of its videos.
+#[derive(uniffi::Record)]
+pub struct PlaylistPage {
+    pub playlist: Playlist,
+    pub list: Items,
+}
+
+/// What a channel uploaded last, the newest first.
+#[derive(uniffi::Record)]
+pub struct Newest {
+    pub videos: Vec<Video>,
+    pub shorts: Vec<Video>,
+}
+
 /// What a search is narrowed to.
 #[derive(Clone, Copy, uniffi::Enum)]
 pub enum Search {
@@ -216,6 +298,21 @@ pub fn stream_agent() -> String {
     youtube::YouTube::STREAM_AGENT.to_owned()
 }
 
+/// A channel the user follows.
+#[derive(uniffi::Record)]
+pub struct Subscription {
+    pub id: String,
+    pub name: String,
+}
+
+/// The channels in `list`, a `subscriptions.csv` as Google Takeout writes it.
+#[uniffi::export]
+pub fn read_subscriptions(list: Vec<u8>) -> Result<Vec<Subscription>> {
+    let channels = some_core::read_subscriptions(Cursor::new(list))?.into_iter();
+    let channel = |some_core::Subscription { id, name }| Subscription { id, name };
+    Ok(channels.map(channel).collect())
+}
+
 #[uniffi::export]
 impl Core {
     /// The video or live stream `id`.
@@ -245,12 +342,62 @@ impl Core {
         Ok(chapters.map(chapter).collect())
     }
 
-    /// What YouTube finds for `words`, or what follows `after` among it.
-    pub fn search(&self, words: &str, kind: Search, after: Option<String>) -> Result<Items> {
-        let page = match after {
-            Some(after) => self.youtube.search_after(&after, kind.into())?,
-            None => self.youtube.search(words, kind.into())?,
-        };
-        Ok(page.into())
+    /// What YouTube finds for `words`.
+    pub fn search(&self, words: &str, kind: Search) -> Result<Items> {
+        Ok(self.youtube.search(words, kind.into())?.into())
+    }
+
+    /// The results of `kind` that `next` leads to.
+    pub fn search_after(&self, next: &str, kind: Search) -> Result<Items> {
+        Ok(self.youtube.search_after(next, kind.into())?.into())
+    }
+
+    /// What YouTube suggests searching for once `words` are typed.
+    pub fn suggestions(&self, words: &str) -> Result<Vec<String>> {
+        Ok(self.youtube.suggestions(words, "en")?)
+    }
+
+    /// What is live now, the most watched first.
+    pub fn live(&self) -> Result<Items> {
+        Ok(self.youtube.live()?.into())
+    }
+
+    /// The live streams that `next` leads to.
+    pub fn live_after(&self, next: &str) -> Result<Items> {
+        Ok(self.youtube.live_after(next)?.into())
+    }
+
+    /// The ID of the channel at `address`, whether that has the ID or a name.
+    pub fn channel_id(&self, address: &str) -> Result<String> {
+        Ok(self.youtube.channel_id(address)?)
+    }
+
+    /// The channel `id` with its list `tab`, or without one with the first it has.
+    pub fn channel(&self, id: &str, tab: Option<ChannelTab>) -> Result<ChannelPage> {
+        Ok(self.youtube.channel(id, tab.map(Into::into))?.into())
+    }
+
+    /// The playlist, podcast, or mix `id`.
+    pub fn playlist(&self, id: &str) -> Result<PlaylistPage> {
+        let page = self.youtube.playlist(id)?;
+        Ok(PlaylistPage {
+            playlist: page.playlist.into(),
+            list: page.list.into(),
+        })
+    }
+
+    /// What follows `next` in a channel's list or in a playlist.
+    pub fn after(&self, next: &str) -> Result<Items> {
+        Ok(self.youtube.after(next)?.into())
+    }
+
+    /// What the channel `id` uploaded last, from its feed.
+    pub fn newest(&self, id: &str) -> Result<Newest> {
+        let newest = self.youtube.newest(id)?;
+        let videos = |videos: Vec<youtube::Video>| videos.into_iter().map(Video::from).collect();
+        Ok(Newest {
+            videos: videos(newest.videos),
+            shorts: videos(newest.shorts),
+        })
     }
 }

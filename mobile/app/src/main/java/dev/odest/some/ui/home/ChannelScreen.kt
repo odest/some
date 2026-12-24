@@ -73,6 +73,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import dev.odest.some.R
+import dev.odest.some.core.ChannelTab
 import dev.odest.some.ui.components.avatarShape
 import dev.odest.some.ui.components.rememberVideoDetails
 import dev.odest.some.ui.components.segmentedShape
@@ -80,13 +81,6 @@ import dev.odest.some.youtube.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
-import org.schabi.newpipe.extractor.Image
-import org.schabi.newpipe.extractor.InfoItem
-import kotlin.math.abs
-import org.schabi.newpipe.extractor.Page
-import org.schabi.newpipe.extractor.channel.ChannelInfo
-import org.schabi.newpipe.extractor.playlist.PlaylistInfo
-import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem
 
 val LocalOpenChannel = staticCompositionLocalOf<(String) -> Unit> { {} }
 
@@ -105,41 +99,16 @@ private val PlaylistMinWidth = ShortMinWidth
 private val GridTextInset = 4.dp
 
 /** Tabs that list playlists rather than videos: podcasts, courses, and releases are playlists too. */
-private val PlaylistTabs = setOf("podcasts", "courses", "albums", "playlists")
-
-/**
- * Whether the largest of [images] is square, as a podcast's or an album's own cover is, so it is
- * shown whole instead of cropped to 16:9. False when its size is unknown. Playlists without a cover
- * of their own show a video's frame, which is horizontal.
- */
-internal fun isSquare(images: List<Image>): Boolean {
-    val image = images.maxByOrNull { it.height } ?: return false
-    return isSquare(image.width, image.height)
-}
-
-/** Whether an image of [width] by [height] pixels is square, as for [isSquare]; false if either is unknown. */
-internal fun isSquare(width: Int, height: Int): Boolean {
-    if (width <= 0 || height <= 0) return false
-    return abs(width - height) <= maxOf(width, height) / SQUARE_TOLERANCE
-}
-
-/** How far from square, as a fraction of its longer side (1/20), a cover may be and still count. */
-private const val SQUARE_TOLERANCE = 20
+private val PlaylistTabs = setOf(ChannelTab.PODCASTS, ChannelTab.COURSES, ChannelTab.RELEASES, ChannelTab.PLAYLISTS)
 
 /** The most pages Play all loads: a playlist holds at most 5,000 videos, 100 to a page. */
 private const val MAX_PLAY_ALL_PAGES = 50
 
-/**
- * The channel tabs shown, by NewPipe's name for them, in YouTube's order. Posts and featured
- * channels are left out.
- */
-private val ShownTabs = setOf("videos", "shorts", "livestreams", "podcasts", "courses", "albums", "playlists")
-
 internal class ChannelViewModel : ViewModel() {
-    var channel by mutableStateOf<ChannelInfo?>(null)
-    var playlist by mutableStateOf<PlaylistInfo?>(null)
-    var items by mutableStateOf(emptyList<InfoItem>())
-    var next: Page? = null
+    var channel by mutableStateOf<YouTubeChannel?>(null)
+    var playlist by mutableStateOf<YouTubePlaylist?>(null)
+    var items by mutableStateOf(emptyList<SearchItem>())
+    var next: String? = null
     var loading by mutableStateOf(false)
     var failed by mutableStateOf(false)
     /**
@@ -155,14 +124,14 @@ internal class ChannelViewModel : ViewModel() {
                 if (playlist == null) {
                     val first = YouTube.playlist(url)
                     playlist = first
-                    items = first.relatedItems.distinctBy { it.url }
-                    next = first.nextPage
+                    items = first.videos.items.distinctBy { it.url }
+                    next = first.videos.next
                 }
-                val seen = mutableSetOf<Page>()
+                val seen = mutableSetOf<String>()
                 // A mix from a search never ends: each page follows on from the last. It stops once a
                 // page brings nothing new, or after as many pages as the longest playlist has.
                 while (next != null && seen.size < MAX_PLAY_ALL_PAGES && seen.add(checkNotNull(next))) {
-                    val page = YouTube.playlistAfter(url, checkNotNull(next))
+                    val page = YouTube.playlistAfter(checkNotNull(next))
                     val before = items.size
                     items = (items + page.items).distinctBy { it.url }
                     next = page.next.takeIf { items.size > before }
@@ -183,12 +152,11 @@ internal class ChannelViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val page = if (playlistMode) {
-                    if (more) YouTube.playlistAfter(url, checkNotNull(next))
-                    else YouTube.playlist(url).let { playlist = it; BrowsePage(it.relatedItems, it.nextPage) }
+                    if (more) YouTube.playlistAfter(checkNotNull(next))
+                    else YouTube.playlist(url).also { playlist = it }.videos
                 } else {
                     val info = channel ?: YouTube.channel(url).also { channel = it }
-                    val tabs = info.tabs.filter { it.contentFilters.firstOrNull() in ShownTabs }
-                    tabs.getOrNull(tab)?.let { YouTube.channelItems(it, if (more) next else null) }
+                    info.tabs.getOrNull(tab)?.let { YouTube.channelItems(info, it, if (more) next else null) }
                         ?: BrowsePage(emptyList(), null)
                 }
                 if (generation == request) {
@@ -226,13 +194,13 @@ internal fun ChannelScreen(
         if (selecting) selection.clear() else onBack()
     }
     val channel = model.channel
-    val tabs = channel?.tabs.orEmpty().filter { it.contentFilters.firstOrNull() in ShownTabs }
+    val tabs = channel?.tabs.orEmpty()
     val details = rememberVideoDetails()
     val pager = rememberPagerState { tabs.size.coerceAtLeast(1) }
     // A selection stays in its own tab.
     ClearSelectionOnChange(selection, pager.currentPage.toString())
     val shownModel: ChannelViewModel = if (pager.currentPage == 0) model else viewModel(key = "$url-tab-${pager.currentPage}")
-    val shownSelectable = if (tabs.getOrNull(pager.currentPage)?.contentFilters?.firstOrNull() in PlaylistTabs) {
+    val shownSelectable = if (tabs.getOrNull(pager.currentPage) in PlaylistTabs) {
         emptyList()
     } else {
         YouTube.videos(shownModel.items).filter { !it.isLive }
@@ -263,20 +231,19 @@ internal fun ChannelScreen(
                         .padding(end = ItemGap, bottom = GroupGap)
                         .wrapContentWidth()
                         .widthIn(max = ListMaxWidth)) {
-                    val banner = channel?.banners?.maxByOrNull { it.height }?.url
-                    banner?.let {
+                    channel?.bannerUrl?.let {
                         AsyncImage(it, null, contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxWidth().aspectRatio(3f).clip(RoundedCornerShape(ContainerCorner))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHighest))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowLeadingGap)) {
-                        AsyncImage(channel?.avatars?.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop,
+                        AsyncImage(channel?.avatarUrl, null, contentScale = ContentScale.Crop,
                             modifier = Modifier.size(Avatar).clip(avatarShape(channel?.name.orEmpty(), url)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ItemGap)) {
                             Text(channel?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
 
-                                channel?.originalUrl?.substringAfterLast('/')?.takeIf { it.startsWith("@") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                                channel?.subscriberCount?.takeIf { it >= 0 }?.let { Text(stringResource(R.string.channel_subscribers, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                url.substringAfterLast('/').takeIf { channel != null && it.startsWith("@") }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                                channel?.subscriberCount?.let { Text(stringResource(R.string.channel_subscribers, NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
                         }
                     }
@@ -328,15 +295,15 @@ internal fun ChannelScreen(
         if (tabs.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = EdgePadding).wrapContentWidth().widthIn(max = ListMaxWidth)) {
                         PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 0.dp, containerColor = Color.Transparent) {
-                            tabs.forEachIndexed { index, handler ->
-                                val label = when (handler.contentFilters.firstOrNull()) {
-                                    "shorts" -> R.string.channel_shorts
-                                    "livestreams" -> R.string.channel_live
-                                    "podcasts" -> R.string.channel_podcasts
-                                    "courses" -> R.string.channel_courses
-                                    "albums" -> R.string.channel_releases
-                                    "playlists" -> R.string.channel_playlists
-                                    else -> R.string.channel_videos
+                            tabs.forEachIndexed { index, channelTab ->
+                                val label = when (channelTab) {
+                                    ChannelTab.VIDEOS -> R.string.channel_videos
+                                    ChannelTab.SHORTS -> R.string.channel_shorts
+                                    ChannelTab.LIVE -> R.string.channel_live
+                                    ChannelTab.RELEASES -> R.string.channel_releases
+                                    ChannelTab.PODCASTS -> R.string.channel_podcasts
+                                    ChannelTab.COURSES -> R.string.channel_courses
+                                    ChannelTab.PLAYLISTS -> R.string.channel_playlists
                                 }
                                 Tab(selected = index == pager.currentPage,
                                     onClick = { scope.launch { pager.animateScrollToPage(index) } },
@@ -359,8 +326,8 @@ internal fun ChannelScreen(
             }
         }
         val videos = YouTube.videos(pageModel.items)
-        val filter = tabs.getOrNull(tab)?.contentFilters?.firstOrNull()
-        if (filter == "shorts") {
+        val channelTab = tabs.getOrNull(tab)
+        if (channelTab == ChannelTab.SHORTS) {
             // The grid fills the page so it scrolls everywhere, while its cells keep to the same
             // centred column as the rest of the page.
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -394,11 +361,11 @@ internal fun ChannelScreen(
             }
             return@HorizontalPager
         }
-        if (filter in PlaylistTabs) {
-            val playlists = pageModel.items.filterIsInstance<PlaylistInfoItem>()
+        if (channelTab in PlaylistTabs) {
+            val playlists = pageModel.items.filterIsInstance<SearchItem.Playlist>()
             // Square frames only when every cover is square, as a podcast's or an album's own is,
             // so the covers in a row stay the same height.
-            val squareFrames = playlists.isNotEmpty() && playlists.all { isSquare(it.thumbnails) }
+            val squareFrames = playlists.isNotEmpty() && playlists.all { it.squareThumbnail }
             val gridState = rememberLazyGridState()
             val titleLines = rememberGridTitleLines(gridState)
             // In the same centred column as the Shorts.
@@ -456,10 +423,7 @@ internal fun ChannelScreen(
                             onLongClick = if (selecting) toggle else ({ menuVideo = video }),
                         ),
                     ) {
-                        MediaRow(video.thumbnailUrl, video.title,
-                            details(if (filter == "livestreams")
-                                video.copy(uploaded = video.uploaded?.removePrefix("Streamed live ")?.removePrefix("Streamed "))
-                            else video), video.durationSeconds, video.isLive, checked = checked)
+                        MediaRow(video.thumbnailUrl, video.title, details(video), video.durationSeconds, video.isLive, checked = checked)
                     }
                 }
             }
@@ -555,8 +519,7 @@ private fun ShortTile(video: YouTubeVideo, modifier: Modifier, checked: Boolean,
  * its menu.
  */
 @Composable
-private fun PlaylistGridItem(item: PlaylistInfoItem, squareFrame: Boolean, titleLines: Int, onClick: () -> Unit) {
-    val square = isSquare(item.thumbnails)
+private fun PlaylistGridItem(item: SearchItem.Playlist, squareFrame: Boolean, titleLines: Int, onClick: () -> Unit) {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     val corner by animateDpAsState(if (pressed) PressedCoverCorner else CoverCorner,
@@ -565,12 +528,12 @@ private fun PlaylistGridItem(item: PlaylistInfoItem, squareFrame: Boolean, title
     if (menuOpen) {
         val menu = MenuCollection.Video(
             url = item.url,
-            title = item.name,
-            channelName = item.uploaderName?.takeIf { it.isNotBlank() },
-            channelUrl = item.uploaderUrl?.takeIf { it.isNotBlank() },
-            thumbnailUrl = item.thumbnails.maxByOrNull { it.height }?.url,
-            videoCount = item.streamCount.takeIf { it >= 0 },
-            squareThumbnail = square,
+            title = item.title,
+            channelName = item.channelName,
+            channelUrl = item.channelUrl,
+            thumbnailUrl = item.thumbnailUrl,
+            videoCount = item.videoCount,
+            squareThumbnail = item.squareThumbnail,
         )
         CollectionMenu(menu, onDismiss = { menuOpen = false })
     }
@@ -580,13 +543,13 @@ private fun PlaylistGridItem(item: PlaylistInfoItem, squareFrame: Boolean, title
         PlaylistStack(corner) {
             Box(Modifier.fillMaxWidth().aspectRatio(if (squareFrame) 1f else 16f / 9f).clip(RoundedCornerShape(corner))
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                AsyncImage(item.thumbnails.maxByOrNull { it.height }?.url, null, contentScale = ContentScale.Crop,
-                    modifier = if (square && !squareFrame) Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
+                AsyncImage(item.thumbnailUrl, null, contentScale = ContentScale.Crop,
+                    modifier = if (item.squareThumbnail && !squareFrame) Modifier.fillMaxHeight().aspectRatio(1f).align(Alignment.Center)
                         else Modifier.fillMaxSize())
-                CoverBadges(videoCount = item.streamCount.takeIf { it >= 0 })
+                CoverBadges(videoCount = item.videoCount)
             }
         }
-        Text(item.name, style = MaterialTheme.typography.titleSmall, minLines = titleLines, maxLines = 2,
+        Text(item.title, style = MaterialTheme.typography.titleSmall, minLines = titleLines, maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = GridTextInset, end = GridTextInset, top = ItemGap))
     }

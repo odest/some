@@ -820,7 +820,6 @@ private fun MusicSearchItem.Video.toVideo() = YouTubeVideo(
     isLive = false,
     durationSeconds = durationSeconds,
     viewCount = null,
-    uploaded = null,
 )
 
 /** A run reading like "3:45" or "1:02:03". */

@@ -316,7 +316,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         isLive = false,
         durationSeconds = null,
         viewCount = viewCount,
-        uploaded = null,
         publishedAt = publishedAt?.takeIf { withUploaded },
     )
 

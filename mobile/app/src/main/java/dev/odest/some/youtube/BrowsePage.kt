@@ -1,6 +1,4 @@
 package dev.odest.some.youtube
 
-import org.schabi.newpipe.extractor.InfoItem
-import org.schabi.newpipe.extractor.Page
-
-internal data class BrowsePage(val items: List<InfoItem>, val next: Page?)
+/** One page of what a channel or playlist lists, and what asks for the next one, or null after the last. */
+internal data class BrowsePage(val items: List<SearchItem>, val next: String?)

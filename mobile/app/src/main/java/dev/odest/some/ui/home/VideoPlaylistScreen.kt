@@ -66,9 +66,9 @@ internal fun VideoPlaylistScreen(
     val model: ChannelViewModel = viewModel(key = url)
     LaunchedEffect(url) { if (model.playlist == null) model.load(url, 0, true) }
     val playlist = model.playlist
-    val cover = playlist?.thumbnails?.maxByOrNull { it.height }?.url
+    val cover = playlist?.thumbnailUrl
     // A podcast's or an album's own cover is square; other playlists show a video's frame.
-    val squareCover = playlist != null && isSquare(playlist.thumbnails)
+    val squareCover = playlist?.squareThumbnail == true
     LaunchedEffect(cover) { onArtwork(cover) }
     val selection = rememberKeptSelection(url)
     val selecting = selection.active
@@ -99,22 +99,21 @@ internal fun VideoPlaylistScreen(
                                 .clip(RoundedCornerShape(HeroCoverCorner))
                                 .background(MaterialTheme.colorScheme.surfaceContainerHighest))
                         Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
-                            Text(playlist?.name.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
+                            Text(playlist?.title.orEmpty(), style = MaterialTheme.typography.headlineLargeEmphasized)
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(EdgePadding)) {
                                 Row(Modifier.weight(1f).heightIn(min = HeaderHeight)
-                                    .clickable { playlist?.uploaderUrl?.takeIf { it.isNotBlank() }?.let(openChannel) },
+                                    .clickable { playlist?.channelUrl?.let(openChannel) },
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
-                                    AsyncImage(playlist?.uploaderAvatars?.maxByOrNull { it.height }?.url,
-                                        null, contentScale = ContentScale.Crop,
+                                    AsyncImage(playlist?.channelAvatarUrl, null, contentScale = ContentScale.Crop,
                                         modifier = Modifier.size(AuthorSize).clip(CircleShape)
                                             .background(MaterialTheme.colorScheme.surfaceContainerHighest))
-                                    Text(stringResource(R.string.channel_by, playlist?.uploaderName.orEmpty()),
+                                    Text(stringResource(R.string.channel_by, playlist?.channelName.orEmpty()),
                                         style = MaterialTheme.typography.titleSmall,
                                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                playlist?.streamCount?.takeIf { it >= 0 }?.let {
+                                playlist?.videoCount?.let {
                                     Text(stringResource(R.string.channel_video_count, it),
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -137,11 +136,11 @@ internal fun VideoPlaylistScreen(
                                 Icon(Icons.Default.Shuffle, stringResource(R.string.music_shuffle))
                             }
                             SaveButton(
-                                SavedCollection(SavedKind.VIDEO, url, playlist?.name.orEmpty(),
-                                    playlist?.uploaderName, cover,
-                                    videoCount = playlist?.streamCount?.takeIf { it >= 0 },
+                                SavedCollection(SavedKind.VIDEO, url, playlist?.title.orEmpty(),
+                                    playlist?.channelName, cover,
+                                    videoCount = playlist?.videoCount,
                                     squareThumbnail = squareCover,
-                                    channelUrl = playlist?.uploaderUrl?.takeIf { it.isNotBlank() }),
+                                    channelUrl = playlist?.channelUrl),
                                 Modifier.size(PrimaryActionHeight),
                                 enabled = videos.isNotEmpty() && !model.loading)
                         }
