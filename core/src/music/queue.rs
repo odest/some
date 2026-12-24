@@ -14,7 +14,7 @@ pub struct Watch {
     /// The playlist whose songs play
     pub playlist: Option<String>,
     /// Anything else YouTube Music wants told, such as that it is a radio
-    pub(super) params: Option<String>,
+    pub params: Option<String>,
 }
 
 impl Watch {

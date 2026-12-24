@@ -197,11 +197,12 @@ mod tests {
             panic!("an album");
         };
         assert_eq!(album.artists[0].id.as_deref(), Some(DAFT_PUNK));
-        let Item::Video(video) = first(2) else {
+        let Item::Video(clip) = first(2) else {
             panic!("a video");
         };
-        assert_eq!(video.channel.as_deref(), Some("Daft Punk"));
-        assert!(video.remark.as_deref().unwrap().ends_with("views"));
+        assert_eq!(clip.video.channel.as_deref(), Some("Daft Punk"));
+        assert!(clip.video.remark.as_deref().unwrap().ends_with("views"));
+        assert_eq!(clip.artists[0].id.as_deref(), Some(DAFT_PUNK));
         let Item::Collection(playlist) = first(4) else {
             panic!("a playlist");
         };

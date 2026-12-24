@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::{Artist, Collection, Item, Link, Song};
+use super::{Artist, Clip, Collection, Item, Link, Song};
 use crate::json::Json;
 use crate::numbers;
 use crate::youtube::{Playlist, Video};
@@ -55,7 +55,12 @@ impl<'a> Byline<'a> {
         Self(parts)
     }
 
-    /// Without its first part, which says what something is where every kind is listed.
+    /// Its first part, which says what something is where every kind is listed.
+    pub fn kind(&self) -> Option<String> {
+        self.0.first().map(|part| words(part))
+    }
+
+    /// Without its first part.
     pub fn without_kind(mut self) -> Self {
         if !self.0.is_empty() {
             self.0.remove(0);
@@ -161,12 +166,7 @@ pub(super) fn song(row: &Value, kind_first: bool) -> Option<Song> {
 
 /// A video, by its `id` and what its `byline` says: who made it, how often it was seen, and how long
 /// it is, or for an episode, when it came out and in which podcast.
-pub(super) fn video(
-    id: String,
-    title: String,
-    byline: &Byline,
-    thumbnail: Option<String>,
-) -> Video {
+fn clip(id: String, title: String, byline: &Byline, thumbnail: Option<String>) -> Clip {
     let is_podcast = |run: &Value| page_type(run) == Some("PODCAST_SHOW_DETAIL_PAGE");
     let by = byline
         .0
@@ -186,15 +186,19 @@ pub(super) fn video(
         .map(said)
         .filter(|text| numbers::length(text).is_none())
         .collect();
-    Video {
-        id,
-        title,
-        channel: by.map(said).map(|name| name.trim().to_owned()),
-        channel_id,
-        thumbnail,
-        seconds: byline.seconds(),
-        remark: Some(about.join(DOT)).filter(|about| !about.is_empty()),
-        ..Video::default()
+    Clip {
+        video: Video {
+            id,
+            title,
+            channel: by.map(said).map(|name| name.trim().to_owned()),
+            channel_id,
+            thumbnail,
+            seconds: byline.seconds(),
+            remark: Some(about.join(DOT)).filter(|about| !about.is_empty()),
+            ..Video::default()
+        },
+        details: byline.words(),
+        artists: linked(byline),
     }
 }
 
@@ -247,7 +251,7 @@ pub(super) fn found(row: &Value, kind_first: bool) -> Option<Item> {
                 return song(row, kind_first).map(Item::Song);
             }
             let id = watch.string("videoId")?;
-            Some(Item::Video(video(id, title, &byline, cover)))
+            Some(Item::Video(clip(id, title, &byline, cover)))
         }
     }
 }
@@ -299,7 +303,7 @@ pub(super) fn card(card: &Value) -> Option<Item> {
             let watch = run.at("navigationEndpoint.watchEndpoint");
             let id = watch.string("videoId")?;
             if !is_song(watch) {
-                return Some(Item::Video(video(id, title, &byline, cover)));
+                return Some(Item::Video(clip(id, title, &byline, cover)));
             }
             Some(Item::Song(Song {
                 id,
@@ -328,7 +332,7 @@ pub(super) fn tile(tile: &Value) -> Option<Item> {
         }));
     }
     if let Some(id) = tile.string("navigationEndpoint.watchEndpoint.videoId") {
-        return Some(Item::Video(video(id, title, &byline, cover)));
+        return Some(Item::Video(clip(id, title, &byline, cover)));
     }
     Some(Item::Collection(Collection {
         id: play_button(tile.at("thumbnailOverlay")).string("watchPlaylistEndpoint.playlistId")?,

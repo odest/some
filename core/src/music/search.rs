@@ -2,7 +2,8 @@ use std::collections::HashSet;
 
 use serde_json::{Value, json};
 
-use super::{Item, Link, Music, rows};
+use super::rows::{self, Byline};
+use super::{Item, Link, Music};
 use crate::innertube::Client;
 use crate::json::Json;
 use crate::{Error, Page, Result};
@@ -44,13 +45,35 @@ impl Search {
 }
 
 /// What a search for every kind finds. YouTube Music sends it whole, as one list of mixed kinds
-/// under the best match.
+/// under the best match. Nothing is in it twice.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Found {
     /// What is most likely meant
-    pub best: Option<Item>,
-    /// The rest by kind, in the order the first of each came
-    pub groups: Vec<(Search, Vec<Item>)>,
+    pub best: Option<Match>,
+    /// What comes with it, such as an artist's songs
+    pub brought: Vec<Match>,
+    pub rest: Vec<Item>,
+}
+
+/// The best match of a search or what comes with it, which are of any kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Match {
+    pub item: Item,
+    /// What it is, as YouTube Music says it, such as "Artist" or "Episode"
+    pub kind: Option<String>,
+}
+
+/// `items` by kind, in the order the first of each came.
+pub fn by_kind(items: impl IntoIterator<Item = Item>) -> Vec<(Search, Vec<Item>)> {
+    let mut groups: Vec<(Search, Vec<Item>)> = Vec::new();
+    for item in items {
+        let kind = Search::of(&item);
+        match groups.iter_mut().find(|group| group.0 == kind) {
+            Some((_, items)) => items.push(item),
+            None => groups.push((kind, vec![item])),
+        }
+    }
+    groups
 }
 
 impl Music {
@@ -128,13 +151,21 @@ fn everything(answer: &Value) -> Result<Found> {
     for section in sections(answer)? {
         let card = section.at("musicCardShelfRenderer");
         if !card.is_null() {
-            best = rows::card(card);
+            best = rows::card(card).map(|item| Match {
+                item,
+                kind: Byline::read(card.list("subtitle.runs")).kind(),
+            });
             // What the card brings along leaves out what it says itself.
             for row in card.list("contents").iter().map(|row| row.at(ROW)) {
-                let says_kind = !row
-                    .at("flexColumns.1.musicResponsiveListItemFlexColumnRenderer.text.runs.0")
-                    .has("navigationEndpoint");
-                brought.extend(rows::found(row, says_kind).map(|item| by_artist(item, &best)));
+                let line =
+                    row.list("flexColumns.1.musicResponsiveListItemFlexColumnRenderer.text.runs");
+                let says_kind = !line
+                    .first()
+                    .is_some_and(|run| run.has("navigationEndpoint"));
+                brought.extend(rows::found(row, says_kind).map(|item| Match {
+                    item: by_artist(item, &best),
+                    kind: Byline::read(line).kind().filter(|_| says_kind),
+                }));
             }
             continue;
         }
@@ -146,24 +177,20 @@ fn everything(answer: &Value) -> Result<Found> {
 
     // The best match comes up again among the rows.
     let key = |item: &Item| (Search::of(item), item.id().to_owned());
-    let mut seen: HashSet<_> = best.iter().map(key).collect();
-    let mut groups: Vec<(Search, Vec<Item>)> = Vec::new();
-    for item in brought.into_iter().chain(rest) {
-        if !seen.insert(key(&item)) {
-            continue;
-        }
-        let kind = Search::of(&item);
-        match groups.iter_mut().find(|group| group.0 == kind) {
-            Some((_, items)) => items.push(item),
-            None => groups.push((kind, vec![item])),
-        }
-    }
-    Ok(Found { best, groups })
+    let mut seen: HashSet<_> = best.iter().map(|best| key(&best.item)).collect();
+    brought.retain(|brought| seen.insert(key(&brought.item)));
+    rest.retain(|item| seen.insert(key(item)));
+    Ok(Found {
+        best,
+        brought,
+        rest,
+    })
 }
 
 /// `item` with the artist whose card brought it, if it names no one itself.
-fn by_artist(mut item: Item, card: &Option<Item>) -> Item {
-    if let (Item::Song(song), Some(Item::Artist(artist))) = (&mut item, card)
+fn by_artist(mut item: Item, card: &Option<Match>) -> Item {
+    if let Item::Song(song) = &mut item
+        && let Some(Item::Artist(artist)) = card.as_ref().map(|card| &card.item)
         && song.artists.is_empty()
     {
         song.artists.push(Link {
@@ -184,7 +211,7 @@ mod tests {
             .iter()
             .map(|item| match item {
                 Item::Song(song) => song.title.as_str(),
-                Item::Video(video) => &video.title,
+                Item::Video(clip) => &clip.video.title,
                 Item::Collection(collection) => &collection.title,
                 Item::Artist(artist) => &artist.name,
                 Item::Podcast(podcast) => &podcast.title,
@@ -195,14 +222,27 @@ mod tests {
     #[test]
     fn everything_found_is_put_together_by_kind() {
         let found = everything(&read("music_search")).unwrap();
-        let Some(Item::Artist(best)) = &found.best else {
-            panic!("{:?}", found.best);
+        let Some(Match { item, kind }) = &found.best else {
+            panic!("no best match");
+        };
+        assert_eq!(kind.as_deref(), Some("Artist"));
+        let Item::Artist(best) = item else {
+            panic!("{item:?}");
         };
         assert_eq!(best.name, "Daft Punk");
         assert_eq!(best.id, "UCRr1xG_2WIDs18a6cIiCxeA");
         assert_eq!(best.details.as_deref(), Some("75.7M monthly audience"));
 
-        let kinds: Vec<Search> = found.groups.iter().map(|group| group.0).collect();
+        let brought: Vec<Item> = found.brought.into_iter().map(|own| own.item).collect();
+        assert_eq!(
+            titles(&brought),
+            [
+                "Instant Crush (feat. Julian Casablancas)",
+                "The Game of Love"
+            ]
+        );
+        let groups = by_kind(brought.into_iter().chain(found.rest));
+        let kinds: Vec<Search> = groups.iter().map(|group| group.0).collect();
         assert_eq!(
             kinds,
             [
@@ -214,7 +254,7 @@ mod tests {
                 Search::Podcasts,
             ]
         );
-        let group = |at: usize| found.groups[at].1.as_slice();
+        let group = |at: usize| groups[at].1.as_slice();
         // First what came with the card, which leaves its own artist out.
         assert_eq!(
             titles(group(0)),
@@ -252,15 +292,30 @@ mod tests {
         let videos: Vec<_> = group(4)
             .iter()
             .map(|item| match item {
-                Item::Video(video) => (video.channel.as_deref(), video.remark.as_deref()),
+                Item::Video(clip) => (
+                    clip.video.channel.as_deref(),
+                    clip.video.remark.as_deref(),
+                    clip.details.as_deref(),
+                    clip.artists.len(),
+                ),
                 _ => panic!(),
             })
             .collect();
         assert_eq!(
             videos,
             [
-                (Some("Daft Punk"), Some("165M views")),
-                (Some("Synthwave Pro Music Spotlight"), Some("Nov 21, 2025")),
+                (
+                    Some("Daft Punk"),
+                    Some("165M views"),
+                    Some("Daft Punk • 165M views"),
+                    1
+                ),
+                (
+                    Some("Synthwave Pro Music Spotlight"),
+                    Some("Nov 21, 2025"),
+                    Some("Nov 21, 2025 • Synthwave Pro Music Spotlight"),
+                    0
+                ),
             ]
         );
     }
@@ -268,7 +323,8 @@ mod tests {
     #[test]
     fn a_podcast_is_a_playlist_of_videos() {
         let found = everything(&read("music_search")).unwrap();
-        let (_, podcasts) = found.groups.last().unwrap();
+        let is_podcast = |item: &&Item| matches!(item, Item::Podcast(_));
+        let podcasts: Vec<&Item> = found.rest.iter().filter(is_podcast).collect();
         let [Item::Podcast(podcast)] = podcasts.as_slice() else {
             panic!("{podcasts:?}");
         };
@@ -281,8 +337,8 @@ mod tests {
     #[test]
     fn an_album_can_be_the_best_match() {
         let found = everything(&read("music_album_card")).unwrap();
-        let Some(Item::Collection(album)) = &found.best else {
-            panic!("{:?}", found.best);
+        let Some(Item::Collection(album)) = found.best.map(|best| best.item) else {
+            panic!("no album");
         };
         assert_eq!(album.id, "OLAK5uy_kNhM2yaBTOVwrcZJepB1C9P3-n5_Sfy5c");
         assert!(album.is_album());
@@ -318,8 +374,11 @@ mod tests {
     fn youtube_music_still_answers_searches_this_way() {
         let music = Music::new(crate::Http::default(), "TR").speaking("tr");
         let found = music.search("daft punk").unwrap();
-        assert!(matches!(&found.best, Some(Item::Artist(artist)) if artist.name == "Daft Punk"));
-        assert!(found.groups.len() >= 4, "{:?}", found.groups);
+        let best = found.best.unwrap().item;
+        assert!(matches!(best, Item::Artist(artist) if artist.name == "Daft Punk"));
+        assert!(!found.brought.is_empty());
+        let groups = by_kind(found.rest);
+        assert!(groups.len() >= 4, "{groups:?}");
         for kind in [
             Search::Songs,
             Search::Videos,

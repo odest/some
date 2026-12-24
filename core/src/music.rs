@@ -15,7 +15,7 @@ use crate::{File, Http};
 pub use artist::{ArtistPage, Biography, TopSongs};
 pub use home::{Home, Mood, Shelf};
 pub use queue::Watch;
-pub use search::{Found, Search};
+pub use search::{Found, Match, Search, by_kind};
 
 /// An artist or an album by its name, with the page it leads to if it has one.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -68,12 +68,21 @@ pub struct Artist {
     pub picture: Option<String>,
 }
 
+/// A music video or an episode of a podcast.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Clip {
+    pub video: Video,
+    /// What YouTube Music says about it, such as "Daft Punk • 1.2M views • 3:45"
+    pub details: Option<String>,
+    /// Those of its artists that have a page
+    pub artists: Vec<Link>,
+}
+
 /// Something YouTube Music lists.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Item {
     Song(Song),
-    /// A music video or an episode of a podcast
-    Video(Video),
+    Video(Clip),
     /// An album or a playlist of songs
     Collection(Collection),
     Artist(Artist),
@@ -86,7 +95,7 @@ impl Item {
     pub fn id(&self) -> &str {
         match self {
             Self::Song(song) => &song.id,
-            Self::Video(video) => &video.id,
+            Self::Video(clip) => &clip.video.id,
             Self::Collection(collection) => &collection.id,
             Self::Artist(artist) => &artist.id,
             Self::Podcast(podcast) => &podcast.id,
