@@ -37,6 +37,16 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   supports `en-GB`, whatever language is passed to it. The app words counts and dates itself.
 - **Region**: the app language's, else the device's, else `US` for YouTube and YouTube Music alike.
   NewPipe Extractor fell back to `GB`.
+- **YouTube Music is asked in the app's language**, as it was, since it words its shelves itself. Artists
+  without a page of their own are named too, where the old library left them out of a song's line.
+- **Songs play as HLS**, the core's address of their sound: AAC of 128 kbit/s, where the old library
+  gave Opus of about 145. YouTube has no Opus in HLS, and addresses of whole files break off after the
+  first megabyte. The address is looked up when the player opens the song and kept for an hour. If it
+  stops working on the way, it is looked up again and the song goes on from where it was.
+- **Downloads keep the parts that have come** in a folder of the app, so one goes on after a failure or
+  after the app was closed, and the core writes the file from them once all are there. The desktop saves
+  straight into the file and keeps none. The tags are still written in Kotlin, as before.
+- **R8 needs rules for JNA** (`mobile/app/src/main/keepRules/app.keep`), which ships none.
 - **The Android side keeps its own types** (`YouTubeVideo`, `SearchItem`, …), which screens and saved
   lists use, and only fills them differently. `YouTubeChannel` and `YouTubePlaylist` stand in for the
   library's types that two screens used directly.
@@ -56,10 +66,20 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   Shorts, chapters, storyboards, and subtitles. Compared field by field with what the old library gave
   for the same requests.
 
+- YouTube Music in the Android app: home and its moods, explore, search, artists, albums, playlists,
+  radios, the queue, and playing.
+- Downloads of songs and videos. The pictures of a downloaded video are the same, bit by bit, as those
+  the old library's download gave.
+- NewPipe Extractor, InnerTubeX, and what only they needed are gone from the Android app: ktor,
+  nanojson, desugaring, JitPack, and their keep rules.
+- The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.
+
 ## Next
 
-- YouTube Music, then downloads; then the old libraries go.
+- release-please looks for changes in `mobile/` and `desktop/`. A fix in `core/` alone opens no release
+  pull request for either app.
 
 ## Stuck
 
-Nothing yet.
+- YouTube Music answers 403 for some ten minutes after about a hundred requests for queues in a few
+  minutes. Run its tests one at a time, with pauses.
