@@ -8,8 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dev.odest.some.recognition.Microphone
 import dev.odest.some.recognition.MicrophoneException
 import dev.odest.some.recognition.RecognizedSong
-import dev.odest.some.recognition.Shazam
-import dev.odest.some.recognition.SongRecognizer
+import dev.odest.some.recognition.recognizeSong
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
@@ -48,12 +47,10 @@ sealed interface RecognitionState {
 }
 
 /**
- * Identifies the song playing around the phone: listens through the microphone, asks Shazam
- * while listening, and once it knows the song, finds it on YouTube Music.
+ * Identifies the song playing around the phone: listens through the microphone while the shared
+ * core asks Shazam, and once it knows the song, finds it on YouTube Music.
  */
 class RecognitionViewModel : ViewModel() {
-
-    private val recognizer = SongRecognizer(identify = Shazam::identify)
 
     private val _state = MutableStateFlow<RecognitionState>(RecognitionState.Idle)
     val state: StateFlow<RecognitionState> = _state.asStateFlow()
@@ -94,7 +91,7 @@ class RecognitionViewModel : ViewModel() {
         _state.value = RecognitionState.Listening
         job = viewModelScope.launch {
             val song = try {
-                recognizer.recognize(Microphone.listen(), onListened = { _state.value = RecognitionState.Identifying })
+                recognizeSong(Microphone.listen(), onListened = { _state.value = RecognitionState.Identifying })
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -1,11 +1,11 @@
-"""Makes reference_signature.txt for ShazamSignatureTest.
+"""Makes signature.txt, which the tests of recognition.rs compare signatures with.
 
 Writes the synthetic test tune as a 16 kHz mono WAV, has SongRec's Rust signature generator (through
 the shazamio-core package) sign it, and saves the signature URI next to this script. The tune must
-stay the same as SyntheticTune in ShazamSignatureTest.kt; it uses integer arithmetic only, so both
+stay the same as the one in recognition.rs; it uses integer arithmetic only, so both
 make exactly the same samples.
 
-    uv run --with shazamio-core python make_reference_signature.py
+    uv run --with shazamio-core python make_signature.py
 """
 
 import asyncio
@@ -63,7 +63,7 @@ async def main() -> None:
             out.writeframes(b"".join(s.to_bytes(2, "little", signed=True) for s in samples))
         signature = await Recognizer().recognize_path(value=path, options=None)
     print("samples:", signature.signature.samples)
-    target = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reference_signature.txt")
+    target = os.path.join(os.path.dirname(os.path.abspath(__file__)), "signature.txt")
     with open(target, "w", encoding="utf-8", newline="\n") as out:
         out.write(signature.signature.uri + "\n")
 

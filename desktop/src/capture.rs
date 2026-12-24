@@ -22,6 +22,8 @@ use crate::{
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
     language::{self, Language},
     media::{Items, Media},
+    microphone::Failure,
+    recognition::{Match, Recognition, Recognizing},
     sample,
     settings::Settings,
     source::{About, Query, Services},
@@ -241,6 +243,12 @@ fn time(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
         .detach();
 }
 
+/// Shows how recognizing a song looks in `state`.
+fn rest(app: &mut SomeApp, state: Recognition) {
+    app.ask(Dialog::Recognition);
+    app.recognizing = Some(Recognizing::resting(state));
+}
+
 fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<SomeApp>) {
     let select =
         |select, list, items: Items| Selection::start(&Item::new(list, 1, &items).of(select));
@@ -378,6 +386,16 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "refresh" => app.refresh(cx),
         "progress" => app.subscriptions.state = State::Loading(Some(0.42)),
         "remove-subscriptions" => app.ask(Dialog::RemoveSubscriptions),
+        "recognize" => app.recognize(cx),
+        "listening" => rest(app, Recognition::Listening),
+        "identifying" => rest(app, Recognition::Identifying),
+        "found" => {
+            let found = Match::Found(Box::new(sample::a_song(0)));
+            rest(app, Recognition::Found(sample::recognized(), found))
+        }
+        "unknown" => rest(app, Recognition::Unknown),
+        "no-microphone" => rest(app, Recognition::Unheard(Failure::Missing)),
+        "forbidden" => rest(app, Recognition::Unheard(Failure::Forbidden)),
         _ => match state.split_once(':') {
             Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
             Some(("filter", filter)) => {

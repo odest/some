@@ -16,6 +16,7 @@ mod mp4;
 pub mod music;
 mod numbers;
 mod page;
+pub mod recognition;
 mod segments;
 pub mod sponsorblock;
 mod store;

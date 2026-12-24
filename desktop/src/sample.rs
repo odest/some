@@ -7,6 +7,7 @@ use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
+    recognition::{Listening, Recognized},
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
@@ -30,6 +31,7 @@ pub fn services() -> Services {
         plays: false,
         folders: None,
         saved: None,
+        microphone: |_| Ok(()),
     }
 }
 
@@ -226,6 +228,14 @@ impl Source for Samples {
         std::fs::write(path, include_bytes!("../../core/tests/data/song.m4a"))?;
         progress(1.);
         Ok(())
+    }
+
+    fn recognize(&self, listening: &Listening) -> some_core::Result<Option<Recognized>> {
+        // Without waiting for anything to be heard, unless there is no use in that.
+        if !listening.hear(&[]) {
+            return Err(some_core::Error::Stopped);
+        }
+        Ok(Some(recognized()))
     }
 
     fn file(&self, _: &str) -> some_core::Result<Vec<u8>> {
@@ -499,6 +509,15 @@ pub fn device_videos(count: usize) -> Items {
             ..a_video(index)
         })
     })
+}
+
+/// What is heard in the room.
+pub fn recognized() -> Recognized {
+    Recognized {
+        title: song(0).into(),
+        artist: artist(0).into(),
+        cover: some_picture(),
+    }
 }
 
 pub fn a_song(index: usize) -> Song {

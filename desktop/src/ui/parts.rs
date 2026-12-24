@@ -322,6 +322,8 @@ pub fn detail_page(
     const WORDS: f32 = 320.;
     /// A cover less high than this says nothing.
     const LEAST: f32 = 88.;
+    /// What the side reaches into the list's margin, or it would cut off the buttons' shadows.
+    const SHADOW: f32 = 8.;
     let two_panes = ui.width >= TWO_PANES;
     let ground =
         div()
@@ -351,12 +353,14 @@ pub fn detail_page(
         let beside = &ui.sized(ui.width - ABOUT_WIDTH, ui.height);
         let side = column()
             .relative()
-            .w(rem(ABOUT_WIDTH))
+            .w(rem(ABOUT_WIDTH + SHADOW))
+            .mr(rem(-SHADOW))
             .h_full()
             .flex_shrink_0()
             .overflow_hidden()
             .pt(rem(24.))
             .pl(rem(24.))
+            .pr(rem(SHADOW))
             .gap(rem(20.))
             .children((height >= LEAST).then(|| cover(room, height)))
             .child(words)
@@ -582,25 +586,25 @@ pub fn empty_state(
         .items_center()
         .gap(rem(8.))
         .py(rem(48.))
-        .child(shaped_icon(shape, symbol).mb(rem(16.)))
+        .child(shaped_icon("empty-shape", shape, symbol, 128.).mb(rem(16.)))
         .child(text(TypeRole::TitleLarge, ColorRole::ON_SURFACE, title).text_center())
         .child(text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, message).text_center())
 }
 
-fn shaped_icon(shape: ShapeKind, symbol: &'static str) -> Div {
-    const SIDE: f32 = 128.;
+/// An icon on a shape `side` dp large.
+pub fn shaped_icon(id: &'static str, shape: ShapeKind, symbol: &'static str, side: f32) -> Div {
     div()
         .relative()
-        .size(rem(SIDE))
+        .size(rem(side))
         .flex_shrink_0()
         .child(
-            MaterialShape::new("empty-shape", shape)
-                .size(SIDE)
+            MaterialShape::new(id, shape)
+                .size(side)
                 .color(ColorRole::PRIMARY_CONTAINER),
         )
         .child(row().absolute().inset_0().justify_center().child(glyph(
             icon(symbol),
-            SIDE * 0.375,
+            side * 0.375,
             ColorRole::ON_PRIMARY_CONTAINER,
         )))
 }

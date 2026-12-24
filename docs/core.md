@@ -1,12 +1,12 @@
 # The shared core
 
-How both apps reach YouTube and YouTube Music, what was decided on the way, and where the work of
-moving the Android app onto it stands. Read this first after a break.
+How both apps reach YouTube and YouTube Music and recognize songs, what was decided on the way, and
+where the work of moving the Android app onto it stands. Read this first after a break.
 
 ## Structure
 
 ```
-core/             some-core: YouTube and YouTube Music, in Rust, for both apps
+core/             some-core: YouTube, YouTube Music, and song recognition, in Rust, for both apps
 desktop/          uses it as a Rust dependency
 mobile/bridge/    some-bridge: what Kotlin sees of it, through UniFFI
 mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
@@ -52,6 +52,12 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   library's types that two screens used directly.
 - **A Takeout zip is unpacked in Kotlin**, and the core reads the list in it: the core needs a file it
   can move around in, and not every Android app that shares one gives that.
+- **Songs are recognized by the core, from sound the app hands it.** Each app only opens its microphone
+  and says what went wrong with it. The core decides when it has heard enough: it asks Shazam after
+  every three seconds, and gives up after fifteen.
+- **The fingerprint is Audile's Rust code**, in `core/src/recognition/`, nearly as it is there, so that
+  its fixes can be taken over. Shazam gets the fingerprint, never the sound, and no place: where it asks
+  for a time zone, every device names the same one.
 - **The core has no version of its own**, since it is only released inside the apps. release-please
   looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
   `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that
@@ -74,6 +80,9 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   radios, the queue, and playing.
 - Downloads of songs and videos. The pictures of a downloaded video are the same, bit by bit, as those
   the old library's download gave.
+- Song recognition in both apps. The Kotlin port of the fingerprint is gone. Tried with a real song: on
+  the desktop from its speakers through its microphone, and on an emulator with the sound fed to its
+  microphone, also in a shrunk build.
 - NewPipe Extractor, InnerTubeX, and what only they needed are gone from the Android app: ktor,
   nanojson, desugaring, JitPack, and their keep rules.
 - The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.

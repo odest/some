@@ -9,7 +9,7 @@ Scope is deliberately narrow. Implement only what the current features need, and
 ## Layout
 
 ```
-core/      YouTube and YouTube Music access both apps share, in Rust
+core/      YouTube and YouTube Music access and song recognition both apps share, in Rust
 mobile/    Android app
 desktop/   Windows app, in Rust
 assets/    Logo, README badges and screenshots
