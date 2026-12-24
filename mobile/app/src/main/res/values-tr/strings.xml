@@ -142,7 +142,7 @@
     <string name="settings_remove_subscriptions_summary">Ana sayfa yeniden canlı yayınları gösterir</string>
     <string name="settings_remove_subscriptions_title">Abonelikler kaldırılsın mı?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
+        <item quantity="one">Abone olduğun kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
         <item quantity="other">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
     </plurals>
     <string name="remove">Kaldır</string>

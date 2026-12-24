@@ -146,7 +146,7 @@
     <string name="settings_remove_subscriptions_summary">Home shows live streams again</string>
     <string name="settings_remove_subscriptions_title">Remove subscriptions?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">The %1$d channel you\'re subscribed to and its saved videos are removed from this device.</item>
+        <item quantity="one">The channel you\'re subscribed to and its saved videos are removed from this device.</item>
         <item quantity="other">The %1$d channels you\'re subscribed to and their saved videos are removed from this device.</item>
     </plurals>
     <string name="remove">Remove</string>
