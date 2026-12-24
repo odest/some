@@ -79,6 +79,12 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        named("main") {
+            // The texts: those that the desktop app has too, and the ones only this app has.
+            res.directories += listOf("../../i18n/common", "../../i18n/mobile")
+        }
+    }
     splits {
         // One APK per ABI instead of a universal one.
         abi {

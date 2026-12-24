@@ -1,0 +1,86 @@
+<resources>
+    <string name="channel_by">by %1$s</string>
+    <string name="channel_video_count">Videos: %1$d</string>
+    <string name="app_name" translatable="false">Some</string>
+
+    <string name="empty_home">What you watch and listen to will appear here.</string>
+    <string name="empty_search">Search YouTube and YouTube Music.</string>
+    <string name="empty_library">Music and videos on this device will appear here.</string>
+    <string name="empty_settings">Settings will appear here.</string>
+
+    <string name="home_music_load_failed">Couldn\'t load music.</string>
+    <string name="home_music_playlist_failed">Couldn\'t play this.</string>
+
+    <string name="recognition_listening_message">Hold your phone near the music.</string>
+    <string name="recognition_permission_title">Music around you</string>
+    <string name="recognition_permission_message">Allow access to the microphone to identify the music playing around you.</string>
+    <string name="search_verified">Verified</string>
+
+    <string name="assistant">Assistant</string>
+    <string name="assistant_connecting">Connecting…</string>
+    <string name="assistant_listening">Listening…</string>
+    <string name="assistant_searching">Searching…</string>
+    <string name="assistant_paused">Tap to talk</string>
+    <string name="assistant_talk">Talk</string>
+    <string name="assistant_permission_title">Allow the microphone</string>
+    <string name="assistant_permission_message">The assistant listens only while this panel is open.</string>
+    <string name="assistant_error_key">The API key no longer works. Check it in Settings.</string>
+    <string name="assistant_error_connection">Couldn\'t connect. Check your internet and try again.</string>
+    <string name="assistant_error_microphone">Couldn\'t open the microphone.</string>
+
+    <string name="settings_assistant">Use the assistant</string>
+    <string name="settings_assistant_summary">Find, play and download by voice</string>
+    <string name="settings_assistant_key_title">Gemini API key</string>
+    <string name="settings_assistant_key_label">API key</string>
+    <string name="settings_assistant_key_paste">Paste</string>
+    <string name="settings_assistant_turn_on">Turn on</string>
+    <string name="settings_assistant_key_checking">Checking the key…</string>
+    <string name="settings_assistant_key_invalid">This key doesn\'t work. Check it and try again.</string>
+    <string name="settings_assistant_key_offline">No connection. Check your internet and try again.</string>
+    <string name="settings_assistant_key_failed">Couldn\'t check the key. Try again.</string>
+    <string name="settings_assistant_off_title">Turn off the assistant?</string>
+    <string name="settings_assistant_off_message">Your API key is removed from this device. To turn the assistant on again, you\'ll need to enter it again.</string>
+    <string name="settings_assistant_turn_off">Turn off</string>
+    <string name="settings_video_quality_auto">Auto, adapts to your connection</string>
+
+    <string name="library_video_permission_title">Videos on this device</string>
+    <string name="library_music_permission_title">Music on this device</string>
+    <string name="library_video_permission">Allow access to show the videos on this device.</string>
+    <string name="library_music_permission">Allow access to show the music on this device.</string>
+    <string name="allow_access">Allow access</string>
+    <string name="library_delete_selected">Delete selected</string>
+
+    <string name="list_sort_ascending">Ascending</string>
+    <string name="list_sort_descending">Descending</string>
+    <string name="playlist_in">In this playlist</string>
+
+    <string name="download_channel">Downloads</string>
+    <string name="download_notification_done">Downloaded</string>
+    <string name="download_notification_failed">Couldn\'t download</string>
+    <string name="download_saving">Saving</string>
+
+    <string name="share_play">Play in Some</string>
+    <string name="share_download_video">Download as video with Some</string>
+    <string name="share_download_music">Download as music with Some</string>
+    <string name="share_unsupported">Can\'t play this in Some.</string>
+    <string name="share_download_unsupported">Only YouTube songs and videos can be downloaded.</string>
+    <string name="share_open_failed">Couldn\'t open this link.</string>
+
+    <string name="player_seek_seconds">%1$d s</string>
+    <string name="player_zoom_original">Original</string>
+    <string name="player_quality_resolution" translatable="false">%1$dp</string>
+    <string name="player_quality_resolution_fps" translatable="false">%1$dp%2$d</string>
+    <string name="player_speed_value" translatable="false">%1$sx</string>
+    <string name="player_lock">Lock</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_swipe_to_unlock">Swipe to unlock</string>
+    <string name="collection_empty">No songs available.</string>
+    <string name="collection_queue_failed">Couldn\'t add to queue.</string>
+    <string name="artist_open_named">Go to artist (%1$s)</string>
+
+    <string name="widget_now_playing_description">See what\'s playing, and play, pause or skip it from the home screen</string>
+    <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_pick_music">Tap to pick some music</string>
+    <string name="widget_preview_title">Song title</string>
+    <string name="widget_search_description">Search videos and music, or identify a song, from the home screen</string>
+</resources>

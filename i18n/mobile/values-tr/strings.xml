@@ -1,0 +1,82 @@
+<resources>
+    <string name="channel_by">%1$s tarafından</string>
+    <string name="channel_video_count">Video: %1$d</string>
+
+    <string name="empty_home">İzlediklerin ve dinlediklerin burada görünecek.</string>
+    <string name="empty_search">YouTube ve YouTube Music\'te ara.</string>
+    <string name="empty_library">Bu cihazdaki müzikler ve videolar burada görünecek.</string>
+    <string name="empty_settings">Ayarlar burada görünecek.</string>
+
+    <string name="home_music_load_failed">Müzik yüklenemedi.</string>
+    <string name="home_music_playlist_failed">Bu çalınamadı.</string>
+
+    <string name="recognition_listening_message">Telefonu müziğe yaklaştır.</string>
+    <string name="recognition_permission_title">Çevrendeki müzik</string>
+    <string name="recognition_permission_message">Çevrende çalan müziği tanımak için mikrofona erişim izni ver.</string>
+    <string name="search_verified">Doğrulanmış</string>
+
+    <string name="assistant">Asistan</string>
+    <string name="assistant_connecting">Bağlanıyor…</string>
+    <string name="assistant_listening">Dinliyorum…</string>
+    <string name="assistant_searching">Aranıyor…</string>
+    <string name="assistant_paused">Konuşmak için dokun</string>
+    <string name="assistant_talk">Konuş</string>
+    <string name="assistant_permission_title">Mikrofona izin ver</string>
+    <string name="assistant_permission_message">Asistan yalnızca bu panel açıkken dinler.</string>
+    <string name="assistant_error_key">API anahtarı artık çalışmıyor. Ayarlar\'dan kontrol et.</string>
+    <string name="assistant_error_connection">Bağlanılamadı. İnternetini kontrol edip tekrar dene.</string>
+    <string name="assistant_error_microphone">Mikrofon açılamadı.</string>
+
+    <string name="settings_assistant">Asistanı kullan</string>
+    <string name="settings_assistant_summary">Sesle bul, çal ve indir</string>
+    <string name="settings_assistant_key_title">Gemini API anahtarı</string>
+    <string name="settings_assistant_key_label">API anahtarı</string>
+    <string name="settings_assistant_key_paste">Yapıştır</string>
+    <string name="settings_assistant_turn_on">Aç</string>
+    <string name="settings_assistant_key_checking">Anahtar kontrol ediliyor…</string>
+    <string name="settings_assistant_key_invalid">Bu anahtar çalışmıyor. Kontrol edip tekrar dene.</string>
+    <string name="settings_assistant_key_offline">Bağlantı yok. İnternetini kontrol edip tekrar dene.</string>
+    <string name="settings_assistant_key_failed">Anahtar kontrol edilemedi. Tekrar dene.</string>
+    <string name="settings_assistant_off_title">Asistan kapatılsın mı?</string>
+    <string name="settings_assistant_off_message">API anahtarın bu cihazdan silinir. Asistanı yeniden açmak için anahtarı tekrar girmen gerekir.</string>
+    <string name="settings_assistant_turn_off">Kapat</string>
+    <string name="settings_video_quality_auto">Otomatik, bağlantına göre ayarlanır</string>
+
+    <string name="library_video_permission_title">Bu cihazdaki videolar</string>
+    <string name="library_music_permission_title">Bu cihazdaki müzikler</string>
+    <string name="library_video_permission">Bu cihazdaki videoları göstermek için erişim izni ver.</string>
+    <string name="library_music_permission">Bu cihazdaki müzikleri göstermek için erişim izni ver.</string>
+    <string name="allow_access">Erişime izin ver</string>
+    <string name="library_delete_selected">Seçilenleri sil</string>
+
+    <string name="list_sort_ascending">Artan</string>
+    <string name="list_sort_descending">Azalan</string>
+    <string name="playlist_in">Listede</string>
+
+    <string name="download_channel">İndirmeler</string>
+    <string name="download_notification_done">İndirildi</string>
+    <string name="download_notification_failed">İndirilemedi</string>
+    <string name="download_saving">Kaydediliyor</string>
+
+    <string name="share_play">Some\'da oynat</string>
+    <string name="share_download_video">Some ile video olarak indir</string>
+    <string name="share_download_music">Some ile müzik olarak indir</string>
+    <string name="share_unsupported">Bu, Some\'da oynatılamıyor.</string>
+    <string name="share_download_unsupported">Yalnızca YouTube şarkıları ve videoları indirilebilir.</string>
+    <string name="share_open_failed">Bu bağlantı açılamadı.</string>
+
+    <string name="player_seek_seconds">%1$d sn</string>
+    <string name="player_zoom_original">Orijinal</string>
+    <string name="player_lock">Kilitle</string>
+    <string name="player_unlock">Kilidi aç</string>
+    <string name="player_swipe_to_unlock">Kilidi açmak için kaydır</string>
+    <string name="collection_empty">Gösterilecek şarkı yok.</string>
+    <string name="collection_queue_failed">Sıraya eklenemedi.</string>
+    <string name="artist_open_named">Sanatçıya git (%1$s)</string>
+
+    <string name="widget_now_playing_description">Çalanı gör; ana ekrandan oynat, duraklat ya da geç</string>
+    <string name="widget_nothing_playing">Şu an bir şey çalmıyor</string>
+    <string name="widget_pick_music">Müzik seçmek için dokun</string>
+    <string name="widget_preview_title">Şarkı adı</string>
+    <string name="widget_search_description">Ana ekrandan video ve müzik ara ya da çalan şarkıyı tanı</string>
+</resources>
