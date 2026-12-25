@@ -17,6 +17,9 @@ const SIGN: f32 = 96.;
 /// Whether all of the picked files are shown.
 const ALL_PICKED: &str = "all-picked";
 
+/// How large an icon button is, for what stands in its place.
+const BUTTON: f32 = 40.;
+
 /// How high the places are where there is nothing yet.
 const PLACE: f32 = 232.;
 
@@ -108,7 +111,7 @@ fn files(app: &SomeApp, ui: &Ui) -> Div {
         icon_button("add-files", "add", texts::transfer_add(), choose),
         icon_button(
             "clear-files",
-            "clear_all",
+            "close",
             texts::clear(),
             ui.act(|app, _, _| app.remove_file(None)),
         ),
@@ -212,7 +215,20 @@ fn devices(app: &SomeApp, ui: &Ui) -> Div {
             place(sign, texts::transfer_searching(), Some(message.into()))
         })
     };
-    titled(texts::transfer_devices(), Vec::new(), panel)
+    let refresh = (!app.transfers.failed).then(|| refresh_button(app, ui));
+    let refresh = refresh.into_iter().collect();
+    titled(texts::transfer_devices(), refresh, panel)
+}
+
+/// Looks for the devices at every address, or shows that this goes on.
+fn refresh_button(app: &SomeApp, ui: &Ui) -> AnyElement {
+    if app.transfers.state.refreshing {
+        let sign = LoadingIndicator::new("refreshing-devices", texts::refreshing()).size(32.);
+        let place = row().size(rem(BUTTON)).justify_center();
+        return place.child(sign).into_any_element();
+    }
+    let refresh = ui.act(|app, _, cx| app.refresh_devices(cx));
+    icon_button("refresh-devices", "refresh", texts::refresh(), refresh)
 }
 
 /// Whether others can send to this computer now, and what happens when they do.

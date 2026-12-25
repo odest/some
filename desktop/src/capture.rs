@@ -406,6 +406,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "receive" => app.transfers.receives = true,
         "nearby-failed" => app.transfers.failed = true,
         "offline" => app.transfers.state.offline = true,
+        "refreshing" => app.transfers.state.refreshing = true,
         "sending" => {
             let transfers = [Stage::Asking, Stage::Moving].into_iter().enumerate();
             let transfer = |(index, stage)| sample::a_transfer(index, true, stage);

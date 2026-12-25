@@ -15,6 +15,7 @@
     <!-- Empties a text field, or a history -->
     <string name="clear">Clear</string>
     <string name="retry">Retry</string>
+    <string name="refresh">Refresh</string>
     <string name="undo">Undo</string>
     <string name="options">Options</string>
     <string name="show_all">Show all</string>

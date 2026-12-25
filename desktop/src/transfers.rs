@@ -333,6 +333,22 @@ impl SomeApp {
         }
     }
 
+    /// Whether the devices are on screen and can be looked for anew.
+    pub fn can_refresh_devices(&self) -> bool {
+        let Transfers {
+            state, receives, ..
+        } = &self.transfers;
+        self.shows_transfers() && !receives && state.visible && !state.refreshing
+    }
+
+    /// Looks for devices at every address, also if some are there already.
+    pub fn refresh_devices(&self, cx: &mut Context<Self>) {
+        if let Some(nearby) = self.services.nearby.clone() {
+            cx.spawn(async move |_, cx| away(cx, move || nearby.refresh()).await)
+                .detach();
+        }
+    }
+
     /// Shows what goes on nearby, and says what the user would otherwise miss.
     pub fn nearby_is(&mut self, state: State, cx: &mut Context<Self>) {
         let before = mem::replace(&mut self.transfers.state, state);
@@ -653,6 +669,27 @@ mod tests {
             assert_eq!(app.message.as_deref(), Some("Folders can't be sent."));
             app.remove_file(Some(0));
             assert!(app.transfers.files.is_empty());
+        });
+    }
+
+    #[gpui_kit::test]
+    fn the_devices_can_be_refreshed_where_they_are(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.open_transfers(false, cx);
+            cx.notify();
+        });
+        // What was drawn last is what is refreshed.
+        cx.run_until_parked();
+        app.update(cx, |app, _| {
+            assert!(!app.can_refresh(), "it isn't on the network yet");
+            app.transfers.state.visible = true;
+            assert!(app.can_refresh());
+            app.transfers.state.refreshing = true;
+            assert!(!app.can_refresh());
+            app.transfers.state.refreshing = false;
+            app.transfers.receives = true;
+            assert!(!app.can_refresh(), "there are none on this side");
         });
     }
 

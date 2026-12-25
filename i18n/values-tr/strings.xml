@@ -12,6 +12,7 @@
     <string name="cancel">İptal</string>
     <string name="clear">Temizle</string>
     <string name="retry">Tekrar dene</string>
+    <string name="refresh">Yenile</string>
     <string name="undo">Geri al</string>
     <string name="options">Seçenekler</string>
     <string name="show_all">Tümünü göster</string>
