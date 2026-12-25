@@ -1,8 +1,7 @@
 # Media tools
 
 What the tools do with the user's own songs and videos. The work is done in the shared core, and both apps
-can call it. The desktop app has the screens. This file says what there is, what was decided on the way, and
-what a screen has to do.
+have screens for it. This file says what there is, what was decided on the way, and what a screen has to do.
 
 ## The tools
 
@@ -13,7 +12,7 @@ what a screen has to do.
 | Remove the sound of a video | `Keep::Silent` |
 | Edit what a song says about itself: title, artist, album, album artist, year, track number, cover | `Details`, `correct` |
 
-The first three are one call with other values, and the desktop has one page for them.
+The first three are one call with other values, and each app has one page for them.
 
 ## Structure
 
@@ -36,6 +35,18 @@ desktop/src/ui/timeline.rs      The timeline, whose ends are dragged
 desktop/src/player/still.rs     Frames of a video and how loud a song is, through mpv
 desktop/src/details.rs          Correcting a song in its place
 desktop/src/screens/details.rs  The page for that
+```
+
+Android's, under `mobile/app/src/main/java/dev/odest/some/`:
+
+```
+media/OpenMedia.kt, MediaLook.kt      What is open in a tool, what its timeline shows, and saving
+media/MediaPreview.kt                 Its preview, through Media3
+media/SongFile.kt, CoverPicture.kt    Correcting a song in its place, and its new cover
+ui/tools/MediaToolScreen.kt           The page of the first three tools
+ui/tools/MediaChooser.kt              Where a file is chosen, for all four
+ui/tools/MediaTimeline.kt             The timeline, whose ends are dragged
+ui/tools/SongDetailsScreen.kt         The page for correcting a song
 ```
 
 ## Which files
@@ -80,8 +91,8 @@ what is in them, not by their names.
 
 - **Each tool has a card and a page of its own**, though three of them share the code. "Remove sound" says
   what it does; an editor with everything in it would have to be understood first.
-- **A file is chosen on the tool's page**: dropped there, picked in the system's dialog, or taken from the
-  list of what is on the computer, which only has what the tool can do something with.
+- **A file is chosen on the tool's page**: dropped there on the desktop, picked in the system's dialog, or
+  taken from the list of what is on the device, which only has what the tool can do something with.
 - **What was begun stays** when the page is left. Another tool, or the same one after it has saved, starts
   anew. Corrections to a song also wait while other tools are used, and another song asks before they go.
 - **Only a part to cut can be chosen, not one to take the sound of or to silence**: these are done in one step,
@@ -99,6 +110,23 @@ what is in them, not by their names.
   title at once, and it plays on.
 - **A cover becomes a JPEG of at most 1500 pixels** if it is of a kind that few players know, is larger than
   4 MB, or is only turned by a note of the camera. Any other is kept as it is.
+
+### On Android
+
+- **Back closes the file first**, and the list is where it was left. Corrections that aren't saved are asked
+  about. Going to another tab asks nothing: the tool still has them when it is opened again.
+- **A song is written over where it is**, once the user has allowed it. A new file would be another song to
+  MediaStore, and would leave the likes and the playlists. All of the new file lies in the app's own folder
+  first, with a note of where it goes, so a song that is half written is finished at the next start. If the
+  app may no longer write it then, the corrected song is saved as a new one.
+- **The player stops while its song is written**, and plays on from there. It would read half of either file.
+- **Times are typed on the keyboard for times**, as the one for numbers has no colon.
+- **In a low window, such as a phone's on its side, the header goes while something is typed.** The keyboard
+  leaves room for little more than the field.
+- **The system's picker for pictures can be missing**, even where the version of Android should have it. The
+  one for files takes its place.
+- **Up to Android 9, lists show the cover of the album**, as MediaStore has none for each song there. A new
+  cover may not show in them.
 
 ## What a screen has to do
 
@@ -141,11 +169,16 @@ reading too, as `"rw"`.
   ffmpeg: a part of a video in two languages, stopping while 1.5 GB are written, the sound of either
   language, a silent copy, and corrections to all kinds of songs, also while mpv plays them. ffprobe read
   what came out.
+- The screens on Android. Tried in tests and by hand on emulators of a small phone, a phone, and a foldable
+  with Android 15, also on their side and with the keyboard open: a part of a video, the sound of either
+  language, a silent copy, and corrections to a song that plays and is liked, one from the system's picker,
+  and one that the user first refused to have changed. The release build cuts and corrects too.
 
 ## Not done
 
-- The screens on Android. Their texts are in `i18n/`.
-- The bridge compiles and its Kotlin side is written, but no Kotlin code has called it.
+- The screens on Android haven't been tried on a version before 15, where writing another app's song takes
+  other ways: a permission up to Android 9, and a question of its own on Android 10. The system's picker for
+  pictures hasn't been either, as the emulators lack it.
 - MKV files know the time of a frame of sound but not of a sample, so a sound taken out of a part of one
   starts and ends up to 35 ms from where it was asked to.
 - The first tenth of a second of a part can sound slightly different where the coding needs what is no longer
