@@ -239,7 +239,6 @@
     <string name="media_discard_message">Your changes to %1$s aren\'t saved.</string>
     <string name="media_discard">Discard</string>
     <string name="media_choose">Choose file</string>
-    <string name="media_choose_other">Choose another file</string>
     <string name="media_unsupported">This kind of file isn\'t supported</string>
     <string name="media_damaged">This file is damaged</string>
     <string name="media_closed">Couldn\'t open the file</string>

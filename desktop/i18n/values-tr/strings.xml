@@ -39,6 +39,7 @@
     <string name="media_drop_song">Şarkıyı buraya bırak</string>
     <string name="media_drop_cover">Resmi buraya bırak</string>
     <string name="media_show_in_folder">Klasörde göster</string>
+    <string name="media_choose_other">Başka dosya seç</string>
 
     <!-- What can be done with songs and videos -->
     <string name="podcast">Podcast</string>

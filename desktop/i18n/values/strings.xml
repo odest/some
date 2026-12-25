@@ -48,6 +48,7 @@
     <string name="media_video_kinds" translatable="false">MP4, MOV, MKV, WebM</string>
     <string name="media_song_kinds" translatable="false">MP3, M4A, Opus, OGG, FLAC, WAV, AAC, AIFF</string>
     <string name="media_show_in_folder">Show in folder</string>
+    <string name="media_choose_other">Choose another file</string>
 
     <!-- What can be done with songs and videos -->
     <!-- What a search result is, before its channel -->

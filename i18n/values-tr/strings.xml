@@ -198,7 +198,6 @@
     <string name="media_discard_message">%1$s üzerindeki değişikliklerin kaydedilmedi.</string>
     <string name="media_discard">Sil</string>
     <string name="media_choose">Dosya seç</string>
-    <string name="media_choose_other">Başka dosya seç</string>
     <string name="media_unsupported">Bu dosya türü desteklenmiyor</string>
     <string name="media_damaged">Bu dosya bozuk</string>
     <string name="media_closed">Dosya açılamadı</string>
