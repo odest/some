@@ -110,6 +110,11 @@ the end of its section.
   never lies over the page: opened in a narrower window it takes room from the page, and closes with the
   next change of its size class. The queue closes when the window gets too narrow to have it beside the
   page, and comes back with the room. It can still be opened over the page there by its button.
+- **Every page fills the window's width**, also settings and forms, which Material, Windows, and GNOME would
+  rather keep to about 1000 pixels. With all pages alike, titles and content stay in place from one to the
+  next. In a maximized window at 1536 dp a setting's row is about 1000 dp wide, as Windows' own. At 2560 dp it
+  is twice that, with its name far from its switch: if that turns out to be a nuisance, a limit for such
+  windows alone is the way.
 - **A page about one thing has its cover, words, and buttons at its side, or centred over its list** as on
   the phone. All of its buttons are together. Play all has a row of its own where its label, which is
   longer in Turkish, would leave the others no room.
