@@ -6,8 +6,10 @@
 //! picture that needs no other, see [`Media::start`].
 
 mod details;
+mod matroska;
 mod mp3;
 mod mp4;
+mod ogg;
 
 use std::{
     fmt,
@@ -113,7 +115,7 @@ impl Work<'_> {
         if self.stop.load(Ordering::Relaxed) {
             return Err(Error::Stopped);
         }
-        (self.progress)((done as f64 / whole.max(1) as f64) as f32);
+        (self.progress)((done as f64 / whole.max(1) as f64).min(1.) as f32);
         Ok(())
     }
 }
@@ -126,8 +128,10 @@ pub struct Media<R> {
 
 /// What is known of a file, by its kind
 enum Held {
+    Matroska(matroska::Film),
     Mp3(mp3::Song),
     Mp4(mp4::Movie),
+    Opus(ogg::Song),
 }
 
 impl<R: Read + Seek> Media<R> {
@@ -140,6 +144,10 @@ impl<R: Read + Seek> Media<R> {
             Held::Mp4(mp4::Movie::read(&mut file)?)
         } else if mp3::is(&start) {
             Held::Mp3(mp3::Song::read(&mut file)?)
+        } else if matroska::is(&start) {
+            Held::Matroska(matroska::Film::read(&mut file)?)
+        } else if ogg::is(&start) {
+            Held::Opus(ogg::Song::read(&mut file)?)
         } else {
             return Err(Error::Unsupported("this kind of file"));
         };
@@ -148,8 +156,10 @@ impl<R: Read + Seek> Media<R> {
 
     pub fn about(&self) -> About {
         match &self.held {
+            Held::Matroska(film) => film.about(),
             Held::Mp3(song) => song.about(),
             Held::Mp4(movie) => movie.about(),
+            Held::Opus(song) => song.about(),
         }
     }
 
@@ -158,22 +168,24 @@ impl<R: Read + Seek> Media<R> {
     /// anywhere.
     pub fn start(&self, keep: Keep, from: f64) -> f64 {
         match &self.held {
-            Held::Mp3(_) => from,
+            Held::Matroska(film) => film.start(keep, from),
             Held::Mp4(movie) => movie.start(keep, from),
+            Held::Mp3(_) | Held::Opus(_) => from,
         }
     }
 
     /// The ending of the name of what is made of it, such as "m4a"
     pub fn ending(&self, keep: Keep) -> &'static str {
         match &self.held {
+            Held::Matroska(film) => film.ending(keep),
             Held::Mp3(_) => "mp3",
             Held::Mp4(movie) => movie.ending(keep),
+            Held::Opus(_) => "opus",
         }
     }
 
-    /// Writes a new file to `out`, from its start to its end. If it fails, what was written is of no
-    /// use.
-    pub fn make(&mut self, make: &Make, out: &mut impl Write, work: &Work) -> Result<()> {
+    /// Writes a new file to `out`, which is empty. If it fails, what was written is of no use.
+    pub fn make(&mut self, make: &Make, out: &mut (impl Write + Seek), work: &Work) -> Result<()> {
         if let Some(part) = &make.part
             && !(part.start >= 0. && part.start < part.end.min(self.about().seconds))
         {
@@ -189,8 +201,10 @@ impl<R: Read + Seek> Media<R> {
             return Err(Error::Nothing);
         }
         match &self.held {
+            Held::Matroska(film) => film.make(&mut self.file, make, out, work)?,
             Held::Mp3(song) => song.make(&mut self.file, make, out, work)?,
             Held::Mp4(movie) => movie.make(&mut self.file, make, out, work)?,
+            Held::Opus(song) => song.make(&mut self.file, make, out, work)?,
         }
         out.flush()?;
         work.did(1, 1)
@@ -250,6 +264,21 @@ impl<R: Read> Ahead<R> {
     }
 }
 
+impl<R: Read + Seek> Ahead<R> {
+    /// Goes past `count` bytes that needn't be seen.
+    fn pass(&mut self, count: u64) -> Result<()> {
+        if count <= (self.bytes.len() - self.past) as u64 {
+            self.skip(count as usize);
+            return Ok(());
+        }
+        self.at = self.at.saturating_add(count);
+        self.file.seek(SeekFrom::Start(self.at))?;
+        self.bytes.clear();
+        self.past = 0;
+        Ok(())
+    }
+}
+
 /// The numbers of a file, one after the other, with the first byte being the highest.
 struct Fields<'a>(&'a [u8]);
 
@@ -287,14 +316,14 @@ mod tests {
 
     /// What is made of `file`.
     pub(super) fn made(file: &[u8], keep: Keep, part: Option<Range<f64>>) -> Result<Vec<u8>> {
-        let (stop, mut out) = (AtomicBool::new(false), Vec::new());
+        let (stop, mut out) = (AtomicBool::new(false), Cursor::new(Vec::new()));
         let work = Work {
             stop: &stop,
             progress: &|done| assert!((0. ..=1.).contains(&done)),
         };
         let mut media = Media::open(Cursor::new(file))?;
         media.make(&Make { keep, part }, &mut out, &work)?;
-        Ok(out)
+        Ok(out.into_inner())
     }
 
     /// Damages `file` in many ways, none of which may do worse than end with an error.
@@ -346,7 +375,7 @@ mod tests {
             keep: Keep::All,
             part: None,
         };
-        let stopped = media.make(&make, &mut Vec::new(), &work);
+        let stopped = media.make(&make, &mut Cursor::new(Vec::new()), &work);
         assert!(matches!(stopped, Err(Error::Stopped)));
     }
 }

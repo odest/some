@@ -102,7 +102,7 @@ impl YouTube {
                 _ => (sound.read(&bytes)?, &sound.format),
             };
             match format {
-                Some(format) => file.write(format, &chunk),
+                Some(format) => Ok(file.write(format, &chunk)?),
                 None => Ok(()),
             }
         })?;

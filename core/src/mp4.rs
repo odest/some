@@ -1,9 +1,7 @@
 //! Writes MP4 files of pictures in H.264 and sound in AAC, without touching either. The layout is
 //! that of ISO/IEC 14496-12, -14 and -15.
 
-use std::io::{Seek, SeekFrom, Write};
-
-use crate::Result;
+use std::io::{Result, Seek, SeekFrom, Write};
 
 /// How many units of a second the times of pictures are in, as in MPEG-TS
 pub(crate) const PICTURE_UNITS: u32 = 90_000;
@@ -26,7 +24,7 @@ pub(crate) enum Format {
     },
     Aac {
         /// The AudioSpecificConfig
-        config: [u8; 2],
+        config: Vec<u8>,
         rate: u32,
         channels: u16,
     },
@@ -478,7 +476,7 @@ mod tests {
             pps: vec![0x68, 1],
         };
         let sound = Format::Aac {
-            config: [0x12, 0x10],
+            config: vec![0x12, 0x10],
             rate: 44_100,
             channels: 2,
         };

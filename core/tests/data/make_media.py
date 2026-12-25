@@ -21,6 +21,15 @@ END=4000
 title=Middle
 """
 
+SUBTITLES = """1
+00:00:00,500 --> 00:00:02,500
+First line
+
+2
+00:00:03,000 --> 00:00:03,800
+Second line
+"""
+
 # Four seconds of ten pictures each. Every tenth needs none before it.
 PICTURES = "-f lavfi -i testsrc=size=64x48:rate=10:duration=4"
 H264 = "-c:v libx264 -preset veryslow -crf 40 -g 10 -bf 2"
@@ -42,6 +51,12 @@ def main() -> None:
     # As a recording that is written while it goes on
     pieces = "-movflags frag_keyframe+empty_moov+default_base_moof"
     ffmpeg(f"-i film.mp4 -map 0:v -map 0:a -map_chapters -1 -c copy {pieces} film_pieces.mp4")
+    subtitles = Path("subtitles.srt")
+    subtitles.write_text(SUBTITLES)
+    mkv = "-map 0:v -map 0:a -map 1 -c copy -c:a:1 libopus -b:a:1 16k -c:s srt"
+    ffmpeg(f"-i film.mp4 -i subtitles.srt {mkv} film.mkv")
+    subtitles.unlink()
+    ffmpeg("-f lavfi -i sine=f=440:d=2 -c:a libopus -b:a 12k -metadata title=Example song.opus")
 
 
 main()
