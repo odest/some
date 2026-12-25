@@ -519,39 +519,52 @@ pub fn chips(
 
 /// Switches a page between Video and Music.
 pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut App) -> Div {
+    let sides = [
+        (Section::Video, "smart_display", texts::video()),
+        (Section::Music, "music_note", texts::music()),
+    ];
+    let sides = sides.map(|(value, symbol, label)| {
+        let is_here = value == section;
+        let show = ui.act(move |app, _, _| app.show_section(value));
+        (is_here, symbol, label, show)
+    });
+    switcher("section-at", sides, window, cx)
+}
+
+/// Switches a page between two sides, each with whether it is the one that is shown, its symbol, its
+/// name, and what shows it.
+pub fn switcher(
+    id: &'static str,
+    sides: [(
+        bool,
+        &'static str,
+        &'static str,
+        impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ); 2],
+    window: &mut Window,
+    cx: &mut App,
+) -> Div {
     const BUTTON_WIDTH: f32 = 104.;
     const HEIGHT: f32 = 40.;
-    let target = if section == Section::Video { 0. } else { 1. };
-    let at = motion::token_value(
-        "section-at",
-        target,
-        MotionToken::DefaultSpatial,
-        window,
-        cx,
-    );
-    let segment = |value: Section, name: &'static str, label: &'static str| {
-        let selected = value == section;
-        let ink = if selected {
+    let target = if sides[0].0 { 0. } else { 1. };
+    let at = motion::token_value(id, target, MotionToken::DefaultSpatial, window, cx);
+    let sides = sides.map(|(is_here, name, label, show)| {
+        let ink = if is_here {
             ColorRole::ON_SECONDARY_CONTAINER
         } else {
             ColorRole::ON_SURFACE_VARIANT
         };
-        let symbol = if selected { filled(name) } else { icon(name) };
+        let symbol = if is_here { filled(name) } else { icon(name) };
         row()
             .relative()
             .w(rem(BUTTON_WIDTH))
             .h_full()
             .justify_center()
             .gap(rem(8.))
-            .child(tap(
-                name,
-                label,
-                all(HEIGHT / 2.),
-                ui.act(move |app, _, _| app.show_section(value)),
-            ))
+            .child(tap(name, label, all(HEIGHT / 2.), show))
             .child(glyph(symbol, 20., ink))
             .child(text(TypeRole::LabelLarge, ink, label))
-    };
+    });
     div()
         .relative()
         .flex_shrink_0()
@@ -569,12 +582,7 @@ pub fn section_switcher(ui: &Ui, section: Section, window: &mut Window, cx: &mut
                 .rounded_full()
                 .bg(color(ColorRole::SECONDARY_CONTAINER)),
         )
-        .child(
-            row()
-                .h_full()
-                .child(segment(Section::Video, "smart_display", texts::video()))
-                .child(segment(Section::Music, "music_note", texts::music())),
-        )
+        .child(row().h_full().children(sides))
 }
 
 /// What a page shows while it has nothing: an icon in a shape, a title, and a line of help, in the
