@@ -78,8 +78,6 @@
     <string name="music_hide_queue">Hide queue</string>
     <string name="track_unavailable">This song can\'t be played</string>
     <string name="track_play_failed">Couldn\'t play it. Check your connection and try again.</string>
-    <!-- How far a song or video has played, for screen readers -->
-    <string name="player_position">Position</string>
     <!-- Goes on with what a live stream shows right now -->
     <string name="player_go_live">Go to live</string>
     <!-- %1$s is the quality the app has chosen, such as 1080p -->

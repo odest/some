@@ -328,6 +328,7 @@
     <!-- The video player -->
     <string name="player_play">Oynat</string>
     <string name="player_pause">Duraklat</string>
+    <string name="player_position">Konum</string>
     <string name="player_seek_back">10 saniye geri</string>
     <string name="player_seek_forward">10 saniye ileri</string>
     <string name="player_zoom_fill">Ekranı doldur</string>

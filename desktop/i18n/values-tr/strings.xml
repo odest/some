@@ -65,7 +65,6 @@
     <string name="music_hide_queue">Sırayı gizle</string>
     <string name="track_unavailable">Bu şarkı çalınamıyor</string>
     <string name="track_play_failed">Çalınamadı. Bağlantını kontrol edip tekrar dene.</string>
-    <string name="player_position">Konum</string>
     <string name="player_go_live">Canlıya git</string>
     <string name="player_quality_auto_at">Otomatik (%1$s)</string>
     <string name="player_subtitles_error">Altyazı yüklenemedi</string>
