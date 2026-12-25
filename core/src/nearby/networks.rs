@@ -29,7 +29,8 @@ impl Networks {
         });
         let mut networks = Self::default();
         for interface in interfaces {
-            if interface.is_loopback() {
+            // One that is off can keep the address it had.
+            if interface.is_loopback() || !interface.is_oper_up() {
                 continue;
             }
             let address = interface.ip();
