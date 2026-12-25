@@ -88,7 +88,7 @@ impl Download {
 }
 
 #[cfg(unix)]
-fn opened(descriptor: i32) -> std::result::Result<File, Error> {
+pub(crate) fn opened(descriptor: i32) -> std::result::Result<File, Error> {
     use std::os::fd::FromRawFd;
     // SAFETY: the app gives away a descriptor nothing else uses.
     Ok(unsafe { File::from_raw_fd(descriptor) })
@@ -96,6 +96,6 @@ fn opened(descriptor: i32) -> std::result::Result<File, Error> {
 
 /// Only so that this crate can be checked on Windows.
 #[cfg(not(unix))]
-fn opened(_: i32) -> std::result::Result<File, Error> {
+pub(crate) fn opened(_: i32) -> std::result::Result<File, Error> {
     Err(Error::Unreadable("no descriptors here".into()))
 }

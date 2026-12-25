@@ -5,6 +5,7 @@
 
 mod download;
 mod music;
+mod nearby;
 mod recognition;
 mod youtube;
 
