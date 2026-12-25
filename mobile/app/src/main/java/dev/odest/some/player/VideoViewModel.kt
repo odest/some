@@ -195,21 +195,27 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
     /** The player, created on first use. Only read it while a video is open. */
     val player: Player
         @androidx.annotation.OptIn(UnstableApi::class)
-        get() = exoPlayer ?: ExoPlayer.Builder(getApplication())
-            .setMediaSourceFactory(DefaultMediaSourceFactory(youTubeDataSourceFactory(getApplication())))
-            .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
-            .setHandleAudioBecomingNoisy(true)
-            .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
-            .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
-            .build()
-            .also {
-                it.scrubbingModeParameters = ScrubbingModeParameters.DEFAULT.buildUpon()
-                    .setFractionalSeekTolerance(SCRUB_SEEK_TOLERANCE, SCRUB_SEEK_TOLERANCE)
-                    .build()
-                it.addListener(tracksListener)
-                it.addListener(recoveryListener)
-                exoPlayer = it
-            }
+        get() = exoPlayer ?: run {
+            // Keeps the video playing while its quality changes.
+            val seamlessQuality = SeamlessQuality()
+            ExoPlayer.Builder(getApplication())
+                .setMediaSourceFactory(DefaultMediaSourceFactory(youTubeDataSourceFactory(getApplication())))
+                .setTrackSelector(seamlessQuality.createTrackSelector(getApplication()))
+                .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
+                .setHandleAudioBecomingNoisy(true)
+                .setSeekBackIncrementMs(SEEK_INCREMENT_MS)
+                .setSeekForwardIncrementMs(SEEK_INCREMENT_MS)
+                .build()
+                .also {
+                    it.scrubbingModeParameters = ScrubbingModeParameters.DEFAULT.buildUpon()
+                        .setFractionalSeekTolerance(SCRUB_SEEK_TOLERANCE, SCRUB_SEEK_TOLERANCE)
+                        .build()
+                    it.addListener(seamlessQuality)
+                    it.addListener(tracksListener)
+                    it.addListener(recoveryListener)
+                    exoPlayer = it
+                }
+        }
 
     private val _video = MutableStateFlow<OpenVideo?>(null)
 

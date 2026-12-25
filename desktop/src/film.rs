@@ -472,6 +472,15 @@ fn suitable(tracks: &Tracks, rate: f64, lines: u32) -> usize {
         .unwrap_or(list.len().saturating_sub(1))
 }
 
+/// For how many seconds a quality of so many `bits` a second loads until it can go on by itself.
+fn time_to_load(bits: u64, rate: f64) -> f64 {
+    /// What asking for its lists takes
+    const ASKING: f64 = 1.5;
+    /// Its first part, the one before where it goes on, and the one there, of five seconds each
+    const PARTS: f64 = 15.;
+    (ASKING + PARTS * bits as f64 / rate).clamp(3., 20.)
+}
+
 /// The best quality with at most `lines`, or the lowest there is.
 fn at_most(tracks: &Tracks, lines: u32) -> usize {
     let list = &tracks.qualities;
@@ -816,6 +825,10 @@ impl SomeApp {
         let before = std::mem::replace(&mut self.film.status, status);
         let film = &mut self.film;
         let status = &film.status;
+        if status.state == State::Opening {
+            // It is opened anew, and a live stream then counts differently.
+            film.live = None;
+        }
 
         // While enough is loaded, or all there is, the connection rests, which says nothing of its
         // speed.
@@ -896,7 +909,7 @@ impl SomeApp {
             && film.status.state == State::Ready
             && film.status.loaded - film.status.position > 20.
         {
-            // It breaks off for a moment, which only a blurred picture is worth.
+            // What was loaded is loaded again, which only a blurred picture is worth.
             let better = film.suitable(self.rate * 0.7, self.lines);
             if lines(better) > lines(now) {
                 better
@@ -912,9 +925,28 @@ impl SomeApp {
                 tracks.qualities[next].name(),
                 self.rate / 1_000_000.
             );
-            self.film.playing_quality = next;
-            self.reopen_film(cx);
+            self.switch_film(next, cx);
         }
+    }
+
+    /// Goes on in the quality at `index`. The one before plays until that has loaded.
+    fn switch_film(&mut self, index: usize, cx: &mut Context<Self>) {
+        let film = &mut self.film;
+        film.playing_quality = index;
+        // A live stream has its own way of counting each time it is opened.
+        let start = (!film.is_live()).then_some(film.status.position);
+        let quality = film.playing_quality();
+        let ahead = quality.map(|quality| time_to_load(quality.bits, self.rate));
+        let media = film.media(start, !self.playing);
+        let (Some(player), Some(media), Some(ahead), Phase::Ready) =
+            (&film.player, media, ahead, film.phase)
+        else {
+            return self.reopen_film(cx);
+        };
+        player.switch(media, ahead);
+        film.stuck = None;
+        film.stalls = 0;
+        cx.notify();
     }
 
     /// Plays on from where it is with what is picked now.
@@ -1085,8 +1117,7 @@ impl SomeApp {
         self.film.quality = picked;
         let next = picked.unwrap_or_else(|| self.film.suitable(self.rate, self.lines));
         if next != self.film.playing_quality {
-            self.film.playing_quality = next;
-            self.reopen_film(cx);
+            self.switch_film(next, cx);
         }
     }
 
@@ -1191,6 +1222,13 @@ mod tests {
         let name = |lines| tracks.qualities[at_most(&tracks, lines)].name();
         assert_eq!(name(720), "720p60");
         assert_eq!(name(1), lowest);
+    }
+
+    #[test]
+    fn a_quality_gets_the_time_the_connection_needs() {
+        assert_eq!(time_to_load(300_000, 100e6), 3.);
+        assert_eq!(time_to_load(3_000_000, 5e6), 10.5);
+        assert_eq!(time_to_load(14_000_000, 1e6), 20.);
     }
 
     #[test]

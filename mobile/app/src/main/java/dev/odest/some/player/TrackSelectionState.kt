@@ -53,7 +53,8 @@ fun rememberTrackSelectionState(player: Player): TrackSelectionState {
  * user choose between them.
  *
  * @property videoQualities Playable video qualities, best first.
- * @property isAutoQuality Whether the player picks the video quality itself.
+ * @property pickedQuality The picked quality, which the video changes to once it has loaded, or
+ * null on Auto, where the player picks it itself.
  * @property audioTracks Playable audio tracks.
  * @property textTracks Playable subtitle tracks.
  * @property isEnabled Whether the player accepts track selection changes.
@@ -64,7 +65,7 @@ class TrackSelectionState(private val player: Player) {
     var videoQualities by mutableStateOf(emptyList<VideoQuality>())
         private set
 
-    var isAutoQuality by mutableStateOf(true)
+    var pickedQuality by mutableStateOf<VideoQuality?>(null)
         private set
 
     var audioTracks by mutableStateOf(emptyList<TrackOption>())
@@ -122,12 +123,17 @@ class TrackSelectionState(private val player: Player) {
         val tracks =
             if (player.isCommandAvailable(Player.COMMAND_GET_TRACKS)) player.currentTracks else Tracks.EMPTY
         videoQualities = tracks.videoQualities()
-        isAutoQuality = player.trackSelectionParameters.overrides.keys.none { it.type == C.TRACK_TYPE_VIDEO }
+        // Not from the tracks: more than the picked one may be selected there.
+        val picked = player.trackSelectionParameters.overrides.values.firstOrNull { it.type == C.TRACK_TYPE_VIDEO }
+        pickedQuality = videoQualities.firstOrNull { it.option.isIn(picked) }
         audioTracks = tracks.groupOptionsOfType(C.TRACK_TYPE_AUDIO)
         textTracks = tracks.groupOptionsOfType(C.TRACK_TYPE_TEXT)
         isEnabled = player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)
     }
 }
+
+private fun TrackOption.isIn(override: TrackSelectionOverride?) =
+    override != null && override.mediaTrackGroup == group.mediaTrackGroup && override.trackIndices.containsAll(indices)
 
 /** Plays [quality] only, in place of the other video tracks. */
 internal fun Player.selectQuality(quality: VideoQuality) {

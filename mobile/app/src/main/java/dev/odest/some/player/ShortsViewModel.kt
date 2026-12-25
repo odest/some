@@ -81,7 +81,9 @@ class ShortsViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun playback(): Playback = playback ?: run {
         val context = getApplication<Application>()
+        val seamlessQuality = SeamlessQuality()
         val builder = DefaultPreloadManager.Builder(context, preloadControl)
+            .setTrackSelectorFactory(seamlessQuality)
             .setDataSourceFactory(
                 CacheDataSource.Factory()
                     .setCache(ShortsCache.get(context))
@@ -92,7 +94,10 @@ class ShortsViewModel(application: Application) : AndroidViewModel(application) 
                 // Taking audio focus pauses music and videos playing elsewhere.
                 .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus = */ true)
                 .setHandleAudioBecomingNoisy(true),
-        ).apply { repeatMode = Player.REPEAT_MODE_ONE }
+        ).apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            addListener(seamlessQuality)
+        }
         Playback(player, builder.build()).also { playback = it }
     }
 

@@ -186,7 +186,7 @@ internal fun BoxScope.PlayerSheets(
     ) { close ->
         QualitySelectionList(
             qualities = trackSelection.videoQualities,
-            isAuto = trackSelection.isAutoQuality,
+            picked = trackSelection.pickedQuality,
             onSelect = trackSelection::selectQuality,
             onSelectAuto = trackSelection::selectAutoQuality,
             onDone = close,
@@ -241,12 +241,8 @@ private fun playerSettings(
             null
         },
         if (trackSelection.showsQuality) {
-            val selected = trackSelection.videoQualities.firstOrNull { it.option.isSelected }
-            val value = if (trackSelection.isAutoQuality || selected == null) {
-                stringResource(R.string.player_quality_auto)
-            } else {
-                qualityLabel(selected)
-            }
+            val value = trackSelection.pickedQuality?.let { qualityLabel(it) }
+                ?: stringResource(R.string.player_quality_auto)
             PlayerSetting(Icons.Outlined.HighQuality, R.string.player_quality, value, TrackSheet.QUALITY)
         } else {
             null

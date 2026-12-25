@@ -1,11 +1,14 @@
 //! Plays sound and video with mpv, on a thread of its own. Nothing here makes the caller wait.
 
+mod engine;
 mod frames;
 mod mpv;
+mod stage;
 mod still;
 
 use std::{
     ffi::c_void,
+    path::PathBuf,
     sync::{
         Arc, Condvar, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
@@ -16,8 +19,9 @@ use std::{
 use gpui_kit::SharedTexture;
 use serde::Deserialize;
 
-use frames::{Frames, Newest, Pixels};
-use mpv::{Event, Mpv, Renderer, Value};
+use frames::{Newest, Pixels};
+use mpv::{Event, Mpv, Value};
+use stage::Stage;
 
 use crate::tracks::About;
 pub use still::still;
@@ -95,6 +99,18 @@ impl Track {
     }
 }
 
+/// What mpv has loaded.
+#[derive(Deserialize)]
+struct Cached {
+    #[serde(rename = "seekable-ranges", default)]
+    ranges: Vec<Range>,
+}
+
+#[derive(Deserialize)]
+struct Range {
+    end: Option<f64>,
+}
+
 /// What to play, and how.
 #[derive(Clone, Debug, Default)]
 pub struct Media {
@@ -110,8 +126,11 @@ pub struct Media {
     pub subtitles: Option<String>,
 }
 
+#[derive(Clone)]
 enum Order {
     Open(Media),
+    /// The other version, and how many seconds it has to get ready
+    Switch(Media, f64),
     Close,
     Pause(bool),
     Seek(f64),
@@ -215,6 +234,13 @@ impl Player {
         self.order(Order::Open(media));
     }
 
+    /// Goes on with `media`, another version of what is open. What plays now plays on until that has
+    /// loaded, which takes about `ahead` seconds. With nothing to play on with it is opened at once.
+    /// For a live stream it has no start.
+    pub fn switch(&self, media: Media, ahead: f64) {
+        self.order(Order::Switch(media, ahead));
+    }
+
     pub fn close(&self) {
         *self.shared.status.lock().unwrap() = Status::default();
         self.shared.turn.fetch_add(1, Relaxed);
@@ -280,14 +306,6 @@ impl Drop for Player {
     }
 }
 
-const POSITION: u64 = 1;
-const LENGTH: u64 = 2;
-const STARVED: u64 = 3;
-const ENDED: u64 = 4;
-const LOADED: u64 = 5;
-const RATE: u64 = 6;
-const CHANNELS: u64 = 7;
-const TRACKS: u64 = 8;
 /// The commands sent that are answered with [`Event::Done`] start at this number.
 const COMMANDS: u64 = 100;
 
@@ -295,21 +313,11 @@ const COMMANDS: u64 = 100;
 /// has one for every part.
 const MOST_WARNINGS: u32 = 20;
 
-/// How long a new size has to stay before frames are drawn in it, so that dragging the window's
-/// edge doesn't make new textures all the time.
-const SIZE_RESTS: Duration = Duration::from_millis(80);
+/// How many seconds are loaded ahead.
+const LOADS: &str = "60";
 
-/// A video's output, which goes before the mpv it draws.
-struct Output {
-    renderer: Renderer,
-    frames: Frames,
-    /// The size asked for last, and when it was
-    asked: Option<(Pixels, Instant)>,
-    /// Whether frames went by without being drawn
-    missed: bool,
-    /// Whether there is anything to see: mpv would draw black.
-    filled: bool,
-}
+/// How long the player's thread rests at most.
+const MOST_REST: Duration = Duration::from_millis(200);
 
 /// How far opening a file is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -337,21 +345,31 @@ struct Tracker {
     wanted: Option<f64>,
     /// The last seek, until mpv took it
     seeking: Option<u64>,
-    /// Whether mpv is on its way to where the last seek goes
-    travelling: bool,
+    /// Where the last seek goes, while mpv is on its way there
+    goal: Option<f64>,
     failed: bool,
     /// How many warnings came since it opened
     warnings: u32,
     subtitles: Option<String>,
     broken: Option<f64>,
     position: Option<f64>,
+    /// When mpv told the position
+    told: Option<Instant>,
+    /// What is added to all of mpv's times. Each time it opens a live stream it counts anew.
+    shift: f64,
+    /// When the stream began, by its own clock
+    began: Option<f64>,
     length: Option<f64>,
     loaded: Option<f64>,
+    /// Up to where it can go without loading anything again
+    reach: Option<f64>,
     rate: Option<f64>,
     channels: u32,
     tracks: Arc<[Track]>,
     starved: bool,
     ended: bool,
+    /// Whether mpv has nothing open
+    idle: bool,
 }
 
 fn run(
@@ -360,6 +378,7 @@ fn run(
     tell: &async_channel::Sender<()>,
 ) -> Result<(), String> {
     let fonts = fonts();
+    let shaders = cache().join("shaders").to_string_lossy().into_owned();
     let mut options = vec![
         ("idle", "yes"),
         ("ytdl", "no"),
@@ -371,7 +390,7 @@ fn run(
         ("keep-open-pause", "no"),
         // An HLS list handed over as text doesn't look like something from the network.
         ("cache", "yes"),
-        ("cache-secs", "60"),
+        ("cache-secs", LOADS),
         ("demuxer-max-bytes", "96MiB"),
         ("demuxer-max-back-bytes", "32MiB"),
         (
@@ -386,6 +405,8 @@ fn run(
             ("vo", "libmpv"),
             ("hwdec", "d3d11va"),
             ("video-timing-offset", "0"),
+            // Compiling them took a fifth of a second before the first frame.
+            ("gpu-shader-cache-dir", &shaders),
             ("sub-auto", "no"),
             // As on the phone, only those a file wants shown start by themselves.
             ("subs-match-os-language", "no"),
@@ -404,56 +425,25 @@ fn run(
     } else {
         options.extend([("vid", "no"), ("audio-display", "no"), ("sid", "no")]);
     }
-    let mpv = Mpv::new(&options)?;
-    let signal = (&raw const shared.signal).cast_mut().cast();
-    // SAFETY: `shared` outlives `mpv`.
-    unsafe { mpv.on_events(wake, signal) };
-    mpv.watch_number(POSITION, c"time-pos")?;
-    mpv.watch_number(LENGTH, c"duration")?;
-    mpv.watch_flag(STARVED, c"paused-for-cache")?;
-    mpv.watch_flag(ENDED, c"eof-reached")?;
-    mpv.watch_number(LOADED, c"demuxer-cache-time")?;
-    mpv.watch_number(RATE, c"cache-speed")?;
-    mpv.watch_number(CHANNELS, c"audio-out-params/channel-count")?;
-    mpv.watch_text(TRACKS, c"track-list")?;
-    let mut output = match adapter {
-        Some(adapter) => {
-            let frames = Frames::new(&adapter).map_err(|error| error.to_string())?;
-            // SAFETY: `shared` outlives the renderer.
-            let renderer = unsafe { Renderer::new(&mpv, &frames.device, wake, signal) }?;
-            Some(Output {
-                renderer,
-                frames,
-                asked: None,
-                missed: false,
-                filled: false,
-            })
-        }
-        None => None,
-    };
+    let mut stage = Stage::new(shared, options, adapter.as_deref())?;
 
-    let mut tracker = Tracker::default();
     let mut told = Status::default();
+    let mut rest = MOST_REST;
     while !shared.stop.load(Relaxed) {
-        shared.signal.wait(Duration::from_millis(200));
+        shared.signal.wait(rest);
         let orders = std::mem::take(&mut *shared.orders.lock().unwrap());
         for order in orders {
-            tracker.follow(order, &mpv, output.as_mut())?;
+            stage.follow(order)?;
         }
-        while let Some(event) = mpv.event() {
-            tracker.note(event, &mpv)?;
-        }
+        rest = stage.go_on()?;
         {
             let mut status = shared.status.lock().unwrap();
             // An open or a seek that was ordered meanwhile already says where it goes.
             if shared.orders.lock().unwrap().is_empty() {
-                tracker.tell(&mut status);
+                stage.now.tracker.tell(&mut status);
             }
         }
-        let drawn = match &mut output {
-            Some(output) => output.draw(&tracker, &shared.newest)?,
-            None => false,
-        };
+        let drawn = stage.draw()?;
         let status = shared.status.lock().unwrap().clone();
         let moved = (status.position * 4.).floor() != (told.position * 4.).floor();
         let changed = status.state != told.state
@@ -467,11 +457,16 @@ fn run(
     Ok(())
 }
 
+/// The folder for what mpv takes from files.
+fn cache() -> PathBuf {
+    let folder = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
+    folder.join("Some")
+}
+
 /// The folder with the font of subtitles. mpv only takes it from a file.
 fn fonts() -> String {
     const FONT: &[u8] = include_bytes!("../assets/fonts/Roboto-Regular.ttf");
-    let folder = dirs::cache_dir().unwrap_or_else(std::env::temp_dir);
-    let folder = folder.join("Some").join("fonts");
+    let folder = cache().join("fonts");
     let path = folder.join("Roboto-Regular.ttf");
     let known = std::fs::metadata(&path).is_ok_and(|about| about.len() == FONT.len() as u64);
     if !known {
@@ -506,12 +501,7 @@ impl Tracker {
         };
     }
 
-    fn follow(
-        &mut self,
-        order: Order,
-        mpv: &Mpv,
-        output: Option<&mut Output>,
-    ) -> Result<(), String> {
+    fn follow(&mut self, order: Order, mpv: &Mpv) -> Result<(), String> {
         let word = |on: bool| if on { "yes" } else { "no" };
         match order {
             Order::Open(media) => {
@@ -534,18 +524,10 @@ impl Tracker {
                     media.source
                 };
                 mpv.command(number, &["loadfile", &source, "replace"])?;
-                if let Some(output) = output {
-                    output.filled = false;
-                    output.missed = false;
-                }
             }
             Order::Close => {
                 self.reset();
                 mpv.command(0, &["stop"])?;
-                if let Some(output) = output {
-                    output.filled = false;
-                    output.missed = false;
-                }
             }
             Order::Pause(paused) => mpv.set("pause", word(paused))?,
             Order::Seek(position) if self.opening == Opening::Done => self.seek(position, mpv)?,
@@ -567,11 +549,8 @@ impl Tracker {
                 };
                 mpv.set(property, id.map_or("no".into(), |id| id.to_string()))?;
             }
-            Order::Show(size) => {
-                if let Some(output) = output {
-                    output.asked = size.map(|size| (size, Instant::now()));
-                }
-            }
+            // The stage's
+            Order::Show(_) | Order::Switch(..) => {}
         }
         Ok(())
     }
@@ -579,11 +558,9 @@ impl Tracker {
     fn seek(&mut self, position: f64, mpv: &Mpv) -> Result<(), String> {
         self.sent += 1;
         self.seeking = Some(COMMANDS + self.sent);
-        self.travelling = true;
-        mpv.command(
-            COMMANDS + self.sent,
-            &["seek", &position.to_string(), "absolute+exact"],
-        )
+        self.goal = Some(position);
+        let position = (position - self.shift).to_string();
+        mpv.command(COMMANDS + self.sent, &["seek", &position, "absolute+exact"])
     }
 
     fn show_subtitles(&self, mpv: &Mpv) -> Result<(), String> {
@@ -600,21 +577,26 @@ impl Tracker {
             _ => None,
         };
         match event {
-            Event::Property(POSITION, value) => self.position = number(value),
-            Event::Property(LENGTH, value) => self.length = number(value),
-            Event::Property(LOADED, value) => self.loaded = number(value),
-            Event::Property(RATE, value) => {
+            Event::Property(engine::POSITION, value) => {
+                self.position = number(value);
+                self.told = Some(Instant::now());
+            }
+            Event::Property(engine::BEGAN, value) => self.began = number(value),
+            Event::Property(engine::IDLE, value) => self.idle = value == Value::Flag(true),
+            Event::Property(engine::LENGTH, value) => self.length = number(value),
+            Event::Property(engine::LOADED, value) => self.loaded = number(value),
+            Event::Property(engine::RATE, value) => {
                 // Nothing comes in once enough is loaded, which says nothing of the connection.
                 if let Some(bytes) = number(value).filter(|bytes| *bytes > 0.) {
                     self.rate = Some(bytes * 8.);
                 }
             }
-            Event::Property(CHANNELS, value) => {
+            Event::Property(engine::CHANNELS, value) => {
                 self.channels = number(value).unwrap_or_default() as u32;
             }
-            Event::Property(STARVED, value) => self.starved = value == Value::Flag(true),
-            Event::Property(ENDED, value) => self.ended = value == Value::Flag(true),
-            Event::Property(TRACKS, Value::Text(list)) => {
+            Event::Property(engine::STARVED, value) => self.starved = value == Value::Flag(true),
+            Event::Property(engine::ENDED, value) => self.ended = value == Value::Flag(true),
+            Event::Property(engine::TRACKS, Value::Text(list)) => {
                 let list: Vec<Track> = serde_json::from_str(&list)
                     .inspect_err(|error| log::warn!("mpv's tracks can't be read: {error}"))
                     .unwrap_or_default();
@@ -622,6 +604,11 @@ impl Tracker {
                     .into_iter()
                     .filter(|track| track.kind != TrackKind::Other);
                 self.tracks = list.collect();
+            }
+            Event::Property(engine::CACHED, Value::Text(cached)) => {
+                let cached: Option<Cached> = serde_json::from_str(&cached).ok();
+                let ranges = cached.map(|cached| cached.ranges).unwrap_or_default();
+                self.reach = ranges.iter().filter_map(|range| range.end).reduce(f64::max);
             }
             Event::Property(..) => {}
             Event::Done(number) => {
@@ -644,7 +631,7 @@ impl Tracker {
             }
             Event::Restarted if self.opening == Opening::Done && self.seeking.is_none() => {
                 self.started = true;
-                self.travelling = false;
+                self.goal = None;
             }
             Event::Loaded | Event::Restarted | Event::Ended => {}
             Event::Failed(error) if !matches!(self.opening, Opening::Sent(_)) => {
@@ -662,12 +649,23 @@ impl Tracker {
                 if text.contains("failed too many times, skipping")
                     && !matches!(self.opening, Opening::Sent(_))
                 {
-                    let at = self.loaded.or(self.position).unwrap_or_default();
+                    let at = self.loaded.or(self.position).unwrap_or_default() + self.shift;
                     self.broken.get_or_insert(at);
                 }
             }
         }
         Ok(())
+    }
+
+    /// Whether it plays, or would if it weren't paused.
+    fn plays(&self) -> bool {
+        let waits = self.goal.is_some() || self.starved || self.ended || self.failed;
+        self.started && self.position.is_some() && !waits
+    }
+
+    /// Where it is, or is about to be.
+    fn place(&self) -> Option<f64> {
+        self.goal.or(self.position.map(|at| at + self.shift))
     }
 
     /// Tells `status` how it is now.
@@ -685,52 +683,23 @@ impl Tracker {
         if self.opening != Opening::Done {
             return;
         }
-        status.length = self.length;
+        status.length = self.length.map(|length| length + self.shift);
         status.tracks = self.tracks.clone();
-        status.loaded = self.loaded.unwrap_or_default();
+        status.loaded = self.loaded.unwrap_or_default() + self.shift;
         // Where it is, is told a moment after it starts, which matters for a live stream.
         if !self.started || (self.position.is_none() && !self.ended) {
             return;
         }
-        if let Some(position) = self.position.filter(|_| !self.travelling) {
-            status.position = position;
+        if let Some(position) = self.position.filter(|_| self.goal.is_none()) {
+            status.position = position + self.shift;
         }
-        status.state = if self.travelling || self.starved {
+        status.state = if self.goal.is_some() || self.starved {
             State::Waiting
         } else if self.ended {
             State::Ended
         } else {
             State::Ready
         };
-    }
-}
-
-impl Output {
-    /// Draws the frame that is due, or the last one in a new size, and says whether it did.
-    fn draw(&mut self, tracker: &Tracker, newest: &Newest) -> Result<bool, String> {
-        let due = self.renderer.has_frame();
-        let Some((size, asked)) = self.asked.filter(|_| tracker.opening == Opening::Done) else {
-            if due {
-                self.renderer.skip()?;
-                self.missed = true;
-                self.filled = true;
-            }
-            return Ok(false);
-        };
-        let resize = size != self.frames.size()
-            && (self.frames.size() == (0, 0) || asked.elapsed() > SIZE_RESTS);
-        if resize {
-            self.frames
-                .resize(size)
-                .map_err(|error| error.to_string())?;
-        }
-        if !due && !((resize || self.missed) && self.filled) {
-            return Ok(false);
-        }
-        self.filled = true;
-        self.missed = false;
-        self.frames.draw(&self.renderer, tracker.turn, newest)?;
-        Ok(true)
     }
 }
 
@@ -799,10 +768,65 @@ mod tests {
             self.play_for(1.5);
             assert!(self.player.status().channels > 0, "there is no sound");
         }
+
+        /// Plays `stream` in one quality after the other and sees that it never stops.
+        fn switch(&mut self, stream: &Stream) {
+            let media = |lines| Media {
+                source: stream
+                    .tracks
+                    .list(stream.tracks.at_most(lines).unwrap(), None),
+                speed: 1.,
+                ..Media::default()
+            };
+            self.player.open(media(360));
+            self.until("opened", |status| status.state == State::Ready);
+            self.play_for(5.);
+            for lines in [720, 144] {
+                let Status {
+                    position, tracks, ..
+                } = self.player.status();
+                let start = (!stream.live).then_some(position);
+                let media = Media {
+                    start,
+                    ..media(lines)
+                };
+                self.player.switch(media, 5.);
+                let mut before = position;
+                let mut switched = false;
+                while before < position + 15. {
+                    let status = self.player.status();
+                    self.frames += self.player.frame().is_some() as usize;
+                    assert_eq!(
+                        status.state,
+                        State::Ready,
+                        "stopped for {lines}: {status:?}"
+                    );
+                    let step = status.position - before;
+                    assert!((-0.2..0.5).contains(&step), "went {step} for {lines}");
+                    before = status.position;
+                    // Each mpv has a list of its own, even if they say the same.
+                    switched |= !Arc::ptr_eq(&status.tracks, &tracks);
+                    std::thread::sleep(Duration::from_millis(4));
+                }
+                assert!(switched, "still plays what came before {lines}");
+            }
+        }
     }
 
     fn stream(id: &str) -> Stream {
         YouTube::new(Http::default(), "US").stream(id).unwrap()
+    }
+
+    fn live_stream() -> Stream {
+        // None is live forever.
+        let id = std::env::var("SOME_LIVE").unwrap_or_else(|_| {
+            let live = YouTube::new(Http::default(), "US").live().unwrap();
+            live.items[0].id().to_owned()
+        });
+        println!("{id}");
+        let stream = stream(&id);
+        assert!(stream.live);
+        stream
     }
 
     #[test]
@@ -857,15 +881,20 @@ mod tests {
 
     #[test]
     #[ignore = "needs libmpv, asks YouTube"]
+    fn a_youtube_video_plays_on_in_another_quality() {
+        Trial::new().switch(&stream("aqz-KE-bpKQ"));
+    }
+
+    #[test]
+    #[ignore = "needs libmpv, asks YouTube"]
+    fn a_live_stream_plays_on_in_another_quality() {
+        Trial::new().switch(&live_stream());
+    }
+
+    #[test]
+    #[ignore = "needs libmpv, asks YouTube"]
     fn a_live_stream_plays_and_goes_back() {
-        // None is live forever.
-        let id = std::env::var("SOME_LIVE").unwrap_or_else(|_| {
-            let live = YouTube::new(Http::default(), "US").live().unwrap();
-            live.items[0].id().to_owned()
-        });
-        println!("{id}");
-        let stream = stream(&id);
-        assert!(stream.live);
+        let stream = live_stream();
         let quality = stream.tracks.at_most(480).unwrap();
         let mut trial = Trial::new();
         trial.player.open(Media {

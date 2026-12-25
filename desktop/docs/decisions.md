@@ -47,7 +47,17 @@ the end of its section.
   nobody sees it. While the window's size changes the last size is stretched for a moment.
 - **Auto picks the sharpest quality the connection carries**, by YouTube's peak rate and what came in
   lately, and nothing sharper than the screen shows. It goes down when the video runs out twice or
-  waits for six seconds. It goes up only from below 720p, since a change breaks off for a moment.
+  waits for six seconds. It goes up only from below 720p, since what was loaded is loaded again.
+- **Another quality takes over once it has loaded**, as on the phone. mpv stops for whatever it opens,
+  for two to five seconds, and also if the quality is added as a track. So `stage.rs` opens it in a
+  second mpv, paused and as far ahead as the connection needs to load it. Once the first gets there the
+  second goes on, and the first one ends. For that time both load, and memory is needed twice. If there
+  is nothing to play on with, or the other isn't there after 30 seconds, it is opened in place.
+- **Two openings of a live stream are told apart by when each began**, since mpv counts from there. If
+  that says they are more than 30 seconds apart, the clocks don't belong together, and it is opened in
+  place.
+- **Shaders are kept in the folder for caches.** Each mpv would compile them anew, for a fifth of a
+  second in which the picture stands still.
 - **It goes on by itself after the connection broke off**, up to six times with longer and longer
   waits. FFmpeg skips the parts it can't get and would show the end, so the player notes where parts
   are missing, and the video is opened again once it gets there.

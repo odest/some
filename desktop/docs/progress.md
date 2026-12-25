@@ -14,6 +14,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   over the seek bar, holding down for 2x, playing on from where a video was left, and recovering from a
   lost connection. Tried with real videos at their start, middle, and end, on a slow connection, and
   with the connection gone for a while. That sound comes out was measured with Windows' own meter.
+  Changing the quality without a stop was tried with a real video, a live stream, and a short clip that
+  repeats.
 - YouTube Music search: the best match with shelves of every kind, and each kind by itself.
 - Music: a song with its radio, albums and playlists from their first part on, the queue with shuffle,
   repeat, Play next, and Add to queue, going on to the next song, and recovering from a lost
