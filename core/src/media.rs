@@ -5,6 +5,7 @@
 //! is lost and it takes as long as copying the file. The price is that a video can only start at a
 //! picture that needs no other, see [`Media::start`].
 
+mod details;
 mod mp3;
 mod mp4;
 
@@ -14,6 +15,8 @@ use std::{
     ops::Range,
     sync::atomic::{AtomicBool, Ordering},
 };
+
+pub use details::{Cover, Details, correct, cover};
 
 /// Why a file couldn't be worked on.
 #[derive(Debug)]

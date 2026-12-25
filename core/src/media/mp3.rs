@@ -520,7 +520,7 @@ mod tests {
             [kind, &size, &[0, 0], text].concat()
         };
         let title = frame(b"TIT2", b"\0Example Song");
-        let length = frame(b"TLEN", b"\0200000");
+        let length = frame(b"TLEN", b"\x00200000");
         let size = title.len() + length.len() + 20;
         let head = [b"ID3\x03\0\0\0\0\0", &[size as u8][..]].concat();
         let tag = [&head[..], &length, &title, &[0; 20]].concat();
