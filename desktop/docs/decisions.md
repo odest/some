@@ -164,6 +164,20 @@ the end of its section.
 - **The rings on covers and on the video's page stand in for the phone's notification**, and "Cancel
   download" in the menus for its button.
 
+## File transfer
+
+- **The computer is on the network from the first time the tool is opened**, and from then on while the
+  app is open. The identity it has there, `nearby.json`, says that it was. Windows' firewall asks about an
+  app that listens, which would be out of place before anybody wanted it.
+- **The identity is in the local folder of the app's data**, not in the one that follows the user to other
+  computers: two computers with the same one would take each other for themselves.
+- **What comes is put together in the folder for downloads' parts** and moved to its place once it is whole,
+  so nothing broken off is ever seen there. A name that is taken gets a number.
+- **Music and videos go where downloads go**, and everything else to Windows' Downloads folder.
+- **The taskbar's button flashes when files are offered** while another window is in front. A notification of
+  Windows would need the app to be registered for them.
+- **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
+
 ## Microphone
 
 - **It is heard as it is (`AUDCLNT_STREAMOPTIONS_RAW`).** The noise suppression many drivers have takes

@@ -5,7 +5,7 @@ The Windows app. The [instructions for the whole repository](../AGENTS.md) apply
 ## Stack
 
 - Rust, with GPUI for the interface and the Material 3 Expressive components of `gpui-kit-material`
-- YouTube, YouTube Music, and song recognition come from the [shared core](../docs/core.md), `../core`, which is part of this Cargo workspace.
+- YouTube, YouTube Music, song recognition, and file transfer come from the [shared core](../docs/core.md), `../core`, which is part of this Cargo workspace.
 - mpv (`libmpv`) plays videos and music.
 - GPUI is [our fork](https://github.com/opensome/gpui), pinned in `Cargo.toml`.
 
@@ -28,7 +28,7 @@ scripts/        Get and test libmpv
 ```sh
 ./scripts/get-libmpv.ps1                 # download libmpv, once, in PowerShell
 cargo run                                # build and start
-cargo test --workspace                   # unit tests, those of the core too
+cargo test --workspace --exclude localsend   # unit tests, those of the core too
 cargo clippy --locked --all-targets      # lint
 cargo fmt                                # format
 ```

@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: GPL-3.0" height="32"></a>
 </p>
 
-An Android and desktop media app that brings together some of the features of YouTube and YouTube Music clients and local music and video players, plus song recognition on Android.
+An Android and desktop media app that brings together some of the features of YouTube and YouTube Music clients and local music and video players, plus song recognition and file transfer between devices.
 
 <p align="center">
   <img src="assets/screenshots/banner.webp" alt="Some on a computer, showing the video home, and on a phone, playing a song">
@@ -37,15 +37,14 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Local music and video:** play the files on your device, choosing the audio track and subtitles when a video embeds several.
 - **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume.
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library.
-- **Music recognition (Android):** identify a song playing nearby through the microphone, then play, download or search for it.
+- **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
+- **File transfer:** send any file to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
 - **Privacy:** no account, no sign-in, no ads. Subscriptions, search history and downloads stay on your device.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
 
 ## Desktop app
-
-The desktop app is no longer experimental: it works, and it has nearly everything the Android app has. Only a few features are missing, such as music recognition and the assistant.
 
 It runs on Windows only for now. Linux and macOS versions are planned, but there is nothing to download for them yet.
 
@@ -89,7 +88,7 @@ Requires 64-bit Windows 10 or 11.
 
 **Both**
 
-- A shared core in Rust, which gets everything from YouTube and YouTube Music. The Android app calls it through [UniFFI](https://github.com/mozilla/uniffi-rs).
+- A shared core in Rust, which gets everything from YouTube and YouTube Music and moves files between devices. The Android app calls it through [UniFFI](https://github.com/mozilla/uniffi-rs).
 
 ## Building
 
@@ -120,7 +119,7 @@ Requires Windows, [Rust](https://rustup.rs) and the Visual Studio Build Tools wi
 cd desktop
 ./scripts/get-libmpv.ps1   # download libmpv, once
 cargo run                  # build and start the app
-cargo test --workspace     # run unit tests
+cargo test --workspace --exclude localsend   # run unit tests
 ```
 
 ## Screenshots
@@ -152,6 +151,12 @@ cargo test --workspace     # run unit tests
     <td><img src="assets/screenshots/desktop/video-player.webp" alt="Video player with playback controls and actions" width="380"></td>
     <td><img src="assets/screenshots/desktop/music-player.webp" alt="Music player with artwork, playback controls and the queue" width="380"></td>
   </tr>
+  <tr>
+    <th colspan="2">File transfer</th>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="assets/screenshots/desktop/file-transfer.webp" alt="File transfer with a place to drop files and the devices nearby" width="380"></td>
+  </tr>
 </table>
 
 ### On the phone
@@ -164,7 +169,7 @@ cargo test --workspace     # run unit tests
   </tr>
   <tr>
     <td><img src="assets/screenshots/mobile/home-video.webp" alt="Video home with subscriptions and Shorts" width="240"></td>
-    <td><img src="assets/screenshots/mobile/video-playlist.webp" alt="Video playlist with channel details and the mini player" width="240"></td>
+    <td><img src="assets/screenshots/mobile/video-playlist.webp" alt="Video playlist with channel details and videos" width="240"></td>
     <td><img src="assets/screenshots/mobile/search.webp" alt="YouTube video search results" width="240"></td>
   </tr>
   <tr>
@@ -181,12 +186,21 @@ cargo test --workspace     # run unit tests
 
 <table align="center">
   <tr>
-    <th>Music home on a foldable</th>
     <th>Channel</th>
+    <th>File transfer</th>
   </tr>
   <tr>
-    <td align="center"><img src="assets/screenshots/mobile/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" height="460"></td>
-    <td align="center"><img src="assets/screenshots/mobile/channel.webp" alt="Channel with videos and content tabs" height="460"></td>
+    <td><img src="assets/screenshots/mobile/channel.webp" alt="Channel with videos and content tabs" width="240"></td>
+    <td><img src="assets/screenshots/mobile/file-transfer.webp" alt="File transfer with the files to send and the devices nearby" width="240"></td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <th>Music home on a foldable</th>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/mobile/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" height="460"></td>
   </tr>
 </table>
 
@@ -206,6 +220,7 @@ Some is licensed under [GPL-3.0](LICENSE).
 - [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor): how YouTube is asked and its answers are read, ported to Rust
 - [mpv](https://mpv.io): playback in the desktop app
 - [SponsorBlock](https://sponsor.ajay.app): segment data, CC BY-NC-SA 4.0
+- [LocalSend](https://github.com/localsend/localsend): its core finds the devices nearby and moves the files, Apache-2.0
 - [SongRec](https://github.com/marin-m/SongRec) by way of [Audile](https://github.com/AudileTeam/Audile): music recognition fingerprinting.
 
 ## Disclaimer

@@ -13,6 +13,7 @@ use some_core::{
     Error, Http, Page, Result, Saving, Store,
     hls::Subtitles,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
+    nearby::{Kind, Me, Nearby},
     recognition::{Listening, Recognized, Shazam},
     sponsorblock::{Skip, SponsorBlock},
     youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
@@ -175,6 +176,8 @@ pub struct Services {
     pub folders: Option<fn() -> Vec<PathBuf>>,
     /// Says where songs and videos are saved to, if they are really saved
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
+    /// This computer among the devices nearby, if it can be
+    pub nearby: Option<Arc<Nearby>>,
     /// Lets something hear the room until it has heard enough
     pub microphone: fn(&Listening) -> std::result::Result<(), microphone::Failure>,
 }
@@ -188,7 +191,21 @@ impl Services {
             }
             folder.map_or_else(Store::default, |folder| Store::new(folder.join("Some")))
         };
-        Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()))
+        let me = Me {
+            name: system::computer_name(),
+            model: "Windows".into(),
+            kind: Kind::Computer,
+        };
+        // The other folder follows the user to other computers, which would all be the same device.
+        let nearby = dirs::data_local_dir().map(|folder| Nearby::new(folder.join("Some"), me));
+        let nearby = nearby.and_then(|nearby| {
+            let failed = |error: &_| log::error!("no devices nearby: {error}");
+            nearby.inspect_err(failed).ok()
+        });
+        Self {
+            nearby: nearby.map(Arc::new),
+            ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()))
+        }
     }
 
     /// YouTube itself, and what is kept in `store` and `cache`.
@@ -200,6 +217,7 @@ impl Services {
             plays: true,
             folders: Some(shell::media_folders),
             saved: Some(shell::save_folder),
+            nearby: None,
             microphone: microphone::record,
         }
     }

@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -26,10 +27,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.HomeRepairService
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.HomeRepairService
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -51,7 +54,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.res.stringResource
-import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -64,6 +66,7 @@ import dev.odest.some.R
 import dev.odest.some.library.LocalSong
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
+import dev.odest.some.youtube.SavedKind
 import dev.odest.some.library.MediaThumbnailFetcher
 import dev.odest.some.settings.AppSettings
 import androidx.media3.common.C
@@ -92,6 +95,10 @@ import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
 import dev.odest.some.ui.settings.SettingsScreen
+import dev.odest.some.ui.tools.OfferDialog
+import dev.odest.some.ui.tools.ToolsScreen
+import dev.odest.some.ui.tools.TransferNews
+import dev.odest.some.ui.tools.TransferScreen
 import dev.odest.some.ui.music.MiniPlayer
 import dev.odest.some.ui.music.MusicPlayer
 import dev.odest.some.ui.music.MusicViewModel
@@ -115,6 +122,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.serialization.Serializable
 import android.util.Log
 import android.widget.Toast
@@ -122,6 +130,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.YouTubeLink
+import dev.odest.some.transfer.Transfers
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -149,13 +158,12 @@ private enum class Destination(
     @StringRes val label: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
-    val emptyShape: RoundedPolygon,
-    @StringRes val emptyMessage: Int,
 ) {
-    HOME(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home, MaterialShapes.Cookie9Sided, R.string.empty_home),
-    SEARCH(R.string.tab_search, Icons.Filled.Search, Icons.Outlined.Search, MaterialShapes.SoftBurst, R.string.empty_search),
-    LIBRARY(R.string.tab_library, Icons.Filled.Folder, Icons.Outlined.Folder, MaterialShapes.Clover4Leaf, R.string.empty_library),
-    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings, MaterialShapes.Cookie4Sided, R.string.empty_settings),
+    HOME(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home),
+    SEARCH(R.string.tab_search, Icons.Filled.Search, Icons.Outlined.Search),
+    LIBRARY(R.string.tab_library, Icons.Filled.Folder, Icons.Outlined.Folder),
+    TOOLS(R.string.tab_tools, Icons.Filled.HomeRepairService, Icons.Outlined.HomeRepairService),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 }
 
 /**
@@ -263,8 +271,14 @@ private fun Tabs(
         playerSheet.collapse()
     }
 
-    // The assistant's button shows only once the assistant is turned on in Settings.
     val context = LocalContext.current
+    // The devices nearby see the phone only while the app is on screen.
+    LifecycleStartEffect(activity) {
+        Transfers.appShown(context)
+        onStopOrDispose { if (activity?.isChangingConfigurations != true) Transfers.appHidden() }
+    }
+
+    // The assistant's button shows only once the assistant is turned on in Settings.
     val assistantOn by remember { AppSettings(context).assistantKey.map { it != null } }
         .collectAsStateWithLifecycle(initialValue = false)
     var assistantOpen by rememberSaveable { mutableStateOf(false) }
@@ -320,9 +334,19 @@ private fun Tabs(
         onMediaPlayed()
     }
 
-    // A widget or a shortcut opens the player over the tabs, the Search tab ready to type or listen,
-    // or the Library tab.
+    // A widget, a shortcut or a notification opens the player over the tabs, the Search tab ready to
+    // type, the Tools tab listening for a song or with the transfers over it, or the Library tab.
     var tabEntry by remember { mutableStateOf<AppEntry?>(null) }
+    fun openTab(entry: AppEntry) {
+        openCollection(null)
+        playerSheet.collapse()
+        current = when (entry) {
+            AppEntry.RECOGNIZE, AppEntry.TRANSFERS -> Destination.TOOLS
+            AppEntry.LIBRARY -> Destination.LIBRARY
+            else -> Destination.SEARCH
+        }
+        tabEntry = entry
+    }
     val musicReady by rememberUpdatedState(hasMusic)
     LaunchedEffect(appEntry) {
         val entry = appEntry ?: return@LaunchedEffect
@@ -334,12 +358,7 @@ private fun Tabs(
                 // An open video keeps the sheet; the music is in its queue under it.
                 if (ready != null && videoViewModel.video.value == null) playerSheet.expand()
             }
-            AppEntry.SEARCH, AppEntry.RECOGNIZE, AppEntry.LIBRARY -> {
-                openCollection(null)
-                playerSheet.collapse()
-                current = if (entry == AppEntry.LIBRARY) Destination.LIBRARY else Destination.SEARCH
-                tabEntry = entry
-            }
+            else -> openTab(entry)
         }
         onAppEntryOpened()
     }
@@ -434,6 +453,7 @@ private fun Tabs(
                 onSelect = { current = it },
                 tabEntry = tabEntry,
                 onTabEntryOpened = { tabEntry = null },
+                onOpenTransfers = { openTab(AppEntry.TRANSFERS) },
                 miniPlayer = {
                     MiniPlayerToolbar(
                         expanded = miniPlayerContent != null,
@@ -504,6 +524,8 @@ private fun Tabs(
         shortsSession?.let { session ->
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
+        // Asks wherever the app is, over whatever is open.
+        OfferDialog()
         if (assistantOpen) {
             AssistantSheet(
                 onDismiss = {
@@ -667,6 +689,7 @@ private fun TabsScaffold(
     onSelect: (Destination) -> Unit,
     tabEntry: AppEntry?,
     onTabEntryOpened: () -> Unit,
+    onOpenTransfers: () -> Unit,
     miniPlayer: @Composable () -> Unit,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
@@ -684,8 +707,13 @@ private fun TabsScaffold(
     var channelUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
+    var transfersOpen by rememberSaveable { mutableStateOf(false) }
     // The video list open over the tab, if any: one of the app's own or a playlist made in it.
     var videoListJson by rememberSaveable { mutableStateOf<String?>(null) }
+    // What a tool asked the Search tab to search for, until it does.
+    var searchRequest by remember { mutableStateOf<String?>(null) }
+    // The side of the Library that received files are on, until it shows.
+    var librarySide by remember { mutableStateOf<SavedKind?>(null) }
     val videoListOpen = remember(videoListJson) { videoListJson?.let { Json.decodeFromString<VideoListRoute>(it) } }
     // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
     val tabReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -699,6 +727,7 @@ private fun TabsScaffold(
             channelUrl = null
             playlistUrl = null
             subscriptionsOpen = false
+            transfersOpen = false
             videoListJson = null
         }
         shownMusicPages = musicRoutes.size
@@ -709,9 +738,10 @@ private fun TabsScaffold(
         channelUrl = null
         playlistUrl = null
         subscriptionsOpen = false
+        transfersOpen = tabEntry == AppEntry.TRANSFERS
         videoListJson = null
-        // The Search tab opens its bar or the recognition itself; the Library tab is all there is.
-        if (tabEntry == AppEntry.LIBRARY) onTabEntryOpened()
+        // The Search tab opens its bar and the Tools tab the panel; the others are open by now.
+        if (tabEntry == AppEntry.LIBRARY || tabEntry == AppEntry.TRANSFERS) onTabEntryOpened()
     }
     androidx.compose.runtime.CompositionLocalProvider(
         dev.odest.some.ui.home.LocalOpenChannel provides { channelUrl = it; playlistUrl = null },
@@ -733,12 +763,14 @@ private fun TabsScaffold(
                     selected = selected,
                     onClick = {
                         // A page open over the tab closes first; only the tab itself answers a second tap.
-                        val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && videoListOpen == null
+                        val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null &&
+                            !subscriptionsOpen && !transfersOpen && videoListOpen == null
                         if (selected && onTab) tabReselected.tryEmit(Unit)
                         onCloseMusicPages()
                         channelUrl = null
                         playlistUrl = null
                         subscriptionsOpen = false
+                        transfersOpen = false
                         videoListJson = null
                         onSelect(destination)
                     },
@@ -770,10 +802,10 @@ private fun TabsScaffold(
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Selection survives rotation, but not leaving the library for another tab or page.
                 val libraryVisible = current == Destination.LIBRARY && musicRoutes.isEmpty() &&
-                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen
+                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen && !transfersOpen
                 val deviceSelection = rememberDeviceSelection(libraryVisible)
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !transfersOpen && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTabReselected provides tabReselected) {
                     TabContent(
@@ -793,8 +825,17 @@ private fun TabsScaffold(
                         onOpenVideoList = { videoListJson = Json.encodeToString<VideoListRoute>(it) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
-                        searchEntry = tabEntry,
-                        onSearchEntryOpened = onTabEntryOpened,
+                        entry = tabEntry,
+                        onEntryOpened = onTabEntryOpened,
+                        searchRequest = searchRequest,
+                        onSearchRequested = { searchRequest = null },
+                        librarySide = librarySide,
+                        onLibrarySideOpened = { librarySide = null },
+                        onSearchFor = { text ->
+                            searchRequest = text
+                            onSelect(Destination.SEARCH)
+                        },
+                        onOpenTransfers = { transfersOpen = true },
                         searchReselected = tabReselected,
                     )
                     }
@@ -863,6 +904,20 @@ private fun TabsScaffold(
                         )
                     }
                 }
+                if (transfersOpen) {
+                    // Kept under a channel opened from the player over it, as the subscriptions are.
+                    Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
+                        TransferScreen(
+                            bottomPadding = miniPlayerHeight,
+                            onBack = { transfersOpen = false },
+                            onOpenLibrary = { side ->
+                                transfersOpen = false
+                                librarySide = side
+                                onSelect(Destination.LIBRARY)
+                            },
+                        )
+                    }
+                }
                 videoListOpen?.let { route ->
                     // Kept under a channel or playlist opened over it, as the subscriptions are.
                     Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
@@ -908,6 +963,11 @@ private fun TabsScaffold(
                 ) {
                     miniPlayer()
                 }
+                TransferNews(
+                    pageOpen = transfersOpen,
+                    onShow = onOpenTransfers,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerHeight),
+                )
             }
         }
     }
@@ -915,6 +975,7 @@ private fun TabsScaffold(
 
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun TabContent(
     deviceSelection: DeviceSelection,
@@ -933,19 +994,16 @@ private fun TabContent(
     onOpenVideoList: (VideoListRoute) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
-    searchEntry: AppEntry?,
-    onSearchEntryOpened: () -> Unit,
+    entry: AppEntry?,
+    onEntryOpened: () -> Unit,
+    searchRequest: String?,
+    onSearchRequested: () -> Unit,
+    librarySide: SavedKind?,
+    onLibrarySideOpened: () -> Unit,
+    onSearchFor: (String) -> Unit,
+    onOpenTransfers: () -> Unit,
     searchReselected: Flow<Unit>,
 ) {
-    val emptyState: @Composable (Modifier) -> Unit = { modifier ->
-        EmptyState(
-            icon = current.unselectedIcon,
-            shape = current.emptyShape,
-            title = stringResource(R.string.empty_title),
-            message = stringResource(current.emptyMessage),
-            modifier = modifier,
-        )
-    }
     // The scaffold around the tabs already keeps them clear of the status bar.
     val contentPadding = PaddingValues(bottom = extraBottomPadding)
     // A tab that leaves the composition keeps what it saved, such as the section it was on, until
@@ -955,7 +1013,15 @@ private fun TabContent(
     when (current) {
         Destination.HOME -> HomeScreen(
             contentPadding = contentPadding,
-            emptyState = emptyState,
+            emptyState = { modifier ->
+                EmptyState(
+                    icon = Icons.Outlined.Home,
+                    shape = MaterialShapes.Cookie9Sided,
+                    title = stringResource(R.string.empty_title),
+                    message = stringResource(R.string.empty_home),
+                    modifier = modifier,
+                )
+            },
             onOpenStream = { stream -> onOpenVideo(VideoSource.YouTube(stream.url, stream.title, isLive = true, stream.channelName)) },
             onOpenVideo = { video -> onOpenVideo(VideoSource.YouTube(video.url, video.title, video.isLive, video.channelName)) },
             onOpenShort = onOpenShort,
@@ -971,8 +1037,10 @@ private fun TabContent(
             onPlayTrack = onPlayTrack,
             onOpenLink = onOpenLink,
             currentVideoId = currentMusicUri?.youTubeMusicVideoId,
-            entry = searchEntry,
-            onEntryOpened = onSearchEntryOpened,
+            entry = entry,
+            onEntryOpened = onEntryOpened,
+            request = searchRequest,
+            onRequestSearched = onSearchRequested,
             reselected = searchReselected,
         )
         Destination.LIBRARY -> LibraryScreen(
@@ -986,6 +1054,16 @@ private fun TabContent(
             onOpenMusicPlaylist = onOpenMusicPlaylist,
             onOpenDeviceGroup = onOpenDeviceGroup,
             onOpenVideoList = onOpenVideoList,
+            side = librarySide,
+            onSideOpened = onLibrarySideOpened,
+        )
+        Destination.TOOLS -> ToolsScreen(
+            contentPadding = contentPadding,
+            onPlayTrack = onPlayTrack,
+            onSearch = onSearchFor,
+            onOpenTransfers = onOpenTransfers,
+            entry = entry,
+            onEntryOpened = onEntryOpened,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }

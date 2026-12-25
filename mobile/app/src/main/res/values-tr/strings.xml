@@ -3,9 +3,6 @@
     <string name="channel_video_count">Video: %1$d</string>
 
     <string name="empty_home">İzlediklerin ve dinlediklerin burada görünecek.</string>
-    <string name="empty_search">YouTube ve YouTube Music\'te ara.</string>
-    <string name="empty_library">Bu cihazdaki müzikler ve videolar burada görünecek.</string>
-    <string name="empty_settings">Ayarlar burada görünecek.</string>
 
     <string name="home_music_load_failed">Müzik yüklenemedi.</string>
     <string name="home_music_playlist_failed">Bu çalınamadı.</string>
@@ -78,4 +75,11 @@
     <string name="widget_pick_music">Müzik seçmek için dokun</string>
     <string name="widget_preview_title">Şarkı adı</string>
     <string name="widget_search_description">Ana ekrandan video ve müzik ara ya da çalan şarkıyı tanı</string>
+
+    <!-- Sending files to the devices nearby, and receiving theirs. %1$s is the other device's name. -->
+    <string name="transfer_sending">%1$s cihazına dosya gönderiliyor</string>
+    <string name="transfer_permission_title">Yakındaki cihazlar</string>
+    <string name="transfer_permission">Ağındaki cihazları bulmak ve onlarla dosya alıp vermek için ağına erişim izni ver.</string>
+    <!-- Of the files that were picked to be sent -->
+    <string name="transfer_unreadable">Dosyaların bazıları okunamıyor</string>
 </resources>

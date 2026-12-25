@@ -3,6 +3,7 @@
     <string name="tab_home">Ana sayfa</string>
     <string name="tab_search">Ara</string>
     <string name="tab_library">Kitaplık</string>
+    <string name="tab_tools">Araçlar</string>
     <string name="tab_settings">Ayarlar</string>
 
     <!-- On buttons and in menus -->
@@ -11,6 +12,7 @@
     <string name="cancel">İptal</string>
     <string name="clear">Temizle</string>
     <string name="retry">Tekrar dene</string>
+    <string name="refresh">Yenile</string>
     <string name="undo">Geri al</string>
     <string name="options">Seçenekler</string>
     <string name="show_all">Tümünü göster</string>
@@ -71,6 +73,10 @@
         <item quantity="one">%1$d şarkı</item>
         <item quantity="other">%1$d şarkı</item>
     </plurals>
+    <plurals name="file_count">
+        <item quantity="one">%1$d dosya</item>
+        <item quantity="other">%1$d dosya</item>
+    </plurals>
     <string name="song_count_more">%1$d+ şarkı</string>
     <string name="percent">%%%1$d</string>
 
@@ -95,6 +101,7 @@
 
     <!-- Identifying the song that plays around the user -->
     <string name="recognition_button">Müziği tanı</string>
+    <string name="recognition_summary">Yakınında çalan şarkıyı bul.</string>
     <string name="recognition_listening">Dinleniyor…</string>
     <string name="recognition_identifying">Tanınıyor…</string>
     <string name="recognition_identifying_message">Eşleşme aranıyor.</string>
@@ -106,6 +113,61 @@
     <string name="recognition_play">Çal</string>
     <string name="recognition_search">Şarkıyı ara</string>
     <string name="open_settings">Ayarları aç</string>
+
+    <!-- Sending files to the devices on the same network, and receiving theirs -->
+    <string name="transfer_title">Dosya aktarımı</string>
+    <string name="transfer_summary">Yakındaki cihazlara dosya gönder, onlardan dosya al.</string>
+    <!-- The two sides of the page -->
+    <string name="transfer_send">Gönder</string>
+    <string name="transfer_receive">Al</string>
+    <string name="transfer_files">Gönderilecek dosyalar</string>
+    <string name="transfer_choose">Dosya seç</string>
+    <string name="transfer_add">Dosya ekle</string>
+    <string name="transfer_devices">Yakındaki cihazlar</string>
+    <string name="transfer_searching">Cihazlar aranıyor…</string>
+    <string name="transfer_searching_message">Diğer cihazda, aynı ağdayken Some\'ı ya da LocalSend\'i aç.</string>
+    <string name="transfer_offline">Ağ bağlantısı yok</string>
+    <string name="transfer_offline_message">Diğer cihazın bağlı olduğu ağa bağlan.</string>
+    <string name="transfer_failed">Diğer cihazlar bu cihazı göremiyor</string>
+    <!-- Other devices can send files to this one -->
+    <string name="transfer_ready">Almaya hazır</string>
+    <!-- %1$s is the name of this device -->
+    <string name="transfer_ready_message">Some açıkken diğer cihazlar bu cihazı “%1$s” adıyla görür. Bir şey kaydedilmeden önce sana sorulur.</string>
+    <string name="transfer_waiting">Yanıt bekleniyor…</string>
+    <string name="transfer_progress">%1$d / %2$d dosya</string>
+    <string name="transfer_left">%1$s kaldı</string>
+    <plurals name="transfer_sent">
+        <item quantity="one">%1$d dosya gönderildi</item>
+        <item quantity="other">%1$d dosya gönderildi</item>
+    </plurals>
+    <plurals name="transfer_received">
+        <item quantity="one">%1$d dosya alındı</item>
+        <item quantity="other">%1$d dosya alındı</item>
+    </plurals>
+    <string name="transfer_partly_sent">%2$d dosyanın %1$d tanesi gönderildi</string>
+    <string name="transfer_partly_received">%2$d dosyanın %1$d tanesi alındı</string>
+    <string name="transfer_declined">Reddedildi</string>
+    <string name="transfer_busy">Başka bir aktarımla meşgul</string>
+    <string name="transfer_locked">PIN istiyor, bu desteklenmiyor</string>
+    <string name="transfer_unreachable">Ulaşılamadı</string>
+    <string name="transfer_lost">Bağlantı koptu</string>
+    <string name="transfer_stopped">Durduruldu</string>
+    <string name="transfer_stopped_there">Diğer cihazda durduruldu</string>
+    <string name="transfer_full">Bu cihazda yeterli yer yok</string>
+    <string name="transfer_unsupported">Klasör ve metin alınamıyor</string>
+    <string name="transfer_stop">Durdur</string>
+    <plurals name="transfer_offer">
+        <item quantity="one">%2$s %1$d dosya göndermek istiyor</item>
+        <item quantity="other">%2$s %1$d dosya göndermek istiyor</item>
+    </plurals>
+    <string name="transfer_offer_message">Müzik ve videolar kitaplığa, diğer dosyalar İndirilenler\'e kaydedilir.</string>
+    <string name="transfer_offer_full">Yeterli yer yok: %1$s gerekiyor, %2$s boş.</string>
+    <string name="transfer_accept">Kabul et</string>
+    <string name="transfer_decline">Reddet</string>
+    <string name="transfer_receiving">%1$s cihazından dosya alınıyor</string>
+    <string name="transfer_show">Göster</string>
+    <string name="transfer_in_library">Kitaplık\'ta göster</string>
+    <string name="transfer_in_downloads">İndirilenler\'de göster</string>
 
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Abone ol</string>

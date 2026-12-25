@@ -1,23 +1,38 @@
 //! What Windows knows about its user, its clipboard for files, and its pointer.
 
-use std::{cmp::Ordering, mem::size_of, os::windows::ffi::OsStrExt, path::PathBuf, ptr};
+use std::{
+    cmp::Ordering,
+    mem::size_of,
+    os::windows::ffi::OsStrExt,
+    path::{Path, PathBuf},
+    ptr,
+};
 
+use gpui_kit::Window;
+use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use windows::{
     Win32::{
-        Foundation::{HANDLE, HGLOBAL},
+        Foundation::{HANDLE, HGLOBAL, HWND},
         Globalization::{
             CSTR_GREATER_THAN, CSTR_LESS_THAN, CompareStringEx, GetUserDefaultGeoName,
             GetUserPreferredUILanguages, LINGUISTIC_IGNORECASE, MUI_LANGUAGE_NAME,
             NORM_LINGUISTIC_CASING,
         },
+        Storage::FileSystem::GetDiskFreeSpaceExW,
         System::{
             DataExchange::{CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData},
             Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock},
             Ole::CF_HDROP,
+            SystemInformation::{ComputerNamePhysicalDnsHostname, GetComputerNameExW},
         },
-        UI::{Shell::DROPFILES, WindowsAndMessaging::ShowCursor},
+        UI::{
+            Shell::DROPFILES,
+            WindowsAndMessaging::{
+                FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx, ShowCursor,
+            },
+        },
     },
-    core::{Error, Owned, PCWSTR, PWSTR, Result},
+    core::{Error, HSTRING, Owned, PCWSTR, PWSTR, Result},
 };
 
 /// The text in a buffer Windows filled, up to its first zero.
@@ -31,6 +46,47 @@ pub fn text(buffer: &[u16]) -> String {
 pub fn show_pointer(shown: bool) {
     // SAFETY: it takes nothing but that.
     unsafe { ShowCursor(shown) };
+}
+
+/// Has the button of `window` in the taskbar flash until the user comes to it.
+pub fn call_attention(window: &Window) {
+    let handle = HasWindowHandle::window_handle(window).map(|handle| handle.as_raw());
+    let Ok(RawWindowHandle::Win32(handle)) = handle else {
+        return;
+    };
+    let flash = FLASHWINFO {
+        cbSize: size_of::<FLASHWINFO>() as u32,
+        hwnd: HWND(handle.hwnd.get() as _),
+        dwFlags: FLASHW_TRAY | FLASHW_TIMERNOFG,
+        uCount: u32::MAX,
+        dwTimeout: 0,
+    };
+    // SAFETY: the window is open.
+    let _ = unsafe { FlashWindowEx(&flash) };
+}
+
+/// What the user calls this computer.
+pub fn computer_name() -> String {
+    let mut buffer = [0; 256];
+    let mut length = buffer.len() as u32;
+    let to = Some(PWSTR(buffer.as_mut_ptr()));
+    // SAFETY: the length is the buffer's.
+    let named = unsafe { GetComputerNameExW(ComputerNamePhysicalDnsHostname, to, &mut length) };
+    let name = named.map(|()| text(&buffer)).unwrap_or_default();
+    if name.is_empty() {
+        "Windows".into()
+    } else {
+        name
+    }
+}
+
+/// How much room is left for the user where `folder` is or will be, in bytes.
+pub fn free_space(folder: &Path) -> Option<u64> {
+    let folder = folder.ancestors().find(|folder| folder.is_dir())?;
+    let mut free = 0;
+    // SAFETY: the path outlives the call.
+    let asked = unsafe { GetDiskFreeSpaceExW(&HSTRING::from(folder), Some(&mut free), None, None) };
+    asked.ok().map(|()| free)
 }
 
 /// The country the user is in, such as "TR".

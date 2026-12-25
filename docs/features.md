@@ -63,6 +63,10 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 - Check each widget on the Pixel emulator at every size from 1 row up, both empty and while playing, and on a small phone if one is connected. Open the resize handles with a long press and release, not a held swipe.
 - A launcher reads widget sizes when it places a widget: a widget placed before a size change keeps its old span until it is removed and added again.
 
+### Tools
+
+What the app can do besides playing is a card in the Tools tab. How it is built and why is in [Tools](tools.md).
+
 ### App shortcuts
 
 Long-pressing the app's icon offers Search, Identify music, and Library (`AppShortcuts.kt`).
@@ -75,7 +79,7 @@ Long-pressing the app's icon offers Search, Identify music, and Library (`AppSho
 
 ### Quick Settings tile
 
-The Identify music tile (`recognition/RecognitionTileService.kt`) opens the app listening for a song.
+The Identify music tile (`recognition/RecognitionTileService.kt`) opens the Tools tab listening for a song.
 
 - It is an action, not a toggle: it always shows as inactive, and a tap closes the panel and opens `AppEntry.RECOGNIZE`, as the shortcut does. The listening, its permission, and the result stay in the app; there is no background listening or foreground service.
 - On a locked phone it asks to unlock first, since the app doesn't show over the lock screen.

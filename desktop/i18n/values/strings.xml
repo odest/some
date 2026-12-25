@@ -8,7 +8,6 @@
     <string name="navigation">Navigation</string>
     <string name="navigation_expand">Expand navigation</string>
     <string name="navigation_collapse">Collapse navigation</string>
-    <string name="refresh">Refresh</string>
     <string name="refreshing">Refreshing</string>
     <string name="loading">Loading</string>
 
@@ -33,6 +32,10 @@
     <string name="recognition_no_microphone">No microphone found</string>
     <string name="recognition_no_microphone_message">Connect one and try again.</string>
     <string name="recognition_microphone_blocked_message">Let desktop apps use it in the settings of Windows.</string>
+
+    <!-- Sending files to the devices on the same network -->
+    <string name="transfer_drop">Drop files here</string>
+    <string name="transfer_no_folders">Folders can\'t be sent.</string>
 
     <!-- What can be done with songs and videos -->
     <!-- What a search result is, before its channel -->

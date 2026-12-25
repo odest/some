@@ -159,7 +159,7 @@ impl From<Error> for Failure {
 }
 
 /// Where files are put together before they are moved to where the user finds them.
-fn parts() -> PathBuf {
+pub fn folder_of_parts() -> PathBuf {
     let folder = dirs::cache_dir().filter(|_| !cfg!(test));
     let folder = folder.unwrap_or_else(std::env::temp_dir);
     folder.join("Some").join("parts")
@@ -167,7 +167,7 @@ fn parts() -> PathBuf {
 
 /// Deletes what was being saved when the app was closed.
 pub fn clear_parts() {
-    clear(&parts(), Duration::from_secs(60));
+    clear(&folder_of_parts(), Duration::from_secs(60));
 }
 
 /// Deletes the files in `folder` that nobody has written to for some time, `rested`. The app may be
@@ -188,17 +188,23 @@ fn clear(folder: &Path, rested: Duration) {
 }
 
 /// A file that is put together, and deleted unless it is moved away.
-struct PartFile(PathBuf);
+pub struct PartFile(PathBuf);
 
 impl PartFile {
-    fn new() -> std::io::Result<Self> {
+    pub fn new() -> std::io::Result<Self> {
         static NUMBER: AtomicU64 = AtomicU64::new(0);
         let number = NUMBER.fetch_add(1, Ordering::Relaxed);
-        let folder = parts();
+        let folder = folder_of_parts();
         fs::create_dir_all(&folder)?;
         Ok(Self(
             folder.join(format!("{}-{number}", std::process::id())),
         ))
+    }
+}
+
+impl PartFile {
+    pub fn path(&self) -> &Path {
+        &self.0
     }
 }
 

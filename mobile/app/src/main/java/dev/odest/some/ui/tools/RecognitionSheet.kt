@@ -1,4 +1,4 @@
-package dev.odest.some.ui.search
+package dev.odest.some.ui.tools
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -121,14 +121,14 @@ private sealed interface SheetContent {
 
 /**
  * The panel that listens for the song playing around the phone and says which it is, opened from
- * the button beside the search bar: listening, then the song with what to do with it, or that
- * none was found.
+ * its card in Tools: listening, then the song with what to do with it, or that none was found.
  *
  * It asks for the microphone as it opens, and listens only while it is open and the app is in
  * view; leaving the app stops the listening, and coming back starts it again.
  *
  * @param onPlay Called with the song found, as YouTube Music has it, when "Play" is chosen.
- * @param onSearch Called with the song's name and artist when "Search for it" is chosen.
+ * @param onSearch Called with the song's name and artist when "Search for it" is chosen, once the
+ * panel has closed, since the search leaves the tab under it.
  */
 @SuppressLint("MissingPermission") // Listening starts only once the permission is granted.
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -145,8 +145,11 @@ internal fun RecognitionSheet(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // Slides the sheet away before it leaves, instead of cutting it off.
-    val close = {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    fun close(then: () -> Unit = {}) {
+        scope.launch { sheetState.hide() }.invokeOnCompletion {
+            onDismiss()
+            then()
+        }
     }
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
 
@@ -207,10 +210,7 @@ internal fun RecognitionSheet(
                             close()
                         },
                         onDownload = { track -> requestDownload { Downloads.downloadSong(context, track) } },
-                        onSearch = { song ->
-                            onSearch(RecognitionViewModel.searchText(song))
-                            close()
-                        },
+                        onSearch = { song -> close { onSearch(RecognitionViewModel.searchText(song)) } },
                     )
                 }
             }

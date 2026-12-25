@@ -32,6 +32,7 @@ mod subscriptions;
 mod system;
 mod theme;
 mod tracks;
+mod transfers;
 mod ui;
 mod views;
 mod words;

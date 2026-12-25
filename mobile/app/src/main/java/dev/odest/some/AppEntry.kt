@@ -13,11 +13,14 @@ enum class AppEntry {
     /** The Search tab, with its bar expanded for typing. */
     SEARCH,
 
-    /** The Search tab, listening for a song to identify. */
+    /** The Tools tab, listening for a song to identify. */
     RECOGNIZE,
 
     /** The Library tab. */
     LIBRARY,
+
+    /** The page of the files that go to other devices and come from them, over the Tools tab. */
+    TRANSFERS,
 }
 
 private const val ACTION_OPEN = "dev.odest.some.action.OPEN"

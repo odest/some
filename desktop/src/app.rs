@@ -37,6 +37,7 @@ use crate::{
     source::Services,
     subscriptions::Subscriptions,
     system, theme,
+    transfers::Transfers,
     ui::*,
     views::Views,
     zoom::Zoom,
@@ -55,15 +56,22 @@ pub enum Tab {
     Home,
     Search,
     Library,
+    Tools,
     Settings,
 }
 
 impl Tab {
     /// Each tab with its key, label, and icon.
-    pub const ALL: [(Self, &'static str, TextFn, &'static str); 4] = [
+    pub const ALL: [(Self, &'static str, TextFn, &'static str); 5] = [
         (Self::Home, "home", texts::tab_home, "home"),
         (Self::Search, "search", texts::tab_search, "search"),
         (Self::Library, "library", texts::tab_library, "folder"),
+        (
+            Self::Tools,
+            "tools",
+            texts::tab_tools,
+            "home_repair_service",
+        ),
         (Self::Settings, "settings", texts::tab_settings, "settings"),
     ];
 }
@@ -89,6 +97,8 @@ pub enum Page {
     /// Everything saved to the library.
     Saved,
     Kept(Kept),
+    /// Sending files to devices nearby, and receiving theirs.
+    Transfer,
 }
 
 impl Page {
@@ -103,6 +113,7 @@ impl Page {
             Self::Playlists => texts::playlists(),
             Self::Saved => texts::library_saved(),
             Self::Kept(_) => "",
+            Self::Transfer => texts::transfer_title(),
         }
     }
 }
@@ -280,6 +291,7 @@ pub struct SomeApp {
     pub library: Rc<Library>,
     pub device: Device,
     pub downloads: Downloads,
+    pub transfers: Transfers,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -367,6 +379,9 @@ pub struct SomeApp {
     pub open_menu: Option<&'static str>,
     pub message: Option<SharedString>,
     message_timer: Option<Task<()>>,
+    /// The side of the transfers that a button on the message leads to: whether it is the one that
+    /// receives.
+    message_leads: Option<bool>,
     /// The search whose results show.
     pub query: Option<SharedString>,
     /// The past searches, the last one first.
@@ -446,6 +461,7 @@ impl SomeApp {
             library: Rc::new(Library::new(&services.store)),
             device: Device::default(),
             downloads: Downloads::default(),
+            transfers: Transfers::default(),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -500,6 +516,7 @@ impl SomeApp {
             open_menu: None,
             message: None,
             message_timer: None,
+            message_leads: None,
             search,
             channel_search,
             name_input,
@@ -511,6 +528,7 @@ impl SomeApp {
         if plays {
             app.use_controls(window, cx);
         }
+        app.rejoin_nearby(cx);
         app
     }
 
@@ -634,7 +652,9 @@ impl SomeApp {
     /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
     /// themselves.
     pub fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open_menu.is_some() {
+        if self.transfers.state.offer.is_some() {
+            // It wants an answer rather than to be left.
+        } else if self.open_menu.is_some() {
             self.open_menu = None;
         } else if self.dialog.is_some() {
             self.dialog = None;
@@ -919,6 +939,7 @@ impl SomeApp {
             "f" if held.secondary(cx) => self.focus_search(window, cx),
             "f5" => self.refresh(cx),
             "r" if held.secondary(cx) => self.refresh(cx),
+            "o" if held.secondary(cx) && self.shows_transfers() => self.pick_files(None, cx),
             "a" if held.secondary(cx) => {
                 if let Some(selection) = &mut self.selection {
                     selection.pick_all();
@@ -1015,6 +1036,7 @@ impl SomeApp {
     /// Shows `message` at the bottom for a moment.
     pub fn say(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         self.message = Some(message.into());
+        self.message_leads = None;
         self.message_timer = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_secs(4)).await;
             let _ = this.update(cx, |app, cx| {
@@ -1022,6 +1044,18 @@ impl SomeApp {
                 cx.notify();
             });
         }));
+    }
+
+    /// As [`Self::say`], with a button that opens the side of the transfers that `receives`, or the one
+    /// that sends.
+    pub fn say_of_transfer(
+        &mut self,
+        message: impl Into<SharedString>,
+        receives: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.say(message, cx);
+        self.message_leads = Some(receives);
     }
 
     #[cfg(feature = "capture")]
@@ -1042,7 +1076,7 @@ impl SomeApp {
     }
 
     /// Opens `tab` without any page over it.
-    fn go_to_root(&mut self, tab: Tab) {
+    pub fn go_to_root(&mut self, tab: Tab) {
         self.go(tab);
         self.pages.clear();
     }
@@ -1119,6 +1153,7 @@ impl SomeApp {
             Some(Page::Playlists) => screens::library::all_playlists(self, ui),
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
+            Some(Page::Transfer) => screens::transfer::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
                     let switcher = section_switcher(ui, self.section, window, cx);
@@ -1130,6 +1165,7 @@ impl SomeApp {
                     Tab::Library => {
                         under_bar(bar(texts::tab_library()), screens::library::page(self, ui))
                     }
+                    Tab::Tools => screens::tools::page(ui),
                     Tab::Settings => screens::settings::page(self, ui),
                 }
             }
@@ -1405,7 +1441,8 @@ impl Render for SomeApp {
         // The queue of a narrower window lies over the page.
         let pointer = window.mouse_position().x / window.viewport_size().width * width;
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
-        ui.quiet = self.dialog.is_some() || menu || self.searching || under_queue;
+        let offered = self.transfers.state.offer.is_some();
+        ui.quiet = self.dialog.is_some() || offered || menu || self.searching || under_queue;
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1471,6 +1508,7 @@ impl Render for SomeApp {
                 .children(queue)
         });
         self.load_feeds(cx);
+        self.look_nearby();
         self.watch_subscriptions(cx);
         // After the page, which says what there is to refresh.
         let top = (wide && !covers).then(|| self.top_bar(&ui, width, cx));
@@ -1581,6 +1619,8 @@ impl Render for SomeApp {
             .children(player)
             .child(screens::video_player::panel(self, &ui))
             .child(screens::dialogs::dialog(self, &ui, cx))
+            // Over all of it, as somebody waits for the answer.
+            .child(screens::transfer::offer(self, &ui))
             // A press outside an open menu closes it, and shouldn't open what lies there too.
             .when(menu, |root| {
                 root.child(div().absolute().inset_0().occlude())
@@ -1591,13 +1631,24 @@ impl Render for SomeApp {
                     None => 0.,
                 };
                 let bottom = if wide { foot + 16. } else { MINI_PLAYER_AREA };
+                let snackbar = Snackbar::new("message", message);
+                let snackbar = match self.message_leads {
+                    Some(receives) => {
+                        let open = ui.act(move |app, _, cx| {
+                            app.message = None;
+                            app.open_transfers(receives, cx);
+                        });
+                        snackbar.action(texts::transfer_show(), open)
+                    }
+                    None => snackbar,
+                };
                 row()
                     .absolute()
                     .bottom(rem(bottom + toolbar))
                     .left_0()
                     .right_0()
                     .justify_center()
-                    .child(Snackbar::new("message", message))
+                    .child(snackbar)
             }))
             .children(has_title_bar.then_some(title_bar))
     }
@@ -2482,10 +2533,20 @@ mod tests {
         assert_eq!(wheel.turn(notch, after(1300)), Some(1));
     }
 
+    /// Listens for a song from its card in Tools.
+    fn recognize(app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
+        app.update(cx, |app, cx| {
+            app.go(Tab::Tools);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "recognize");
+    }
+
     #[gpui_kit::test]
     fn a_song_in_the_room_is_recognized_and_played(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        click(cx, "recognize");
+        recognize(&app, cx);
         app.read_with(cx, |app, _| {
             let found = Match::Found(Box::new(sample::a_song(0)));
             let found = Recognition::Found(sample::recognized(), found);
@@ -2508,7 +2569,7 @@ mod tests {
         app.update(cx, |app, _| {
             app.services.microphone = |_| Err(Failure::Missing);
         });
-        click(cx, "recognize");
+        recognize(&app, cx);
         app.read_with(cx, |app, _| {
             let missing = Recognition::Unheard(Failure::Missing);
             assert_eq!(app.recognition(), Some(&missing));

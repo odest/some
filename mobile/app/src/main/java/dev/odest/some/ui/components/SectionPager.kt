@@ -3,6 +3,7 @@ package dev.odest.some.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -103,7 +105,8 @@ fun SectionPager(
     }
 }
 
-private val SwitcherWidth = 224.dp
+/** The switchers are as wide as each other, unless a label takes more. */
+private val SwitcherMinWidth = 224.dp
 private val SwitcherInset = 4.dp
 private val SectionButtonHeight = 48.dp
 
@@ -137,7 +140,7 @@ private fun SectionSwitcher(
     )
     Box(modifier, contentAlignment = Alignment.Center) {
         Surface(
-            modifier = Modifier.widthIn(max = SwitcherWidth).fillMaxWidth(),
+            modifier = Modifier.widthIn(min = SwitcherMinWidth).width(IntrinsicSize.Max),
             shape = CircleShape,
             color = ShortNavigationBarDefaults.containerColor,
             shadowElevation = FloatingControlElevation,

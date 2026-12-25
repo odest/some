@@ -1,6 +1,5 @@
 package dev.odest.some.ui.search
 
-import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import dev.odest.some.ui.library.ClearSelectionOnChange
 import dev.odest.some.ui.library.KeptSelection
@@ -31,14 +30,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NorthWest
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -47,7 +44,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -73,14 +69,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.WindowInsetsRulers
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.material3.SearchBarScrollState
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -171,8 +164,10 @@ import kotlin.math.roundToInt
  * @param onOpenLink Called when a link to a video or song is entered instead of a search.
  * @param currentVideoId The YouTube Music song playing now, marked in the music results.
  * @param currentVideoUrl The YouTube video open in the player, marked in the music results too.
- * @param entry A widget's or shortcut's search: the bar expanded for a new search, or the recognition.
+ * @param entry A widget's or shortcut's search: the bar expanded for a new search.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
+ * @param request What another tab asks to search for, such as a song identified in Tools.
+ * @param onRequestSearched Called once [request] is searched, so it isn't searched again.
  * @param reselected Emits when the tab is tapped while showing. Results scrolled down go back to
  *   the top with the bar in view; at the top, the bar expands for a new search.
  */
@@ -188,6 +183,8 @@ fun SearchScreen(
     currentVideoUrl: String? = null,
     entry: AppEntry? = null,
     onEntryOpened: () -> Unit = {},
+    request: String? = null,
+    onRequestSearched: () -> Unit = {},
     reselected: Flow<Unit> = emptyFlow(),
     viewModel: SearchViewModel = viewModel(),
 ) {
@@ -200,15 +197,10 @@ fun SearchScreen(
     val history by viewModel.historyEntries.collectAsStateWithLifecycle()
     val searchBarState = rememberSearchBarState()
     val scope = rememberCoroutineScope()
-    var recognizing by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    // Identifying music needs a microphone; the rest of the tab works without one.
-    val canRecognize = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE) }
-    val keyboard = LocalSoftwareKeyboardController.current
 
     // The expanded bar focuses its field itself, which brings up the keyboard.
     LaunchedEffect(Unit) {
-        if (viewModel.videos.value == SearchResults.Idle) searchBarState.animateToExpanded()
+        if (viewModel.videos.value == SearchResults.Idle && request == null) searchBarState.animateToExpanded()
     }
 
     val pagerState = rememberPagerState { SearchSection.entries.size }
@@ -318,27 +310,18 @@ fun SearchScreen(
         musicSelection.clear()
     }
 
-    val openRecognition = {
-        // The sheet would open under the keyboard of the expanded bar.
-        keyboard?.hide()
-        recognizing = true
-    }
-
     LaunchedEffect(entry) {
-        when (entry) {
-            // A new search, as the bar's clear button starts one.
-            AppEntry.SEARCH -> {
-                recognizing = false
-                viewModel.clear()
-                searchBarState.animateToExpanded()
-            }
-            AppEntry.RECOGNIZE -> if (canRecognize) {
-                searchBarState.animateToCollapsed()
-                openRecognition()
-            }
-            AppEntry.PLAYER, AppEntry.LIBRARY, null -> return@LaunchedEffect
-        }
+        if (entry != AppEntry.SEARCH) return@LaunchedEffect
+        // A new search, as the bar's clear button starts one.
+        viewModel.clear()
+        searchBarState.animateToExpanded()
         onEntryOpened()
+    }
+    LaunchedEffect(request) {
+        val text = request ?: return@LaunchedEffect
+        viewModel.query.setTextAndPlaceCursorAtEnd(text)
+        submit(text)
+        onRequestSearched()
     }
 
     // Shared by the collapsed and the expanded bar, as the search bar API expects.
@@ -349,67 +332,36 @@ fun SearchScreen(
             onSearch = submit,
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = when {
-                viewModel.query.text.isNotEmpty() -> {
-                    {
-                        IconButton(
-                            onClick = {
-                                // Back to the history, ready to type again.
-                                viewModel.clear()
-                                scope.launch { searchBarState.animateToExpanded() }
-                            },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
-                        }
+            trailingIcon = if (viewModel.query.text.isNotEmpty()) {
+                {
+                    IconButton(
+                        onClick = {
+                            // Back to the history, ready to type again.
+                            viewModel.clear()
+                            scope.launch { searchBarState.animateToExpanded() }
+                        },
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
                     }
                 }
-                // The page opens with the bar expanded, which has no button beside it as the collapsed
-                // one does, so the way to a song is in the field until something is typed.
-                canRecognize && searchBarState.targetValue == SearchBarValue.Expanded -> {
-                    {
-                        IconButton(onClick = openRecognition, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                Icons.Outlined.GraphicEq,
-                                contentDescription = stringResource(R.string.recognition_button),
-                            )
-                        }
-                    }
-                }
-                else -> null
+            } else {
+                null
             },
         )
     }
 
     val searchBar = @Composable { modifier: Modifier ->
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(BarButtonGap),
-            verticalAlignment = Alignment.CenterVertically,
+        SearchBar(
+            state = searchBarState,
+            inputField = inputField,
+            // Lifts it off the list scrolling underneath.
+            shadowElevation = FloatingControlElevation,
             modifier = modifier
                 .fillMaxWidth()
                 // As far from the status bar as from the sides.
                 .padding(start = EdgePadding, top = EdgePadding, end = EdgePadding),
-        ) {
-            SearchBar(
-                state = searchBarState,
-                inputField = inputField,
-                // Lifts it off the list scrolling underneath.
-                shadowElevation = FloatingControlElevation,
-                modifier = Modifier.weight(1f),
-            )
-            // Beside the bar rather than in it: typing a search and listening for a song are two things.
-            if (canRecognize) {
-                FilledTonalIconButton(
-                    onClick = openRecognition,
-                    shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier
-                        .size(SearchBarDefaults.InputFieldHeight)
-                        .shadow(FloatingControlElevation, CircleShape),
-                ) {
-                    Icon(Icons.Outlined.GraphicEq, contentDescription = stringResource(R.string.recognition_button))
-                }
-            }
-        }
+        )
     }
 
     // The padding goes inside the lists, so they scroll under what floats over them: the search
@@ -561,21 +513,6 @@ fun SearchScreen(
         }
     }
 
-    if (recognizing) {
-        RecognitionSheet(
-            onPlay = { track ->
-                onPlayTrack(track)
-                // Out of the way of the player, which the expanded bar would cover.
-                scope.launch { searchBarState.animateToCollapsed() }
-            },
-            onSearch = { text ->
-                viewModel.query.setTextAndPlaceCursorAtEnd(text)
-                submit(text)
-            },
-            onDismiss = { recognizing = false },
-        )
-    }
-
     ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
         val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
         val typed = viewModel.query.text.toString().trim()
@@ -606,9 +543,6 @@ private enum class SearchSection(override val label: Int, override val icon: Ima
     VIDEOS(R.string.video, Icons.Outlined.SmartDisplay),
     MUSIC(R.string.music, Icons.Outlined.MusicNote),
 }
-
-/** Between the search bar and the button to its right. */
-private val BarButtonGap = ItemGap
 
 /** The bar with its margin above, which is how far it slides away. */
 private val BarHeight = EdgePadding + SearchBarDefaults.InputFieldHeight

@@ -4,9 +4,7 @@
     <string name="app_name" translatable="false">Some</string>
 
     <string name="empty_home">What you watch and listen to will appear here.</string>
-    <string name="empty_search">Search YouTube and YouTube Music.</string>
-    <string name="empty_library">Music and videos on this device will appear here.</string>
-    <string name="empty_settings">Settings will appear here.</string>
+    <!-- In Tools, on a device without a microphone -->
 
     <string name="home_music_load_failed">Couldn\'t load music.</string>
     <string name="home_music_playlist_failed">Couldn\'t play this.</string>
@@ -82,4 +80,11 @@
     <string name="widget_pick_music">Tap to pick some music</string>
     <string name="widget_preview_title">Song title</string>
     <string name="widget_search_description">Search videos and music, or identify a song, from the home screen</string>
+
+    <!-- Sending files to the devices nearby, and receiving theirs. %1$s is the other device's name. -->
+    <string name="transfer_sending">Sending files to %1$s</string>
+    <string name="transfer_permission_title">Devices nearby</string>
+    <string name="transfer_permission">Allow access to your network to find the devices on it and exchange files with them.</string>
+    <!-- Of the files that were picked to be sent -->
+    <string name="transfer_unreadable">Not all of the files can be read</string>
 </resources>

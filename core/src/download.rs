@@ -2,6 +2,7 @@
 //! addresses of whole files break off after the first megabyte.
 
 use std::{
+    ffi::OsStr,
     fs::{self, File},
     io::{self, BufWriter},
     path::{Path, PathBuf},
@@ -318,13 +319,24 @@ fn file_name(name: &str) -> String {
 /// Moves the file `from` into `folder` as `name`, with a number after it if there is one already.
 /// It is made if it isn't there. Says where the file is now.
 pub fn place(from: &Path, folder: &Path, name: &str, ending: &str) -> io::Result<PathBuf> {
+    put(from, folder, &file_name(name), &format!(".{ending}"))
+}
+
+/// As [`place`], for a file whose `name` can stay as it is, with its ending if it has one.
+pub fn place_file(from: &Path, folder: &Path, name: &str) -> io::Result<PathBuf> {
+    let ending = Path::new(name).extension().and_then(OsStr::to_str);
+    let ending = ending.map_or(0, |ending| ending.len() + 1);
+    let (name, ending) = name.split_at(name.len() - ending);
+    put(from, folder, name, ending)
+}
+
+fn put(from: &Path, folder: &Path, name: &str, ending: &str) -> io::Result<PathBuf> {
     fs::create_dir_all(folder)?;
-    let name = file_name(name);
     let mut number = 1;
     let to = loop {
         let to = folder.join(match number {
-            1 => format!("{name}.{ending}"),
-            _ => format!("{name} ({number}).{ending}"),
+            1 => format!("{name}{ending}"),
+            _ => format!("{name} ({number}){ending}"),
         });
         // Taking the name first, so that two files that end together don't get the same one
         match File::create_new(&to) {
@@ -397,6 +409,20 @@ mod tests {
             assert_eq!(fs::read_to_string(to.join(name)).unwrap(), content);
         }
         assert!(place(&folder.0.join("gone"), &to, "Other", "m4a").is_err());
+
+        for name in [
+            "a.tar.gz",
+            "a.tar (2).gz",
+            "none",
+            "none (2)",
+            ".dot",
+            ".dot (2)",
+        ] {
+            let from = folder.0.join("part");
+            fs::write(&from, "file").unwrap();
+            let asked = name.replace(" (2)", "");
+            assert_eq!(place_file(&from, &to, &asked).unwrap(), to.join(name));
+        }
         assert!(!to.join("Other.m4a").exists());
     }
 

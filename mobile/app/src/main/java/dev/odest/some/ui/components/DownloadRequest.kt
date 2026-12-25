@@ -43,5 +43,5 @@ fun rememberDownloadRequest(onFinished: () -> Unit): (download: () -> Unit) -> U
     }
 }
 
-private fun Context.isGranted(permission: String) =
+internal fun Context.isGranted(permission: String) =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED

@@ -34,10 +34,21 @@
         is open. The audio isn't kept or sent; only its fingerprint is.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- The rest of the app works without one; the button is hidden on devices that have none. -->
+    <!-- The rest of the app works without one; the tool is left out on devices that have none. -->
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
+
+    <!--
+        Files are exchanged with the devices on the same network. Since Android 17 reaching them has
+        to be allowed, which the tool asks for when it is first opened. Without the second one, what
+        they say to every device isn't heard.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- Files on their way keep moving while the app is away and the screen is off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Music keeps playing in the background, with its media notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -241,6 +252,12 @@
                 android:name="android.service.quicksettings.ACTIVE_TILE"
                 android:value="true" />
         </service>
+
+        <!-- Stays with the files that go to other devices and come from them, while they move. -->
+        <service
+            android:name=".transfer.TransferService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- Runs downloads, which WorkManager moves into the foreground while they last. -->
         <service

@@ -11,10 +11,17 @@ import androidx.annotation.RequiresApi
 import java.io.File
 import java.io.IOException
 
+/** The folders of the device that other apps find files in, too. */
+internal enum class SharedFolder(val path: String) {
+    MUSIC(Environment.DIRECTORY_MUSIC),
+    MOVIES(Environment.DIRECTORY_MOVIES),
+    DOWNLOADS(Environment.DIRECTORY_DOWNLOADS),
+}
+
 /** Where a download is saved, so the Library and other apps find it. */
-internal enum class MediaKind(val folder: String, val mimeType: String, val extension: String) {
-    SONG(Environment.DIRECTORY_MUSIC, "audio/mp4", "m4a"),
-    VIDEO(Environment.DIRECTORY_MOVIES, "video/mp4", "mp4"),
+internal enum class MediaKind(val folder: SharedFolder, val mimeType: String, val extension: String) {
+    SONG(SharedFolder.MUSIC, "audio/mp4", "m4a"),
+    VIDEO(SharedFolder.MOVIES, "video/mp4", "mp4"),
 }
 
 /** Characters file systems don't allow in names. */
@@ -23,20 +30,30 @@ private val UNSAFE_NAME = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 /** [name] made safe to use as a file name. */
 internal fun fileName(name: String): String = name.replace(UNSAFE_NAME, "_").trim().take(120).ifEmpty { "Some" }
 
-/**
- * Saves a new [kind] file named [name] into its shared folder, letting [write] fill it through a
- * readable and writable descriptor, which MP4 muxing needs. If [write] fails, the file is removed.
- */
+/** Saves a new [kind] file named [name], without its ending, as [saveFile] does. */
 internal suspend fun saveMedia(
     context: Context,
     kind: MediaKind,
     name: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
+) = saveFile(context, kind.folder, "$name.${kind.extension}", kind.mimeType, write)
+
+/**
+ * Saves a new file named [name] into the shared [folder], letting [write] fill it through a
+ * readable and writable descriptor, which MP4 muxing needs. If [write] fails, the file is removed. A
+ * file of that name stays, and the new one gets a number.
+ */
+internal suspend fun saveFile(
+    context: Context,
+    folder: SharedFolder,
+    name: String,
+    mimeType: String,
+    write: suspend (ParcelFileDescriptor) -> Unit,
 ) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        saveToMediaStore(context, kind, name, write)
+        saveToMediaStore(context, folder, name, mimeType, write)
     } else {
-        saveToFolder(context, kind, name, write)
+        saveToFolder(context, folder, name, mimeType, write)
     }
 }
 
@@ -47,19 +64,21 @@ internal suspend fun saveMedia(
 @RequiresApi(Build.VERSION_CODES.Q)
 private suspend fun saveToMediaStore(
     context: Context,
-    kind: MediaKind,
+    folder: SharedFolder,
     name: String,
+    mimeType: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
 ) {
     val resolver = context.contentResolver
-    val collection = when (kind) {
-        MediaKind.SONG -> MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        MediaKind.VIDEO -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    val collection = when (folder) {
+        SharedFolder.MUSIC -> MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        SharedFolder.MOVIES -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        SharedFolder.DOWNLOADS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     }
     val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.${kind.extension}")
-        put(MediaStore.MediaColumns.MIME_TYPE, kind.mimeType)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, kind.folder)
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, folder.path)
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val uri = resolver.insert(collection, values) ?: throw IOException("MediaStore didn't add $name")
@@ -72,20 +91,20 @@ private suspend fun saveToMediaStore(
         throw e
     }
 }
+
 /** Writes the file into the shared folder directly, then has the media scanner add it. */
 @Suppress("DEPRECATION")
 private suspend fun saveToFolder(
     context: Context,
-    kind: MediaKind,
+    folder: SharedFolder,
     name: String,
+    mimeType: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
 ) {
-    val folder = Environment.getExternalStoragePublicDirectory(kind.folder)
-    if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Can't create $folder")
-    // Keeps an earlier download of the same name, as MediaStore does.
-    val file = generateSequence(1) { it + 1 }
-        .map { File(folder, if (it == 1) "$name.${kind.extension}" else "$name ($it).${kind.extension}") }
-        .first { !it.exists() }
+    val directory = Environment.getExternalStoragePublicDirectory(folder.path)
+    if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Can't create $directory")
+    // Keeps an earlier file of the same name, as MediaStore does.
+    val file = numberedNames(name).map { File(directory, it) }.first { !it.exists() }
     try {
         ParcelFileDescriptor.open(
             file,
@@ -95,5 +114,12 @@ private suspend fun saveToFolder(
         file.delete()
         throw e
     }
-    MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf(kind.mimeType), null)
+    MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf(mimeType), null)
+}
+
+/** [name], then "[name] (2)" and so on, with the number before its ending. */
+internal fun numberedNames(name: String): Sequence<String> {
+    val stem = name.substringBeforeLast('.').ifEmpty { name }
+    val ending = name.removePrefix(stem)
+    return generateSequence(1) { it + 1 }.map { if (it == 1) name else "$stem ($it)$ending" }
 }
