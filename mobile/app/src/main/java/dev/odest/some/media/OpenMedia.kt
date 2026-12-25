@@ -96,15 +96,13 @@ internal class OpenMedia(
         return NewMedia(
             uri = uri,
             name = saved?.name ?: full,
-            size = saved?.size ?: 0,
-            seconds = part?.seconds ?: seconds,
             isSong = type.startsWith("audio/"),
         )
     }
 }
 
 /** A new file that is there. */
-internal data class NewMedia(val uri: Uri, val name: String, val size: Long, val seconds: Double, val isSong: Boolean)
+internal data class NewMedia(val uri: Uri, val name: String, val isSong: Boolean)
 
 /**
  * Opens the file at [uri] for [tool]. The caller closes it.

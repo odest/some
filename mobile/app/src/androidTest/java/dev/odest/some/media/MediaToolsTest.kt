@@ -87,7 +87,6 @@ class MediaToolsTest {
 
             assertEquals("$NAME.${name.substringAfter('.')}", made.name)
             assertEquals(false, made.isSong)
-            assertTrue(made.size > 0)
             val (kinds, seconds) = read(made.uri)
             assertEquals(listOf("video", "audio", "audio"), kinds.sortedDescending())
             assertEquals(part.seconds, seconds, 0.2)
@@ -140,7 +139,8 @@ class MediaToolsTest {
         assertTrue(frames.all { it.value.height <= 64 })
 
         val song = make(film, MediaTool.SOUND, MediaKeep.Sound(0))
-        val loudness = loudnessOf(context, song.uri, song.seconds, parts = 40).last()
+        val (_, seconds) = read(song.uri)
+        val loudness = loudnessOf(context, song.uri, seconds, parts = 40).last()
         assertEquals(40, loudness.size)
         assertEquals(1f, loudness.max(), 0.01f)
     }
