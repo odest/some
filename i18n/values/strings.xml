@@ -81,6 +81,10 @@
         <item quantity="one">%1$d song</item>
         <item quantity="other">%1$d songs</item>
     </plurals>
+    <plurals name="file_count">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
     <!-- For a list that has more songs than are loaded -->
     <string name="song_count_more">%1$d+ songs</string>
     <string name="percent">%1$d%%</string>
@@ -125,6 +129,73 @@
     <!-- Searches for the song that was found -->
     <string name="recognition_search">Search for it</string>
     <string name="open_settings">Open settings</string>
+
+    <!-- Sending files to the devices on the same network, and receiving theirs -->
+    <string name="transfer_title">File transfer</string>
+    <string name="transfer_summary">Send files to devices nearby and receive theirs.</string>
+    <!-- The two sides of the page -->
+    <string name="transfer_send">Send</string>
+    <string name="transfer_receive">Receive</string>
+    <string name="transfer_files">Files to send</string>
+    <string name="transfer_choose">Choose files</string>
+    <!-- Adds files to those that were chosen -->
+    <string name="transfer_add">Add files</string>
+    <string name="transfer_devices">Nearby devices</string>
+    <string name="transfer_searching">Looking for devices…</string>
+    <string name="transfer_searching_message">Open Some or LocalSend on the other device, on the same network.</string>
+    <string name="transfer_offline">No network</string>
+    <string name="transfer_offline_message">Connect to the network that the other device is on.</string>
+    <string name="transfer_failed">Other devices can\'t see this one</string>
+    <!-- Other devices can send files to this one -->
+    <string name="transfer_ready">Ready to receive</string>
+    <!-- %1$s is the name of this device -->
+    <string name="transfer_ready_message">Others see this device as “%1$s” while Some is open. You\'re asked before anything is saved.</string>
+    <!-- The other side is asked whether it wants the files -->
+    <string name="transfer_waiting">Waiting for an answer…</string>
+    <!-- How many of the files have arrived -->
+    <string name="transfer_progress">%1$d of %2$d files</string>
+    <!-- %1$s is a length of time, such as 2:05 -->
+    <string name="transfer_left">%1$s left</string>
+    <plurals name="transfer_sent">
+        <item quantity="one">Sent %1$d file</item>
+        <item quantity="other">Sent %1$d files</item>
+    </plurals>
+    <plurals name="transfer_received">
+        <item quantity="one">Received %1$d file</item>
+        <item quantity="other">Received %1$d files</item>
+    </plurals>
+    <!-- The others couldn't be read or saved -->
+    <string name="transfer_partly_sent">Sent %1$d of %2$d files</string>
+    <string name="transfer_partly_received">Received %1$d of %2$d files</string>
+    <string name="transfer_declined">Declined</string>
+    <string name="transfer_busy">Busy with another transfer</string>
+    <string name="transfer_locked">Asks for a PIN, which isn\'t supported</string>
+    <string name="transfer_unreachable">Couldn\'t be reached</string>
+    <string name="transfer_lost">The connection was lost</string>
+    <string name="transfer_stopped">Stopped</string>
+    <string name="transfer_stopped_there">Stopped on the other device</string>
+    <string name="transfer_full">There isn\'t enough space on this device</string>
+    <!-- What the other device wanted to send -->
+    <string name="transfer_unsupported">Folders and texts can\'t be received</string>
+    <!-- A verb, on a button -->
+    <string name="transfer_stop">Stop</string>
+    <!-- %2$s is the device that asks -->
+    <plurals name="transfer_offer">
+        <item quantity="one">%2$s wants to send %1$d file</item>
+        <item quantity="other">%2$s wants to send %1$d files</item>
+    </plurals>
+    <string name="transfer_offer_message">Music and videos go to the library, other files to Downloads.</string>
+    <string name="transfer_offer_full">There isn\'t enough space: %1$s is needed, %2$s is free.</string>
+    <string name="transfer_accept">Accept</string>
+    <string name="transfer_decline">Decline</string>
+    <!-- %1$s is the device they come from -->
+    <string name="transfer_receiving">Receiving files from %1$s</string>
+    <!-- Opens the page of the transfers -->
+    <string name="transfer_show">Show</string>
+    <!-- Opens the library, where the files are that were received -->
+    <string name="transfer_in_library">Show in Library</string>
+    <!-- Opens the folder where the files are that were received -->
+    <string name="transfer_in_downloads">Show in Downloads</string>
 
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Subscribe</string>

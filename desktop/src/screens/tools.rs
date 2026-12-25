@@ -3,7 +3,8 @@ use gpui_kit_material::prelude::*;
 
 use crate::{app::SomeApp, dimens::*, ui::*};
 
-/// What the app can do besides playing, a card each. A tool opens in a dialog over the page.
+/// What the app can do besides playing, a card each. A tool opens over the page: in a dialog if it is
+/// done in a moment, or as a page of its own.
 pub fn page(ui: &Ui) -> Div {
     /// The least a card's words need beside its shape.
     const CARD_MIN: f32 = 320.;
@@ -14,13 +15,21 @@ pub fn page(ui: &Ui) -> Div {
         texts::recognition_summary(),
         ui.act(|app: &mut SomeApp, _, cx| app.recognize(cx)),
     );
+    let transfer = card(
+        "transfer",
+        (ShapeKind::Cookie4Sided, "swap_horiz"),
+        texts::transfer_title(),
+        texts::transfer_summary(),
+        ui.act(|app: &mut SomeApp, _, cx| app.open_transfers(false, cx)),
+    );
     let columns = card_columns(ui.content(), CARD_MIN);
     let cards = div()
         .w_full()
         .grid()
         .grid_cols(columns as u16)
         .gap(rem(if ui.wide { CARD_GAP } else { ITEM_GAP }))
-        .child(recognition);
+        .child(recognition)
+        .child(transfer);
     under_bar(
         page_bar(ui, texts::tab_tools(), None, None),
         scroll_page(ui, "tools", FULL_WIDTH, 0., column().child(cards)),

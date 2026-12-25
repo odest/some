@@ -30,6 +30,10 @@
     <string name="recognition_no_microphone_message">Bir mikrofon bağlayıp tekrar dene.</string>
     <string name="recognition_microphone_blocked_message">Windows ayarlarından masaüstü uygulamalarına izin ver.</string>
 
+    <!-- Sending files to the devices on the same network -->
+    <string name="transfer_drop">Dosyaları buraya bırak</string>
+    <string name="transfer_no_folders">Klasörler gönderilemez.</string>
+
     <!-- What can be done with songs and videos -->
     <string name="podcast">Podcast</string>
     <string name="playlists_all">Tüm oynatma listeleri</string>

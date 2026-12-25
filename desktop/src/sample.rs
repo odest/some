@@ -1,12 +1,17 @@
 //! Made-up content for the tests and the pictures of the design. The app itself has none of it.
 
-use std::{path::Path, rc::Rc, sync::atomic::AtomicBool};
+use std::{
+    path::Path,
+    rc::Rc,
+    sync::{Arc, atomic::AtomicBool},
+};
 
 use image::RgbaImage;
 use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
+    nearby::{Device, End, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
@@ -14,9 +19,10 @@ use some_core::{
 
 use crate::{
     app::{Kept, SomeApp},
-    local::{Device, Found},
+    local::{self, Found},
     media::{Items, Media},
     source::{About, Part, Query, Services, Shelf, Source},
+    transfers::Picked,
     words,
 };
 
@@ -25,14 +31,84 @@ struct Samples;
 
 pub fn services() -> Services {
     Services {
-        source: std::sync::Arc::new(Samples),
+        source: Arc::new(Samples),
         store: Store::default(),
         cache: Store::default(),
         plays: false,
         folders: None,
         saved: None,
+        nearby: None,
         microphone: |_| Ok(()),
     }
+}
+
+/// Made-up devices nearby.
+pub fn devices(count: usize) -> Vec<Device> {
+    let devices = [
+        ("Example phone", Some("Example"), Kind::Phone),
+        ("Living room", Some("Windows"), Kind::Computer),
+        ("Example server", None, Kind::Other),
+    ];
+    let devices = devices.into_iter().cycle().take(count).enumerate();
+    let device = |(index, (name, model, kind)): (usize, (&str, Option<&str>, Kind))| Device {
+        id: format!("device-{index}"),
+        name: name.into(),
+        model: model.map(str::to_owned),
+        kind,
+    };
+    devices.map(device).collect()
+}
+
+/// Files of several kinds going to device `index`, or coming from it.
+pub fn a_transfer(index: usize, sending: bool, stage: Stage) -> Transfer {
+    let is_over = stage == Stage::Ended(End::Done);
+    let arrived = if is_over { 12 } else { 3 };
+    Transfer {
+        id: index as u64 + if sending { 0 } else { 100 },
+        device: devices(index + 1).remove(index),
+        sending,
+        stage,
+        name: "Example.pdf".into(),
+        files: 12,
+        arrived,
+        failed: 0,
+        size: 240_000_000,
+        moved: if is_over { 240_000_000 } else { 96_000_000 },
+        speed: 1_200_000,
+    }
+}
+
+/// `count` files that a made-up device wants to send.
+pub fn an_offer(count: usize) -> Arc<Offer> {
+    let names = [
+        "Example report.pdf",
+        "Example photo.jpg",
+        "Example song.m4a",
+        "Example video with a name that takes more room than there is.mp4",
+        "Example",
+    ];
+    let names = names.into_iter().cycle().take(count).enumerate();
+    let file = |(index, name): (usize, &str)| Offered {
+        name: name.into(),
+        size: 1_700_000 * (index as u64 + 1),
+    };
+    Arc::new(Offer {
+        id: format!("offer-{count}"),
+        from: devices(1).remove(0),
+        files: names.map(file).collect(),
+    })
+}
+
+/// `count` files that were picked to be sent.
+pub fn picked(count: usize) -> Vec<Picked> {
+    let offer = an_offer(count);
+    let files = offer.files.iter().enumerate();
+    let file = |(index, file): (usize, &Offered)| Picked {
+        path: format!("C:/Example/{index}").into(),
+        name: file.name.clone(),
+        size: file.size,
+    };
+    files.map(file).collect()
 }
 
 /// Follows made-up channels.
@@ -628,7 +704,7 @@ pub fn found() -> Items {
 
 /// Fills the library with what a user could keep.
 pub fn keep(app: &mut SomeApp) {
-    app.device = Device::new(Found::of(&device_songs(18), &device_videos(18)));
+    app.device = local::Device::new(Found::of(&device_songs(18), &device_videos(18)));
     app.keep(Kept::LikedSongs, &songs(18), true);
     app.keep(Kept::LikedVideos, &videos(16), true);
     app.keep(Kept::WatchLater, &videos(5), true);

@@ -29,6 +29,8 @@ pub struct Row {
     details: Option<SharedString>,
     leading: AnyElement,
     trailing: Option<AnyElement>,
+    /// Under the title and its details.
+    below: Option<AnyElement>,
     corners: Corners<Pixels>,
     title_lines: usize,
     selected: bool,
@@ -59,6 +61,7 @@ impl Row {
             details: None,
             leading: leading.into_any_element(),
             trailing: None,
+            below: None,
             corners: all(CONTAINER_CORNER),
             title_lines: 1,
             selected: false,
@@ -108,6 +111,12 @@ impl Row {
         self
     }
 
+    /// Something under the details, as wide as they are.
+    pub fn below(mut self, below: Option<impl IntoElement>) -> Self {
+        self.below = below.map(IntoElement::into_any_element);
+        self
+    }
+
     /// Something at the row's end that isn't pressed on its own.
     pub fn ending(mut self, ending: impl IntoElement) -> Self {
         self.trailing = Some(div().flex_shrink_0().child(ending).into_any_element());
@@ -144,6 +153,11 @@ impl Row {
         }
         let cover = tap(self.id.clone(), self.title.clone(), self.corners, on_click);
         self.build(Some(cover))
+    }
+
+    /// The row where it can't be pressed itself, only what is on it.
+    pub fn still(self) -> Div {
+        self.build(None::<Div>)
     }
 
     fn build(self, cover: Option<impl IntoElement>) -> Div {
@@ -201,7 +215,8 @@ impl Row {
                         } else {
                             details.line_clamp(2).text_ellipsis()
                         }
-                    })),
+                    }))
+                    .children(self.below),
             )
             .children(self.columns.into_iter().map(|words| {
                 line(TypeRole::BodyMedium, details_ink, words)

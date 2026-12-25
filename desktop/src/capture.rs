@@ -14,13 +14,14 @@ use gpui_kit::*;
 use some_core::{
     Saving, Store,
     music::{Artist, Collection, Song},
+    nearby::{End, Stage},
     youtube::{self, Channel, Playlist, Video},
 };
 
 use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
-    language::{self, Language},
+    language::{self, Language, texts},
     media::{Items, Media},
     microphone::Failure,
     recognition::{Match, Recognition, Recognizing},
@@ -29,6 +30,7 @@ use crate::{
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
+    transfers::Saved,
     ui::{Item, Select, Selection},
 };
 
@@ -395,9 +397,67 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             rest(app, Recognition::Found(sample::recognized(), found))
         }
         "unknown" => rest(app, Recognition::Unknown),
+        "transfer" => {
+            app.tab = Tab::Tools;
+            app.open(Page::Transfer);
+            app.transfers.name = "Example computer".into();
+            app.transfers.state.visible = true;
+        }
+        "receive" => app.transfers.receives = true,
+        "nearby-failed" => app.transfers.failed = true,
+        "offline" => app.transfers.state.offline = true,
+        "sending" => {
+            let transfers = [Stage::Asking, Stage::Moving].into_iter().enumerate();
+            let transfer = |(index, stage)| sample::a_transfer(index, true, stage);
+            app.transfers
+                .state
+                .transfers
+                .extend(transfers.map(transfer));
+        }
+        "receiving" => {
+            let transfer = sample::a_transfer(0, false, Stage::Moving);
+            app.transfers.state.transfers.push(transfer);
+        }
+        "received" => {
+            let transfer = sample::a_transfer(0, false, Stage::Ended(End::Done));
+            let saved = [Some(Section::Music), None].map(|section| Saved {
+                path: "C:/Example/file".into(),
+                section,
+            });
+            app.transfers.save(transfer.id, saved.to_vec());
+            app.transfers.state.transfers.push(transfer);
+        }
+        "no-room" => app.transfers.room = Some(1_200_000),
+        "receiving-elsewhere" => {
+            app.say_of_transfer(texts::transfer_receiving("Example phone"), true, cx);
+        }
         "no-microphone" => rest(app, Recognition::Unheard(Failure::Missing)),
         "forbidden" => rest(app, Recognition::Unheard(Failure::Forbidden)),
         _ => match state.split_once(':') {
+            Some(("devices", count)) => {
+                app.transfers.state.devices = sample::devices(count.parse().expect("a number"));
+            }
+            Some(("picked", count)) => {
+                app.add_files(sample::picked(count.parse().expect("a number")));
+            }
+            Some(("offer", count)) => {
+                let offer = sample::an_offer(count.parse().expect("a number"));
+                app.transfers.state.offer = Some(offer);
+            }
+            // How what was sent to the first devices ended.
+            Some(("ended", ends)) => {
+                for (index, end) in ends.split('.').enumerate() {
+                    let end = match end {
+                        "done" => End::Done,
+                        "refused" => End::Refused,
+                        "locked" => End::Locked,
+                        "unreachable" => End::Unreachable,
+                        _ => End::Lost,
+                    };
+                    let transfer = sample::a_transfer(index, true, Stage::Ended(end));
+                    app.transfers.state.transfers.push(transfer);
+                }
+            }
             Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
             Some(("filter", filter)) => {
                 let filter = filter.parse().expect("a filter's number");

@@ -42,7 +42,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
             texts::settings_section_appearance(),
             vec![
                 Entry::Theme(themes(app, ui).into_any_element()),
-                Entry::Opens(
+                Entry::opens(
                     icon_row("language-row", "language", texts::settings_language()).trailing(
                         choice_menu(
                             app,
@@ -63,7 +63,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         .child(group(
             texts::settings_section_playback(),
             vec![
-                Entry::Opens(
+                Entry::opens(
                     icon_row(
                         "quality-row",
                         "high_quality",
@@ -83,7 +83,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     )),
                     Box::new(menu("quality")),
                 ),
-                Entry::Opens(
+                Entry::opens(
                     icon_row(
                         "sponsorblock",
                         "fast_forward",
@@ -98,7 +98,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         .child(group(
             texts::subscriptions(),
             vec![
-                Entry::Opens(
+                Entry::opens(
                     icon_row(
                         "import",
                         "subscriptions",
@@ -116,7 +116,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     .enabled(!importing),
                     Box::new(ui.act(|app, _, cx| app.import_subscriptions(cx))),
                 ),
-                Entry::Opens(
+                Entry::opens(
                     icon_row(
                         "export",
                         "file_upload",
@@ -126,7 +126,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     .enabled(has_channels),
                     Box::new(ui.act(|app, _, cx| app.export_subscriptions(cx))),
                 ),
-                Entry::Opens(
+                Entry::opens(
                     icon_row(
                         "clear-feed",
                         "cleaning_services",
@@ -136,7 +136,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     .enabled(has_channels),
                     Box::new(ui.act(|app, _, cx| app.forget_newest(cx))),
                 ),
-                Entry::Opens(
+                Entry::opens(
                     icon_row("remove", "delete", texts::settings_remove_subscriptions())
                         .details(texts::settings_remove_subscriptions_summary())
                         .enabled(has_channels),
@@ -146,7 +146,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         ))
         .child(group(
             texts::settings_section_search(),
-            vec![Entry::Opens(
+            vec![Entry::opens(
                 icon_row(
                     "clear-history",
                     "history",
@@ -169,9 +169,15 @@ const BESIDE: f32 = 640.;
 type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 enum Entry {
-    Opens(Row, OnClick),
+    Opens(Box<Row>, OnClick),
     /// The choice of a theme, across the width of its row.
     Theme(AnyElement),
+}
+
+impl Entry {
+    fn opens(row: Row, on_click: OnClick) -> Self {
+        Self::Opens(Box::new(row), on_click)
+    }
 }
 
 /// Settings under their title, or beside it on a wide page.

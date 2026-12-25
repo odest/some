@@ -47,7 +47,8 @@ pub fn length(seconds: u64) -> String {
 pub fn size(bytes: u64) -> String {
     let kilobytes = bytes as f64 / 1000.;
     let (amount, unit) = match kilobytes {
-        ..1000. => (kilobytes, "kB"),
+        // Not nothing, if there is something.
+        ..1000. => (kilobytes.max(f64::from(bytes > 0)), "kB"),
         ..1_000_000. => (kilobytes / 1000., "MB"),
         _ => (kilobytes / 1_000_000., "GB"),
     };
