@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -23,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import dev.odest.some.AppEntry
 import dev.odest.some.R
+import dev.odest.some.media.MediaTool
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.ItemGap
 import dev.odest.some.ui.components.ScrollToTopOnReselect
@@ -37,16 +39,18 @@ import dev.odest.some.youtube.MusicTrack
  * @param onPlayTrack Called with the song identified, when it is played.
  * @param onSearch Called with the name of the song identified, when it is searched for.
  * @param onOpenTransfers Opens the page of the files to and from other devices.
+ * @param onOpenMediaTool Opens the page of a tool that makes something of a song or a video.
  * @param entry A widget's, a shortcut's or the tile's way to a tool, which opens right away.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ToolsScreen(
+internal fun ToolsScreen(
     contentPadding: PaddingValues,
     onPlayTrack: (MusicTrack) -> Unit,
     onSearch: (String) -> Unit,
     onOpenTransfers: () -> Unit,
+    onOpenMediaTool: (MediaTool) -> Unit,
     entry: AppEntry?,
     onEntryOpened: () -> Unit,
 ) {
@@ -93,6 +97,15 @@ fun ToolsScreen(
                 title = stringResource(R.string.transfer_title),
                 summary = stringResource(R.string.transfer_summary),
                 onClick = onOpenTransfers,
+            )
+        }
+        items(MediaTool.entries) { tool ->
+            ToolCard(
+                icon = tool.icon,
+                shape = tool.shape,
+                title = stringResource(tool.title),
+                summary = stringResource(tool.summary),
+                onClick = { onOpenMediaTool(tool) },
             )
         }
     }

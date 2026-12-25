@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import dev.odest.some.R
 import java.text.NumberFormat
 import java.util.Locale
@@ -158,18 +159,21 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
 /** How YouTube ends the name of a video's own audio track, as in "American English - original". */
 private const val YOUTUBE_ORIGINAL_SUFFIX = " - original"
 
+/** Short names for [options], as [soundLabels] gives them. */
+@Composable
+internal fun trackLabels(options: List<TrackOption>): List<String> = soundLabels(options.map { it.format })
+
 /**
- * Short names for [options]: the language in the app's language, such as "Russian", with the
+ * Short names for [formats]: the language in the app's language, such as "Russian", with the
  * video's original audio marked. The names YouTube gives its tracks, such as
  * "Русский - dubbed-auto", are left out. Only where two names would read the same is more
  * added: first the region, then the track's own name and its channel layout.
  */
 @Composable
-internal fun trackLabels(options: List<TrackOption>): List<String> {
+internal fun soundLabels(formats: List<Format>): List<String> {
     val locale = LocalConfiguration.current.locales[0]
     val original = stringResource(R.string.player_audio_original)
-    val details = options.mapIndexed { position, option ->
-        val format = option.format
+    val details = formats.mapIndexed { position, format ->
         val language = format.language
             ?.takeIf { it != C.LANGUAGE_UNDETERMINED }
             ?.let(Locale::forLanguageTag)
@@ -201,7 +205,7 @@ internal fun trackLabels(options: List<TrackOption>): List<String> {
     }
 }
 
-/** The parts a track's name is made of; see [trackLabels]. */
+/** The parts a track's name is made of; see [soundLabels]. */
 private class TrackDetails(
     val language: String,
     val languageAndRegion: String,

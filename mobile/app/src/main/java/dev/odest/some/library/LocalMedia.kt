@@ -19,6 +19,8 @@ data class LocalVideo(
     val sizeBytes: Long,
     /** When the file was added to the device, in seconds since the epoch, or 0 if unknown. */
     val dateAdded: Long = 0,
+    /** What the file is called, with its ending, or null if unknown. */
+    val fileName: String? = null,
 ) {
     val thumbnail: MediaThumbnail get() = MediaThumbnail(uri, MediaThumbnail.Kind.VIDEO, id)
 }
@@ -37,6 +39,8 @@ data class LocalSong(
     val album: String? = null,
     /** The folder the file is in, such as "Music/Album/", or null if unknown. */
     val folder: String? = null,
+    /** What the file is called, with its ending, or null if unknown. */
+    val fileName: String? = null,
 ) {
     /** The album cover, which may not exist. */
     val thumbnail: MediaThumbnail get() = MediaThumbnail(uri, MediaThumbnail.Kind.SONG, id, albumId)
@@ -99,14 +103,16 @@ object LocalMedia {
             buildList(cursor.count) {
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
+                    val name = cursor.getString(nameColumn)
                     add(
                         LocalVideo(
                             id = id,
                             uri = ContentUris.withAppendedId(videoCollection, id),
-                            title = cursor.getString(nameColumn)?.substringBeforeLast('.').orEmpty(),
+                            title = name?.substringBeforeLast('.').orEmpty(),
                             durationMs = cursor.getLong(durationColumn),
                             sizeBytes = cursor.getLong(sizeColumn),
                             dateAdded = cursor.getLong(dateColumn),
+                            fileName = name,
                         ),
                     )
                 }
@@ -125,6 +131,7 @@ object LocalMedia {
             MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.ALBUM,
             FolderColumn,
+            MediaStore.Audio.Media.DISPLAY_NAME,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " AND ${MediaStore.MediaColumns.IS_PENDING} = 0" else ""
@@ -137,6 +144,7 @@ object LocalMedia {
             val dateColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
             val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
             val folderColumn = cursor.getColumnIndexOrThrow(FolderColumn)
+            val nameColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
             buildList(cursor.count) {
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
@@ -151,6 +159,7 @@ object LocalMedia {
                             dateAdded = cursor.getLong(dateColumn),
                             album = cursor.getString(albumColumn)?.takeIf { it.isNotBlank() && it != MediaStore.UNKNOWN_STRING },
                             folder = cursor.getString(folderColumn)?.let(::folderOf),
+                            fileName = cursor.getString(nameColumn),
                         ),
                     )
                 }
