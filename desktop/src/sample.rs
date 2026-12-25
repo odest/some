@@ -17,12 +17,13 @@ use some_core::{
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
 
+#[cfg(feature = "capture")]
+use crate::transfers::Picked;
 use crate::{
     app::{Kept, SomeApp},
     local::{self, Found},
     media::{Items, Media},
     source::{About, Part, Query, Services, Shelf, Source},
-    transfers::Picked,
     words,
 };
 
@@ -100,6 +101,7 @@ pub fn an_offer(count: usize) -> Arc<Offer> {
 }
 
 /// `count` files that were picked to be sent.
+#[cfg(feature = "capture")]
 pub fn picked(count: usize) -> Vec<Picked> {
     let offer = an_offer(count);
     let files = offer.files.iter().enumerate();

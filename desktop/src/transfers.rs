@@ -102,7 +102,7 @@ impl Transfers {
         saved.get(&id).cloned().unwrap_or_default()
     }
 
-    #[cfg(any(test, feature = "capture"))]
+    #[cfg(feature = "capture")]
     pub fn save(&mut self, id: u64, saved: Vec<Saved>) {
         self.saved.lock().unwrap().insert(id, saved);
     }
