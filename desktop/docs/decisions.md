@@ -122,6 +122,9 @@ the end of its section.
   and closes them, and over the video in a narrower window and on the full screen.
 - **A button that is only an icon has its name in a tooltip.** One with a label has none, which would only
   say it again.
+- **The interface is laid out from left to right in every language.** GPUI Kit follows Windows' language, and in
+  Arabic or Hebrew put every text at the right while icons and pages stayed. `main.rs` holds it until the pages
+  can be mirrored too.
 
 ## Files on the computer
 
