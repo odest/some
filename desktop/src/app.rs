@@ -1392,7 +1392,8 @@ impl Render for SomeApp {
         self.follow_device(window, cx);
 
         let width = design_width(window);
-        let height = f32::from(window.viewport_size().height);
+        // In dp too, which are larger where Windows makes text larger.
+        let height = window.viewport_size().height / rem(1.).to_pixels(window.rem_size());
         self.width = width;
         self.fit_queue();
         if !self.shows_video() {
