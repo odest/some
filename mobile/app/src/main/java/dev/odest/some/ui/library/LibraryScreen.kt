@@ -220,6 +220,8 @@ private enum class LibrarySection(override val label: Int, override val icon: Im
  *
  * @param onOpenVideo Called when a video is tapped.
  * @param onPlayMusic Called when a song is tapped, with the whole list and the tapped song's index.
+ * @param side Which side to turn to, as to one that something was just added to.
+ * @param onSideOpened Called once [side] shows, so it isn't turned to again.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -235,6 +237,8 @@ internal fun LibraryScreen(
     onOpenVideoList: (VideoListRoute) -> Unit,
     viewModel: LibraryViewModel = viewModel(),
     currentMusicUri: Uri? = null,
+    side: SavedKind? = null,
+    onSideOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     // What was saved from YouTube Music and YouTube, the latest first, each on its own side.
@@ -450,6 +454,13 @@ internal fun LibraryScreen(
     val music by viewModel.music.collectAsStateWithLifecycle()
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     val pager = rememberPagerState { LibrarySection.entries.size }
+    LaunchedEffect(side) {
+        if (side == null) return@LaunchedEffect
+        allSaved = null
+        allPlaylists = null
+        pager.scrollToPage((if (side == SavedKind.MUSIC) LibrarySection.MUSIC else LibrarySection.VIDEOS).ordinal)
+        onSideOpened()
+    }
     val musicPage = pager.currentPage == LibrarySection.MUSIC.ordinal
     val granted = if (musicPage) musicGranted else videoGranted
     LaunchedEffect(granted, allSaved, allPlaylists) {

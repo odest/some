@@ -18,6 +18,9 @@ enum class AppEntry {
 
     /** The Library tab. */
     LIBRARY,
+
+    /** The page of the files that go to other devices and come from them, over the Tools tab. */
+    TRANSFERS,
 }
 
 private const val ACTION_OPEN = "dev.odest.some.action.OPEN"

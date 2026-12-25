@@ -4,12 +4,12 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
@@ -34,9 +34,9 @@ import dev.odest.some.youtube.MusicTrack
  * other and a wider window side by side, as it does video cards. A tool opens over the tab, so
  * going back from it returns to the cards.
  *
- * @param emptyState Shows on a device none of the tools work on.
  * @param onPlayTrack Called with the song identified, when it is played.
  * @param onSearch Called with the name of the song identified, when it is searched for.
+ * @param onOpenTransfers Opens the page of the files to and from other devices.
  * @param entry A widget's, a shortcut's or the tile's way to a tool, which opens right away.
  * @param onEntryOpened Called once [entry] is open, so it doesn't open again.
  */
@@ -44,9 +44,9 @@ import dev.odest.some.youtube.MusicTrack
 @Composable
 fun ToolsScreen(
     contentPadding: PaddingValues,
-    emptyState: @Composable (Modifier) -> Unit,
     onPlayTrack: (MusicTrack) -> Unit,
     onSearch: (String) -> Unit,
+    onOpenTransfers: () -> Unit,
     entry: AppEntry?,
     onEntryOpened: () -> Unit,
 ) {
@@ -60,22 +60,22 @@ fun ToolsScreen(
         onEntryOpened()
     }
 
-    if (canRecognize) {
-        val gridState = rememberLazyGridState()
-        ScrollToTopOnReselect(gridState)
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(VideoCardMinWidth),
-            state = gridState,
-            contentPadding = PaddingValues(
-                start = EdgePadding,
-                top = EdgePadding + contentPadding.calculateTopPadding(),
-                end = EdgePadding,
-                bottom = EdgePadding + contentPadding.calculateBottomPadding(),
-            ),
-            horizontalArrangement = Arrangement.spacedBy(ItemGap),
-            verticalArrangement = Arrangement.spacedBy(ItemGap),
-            modifier = Modifier.fillMaxSize(),
-        ) {
+    val gridState = rememberLazyGridState()
+    ScrollToTopOnReselect(gridState)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(VideoCardMinWidth),
+        state = gridState,
+        contentPadding = PaddingValues(
+            start = EdgePadding,
+            top = EdgePadding + contentPadding.calculateTopPadding(),
+            end = EdgePadding,
+            bottom = EdgePadding + contentPadding.calculateBottomPadding(),
+        ),
+        horizontalArrangement = Arrangement.spacedBy(ItemGap),
+        verticalArrangement = Arrangement.spacedBy(ItemGap),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        if (canRecognize) {
             item {
                 ToolCard(
                     icon = Icons.Outlined.GraphicEq,
@@ -86,8 +86,15 @@ fun ToolsScreen(
                 )
             }
         }
-    } else {
-        emptyState(Modifier.fillMaxSize().padding(contentPadding))
+        item {
+            ToolCard(
+                icon = Icons.Outlined.SwapHoriz,
+                shape = MaterialShapes.Cookie4Sided,
+                title = stringResource(R.string.transfer_title),
+                summary = stringResource(R.string.transfer_summary),
+                onClick = onOpenTransfers,
+            )
+        }
     }
 
     if (recognizing) {
