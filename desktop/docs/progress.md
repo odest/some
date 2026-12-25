@@ -62,6 +62,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Song recognition, from its card in Tools, with Play, Download as music, and Search
   for it. Tried with a real song from the computer's own speakers. The three choices, and a microphone
   that is missing or not allowed, were only tried in tests and pictures.
+- File transfer, from its card in Tools, with the devices nearby that have Some or LocalSend. What was tried is
+  in [Tools](../../docs/tools.md#done).
 
 ## Next
 
@@ -77,6 +79,7 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   that stands in for it doesn't say when they came out.
 - A download ends with the app. On the phone it goes on without it. What was written until then is
   deleted when the app is opened again.
+- A transfer of files ends with the app, too, and the other side is told that the connection was lost.
 - The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck
