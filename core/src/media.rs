@@ -5,6 +5,7 @@
 //! is lost and it takes as long as copying the file. The price is that a video can only start at a
 //! picture that needs no other, see [`Media::start`].
 
+mod mp3;
 mod mp4;
 
 use std::{
@@ -122,6 +123,7 @@ pub struct Media<R> {
 
 /// What is known of a file, by its kind
 enum Held {
+    Mp3(mp3::Song),
     Mp4(mp4::Movie),
 }
 
@@ -133,6 +135,8 @@ impl<R: Read + Seek> Media<R> {
         file.by_ref().take(16).read_to_end(&mut start)?;
         let held = if mp4::is(&start) {
             Held::Mp4(mp4::Movie::read(&mut file)?)
+        } else if mp3::is(&start) {
+            Held::Mp3(mp3::Song::read(&mut file)?)
         } else {
             return Err(Error::Unsupported("this kind of file"));
         };
@@ -141,6 +145,7 @@ impl<R: Read + Seek> Media<R> {
 
     pub fn about(&self) -> About {
         match &self.held {
+            Held::Mp3(song) => song.about(),
             Held::Mp4(movie) => movie.about(),
         }
     }
@@ -150,6 +155,7 @@ impl<R: Read + Seek> Media<R> {
     /// anywhere.
     pub fn start(&self, keep: Keep, from: f64) -> f64 {
         match &self.held {
+            Held::Mp3(_) => from,
             Held::Mp4(movie) => movie.start(keep, from),
         }
     }
@@ -157,6 +163,7 @@ impl<R: Read + Seek> Media<R> {
     /// The ending of the name of what is made of it, such as "m4a"
     pub fn ending(&self, keep: Keep) -> &'static str {
         match &self.held {
+            Held::Mp3(_) => "mp3",
             Held::Mp4(movie) => movie.ending(keep),
         }
     }
@@ -169,7 +176,17 @@ impl<R: Read + Seek> Media<R> {
         {
             return Err(Error::Nothing);
         }
+        let about = self.about();
+        let left = match make.keep {
+            Keep::All => true,
+            Keep::Sound(number) => number < about.sounds.len(),
+            Keep::Silent => about.pictures,
+        };
+        if !left {
+            return Err(Error::Nothing);
+        }
         match &self.held {
+            Held::Mp3(song) => song.make(&mut self.file, make, out, work)?,
             Held::Mp4(movie) => movie.make(&mut self.file, make, out, work)?,
         }
         out.flush()?;
@@ -187,6 +204,47 @@ fn copy(file: &mut impl Read, out: &mut impl Write, size: u64, buffer: &mut Vec<
         left -= buffer.len() as u64;
     }
     Ok(())
+}
+
+/// A file that is read from its start to its end, looking ahead.
+struct Ahead<R> {
+    file: R,
+    /// Where it is in the file
+    at: u64,
+    bytes: Vec<u8>,
+    /// How many of `bytes` lie behind
+    past: usize,
+}
+
+impl<R: Read> Ahead<R> {
+    /// Goes on with `file`, which is at `at`.
+    fn new(file: R, at: u64) -> Self {
+        Self {
+            file,
+            at,
+            bytes: Vec::new(),
+            past: 0,
+        }
+    }
+
+    /// The next `count` bytes, or fewer at the end of the file
+    fn see(&mut self, count: usize) -> Result<&[u8]> {
+        if self.bytes.len() - self.past < count {
+            self.bytes.drain(..self.past);
+            self.past = 0;
+            let more = count.max(1 << 16) - self.bytes.len();
+            let more = self.file.by_ref().take(more as u64);
+            { more }.read_to_end(&mut self.bytes)?;
+        }
+        let seen = &self.bytes[self.past..];
+        Ok(&seen[..count.min(seen.len())])
+    }
+
+    /// Goes past `count` of the bytes that were seen.
+    fn skip(&mut self, count: usize) {
+        self.past += count;
+        self.at += count as u64;
+    }
 }
 
 /// The numbers of a file, one after the other, with the first byte being the highest.

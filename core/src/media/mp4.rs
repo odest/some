@@ -232,7 +232,10 @@ impl Track {
         let (mut wait, mut plays) = (0, None::<(i64, i64)>);
         for _ in 0..fields.u32()? {
             let (length, start) = if version == 1 {
-                (fields.number(8)?, (fields.number(8)? as i64).min(LATEST))
+                (
+                    fields.number(8)?,
+                    (fields.number(8)? as i64).clamp(-LATEST, LATEST),
+                )
             } else {
                 (fields.number(4)?, i64::from(fields.u32()? as i32))
             };
