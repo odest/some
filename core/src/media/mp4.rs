@@ -634,9 +634,26 @@ impl Track {
             language: language
                 .filter(|it| it != "und" && it.bytes().all(|b| b.is_ascii_lowercase())),
             name: name.filter(|name| !name.trim().is_empty()),
-            channels: channels.map_or(0, |channels| u16::from_be_bytes(*channels)),
+            channels: shape
+                .and_then(dolby)
+                .or(channels.map(|channels| u16::from_be_bytes(*channels)))
+                .unwrap_or(0),
         }
     }
+}
+
+/// How many channels the sound that `format` describes has, if it is one of Dolby's. Of those the usual
+/// place always says 2.
+fn dolby(format: &[u8]) -> Option<u16> {
+    let about = format.get(28..)?;
+    // Three bits for how many are in front and behind, and one for the bass
+    let shape = if let Some(ac3) = find(about, b"dac3") {
+        ac3.get(1)? >> 2
+    } else {
+        *find(about, b"dec3")?.get(3)?
+    };
+    let around = [2, 1, 2, 3, 3, 4, 4, 5][usize::from(shape >> 1 & 7)];
+    Some(around + u16::from(shape & 1))
 }
 
 /// Adds the samples in the box `moof` at `place` to their tracks, in a file of `whole` bytes. Files
@@ -1146,6 +1163,16 @@ mod tests {
             samples.iter().map(|it| it.key).collect()
         };
         assert_eq!(keys(&whole), keys(&film));
+    }
+
+    #[test]
+    fn dolby_sound_says_how_many_channels_it_has() {
+        let format = |kind, about: &[u8]| [vec![0; 28], boxed(kind, &[about])].concat();
+        // Three in front, two behind, and the bass
+        assert_eq!(dolby(&format(b"dac3", &[0x10, 0x3d, 0xe0])), Some(6));
+        assert_eq!(dolby(&format(b"dec3", &[0x0e, 0, 0x20, 0x0f, 0])), Some(6));
+        assert_eq!(dolby(&format(b"dac3", &[0x10, 0x11, 0x40])), Some(2));
+        assert_eq!(dolby(&format(b"esds", &[0; 4])), None);
     }
 
     #[test]
