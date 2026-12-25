@@ -1,6 +1,6 @@
 # Tools
 
-What the apps can do besides playing media is in the Tools tab, a card each. This file says how it is
+What the apps can do besides playing media is in the Tools tab. This file says how it is
 built, what was decided on the way, and how far the work is.
 
 ## Structure
@@ -8,7 +8,7 @@ built, what was decided on the way, and how far the work is.
 | | Android | Desktop |
 |---|---|---|
 | The page | `ui/tools/ToolsScreen.kt` | `src/screens/tools.rs` |
-| A card | `ui/tools/ToolCard.kt` | `src/screens/tools.rs` |
+| A card, and a row of the list | `ui/tools/ToolCard.kt` | `src/screens/tools.rs` |
 | Music recognition | `ui/tools/RecognitionSheet.kt`, `recognition/` | `src/screens/dialogs.rs`, `src/recognition.rs` |
 | File transfer | `ui/tools/`, `transfer/` | `src/screens/transfer.rs`, `src/transfers.rs` |
 | Media tools | `ui/tools/MediaToolScreen.kt`, `ui/tools/SongDetailsScreen.kt`, `media/` | `src/screens/bench.rs`, `src/screens/details.rs` |
@@ -25,8 +25,12 @@ LocalSend's core in `core/localsend/`.
 
 - **Tools is the fourth of five tabs**: Home, Search, Library, Tools, Settings. Its icon is a toolbox. A
   wrench beside Settings' gear would look like more settings.
-- **Every tool is the same card**, whatever their number: its icon on a Material shape of its own, over its
-  name and what it does. The page has no layout for one tool or for two that a third would break.
+- **Music recognition and file transfer have large cards, the other tools small ones under them.** These two are
+  used for their own sake and in a hurry, the others once there is a file to change. All have the icon on a
+  Material shape of its own, the name, and what the tool does.
+- **The page's width decides, on both apps.** The large cards are side by side from 220 dp each on, so also on a
+  phone that is held sideways. The small ones are a list, and from 320 dp each on cards in two columns or in
+  four, never three: none is alone in a row, and their edges are those of the large ones.
 - **A tool opens over the page, not in the card.** Going back from it returns to the cards, however it was
   opened.
 - **A tool the device can't run has no card**, as music recognition without a microphone. There is no
@@ -34,9 +38,8 @@ LocalSend's core in `core/localsend/`.
 
 ### On Android
 
-- The cards are as wide as video cards and follow the same grid: one column on a phone, more on a wider
-  window. Side by side on a phone, a description of three words would take three lines.
-- The picture on a card is tall, so the second card is already within the thumb's reach.
+- The large cards are one below the other on a phone, and only so high that on the smallest one the list
+  shows under them.
 - The app shortcut, the Search widget's button, and the Quick Settings tile open the Tools tab listening.
   Going back closes the panel, then goes to Home as from any tab, then leaves the app.
 - "Search for it" closes the panel before it goes to the Search tab, which searches right away without
@@ -44,10 +47,6 @@ LocalSend's core in `core/localsend/`.
 
 ### On the desktop
 
-- **A card is lower and wider than the phone's**: the shape beside the words instead of over them. There is
-  width to spare and a pointer needs no large target, so more tools fit without scrolling.
-- The columns follow from the page's width, at least 320 dp each. A single card stays as wide as one column
-  rather than stretching across the page.
 - In a wide window Tools is in the rail under Library, and Settings keeps its place at the foot.
 - Without a microphone the card stays and its dialog says what is wrong, as before: a computer's microphone
   comes and goes with its plug.
