@@ -1611,6 +1611,16 @@ impl Render for SomeApp {
             .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
                 app.press_key(&event.keystroke, window, cx);
             }))
+            .on_drag_move(|dragged: &DragMoveEvent<ExternalPaths>, window, cx| {
+                // Nothing is under the pointer for GPUI after a key was pressed, until the mouse moves.
+                // Files that are dragged over the window don't count as that by themselves.
+                if window.last_input_was_keyboard() {
+                    let moved = dragged.event.clone();
+                    window.defer(cx, move |window, cx| {
+                        window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+                    });
+                }
+            })
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
             .child(mouse_back)
