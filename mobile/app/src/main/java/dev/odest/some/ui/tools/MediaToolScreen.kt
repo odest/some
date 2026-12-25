@@ -121,7 +121,7 @@ private val PreviewMinHeight = 120.dp
 private const val PREVIEW_SHARE = 0.36f
 
 /** What is left for the preview on a page too low for [PreviewMinHeight]. */
-private val LowPreviewMinHeight = 96.dp
+private val LowPreviewMinHeight = 72.dp
 
 private val SignSize = 40.dp
 
