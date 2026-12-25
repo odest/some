@@ -1,6 +1,5 @@
 package dev.odest.some.ui.tools
 
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -96,7 +95,6 @@ import dev.odest.some.R
 import dev.odest.some.download.Downloads
 import dev.odest.some.media.MediaTool
 import dev.odest.some.media.NewMedia
-import dev.odest.some.player.formatTime
 import dev.odest.some.ui.components.ContainerCorner
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.HeaderHeight
@@ -313,7 +311,7 @@ internal fun ScrollingPane(
     )
 }
 
-/** What can be chosen of the open file, and what there is to know before it is saved. */
+/** What can be chosen of the open file. */
 @Composable
 private fun Choices(job: MediaJob, viewModel: MediaToolViewModel) {
     when (job.tool) {
@@ -321,17 +319,6 @@ private fun Choices(job: MediaJob, viewModel: MediaToolViewModel) {
         MediaTool.SOUND -> if (job.media.sounds.size > 1) Sounds(job, viewModel::pickSound)
         else -> Unit
     }
-    val hint = when (job.tool) {
-        MediaTool.CUT -> if (job.span.starts.isEmpty()) R.string.media_part_hint else R.string.media_start_hint
-        MediaTool.SOUND -> R.string.media_sound_hint
-        else -> R.string.media_silent_hint
-    }
-    Text(
-        text = stringResource(hint),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = EdgePadding, vertical = ItemGap),
-    )
 }
 
 /** The sounds of a video, one of which is taken. */
@@ -449,7 +436,6 @@ private fun Saving(progress: Float, onStop: () -> Unit) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Saved(made: NewMedia, onPlay: (NewMedia) -> Unit, onOpenLibrary: (SavedKind) -> Unit) {
-    val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(RowLeadingGap), verticalAlignment = Alignment.CenterVertically) {
         Box(
             contentAlignment = Alignment.Center,
@@ -457,19 +443,13 @@ private fun Saved(made: NewMedia, onPlay: (NewMedia) -> Unit, onOpenLibrary: (Sa
         ) {
             Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.media_saved_as, made.name),
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${formatTime((made.seconds * 1_000).toLong())} · ${Formatter.formatShortFileSize(context, made.size)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = stringResource(R.string.media_saved_as, made.name),
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
         FilledTonalButton(

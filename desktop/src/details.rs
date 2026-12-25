@@ -99,7 +99,6 @@ pub struct Sheet {
     path: PathBuf,
     /// As the file is called
     pub name: String,
-    pub size: u64,
     /// What the file says
     details: Details,
     /// Whether the file has a cover
@@ -208,12 +207,11 @@ fn read(path: PathBuf) -> Result<Sheet, Trouble> {
     }
     let read = || {
         let mut file = File::open(&path)?;
-        let size = file.metadata()?.len();
         let details = Details::read(&mut file)?;
         let cover = media::cover(&mut file)?;
-        Ok((size, details, cover))
+        Ok((details, cover))
     };
-    let (size, details, cover) = read().map_err(|error: media::Error| {
+    let (details, cover) = read().map_err(|error: media::Error| {
         log::warn!("couldn't read what a song says: {error}");
         Trouble::from(error)
     })?;
@@ -221,7 +219,6 @@ fn read(path: PathBuf) -> Result<Sheet, Trouble> {
     Ok(Sheet {
         name: name.to_string_lossy().into_owned(),
         path,
-        size,
         details,
         has_cover: cover.is_some(),
         change: Change::Keep,
@@ -266,10 +263,24 @@ impl SomeApp {
         self.read_details(path, cx);
     }
 
-    /// Opens the song that waits for the changes to go.
+    /// Closes the song. Changes to it don't go without a question.
+    pub fn put_details_away(&mut self, cx: &mut Context<Self>) {
+        let desk = &mut self.bench.desk;
+        if desk.sheet.as_ref().is_some_and(|sheet| sheet.saving) {
+            return;
+        }
+        if desk.is_changed(cx) {
+            desk.next = None;
+            return self.ask(Dialog::DiscardDetails);
+        }
+        self.close_details(cx);
+    }
+
+    /// Opens the song that waits for the changes to go, or closes the one they are in.
     pub fn discard_details(&mut self, cx: &mut Context<Self>) {
-        if let Some(path) = self.bench.desk.next.take() {
-            self.read_details(path, cx);
+        match self.bench.desk.next.take() {
+            Some(path) => self.read_details(path, cx),
+            None => self.close_details(cx),
         }
     }
 
@@ -382,6 +393,53 @@ impl SomeApp {
                 if let Some(old) = sheet.cover.replace(Arc::new(shown)) {
                     cx.drop_image(old, None);
                 }
+                cx.notify();
+            });
+        }));
+    }
+
+    /// Saves the cover of the open song, as it will be, as a picture where the user wants it.
+    pub fn save_cover(&mut self, cx: &mut Context<Self>) {
+        let sheet = self.bench.desk.sheet.as_ref();
+        let Some(sheet) = sheet.filter(|sheet| sheet.is_covered()) else {
+            return;
+        };
+        let (path, change) = (sheet.path.clone(), sheet.change.clone());
+        self.bench.desk.choosing = Some(cx.spawn(async move |app, cx| {
+            let song = path.clone();
+            let cover = away(cx, move || match change {
+                Change::Replace(picture) => Ok(Some(picture)),
+                _ => media::cover(&mut File::open(song)?).map(|cover| cover.map(Arc::from)),
+            });
+            let saved = match cover.await {
+                Ok(Some(cover)) => {
+                    let name = path.with_extension(pictures::ending(&cover));
+                    let name = name.file_name().unwrap_or_default().to_string_lossy();
+                    let folder = path.parent().unwrap_or(Path::new("."));
+                    let file = app.update(cx, |_, cx| cx.prompt_for_new_path(folder, Some(&name)));
+                    let Ok(file) = file else {
+                        return;
+                    };
+                    let Ok(Ok(Some(file))) = file.await else {
+                        return;
+                    };
+                    away(cx, move || Ok(fs::write(file, &cover)?)).await
+                }
+                // Somebody took it away in the meantime.
+                Ok(None) => return,
+                Err(error) => Err(error),
+            };
+            let _ = app.update(cx, |app, cx| {
+                app.say(
+                    match saved {
+                        Ok(()) => texts::media_cover_saved(),
+                        Err(error) => {
+                            log::warn!("couldn't save a cover: {error}");
+                            Failure::from(error).words()
+                        }
+                    },
+                    cx,
+                );
                 cx.notify();
             });
         }));
@@ -581,6 +639,50 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_cover_is_saved_as_a_picture(cx: &mut TestAppContext) {
+        let (folder, path) = Folder::with("song.mp3", "Example.mp3");
+        let (app, cx) = open(cx);
+        open_in(Tool::Details, &path, &app, cx);
+        let save = |to: &Path, cx: &mut VisualTestContext| {
+            app.update(cx, |app, cx| {
+                app.message = None;
+                app.save_cover(cx);
+            });
+            cx.run_until_parked();
+            cx.simulate_new_path_selection(|beside| {
+                assert_eq!(beside, folder.0);
+                Some(to.to_owned())
+            });
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.message.clone())
+        };
+        // One that isn't in the song yet is the one that is seen.
+        let picture = a_picture(&folder, "cover.png", 40, 30);
+        app.update(cx, |app, cx| app.take_cover(picture.clone(), cx));
+        cx.run_until_parked();
+        let to = folder.0.join("saved.png");
+        let said = save(&to, cx);
+        assert_eq!(said.as_deref(), Some(texts::media_cover_saved()));
+        assert_eq!(fs::read(&to).unwrap(), fs::read(&picture).unwrap());
+        assert_eq!(pictures::ending(&fs::read(&to).unwrap()), "png");
+        // Once it is in the song, it comes from there.
+        app.update(cx, |app, cx| app.save_details(cx));
+        cx.run_until_parked();
+        let to = folder.0.join("again.png");
+        save(&to, cx);
+        assert_eq!(cover_of(&path), Some(fs::read(&to).unwrap()));
+        let said = save(&folder.0.join("missing").join("cover.png"), cx);
+        assert_eq!(said.as_deref(), Some(Failure::Other.words()));
+        // There is nothing to save without one.
+        app.update(cx, |app, cx| {
+            app.remove_cover(cx);
+            app.save_cover(cx);
+        });
+        cx.run_until_parked();
+        assert!(!cx.did_prompt_for_new_path());
+    }
+
+    #[gpui_kit::test]
     fn changes_do_not_go_without_a_question(cx: &mut TestAppContext) {
         let (_folder, one) = Folder::with("song.mp3", "One.mp3");
         let (_other, two) = Folder::with("song.m4a", "Two.m4a");
@@ -605,6 +707,22 @@ mod tests {
         cx.run_until_parked();
         assert_eq!(name(cx).as_deref(), Some("Two.m4a"));
         assert!(!is_changed(&app, cx));
+        // Putting it away asks as well, even after another song was asked for in vain.
+        write_in(Field::Album, "Another Album", &app, cx);
+        app.update(cx, |app, cx| {
+            app.open_details(one.clone(), cx);
+            app.dialog = None;
+            app.put_media_away(cx);
+            assert_eq!(app.dialog.take(), Some(Dialog::DiscardDetails));
+            assert!(app.bench.desk.is_changed(cx));
+            app.discard_details(cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(name(cx), None);
+        open_in(Tool::Details, &two, &app, cx);
+        app.update(cx, |app, cx| app.put_media_away(cx));
+        assert_eq!(name(cx), None);
+        open_in(Tool::Details, &two, &app, cx);
         // With nothing to lose, the tool starts anew.
         app.update(cx, |app, cx| app.open_tool(Tool::Details, cx));
         assert_eq!(name(cx), None);

@@ -199,8 +199,9 @@ impl Span {
         }
     }
 
+    /// How long it is, between its ends as they are shown.
     pub fn seconds(&self) -> f64 {
-        self.until - self.from
+        tenths(self.until) - tenths(self.from)
     }
 
     /// Whether nothing would be cut off.
@@ -306,6 +307,8 @@ pub struct Preview {
     changes: Option<Task<()>>,
     /// The frame it is at
     pub frame: Option<Picture>,
+    /// How many times as wide as high the video is, once that is known
+    pub aspect: Option<f64>,
     /// Where it is, in seconds
     pub at: f64,
     pub playing: bool,
@@ -319,6 +322,11 @@ pub struct Preview {
 }
 
 impl Preview {
+    /// Whether the first frame is still to come.
+    pub fn is_loading(&self) -> bool {
+        self.frame.is_none() && !self.failed
+    }
+
     /// Asks for frames of this size. Called while it is drawn.
     pub fn draw_in(&self, size: (u32, u32)) {
         if size.0 > 0
@@ -391,7 +399,6 @@ impl Failure {
 struct Found {
     path: PathBuf,
     name: String,
-    size: u64,
     media: Media,
     details: Details,
     has_cover: bool,
@@ -403,7 +410,6 @@ pub struct Job {
     pub path: PathBuf,
     /// As the file is called
     pub name: String,
-    pub size: u64,
     media: Arc<Media>,
     pub about: About,
     /// What a song says about itself
@@ -429,7 +435,6 @@ impl Job {
             tool,
             path: found.path,
             name: found.name,
-            size: found.size,
             details: found.details,
             has_cover: found.has_cover,
             look: match about.pictures {
@@ -456,6 +461,11 @@ impl Job {
         let stem = Path::new(&self.name).file_stem().and_then(|it| it.to_str());
         let title = self.details.title.as_deref();
         title.or(stem).unwrap_or(&self.name)
+    }
+
+    /// Whether something would be lost with it.
+    fn is_begun(&self) -> bool {
+        self.making.is_some() || !self.span.is_whole() || self.sound != 0
     }
 
     /// Whether there is something to make.
@@ -593,15 +603,14 @@ fn look(path: PathBuf, tool: Tool) -> Result<Found, Trouble> {
     }
     let read = || {
         let mut file = File::open(&path)?;
-        let size = file.metadata()?.len();
         let media = Media::read(&mut file)?;
         let is_song = !media.about().pictures;
         // A song that says nothing of itself can be cut as well.
         let details = is_song.then(|| Details::read(&mut file).ok()).flatten();
         let has_cover = is_song && media::cover(&mut file).is_ok_and(|cover| cover.is_some());
-        Ok((size, media, details.unwrap_or_default(), has_cover))
+        Ok((media, details.unwrap_or_default(), has_cover))
     };
-    let (size, media, details, has_cover) = read().map_err(|error: media::Error| {
+    let (media, details, has_cover) = read().map_err(|error: media::Error| {
         log::warn!("couldn't open a file: {error}");
         Trouble::from(error)
     })?;
@@ -612,7 +621,6 @@ fn look(path: PathBuf, tool: Tool) -> Result<Found, Trouble> {
     Ok(Found {
         name: name.to_string_lossy().into_owned(),
         path,
-        size,
         media,
         details,
         has_cover,
@@ -644,13 +652,14 @@ fn write(
 }
 
 impl SomeApp {
-    /// Opens the page of `tool`. What was begun there and not saved is still there.
+    /// Opens the page of `tool`. What was begun there and not saved is still there, but not a file that
+    /// was only opened.
     pub fn open_tool(&mut self, tool: Tool, cx: &mut Context<Self>) {
         let job = self.bench.job.as_ref();
-        let is_done = job.is_some_and(|job| job.made.is_some());
+        let stays = job.is_some_and(|job| job.tool == tool && job.made.is_none() && job.is_begun());
         if tool == Tool::Details {
             self.tidy_details(cx);
-        } else if is_done || job.is_some_and(|job| job.tool != tool) {
+        } else if !stays {
             self.close_media(cx);
         }
         self.bench.opening = None;
@@ -673,6 +682,18 @@ impl SomeApp {
     /// Whether the user picks a file for a tool among those on this computer.
     pub fn chooses_media(&self) -> bool {
         self.shows_bench() && !self.bench.is_busy()
+    }
+
+    /// Closes the file that is open in the tool, for another one to be chosen from the list. Changes to a
+    /// song don't go without a question.
+    pub fn put_media_away(&mut self, cx: &mut Context<Self>) {
+        self.bench.trouble = None;
+        if self.bench.tool == Tool::Details {
+            self.put_details_away(cx);
+        } else {
+            self.close_media(cx);
+        }
+        cx.notify();
     }
 
     fn close_media(&mut self, cx: &mut Context<Self>) {
@@ -799,8 +820,11 @@ impl SomeApp {
         };
         if !shows {
             if job.preview.player.is_some() || job.preview.playing {
+                // The frame shows until there is another one, once the page is back.
                 job.preview = Preview {
                     at: job.preview.at,
+                    frame: job.preview.frame.take(),
+                    aspect: job.preview.aspect,
                     ..Preview::default()
                 };
             }
@@ -869,6 +893,7 @@ impl SomeApp {
             preview.frame = Some(frame);
         }
         let status = player.status();
+        preview.aspect = status.aspect.or(preview.aspect);
         match status.state {
             State::Idle => return,
             State::Failed => {
@@ -1388,6 +1413,9 @@ pub mod tests {
         span.move_end(100.);
         span.move_start(-100.);
         assert!(span.is_whole());
+        // It is as long as its ends say.
+        let span = Span::new(634.567, Vec::new());
+        assert_eq!(words::exact(span.seconds()), words::exact(span.until));
     }
 
     #[test]
@@ -1647,6 +1675,27 @@ pub mod tests {
         open_in(Tool::Sound, &song, &app, cx);
         assert_eq!(trouble(cx), Some(Trouble::Song));
         assert!(Tool::Cut.takes(&song) && !Tool::Sound.takes(&song) && Tool::Sound.takes(&path));
+    }
+
+    #[gpui_kit::test]
+    fn a_file_that_was_only_opened_goes(cx: &mut TestAppContext) {
+        let (_folder, path) = Folder::with("film.mkv", "Example.mkv");
+        let (app, cx) = open(cx);
+        let is_open = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| !app.chooses_media());
+        for tool in [Tool::Cut, Tool::Sound, Tool::Silent] {
+            open_in(tool, &path, &app, cx);
+            assert!(is_open(cx));
+            app.update(cx, |app, cx| app.open_tool(tool, cx));
+            assert!(!is_open(cx));
+        }
+        // What was begun goes too, once it is put away.
+        open_in(Tool::Cut, &path, &app, cx);
+        cx.simulate_keystrokes("right right i");
+        app.update(cx, |app, cx| app.put_media_away(cx));
+        assert!(!is_open(cx));
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.pages.last(), Some(&Page::Bench(Tool::Cut)));
+        });
     }
 
     #[gpui_kit::test]

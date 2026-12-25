@@ -382,6 +382,13 @@ pub fn as_cover(picture: Vec<u8>) -> Option<(Vec<u8>, RenderImage)> {
     Some((file, shown))
 }
 
+/// What the name of a file with this `picture` ends in.
+pub fn ending(picture: &[u8]) -> &'static str {
+    let format = image::guess_format(picture).ok();
+    let endings = format.map_or(&[][..], |format| format.extensions_str());
+    endings.first().copied().unwrap_or("jpg")
+}
+
 /// The picture in `bytes` the way up it was taken, and whether it had to be turned for that. Not
 /// every player does so.
 fn upright(bytes: &[u8]) -> Option<(DynamicImage, bool)> {

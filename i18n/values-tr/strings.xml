@@ -176,12 +176,10 @@
     <string name="media_sound">Videodan ses al</string>
     <string name="media_sound_summary">Videonun sesini şarkı olarak kaydet.</string>
     <string name="media_which_sound">Hangi ses?</string>
-    <string name="media_sound_hint">Ses, videodaki kalitesiyle kaydedilir.</string>
     <string name="media_save_sound">Sesi kaydet</string>
     <string name="media_silent">Sesi kaldır</string>
     <string name="media_silent_summary">Videonun sessiz bir kopyasını kaydet.</string>
     <string name="media_silent_name">%1$s (sessiz)</string>
-    <string name="media_silent_hint">Asıl video olduğu gibi kalır.</string>
     <string name="media_details">Şarkı bilgileri</string>
     <string name="media_details_summary">Şarkının adını, sanatçısını, albümünü ve kapağını düzelt.</string>
     <string name="media_details_title">Ad</string>
@@ -190,6 +188,8 @@
     <string name="media_details_year">Yıl</string>
     <string name="media_details_track">Parça numarası</string>
     <string name="media_cover_choose">Kapak seç</string>
+    <string name="media_cover_save">Kapağı kaydet</string>
+    <string name="media_cover_saved">Kapak kaydedildi</string>
     <string name="media_cover_remove">Kapağı kaldır</string>
     <string name="media_cover_failed">Resim okunamadı</string>
     <string name="media_details_save">Kaydet</string>
@@ -211,11 +211,9 @@
     <string name="media_start_later">Daha geç başlat</string>
     <string name="media_end_earlier">Daha önce bitir</string>
     <string name="media_end_later">Daha geç bitir</string>
-    <string name="media_part_hint">Kalacak kısmı seçmek için uçları kaydır.</string>
-    <string name="media_start_hint">Bu video yalnızca belirli yerlerden başlayabilir. Başlangıç bu yüzden biraz kayabilir.</string>
     <string name="media_save_copy">Kopyasını kaydet</string>
     <string name="media_saving">Kaydediliyor…</string>
-    <string name="media_saved_as">“%1$s” adıyla kaydedildi</string>
+    <string name="media_saved_as">Kaydedildi: %1$s</string>
     <string name="media_save_failed">Dosya kaydedilemedi</string>
 
     <!-- Channels, artists, and subscriptions -->

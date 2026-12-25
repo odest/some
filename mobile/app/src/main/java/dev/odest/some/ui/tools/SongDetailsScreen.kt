@@ -9,6 +9,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -79,6 +81,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
 import dev.odest.some.media.MediaTool
+import dev.odest.some.media.pictureType
 import dev.odest.some.ui.components.CardCoverCorner
 import dev.odest.some.ui.components.ConfirmDialog
 import dev.odest.some.ui.components.ContainerCorner
@@ -102,7 +105,7 @@ private val LowCoverCardWidth = 288.dp
 private val LowTwoPanesMinWidth = 600.dp
 
 /** What the buttons under it need of that room, with the gaps around them. */
-private val CoverButtonsHeight = 136.dp
+private val CoverButtonsHeight = 192.dp
 
 /** The digits a year or the number of a song can have. */
 private const val NUMBER_DIGITS = 4
@@ -133,6 +136,8 @@ internal fun SongDetailsScreen(
                 is SongNews.Question -> return@collect question.launch(IntentSenderRequest.Builder(news.question).build())
                 is SongNews.Trouble -> news.trouble.text
                 SongNews.NoCover -> R.string.media_cover_failed
+                SongNews.CoverSaved -> R.string.media_cover_saved
+                is SongNews.CoverNotSaved -> news.failure.text
                 SongNews.Saved -> R.string.media_details_saved
             }
             Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -237,6 +242,8 @@ private fun SongPicture(sheet: SongSheet, size: Dp) =
 @Composable
 private fun CoverButtons(sheet: SongSheet, viewModel: SongDetailsViewModel, modifier: Modifier) {
     val files = rememberLauncherForActivityResult(OpenDocument()) { uri -> uri?.let(viewModel::pickCover) }
+    val type = remember(sheet.cover) { sheet.cover?.pictureType() ?: "image/jpeg" }
+    val saved = rememberLauncherForActivityResult(CreateDocument(type)) { uri -> uri?.let(viewModel::saveCover) }
     val pictures = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let(viewModel::pickCover) }
     val pick = {
         try {
@@ -257,9 +264,20 @@ private fun CoverButtons(sheet: SongSheet, viewModel: SongDetailsViewModel, modi
         ) {
             ButtonLabel(Icons.Outlined.AddPhotoAlternate, stringResource(R.string.media_cover_choose))
         }
+        if (sheet.cover == null) return@Column
+        TextButton(
+            // The system adds the ending that goes with the type.
+            onClick = { saved.launch(sheet.song.name.substringBeforeLast('.')) },
+            enabled = !sheet.saving,
+            shapes = ButtonDefaults.shapes(),
+            contentPadding = ButtonDefaults.SmallContentPadding,
+            modifier = Modifier.fillMaxWidth().heightIn(min = HeaderHeight),
+        ) {
+            ButtonLabel(Icons.Outlined.Download, stringResource(R.string.media_cover_save))
+        }
         TextButton(
             onClick = viewModel::removeCover,
-            enabled = !sheet.saving && sheet.cover != null,
+            enabled = !sheet.saving,
             shapes = ButtonDefaults.shapes(),
             contentPadding = ButtonDefaults.SmallContentPadding,
             modifier = Modifier.fillMaxWidth().heightIn(min = HeaderHeight),

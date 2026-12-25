@@ -80,6 +80,9 @@ internal data class MediaJob(
     val made: NewMedia? = null,
     val failure: MediaFailure? = null,
 ) {
+    /** Whether something would be lost with it. */
+    val isBegun get() = progress != null || !span.isWhole || sound != 0
+
     /** Whether there is something to make. */
     val canMake get() = progress == null && (tool != MediaTool.CUT || !span.isWhole)
 }
@@ -87,7 +90,7 @@ internal data class MediaJob(
 /**
  * The tools that make a new file of one of the user's songs or videos: what is open in them, its
  * preview, and writing the new one. What was begun stays while the app is open, until another tool
- * is used or the new file is there.
+ * is used or the new file is there. A file that was only opened goes with the page.
  */
 internal class MediaToolViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -131,7 +134,8 @@ internal class MediaToolViewModel(application: Application) : AndroidViewModel(a
         closePreview()
         if (comesBack) return
         openJob?.cancel()
-        if (job.value?.made != null) close()
+        val job = job.value ?: return
+        if (job.made != null || !job.isBegun) close()
     }
 
     /** Opens the file at [uri] in [tool], in place of the one before. */

@@ -209,14 +209,12 @@
     <string name="media_sound_summary">Save the sound of a video as a song.</string>
     <!-- Over the sounds of a video that has several, such as in different languages -->
     <string name="media_which_sound">Which sound?</string>
-    <string name="media_sound_hint">The sound is saved as good as it is in the video.</string>
     <string name="media_save_sound">Save sound</string>
     <!-- Makes a video silent -->
     <string name="media_silent">Remove sound</string>
     <string name="media_silent_summary">Save a copy of a video without its sound.</string>
     <!-- What the new file is called. %1$s is the name of the original. -->
     <string name="media_silent_name">%1$s (silent)</string>
-    <string name="media_silent_hint">The video itself stays as it is.</string>
     <!-- What a song says about itself, which can be corrected -->
     <string name="media_details">Edit song details</string>
     <string name="media_details_summary">Correct the title, artist, album, and cover of a song.</string>
@@ -228,6 +226,8 @@
     <!-- The number of the song on its album -->
     <string name="media_details_track">Track number</string>
     <string name="media_cover_choose">Choose cover</string>
+    <string name="media_cover_save">Save cover</string>
+    <string name="media_cover_saved">Cover saved</string>
     <string name="media_cover_remove">Remove cover</string>
     <string name="media_cover_failed">Couldn\'t read the picture</string>
     <!-- On a button: writes the corrected details into the file -->
@@ -256,14 +256,11 @@
     <string name="media_start_later">Start later</string>
     <string name="media_end_earlier">End earlier</string>
     <string name="media_end_later">End later</string>
-    <string name="media_part_hint">Move the ends to choose the part to keep.</string>
-    <!-- Why the start doesn't stay where the user puts it -->
-    <string name="media_start_hint">This video can only start at some places, so its start may move a little.</string>
     <!-- Saves what was made as a new file, and leaves the original as it is -->
     <string name="media_save_copy">Save copy</string>
     <string name="media_saving">Saving…</string>
-    <!-- %1$s is the name of the new file -->
-    <string name="media_saved_as">Saved as “%1$s”</string>
+    <!-- %1$s is the name of the new file. It comes last, since a long one is cut off at its end. -->
+    <string name="media_saved_as">Saved as %1$s</string>
     <string name="media_save_failed">Couldn\'t save the file</string>
 
     <!-- Channels, artists, and subscriptions -->

@@ -51,10 +51,16 @@ internal suspend fun coverFrom(context: Context, uri: Uri): ByteArray? = withCon
     }
 }
 
-private fun ByteArray.isCover(): Boolean {
+/** The type of the picture in it, or null if it has none. */
+internal fun ByteArray.pictureType(): String? {
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(this, 0, size, options)
-    if (options.outMimeType != "image/jpeg" && options.outMimeType != "image/png" || size > LARGEST_COVER) return false
+    return options.outMimeType
+}
+
+private fun ByteArray.isCover(): Boolean {
+    val type = pictureType()
+    if (type != "image/jpeg" && type != "image/png" || size > LARGEST_COVER) return false
     val turn = ExifInterface(ByteArrayInputStream(this)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     // Not every player turns it.
     return turn == ExifInterface.ORIENTATION_NORMAL || turn == ExifInterface.ORIENTATION_UNDEFINED

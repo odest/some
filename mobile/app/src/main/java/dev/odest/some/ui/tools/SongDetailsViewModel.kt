@@ -28,6 +28,7 @@ import dev.odest.some.music.LikedSongs
 import dev.odest.some.music.toLikedSong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -157,6 +158,27 @@ internal class SongDetailsViewModel(application: Application) : AndroidViewModel
         }
     }
 
+    /** Saves the cover, as it will be, as a picture at [uri]. */
+    fun saveCover(uri: Uri) {
+        val cover = _sheet.value?.cover ?: return
+        viewModelScope.launch {
+            val news = try {
+                withContext(Dispatchers.IO) {
+                    val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                    checkNotNull(out) { "$uri can't be opened" }.use { it.write(cover) }
+                }
+                SongNews.CoverSaved
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Whatever the app that has the folder threw
+                Log.w(TAG, "A cover wasn't saved", e)
+                SongNews.CoverNotSaved(if (e.isFull) MediaFailure.FULL else MediaFailure.OTHER)
+            }
+            _news.trySend(news)
+        }
+    }
+
     /** Takes the cover off. */
     fun removeCover() {
         coverJob?.cancel()
@@ -246,6 +268,10 @@ internal sealed interface SongNews {
 
     /** A picture can't be read. */
     data object NoCover : SongNews
+
+    data object CoverSaved : SongNews
+
+    class CoverNotSaved(val failure: MediaFailure) : SongNews
 
     data object Saved : SongNews
 

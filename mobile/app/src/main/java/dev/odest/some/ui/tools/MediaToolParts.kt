@@ -44,6 +44,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -95,6 +96,8 @@ import dev.odest.some.media.OpenMedia
 import dev.odest.some.media.exactTime
 import dev.odest.some.media.readTime
 import dev.odest.some.player.soundLabels
+import dev.odest.some.ui.components.CardCoverCorner
+import dev.odest.some.ui.components.CardPadding
 import dev.odest.some.ui.components.ContainerCorner
 import dev.odest.some.ui.components.CoverCorner
 import dev.odest.some.ui.components.EdgePadding
@@ -134,7 +137,8 @@ private val SelectionHandleHeight = 32.dp
 internal fun PreviewLine(job: MediaJob, viewModel: MediaToolViewModel, height: Dp, modifier: Modifier = Modifier) {
     if (job.media.isVideo) {
         BoxWithConstraints(modifier.fillMaxWidth()) {
-            Video(viewModel, Modifier.fillMaxWidth().height((maxWidth * 9 / 16).coerceAtMost(height)))
+            val edges = CardPadding * 2
+            Video(viewModel, Modifier.fillMaxWidth().height(((maxWidth - edges) * 9 / 16 + edges).coerceAtMost(height)))
         }
     } else {
         Surface(shape = RoundedCornerShape(ContainerCorner), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier) {
@@ -201,29 +205,35 @@ private fun SongWords(media: OpenMedia, align: TextAlign) {
     }
 }
 
-/** The video, which a tap plays or pauses. */
+/** The card with the video, which a tap plays or pauses. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Video(viewModel: MediaToolViewModel, modifier: Modifier) {
     val preview = viewModel.preview
     val label = stringResource(if (preview?.playing == true) R.string.player_pause else R.string.player_play)
+    val background = MaterialTheme.colorScheme.surfaceContainer
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .clip(RoundedCornerShape(ContainerCorner))
-            .background(MaterialTheme.colorScheme.scrim)
-            .clickable(enabled = preview?.failed == false, onClickLabel = label, onClick = viewModel::togglePreview),
+        modifier = modifier.clip(RoundedCornerShape(ContainerCorner)).background(background).padding(CardPadding),
     ) {
-        if (preview == null) return@Box
+        if (preview == null) return@Box LoadingIndicator()
         val presentation = rememberPresentationState(preview.player)
         // A texture view, unlike the default surface view, is clipped to the rounded corners.
         PlayerSurface(
             player = preview.player,
             surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-            modifier = Modifier.resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp),
+            modifier = Modifier
+                .resizeWithContentScale(ContentScale.Fit, presentation.videoSizeDp)
+                .clip(RoundedCornerShape(CardCoverCorner))
+                .clickable(enabled = !preview.failed, onClickLabel = label, onClick = viewModel::togglePreview),
         )
-        if (presentation.coverSurface) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim))
-        if (preview.failed) Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+        // The surface has to be there before the first picture is.
+        if (presentation.coverSurface) Box(Modifier.fillMaxSize().background(background))
+        when {
+            preview.failed -> Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            presentation.coverSurface -> LoadingIndicator()
+        }
     }
 }
 

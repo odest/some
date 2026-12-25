@@ -9,10 +9,9 @@ use crate::{
     dimens::*,
     pictures::drawn,
     ui::*,
-    words,
 };
 
-use super::bench::{card, facts, trouble_line};
+use super::bench::{card, file_name, trouble_line};
 
 /// How large the cover is beside the fields, and over them.
 const COVER: f32 = 280.;
@@ -20,7 +19,7 @@ const LOW_COVER: f32 = 112.;
 
 /// The cover and the fields of the open song, and what saves them.
 pub fn editor(app: &SomeApp, ui: &Ui, sheet: &Sheet, cx: &App) -> Div {
-    let file = facts("music_note", &sheet.name, words::size(sheet.size));
+    let file = file_name("music_note", &sheet.name);
     if ui.content() < TWO_PANES {
         // What saves it should be seen without scrolling.
         let top = row()
@@ -111,6 +110,14 @@ fn cover_buttons(ui: &Ui, sheet: &Sheet) -> Div {
         .child(texts::media_cover_choose())
         .disabled(sheet.saving)
         .on_click(ui.act(|app, _, cx| app.pick_cover(cx)));
+    let save = sheet.is_covered().then(|| {
+        material_button("save-cover", ButtonVariant::Text)
+            .w_full()
+            .icon(icon("download"))
+            .child(texts::media_cover_save())
+            .disabled(sheet.saving)
+            .on_click(ui.act(|app, _, cx| app.save_cover(cx)))
+    });
     let remove = sheet.is_covered().then(|| {
         material_button("remove-cover", ButtonVariant::Text)
             .w_full()
@@ -119,7 +126,11 @@ fn cover_buttons(ui: &Ui, sheet: &Sheet) -> Div {
             .disabled(sheet.saving)
             .on_click(ui.act(|app, _, cx| app.remove_cover(cx)))
     });
-    column().gap(rem(ITEM_GAP)).child(choose).children(remove)
+    column()
+        .gap(rem(ITEM_GAP))
+        .child(choose)
+        .children(save)
+        .children(remove)
 }
 
 /// What can be typed. Only the two short ones, which belong together, share a row.
