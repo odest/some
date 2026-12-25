@@ -7,6 +7,7 @@ mod bench;
 mod capture;
 mod controls;
 mod deck;
+mod details;
 mod dimens;
 mod downloads;
 mod feeds;

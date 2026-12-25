@@ -164,6 +164,12 @@ impl Controls {
         display.Update()
     }
 
+    /// Has Windows told everything again, since the picture isn't the same any more.
+    pub fn tell_anew(&mut self) {
+        self.shown = None;
+        _ = self.show_picture(None);
+    }
+
     fn show_time(&self, second: f64, length: f64) -> Result<()> {
         let line = SystemMediaTransportControlsTimelineProperties::new()?;
         line.SetStartTime(time(0.))?;

@@ -217,6 +217,27 @@
     <!-- What the new file is called. %1$s is the name of the original. -->
     <string name="media_silent_name">%1$s (silent)</string>
     <string name="media_silent_hint">The video itself stays as it is.</string>
+    <!-- What a song says about itself, which can be corrected -->
+    <string name="media_details">Edit song details</string>
+    <string name="media_details_summary">Correct the title, artist, album, and cover of a song.</string>
+    <string name="media_details_title">Title</string>
+    <string name="media_details_album">Album</string>
+    <!-- Whose album it is, which can be someone else than the artist of the song -->
+    <string name="media_details_album_artist">Album artist</string>
+    <string name="media_details_year">Year</string>
+    <!-- The number of the song on its album -->
+    <string name="media_details_track">Track number</string>
+    <string name="media_cover_choose">Choose cover</string>
+    <string name="media_cover_remove">Remove cover</string>
+    <string name="media_cover_failed">Couldn\'t read the picture</string>
+    <!-- On a button: writes the corrected details into the file -->
+    <string name="media_details_save">Save</string>
+    <string name="media_details_saved">Song details saved</string>
+    <!-- Asked before another song is opened, while the corrected details of one aren't saved -->
+    <string name="media_discard_title">Discard changes?</string>
+    <!-- %1$s: the name of the file -->
+    <string name="media_discard_message">Your changes to %1$s aren\'t saved.</string>
+    <string name="media_discard">Discard</string>
     <string name="media_choose">Choose file</string>
     <string name="media_choose_other">Choose another file</string>
     <string name="media_unsupported">This kind of file isn\'t supported</string>

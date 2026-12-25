@@ -1,6 +1,7 @@
 //! The tools that make a new file of one of the user's songs or videos: what is open in them, its
 //! preview, and writing the new one. What is in a file and how one is written is in the core, see
-//! [`some_core::media`].
+//! [`some_core::media`]. The one that corrects a file itself has only its page's frame from here, and
+//! the rest is in [`crate::details`].
 
 use std::{
     cell::Cell,
@@ -25,6 +26,7 @@ use some_core::{
 
 use crate::{
     app::{Page, SomeApp, Tab},
+    details::Desk,
     downloads::PartFile,
     feeds::away,
     film::Picture,
@@ -57,16 +59,19 @@ pub enum Tool {
     Sound,
     /// A video without its sound
     Silent,
+    /// The same song, saying something else about itself
+    Details,
 }
 
 impl Tool {
-    pub const ALL: [Self; 3] = [Self::Cut, Self::Sound, Self::Silent];
+    pub const ALL: [Self; 4] = [Self::Cut, Self::Sound, Self::Silent, Self::Details];
 
     pub fn id(self) -> &'static str {
         match self {
             Self::Cut => "cut",
             Self::Sound => "sound",
             Self::Silent => "silent",
+            Self::Details => "details",
         }
     }
 
@@ -76,6 +81,7 @@ impl Tool {
             Self::Cut => texts::media_cut(),
             Self::Sound => texts::media_sound(),
             Self::Silent => texts::media_silent(),
+            Self::Details => texts::media_details(),
         }
     }
 
@@ -84,6 +90,7 @@ impl Tool {
             Self::Cut => texts::media_cut_summary(),
             Self::Sound => texts::media_sound_summary(),
             Self::Silent => texts::media_silent_summary(),
+            Self::Details => texts::media_details_summary(),
         }
     }
 
@@ -92,23 +99,34 @@ impl Tool {
             Self::Cut => (ShapeKind::Clover4Leaf, "content_cut"),
             Self::Sound => (ShapeKind::Cookie12Sided, "music_video"),
             Self::Silent => (ShapeKind::Pentagon, "volume_off"),
+            Self::Details => (ShapeKind::Gem, "edit_note"),
         }
     }
 
-    /// Whether it does something with songs too.
     pub fn takes_songs(self) -> bool {
-        self == Self::Cut
+        matches!(self, Self::Cut | Self::Details)
+    }
+
+    pub fn takes_videos(self) -> bool {
+        self != Self::Details
     }
 
     /// Whether what is at `path` looks as if it could be opened. What is in it decides in the end.
     pub fn takes(self, path: &Path) -> bool {
         const VIDEOS: [&str; 6] = ["mp4", "m4v", "mov", "3gp", "mkv", "webm"];
-        const SONGS: [&str; 7] = ["mp3", "m4a", "m4b", "mka", "opus", "flac", "wav"];
+        const SONGS: [&str; 6] = ["mp3", "m4a", "m4b", "opus", "flac", "wav"];
+        // Of these a new file can't be made, or they can't be corrected.
+        const CORRECTED: [&str; 5] = ["ogg", "oga", "aac", "aif", "aiff"];
+        const MADE: [&str; 1] = ["mka"];
         let ending = path.extension().and_then(|ending| ending.to_str());
         ending.is_some_and(|ending| {
             let ending = ending.to_ascii_lowercase();
-            VIDEOS.contains(&ending.as_str())
-                || self.takes_songs() && SONGS.contains(&ending.as_str())
+            let is = |list: &[&str]| list.contains(&ending.as_str());
+            match self {
+                Self::Details => is(&SONGS) || is(&CORRECTED),
+                Self::Cut => is(&SONGS) || is(&MADE) || is(&VIDEOS),
+                Self::Sound | Self::Silent => is(&VIDEOS),
+            }
         })
     }
 
@@ -351,6 +369,15 @@ pub enum Failure {
     Other,
 }
 
+impl From<media::Error> for Failure {
+    fn from(error: media::Error) -> Self {
+        match error {
+            media::Error::Full => Self::Full,
+            _ => Self::Other,
+        }
+    }
+}
+
 impl Failure {
     pub fn words(self) -> &'static str {
         match self {
@@ -459,6 +486,7 @@ impl Job {
             // It has another ending than the video.
             Tool::Sound => (Keep::Sound(self.sound), None, stem.into_owned()),
             Tool::Silent => (Keep::Silent, None, texts::media_silent_name(&stem)),
+            Tool::Details => unreachable!("it makes no new file"),
         };
         (Make { keep, part }, name)
     }
@@ -510,6 +538,7 @@ pub struct Bench {
     resumes: bool,
     /// What has the keyboard while the ends and the place are moved with it, as in [`Grip::ALL`]
     pub focus: [FocusHandle; 3],
+    pub desk: Desk,
 }
 
 impl Bench {
@@ -539,6 +568,15 @@ impl Bench {
             hold: 0.,
             resumes: false,
             focus: Grip::ALL.map(|_| cx.focus_handle().tab_stop(true)),
+            desk: Desk::new(window, cx),
+        }
+    }
+
+    /// Whether a file is open in the tool.
+    fn is_busy(&self) -> bool {
+        match self.tool {
+            Tool::Details => self.desk.sheet.is_some(),
+            _ => self.job.is_some(),
         }
     }
 
@@ -608,14 +646,14 @@ fn write(
 impl SomeApp {
     /// Opens the page of `tool`. What was begun there and not saved is still there.
     pub fn open_tool(&mut self, tool: Tool, cx: &mut Context<Self>) {
-        let is_done = self
-            .bench
-            .job
-            .as_ref()
-            .is_some_and(|job| job.made.is_some());
-        if self.bench.tool != tool || is_done {
+        let job = self.bench.job.as_ref();
+        let is_done = job.is_some_and(|job| job.made.is_some());
+        if tool == Tool::Details {
+            self.tidy_details(cx);
+        } else if is_done || job.is_some_and(|job| job.tool != tool) {
             self.close_media(cx);
         }
+        self.bench.opening = None;
         self.bench.tool = tool;
         self.bench.trouble = None;
         self.go_to_root(Tab::Tools);
@@ -629,12 +667,12 @@ impl SomeApp {
 
     /// Whether the keys belong to what is open in the tool.
     pub fn cuts(&self) -> bool {
-        self.shows_bench() && self.bench.job.is_some()
+        self.shows_bench() && self.bench.tool != Tool::Details && self.bench.job.is_some()
     }
 
     /// Whether the user picks a file for a tool among those on this computer.
     pub fn chooses_media(&self) -> bool {
-        self.shows_bench() && self.bench.job.is_none()
+        self.shows_bench() && !self.bench.is_busy()
     }
 
     fn close_media(&mut self, cx: &mut Context<Self>) {
@@ -668,14 +706,19 @@ impl SomeApp {
     }
 
     pub fn drop_media(&mut self, paths: &ExternalPaths, cx: &mut Context<Self>) {
-        if let Some(path) = paths.paths().first() {
-            self.open_media(path.clone(), cx);
+        match paths.paths().first() {
+            Some(path) if self.takes_cover(path) => self.take_cover(path.clone(), cx),
+            Some(path) => self.open_media(path.clone(), cx),
+            None => {}
         }
     }
 
     /// Opens the file at `path` in the tool, in place of the one before.
     pub fn open_media(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let tool = self.bench.tool;
+        if tool == Tool::Details {
+            return self.open_details(path, cx);
+        }
         self.bench.trouble = None;
         self.bench.opening = Some(cx.spawn(async move |app, cx| {
             let found = away(cx, move || look(path, tool)).await;
@@ -749,7 +792,8 @@ impl SomeApp {
 
     /// Plays what is open while it is on screen, and shows how far that is. Called in every frame.
     pub fn follow_bench(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let shows = self.shows_bench();
+        self.follow_details(window, cx);
+        let shows = self.shows_bench() && self.bench.tool != Tool::Details;
         let Some(job) = &mut self.bench.job else {
             return;
         };
@@ -839,7 +883,7 @@ impl SomeApp {
             let sounds = status.tracks.iter();
             let mut sounds = sounds.filter(|track| track.kind == TrackKind::Audio);
             match job.tool {
-                Tool::Cut => {}
+                Tool::Cut | Tool::Details => {}
                 Tool::Sound => {
                     if let Some(sound) = sounds.nth(job.sound) {
                         player.pick(TrackKind::Audio, Some(sound.id));
@@ -1077,8 +1121,11 @@ impl SomeApp {
         }
     }
 
-    /// Writes the new file.
+    /// Writes the new file, or what was corrected.
     pub fn make(&mut self, cx: &mut Context<Self>) {
+        if self.bench.tool == Tool::Details {
+            return self.save_details(cx);
+        }
         let elsewhere = self.services.saved;
         let Some(job) = self.bench.job.as_mut().filter(|job| job.can_make()) else {
             return;
@@ -1156,9 +1203,7 @@ impl SomeApp {
             Err(media::Error::Stopped) => (None, None),
             Err(error) => {
                 log::warn!("couldn't make a file: {error}");
-                let full = matches!(error, media::Error::Full);
-                let failure = if full { Failure::Full } else { Failure::Other };
-                (None, Some(failure))
+                (None, Some(Failure::from(error)))
             }
         };
         if made.is_some() && self.device.is_known() {
@@ -1233,12 +1278,12 @@ impl SomeApp {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::{sample, theme};
     use core::prelude::v1::test;
 
-    fn open(cx: &mut TestAppContext) -> (Entity<SomeApp>, &mut VisualTestContext) {
+    pub fn open(cx: &mut TestAppContext) -> (Entity<SomeApp>, &mut VisualTestContext) {
         cx.update(|cx| {
             gpui_kit::init(cx);
             gpui_kit_material::init(cx);
@@ -1253,10 +1298,10 @@ mod tests {
     }
 
     /// A folder with a copy of a file of the core's tests, which is gone with it.
-    struct Folder(PathBuf);
+    pub struct Folder(pub PathBuf);
 
     impl Folder {
-        fn with(file: &str, name: &str) -> (Self, PathBuf) {
+        pub fn with(file: &str, name: &str) -> (Self, PathBuf) {
             static NUMBER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let number = NUMBER.fetch_add(1, Relaxed);
             let folder = format!("some-bench-{}-{number}", std::process::id());
@@ -1268,7 +1313,7 @@ mod tests {
             (Self(folder), path)
         }
 
-        fn names(&self) -> Vec<String> {
+        pub fn names(&self) -> Vec<String> {
             let files = std::fs::read_dir(&self.0).unwrap().flatten();
             let mut names: Vec<String> = files
                 .map(|file| file.file_name().to_string_lossy().into_owned())
@@ -1285,7 +1330,7 @@ mod tests {
     }
 
     /// Opens `path` in `tool`.
-    fn open_in(tool: Tool, path: &Path, app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
+    pub fn open_in(tool: Tool, path: &Path, app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
         app.update(cx, |app, cx| {
             app.open_tool(tool, cx);
             app.open_media(path.to_owned(), cx);

@@ -119,6 +119,20 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             texts::clear(),
             |app, _| app.forget_searches(),
         ),
+        Some(Dialog::DiscardDetails) => confirm(
+            ui,
+            "edit_note",
+            texts::media_discard_title().into(),
+            app.bench
+                .desk
+                .sheet
+                .as_ref()
+                .map_or_else(String::new, |sheet| {
+                    texts::media_discard_message(&sheet.name)
+                }),
+            texts::media_discard(),
+            SomeApp::discard_details,
+        ),
         Some(Dialog::AddToPlaylist) => base
             .width(400.)
             .headline(texts::playlist_add())

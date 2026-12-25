@@ -7,6 +7,7 @@ use std::{
     borrow::Cow,
     collections::HashMap,
     fs,
+    io::Cursor,
     path::Path,
     sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError},
     time::{Duration, Instant},
@@ -14,7 +15,10 @@ use std::{
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use image::{Frame, RgbaImage, imageops};
+use image::{
+    DynamicImage, Frame, ImageDecoder, ImageFormat, ImageReader, RgbaImage,
+    codecs::jpeg::JpegEncoder, imageops, metadata::Orientation,
+};
 use some_core::{FileCache, Http, read_cover};
 
 use crate::{
@@ -335,15 +339,97 @@ fn local(path: &Path, side: u32) -> Option<RgbaImage> {
     }
 }
 
+/// Has the picture at `url` made anew when it is drawn next, as it isn't the same any more.
+pub fn forget(url: &str, cx: &mut Context<SomeApp>) {
+    let mut store = store();
+    let gone = store.entries.extract_if(|(known, _), _| **known == *url);
+    let gone: Vec<Made> = gone.flat_map(|(_, entry)| entry.made).collect();
+    for made in gone {
+        store.bytes -= bytes(&made.image);
+        cx.drop_image(made.image, None);
+    }
+}
+
+/// How large the cover of a song is drawn at most, in pixels.
+const SHOWN_COVER: u32 = 640;
+
+/// The cover in the file of a song, to be drawn as a square.
+pub fn shown_cover(cover: &[u8]) -> Option<RenderImage> {
+    let (pixels, _) = upright(cover)?;
+    Some(square(&pixels.into_rgba8()))
+}
+
+/// `picture` as a file of a song can have it, and to be drawn. It stays as it is if players know its
+/// kind and it is no larger than a cover has to be.
+pub fn as_cover(picture: Vec<u8>) -> Option<(Vec<u8>, RenderImage)> {
+    /// The most a cover adds to a file, in bytes
+    const LARGEST: usize = 4 * 1024 * 1024;
+    /// How large it is where it has to be written anew, in pixels
+    const SIDE: u32 = 1500;
+    let (mut pixels, was_turned) = upright(&picture)?;
+    let format = image::guess_format(&picture);
+    let is_known = matches!(format, Ok(ImageFormat::Jpeg | ImageFormat::Png));
+    let is_kept = is_known && !was_turned && picture.len() <= LARGEST;
+    if !is_kept && pixels.width().max(pixels.height()) > SIDE {
+        pixels = pixels.resize(SIDE, SIDE, imageops::FilterType::Triangle);
+    }
+    let shown = square(&pixels.to_rgba8());
+    let file = if is_kept {
+        picture
+    } else {
+        encode(pixels, 90)?
+    };
+    Some((file, shown))
+}
+
+/// The picture in `bytes` the way up it was taken, and whether it had to be turned for that. Not
+/// every player does so.
+fn upright(bytes: &[u8]) -> Option<(DynamicImage, bool)> {
+    let read = || {
+        let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
+        let mut decoder = reader.into_decoder()?;
+        let turn = decoder.orientation()?;
+        let mut picture = DynamicImage::from_decoder(decoder)?;
+        picture.apply_orientation(turn);
+        image::ImageResult::Ok((picture, turn != Orientation::NoTransforms))
+    };
+    read()
+        .inspect_err(|error| log::warn!("couldn't read a picture: {error}"))
+        .ok()
+}
+
+/// The middle of a cover, no larger than it is drawn.
+fn square(pixels: &RgbaImage) -> RenderImage {
+    let side = pixels.width().min(pixels.height()).clamp(1, SHOWN_COVER);
+    to_image(fill(pixels, side, side))
+}
+
+/// `image` filling the element it is put in, in corners of `corner` dp.
+pub fn drawn(image: Arc<RenderImage>, corner: f32) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let radii = Corners::all(rem(corner).to_pixels(window.rem_size()));
+            let radii = radii.clamp_radii_for_quad_size(bounds.size);
+            let _ = window.paint_image(bounds, bounds, radii, image, 0, false);
+        },
+    )
+    .size_full()
+}
+
+/// `picture` as a JPEG of `quality`, up to 100.
+fn encode(picture: DynamicImage, quality: u8) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let encoder = JpegEncoder::new_with_quality(&mut bytes, quality);
+    picture.into_rgb8().write_with_encoder(encoder).ok()?;
+    Some(bytes)
+}
+
 /// The picture at `url` as a JPEG at least about `side` pixels large, if it has that many. It may have
 /// to be fetched.
 pub fn jpeg(url: &str, side: u32) -> Option<Vec<u8>> {
     let size = (side, side);
-    let picture = image::DynamicImage::from(source(&sized(url, size), size)?);
-    let mut bytes = Vec::new();
-    let encoder = image::codecs::jpeg::JpegEncoder::new(&mut bytes);
-    picture.into_rgb8().write_with_encoder(encoder).ok()?;
-    Some(bytes)
+    encode(source(&sized(url, size), size)?.into(), 75)
 }
 
 /// The whole picture at `url`, or one that is enough for `size`.
@@ -371,7 +457,7 @@ pub fn decode(bytes: &[u8]) -> Option<RgbaImage> {
     image::load_from_memory(bytes)
         .inspect_err(|error| log::warn!("couldn't read a picture: {error}"))
         .ok()
-        .map(image::DynamicImage::into_rgba8)
+        .map(DynamicImage::into_rgba8)
 }
 
 fn render(source: RgbaImage, form: Form, (width, height): (u32, u32)) -> RenderImage {
@@ -684,5 +770,40 @@ mod tests {
         store.bytes = MEMORY + 1;
         assert_eq!(store.take_old().len(), 1);
         assert!(store.entries.keys().all(|(name, _)| &**name == "seen"));
+    }
+
+    #[test]
+    fn a_cover_is_only_written_anew_where_it_has_to_be() {
+        let encoded = |width, height, format| {
+            let pixels = image::RgbImage::from_fn(width, height, |x, y| {
+                image::Rgb([(x * y) as u8, x as u8, y as u8])
+            });
+            let mut bytes = Cursor::new(Vec::new());
+            pixels.write_to(&mut bytes, format).unwrap();
+            bytes.into_inner()
+        };
+        let size = |file: &[u8]| {
+            let picture = image::load_from_memory(file).unwrap();
+            (picture.width(), picture.height())
+        };
+        for format in [ImageFormat::Jpeg, ImageFormat::Png] {
+            let picture = encoded(900, 700, format);
+            let (file, shown) = as_cover(picture.clone()).unwrap();
+            assert!(file == picture);
+            assert_eq!(shown.size(0), gpui_kit::size(640.into(), 640.into()));
+        }
+        // Few players know this kind.
+        let (file, _) = as_cover(encoded(90, 70, ImageFormat::WebP)).unwrap();
+        assert_eq!(image::guess_format(&file).unwrap(), ImageFormat::Jpeg);
+        assert_eq!(size(&file), (90, 70));
+        let large = encoded(3000, 2000, ImageFormat::Png);
+        assert!(large.len() > 4 * 1024 * 1024, "{}", large.len());
+        assert_eq!(size(&as_cover(large).unwrap().0), (1500, 1000));
+        // A camera held upright says so, instead of turning what it took.
+        let mut turned = encoded(80, 60, ImageFormat::Jpeg);
+        let exif = b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        turned.splice(2..2, exif.iter().copied());
+        assert_eq!(size(&as_cover(turned).unwrap().0), (60, 80));
+        assert!(as_cover(b"not a picture".to_vec()).is_none());
     }
 }

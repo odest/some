@@ -226,6 +226,8 @@ pub enum Dialog {
     Unsubscribe,
     RemoveSubscriptions,
     ClearHistory,
+    /// Corrects another song though something of the open one isn't saved
+    DiscardDetails,
     Recognition,
 }
 

@@ -1,4 +1,5 @@
-//! The pages of the tools that make a new file of one of the user's songs or videos.
+//! The pages of the tools that something is made with of one of the user's songs or videos: where it is
+//! chosen, and what a new file is made with. A song is corrected in [`super::details`].
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
@@ -13,7 +14,10 @@ use crate::{
     words,
 };
 
-use super::library::{DEVICE_SONGS, DEVICE_VIDEOS};
+use super::{
+    details,
+    library::{DEVICE_SONGS, DEVICE_VIDEOS},
+};
 
 /// How large the shape in the place for a file is.
 const SIGN: f32 = 96.;
@@ -27,26 +31,35 @@ const LABELLED: f32 = 680.;
 const PANE: f32 = 336.;
 
 pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
-    let tool = app.bench.tool;
-    let page = match &app.bench.job {
-        Some(job) => {
+    let bench = &app.bench;
+    let tool = bench.tool;
+    let open = match (tool, &bench.job, &bench.desk.sheet) {
+        (Tool::Details, _, sheet) => sheet.as_ref().map(|sheet| {
+            let editor = details::editor(app, ui, sheet, cx);
+            (editor, FORM_MAX_WIDTH, sheet.saving)
+        }),
+        (_, job, _) => job
+            .as_ref()
+            .map(|job| (editor(app, ui, job), FULL_WIDTH, job.making.is_some())),
+    };
+    let page = match open {
+        Some((editor, width, is_held)) => {
             let other = IconButton::new(
                 "other-media",
                 icon("folder_open"),
                 texts::media_choose_other(),
             )
-            .disabled(job.making.is_some())
+            .disabled(is_held)
             .on_click(ui.act(|app, _, cx| app.pick_media(cx)));
             let other = tip(other, "other-media", texts::media_choose_other());
             under_bar(
                 page_bar(ui, tool.name(), None, Some(other.into_any_element())),
-                scroll_page(ui, "bench", FULL_WIDTH, 0., editor(app, ui, job)),
+                scroll_page(ui, "bench", width, 0., editor),
             )
         }
         None => {
-            let sides = tool
-                .takes_songs()
-                .then(|| section_switcher(ui, app.section, window, cx));
+            let has_both = tool.takes_songs() && tool.takes_videos();
+            let sides = has_both.then(|| section_switcher(ui, app.section, window, cx));
             let content = column()
                 .w_full()
                 .gap(rem(GROUP_GAP))
@@ -77,9 +90,10 @@ fn place(app: &SomeApp, ui: &Ui) -> impl IntoElement {
     } else {
         shaped_icon("media-shape", shape, symbol, SIGN)
     };
-    let (drop, kinds) = match bench.tool.takes_songs() {
-        true => (texts::media_drop(), texts::media_kinds()),
-        false => (texts::media_drop_video(), texts::media_video_kinds()),
+    let (drop, kinds) = match bench.tool {
+        Tool::Cut => (texts::media_drop(), texts::media_kinds()),
+        Tool::Sound | Tool::Silent => (texts::media_drop_video(), texts::media_video_kinds()),
+        Tool::Details => (texts::media_drop_song(), texts::media_song_kinds()),
     };
     let title = bench.trouble.map_or(drop, |trouble| trouble.words());
     let words = column()
@@ -107,9 +121,14 @@ fn place(app: &SomeApp, ui: &Ui) -> impl IntoElement {
 fn on_device(app: &SomeApp, ui: &Ui) -> Option<Div> {
     const LIST: &str = "bench-media";
     let tool = app.bench.tool;
-    let all = match app.section {
-        Section::Music if tool.takes_songs() => app.views.sorted(&DEVICE_SONGS, &app.device.songs),
-        _ => app.views.sorted(&DEVICE_VIDEOS, &app.device.videos),
+    let songs = match app.section {
+        Section::Music => tool.takes_songs(),
+        _ => !tool.takes_videos(),
+    };
+    let all = if songs {
+        app.views.sorted(&DEVICE_SONGS, &app.device.songs)
+    } else {
+        app.views.sorted(&DEVICE_VIDEOS, &app.device.videos)
     };
     let fitting: Vec<&Media> = all
         .iter()
@@ -383,31 +402,38 @@ fn timeline_card(app: &SomeApp, ui: &Ui, job: &Job, width: f32) -> Div {
     card().child(buttons).child(line).child(times)
 }
 
-/// What the file is.
-fn facts(job: &Job) -> Div {
-    let facts = [
-        words::length(job.about.seconds.round() as u64),
-        words::size(job.size),
-    ];
+/// What the open file is.
+fn facts_of(job: &Job) -> Div {
     let symbol = if job.about.pictures {
         "movie"
     } else {
         "music_note"
     };
+    let length = words::length(job.about.seconds.round() as u64);
+    let size = words::size(job.size);
+    facts(symbol, &job.name, format!("{length} · {size}"))
+}
+
+/// A file, under what it is called.
+pub fn facts(symbol: &'static str, name: &str, facts: String) -> Div {
     let name = line(
         TypeRole::TitleMedium,
         ColorRole::ON_SURFACE,
-        job.name.clone(),
+        name.to_owned(),
     );
-    let facts = text(
-        TypeRole::BodyMedium,
-        ColorRole::ON_SURFACE_VARIANT,
-        facts.join(" · "),
-    );
+    let facts = text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, facts);
     row()
         .gap(rem(12.))
         .child(glyph(icon(symbol), 24., ColorRole::ON_SURFACE_VARIANT))
         .child(column().flex_1().min_w_0().child(name).child(facts))
+}
+
+/// Why something couldn't be saved.
+pub fn trouble_line(words: &'static str) -> Div {
+    row()
+        .gap(rem(ITEM_GAP))
+        .child(glyph(icon("error"), 20., ColorRole::ERROR))
+        .child(text(TypeRole::BodyMedium, ColorRole::ERROR, words))
 }
 
 /// What there is to know before it is saved.
@@ -417,12 +443,14 @@ fn hint(job: &Job) -> Option<Div> {
         Tool::Cut => texts::media_start_hint(),
         Tool::Sound => texts::media_sound_hint(),
         Tool::Silent => texts::media_silent_hint(),
+        Tool::Details => return None,
     };
     let is_early = job.making.is_none() && job.made.is_none();
     is_early.then(|| text(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, hint))
 }
 
-fn card() -> Div {
+/// What holds a part of a tool's page.
+pub fn card() -> Div {
     column()
         .w_full()
         .p(rem(CARD_GAP))
@@ -433,7 +461,7 @@ fn card() -> Div {
 
 /// What is chosen of the file, and what saves it, beside the preview.
 fn pane(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
-    let card = card().child(facts(job));
+    let card = card().child(facts_of(job));
     let card = match job.tool {
         Tool::Cut => card.child(
             column()
@@ -464,13 +492,13 @@ fn low_pane(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
                 .child(time(app, ui, job, Grip::End, buttons)),
         ),
         Tool::Sound => has_choice(job).then(|| sounds(ui, job)),
-        Tool::Silent => None,
+        Tool::Silent | Tool::Details => None,
     };
     card()
         .children(chosen)
         .child(ending_of(ui, job))
         .children(hint(job))
-        .child(facts(job))
+        .child(facts_of(job))
 }
 
 /// Whether one of several sounds is taken.
@@ -556,16 +584,7 @@ fn ending_of(ui: &Ui, job: &Job) -> Div {
     if let Some(made) = &job.made {
         return foot.child(result(ui, made));
     }
-    let failure = job.failure.map(|failure| {
-        row()
-            .gap(rem(ITEM_GAP))
-            .child(glyph(icon("error"), 20., ColorRole::ERROR))
-            .child(text(
-                TypeRole::BodyMedium,
-                ColorRole::ERROR,
-                failure.words(),
-            ))
-    });
+    let failure = job.failure.map(|failure| trouble_line(failure.words()));
     let save = primary_button("save-media", ButtonVariant::Filled)
         .w_full()
         .icon(icon(job.tool.sign().1))
