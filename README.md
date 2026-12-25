@@ -26,7 +26,7 @@ An Android and desktop media app that brings together some of the features of Yo
 
 ## Why Some
 
-I used a separate app for each of these: one for YouTube, one for YouTube Music, one for local music, one for local video, and one for recognizing songs. Each of them serves a wide audience and has many great features, but I only used a few of each. So I built one app with just those parts, and replaced all five with it.
+I used a separate app for each of these: one for YouTube, one for YouTube Music, one for local music, one for local video, one for recognizing songs, and one for sending files between devices. Each of them serves a wide audience and has many great features, but I only used a few of each. So I built one app with just those parts, and replaced all six with it.
 
 It started on my phone, and now it is on my computer too. Some is shaped by how I use the two, so it stays small: it only gets features I use myself. If you use yours the same way, it may suit you too.
 
