@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.28.0](https://github.com/opensome/some/compare/mobile-v0.27.0...mobile-v0.28.0) (2026-12-25)
+
+
+### Features
+
+* add a Tools tab, and file transfer between devices ([ee939f1](https://github.com/opensome/some/commit/ee939f1f4e45271e2a06eccabdc0877861b5f8cf))
+* **core:** look for devices at every address when asked to ([9edaf4d](https://github.com/opensome/some/commit/9edaf4dc4233406c16fe1c4ea4dba6d87ad25423))
+* **core:** recognize songs by their sound ([c66dc84](https://github.com/opensome/some/commit/c66dc84694b8c77d504b2e1b4e5e7522bade66b2))
+* keep videos playing while their quality changes ([a028000](https://github.com/opensome/some/commit/a028000719fd87c363826405b4b9cf57d0a5648f))
+* **mobile:** add a Tools tab, with music recognition as its first tool ([04836d0](https://github.com/opensome/some/commit/04836d0483e7b33602f15bbfa6092f8a3ecc1717))
+* **mobile:** keep Shorts playing while their quality changes ([3952d4f](https://github.com/opensome/some/commit/3952d4f8e1130978f6d6bcc14229b54eee04518d))
+* **mobile:** keep videos playing while their quality changes ([b894ded](https://github.com/opensome/some/commit/b894ded9ba59934fbd4fdb92b58813d98b47a5fe))
+* **mobile:** refresh the devices nearby, and clear the picked files with a cross ([df900ef](https://github.com/opensome/some/commit/df900ef2f3ba774789a08ec89b810f7985528c1b))
+* **mobile:** send files to the devices nearby, and receive theirs ([232737e](https://github.com/opensome/some/commit/232737e4250ed313e7038d315622e2900b59d694))
+* recognize songs in both apps through the shared core ([f57a3a1](https://github.com/opensome/some/commit/f57a3a1f887ecff62942b7b73088453a62e29758))
+
+
+### Bug Fixes
+
+* **core:** find a device again that couldn't be reached for a while ([ab25dd4](https://github.com/opensome/some/commit/ab25dd4bee5eb5c009f56be8f51a0f3caa6de2f5))
+* **core:** name the qualities of wide videos as YouTube does ([dbf44d6](https://github.com/opensome/some/commit/dbf44d6a9104ea06cb984334deca4f565d1d16f1))
+* **core:** say that there is no network when its interface is off ([3cdaa18](https://github.com/opensome/some/commit/3cdaa187fd00b340d3de05f8110e70e170e4dbc6))
+* **core:** tell a transfer that broke off from one that is done ([af9bb3c](https://github.com/opensome/some/commit/af9bb3c0e8e377651f10e18fb06b0805ab1498ef))
+* **mobile:** don't count a single subscription when removing it ([722c2c1](https://github.com/opensome/some/commit/722c2c11c0dfde4275173c9254f9f61f9e26033a))
+* **mobile:** give the labels of the section switcher the room they need ([529eb6c](https://github.com/opensome/some/commit/529eb6c498f2900143847e3963f76b91cc9e6a75))
+* **mobile:** keep the devices in sight under the files to send ([05c8466](https://github.com/opensome/some/commit/05c846683b92422a5a5cf69ab87c00f1990adca2))
+* **mobile:** show the qualities of wide videos as YouTube does ([efa6a6f](https://github.com/opensome/some/commit/efa6a6feff83d50958fb6ad12f508979c89d84ca))
+
+
+### Refactoring
+
+* keep only the shared texts in i18n ([59e8fc3](https://github.com/opensome/some/commit/59e8fc3648ca58fecc1c4089a62174cce51dc292))
+* **mobile:** give music recognition's screen its own package ([298a24a](https://github.com/opensome/some/commit/298a24afb109459bb05757dd3bb17e37e2855278))
+* **mobile:** keep one string for each meaning ([7a0961c](https://github.com/opensome/some/commit/7a0961cc22dce8e0035aa11f8cfcb8c8665b7388))
+* **mobile:** keep the texts only this app has in its folder ([8b3a441](https://github.com/opensome/some/commit/8b3a441253a3ed4078933a0b66f50f8788f375ed))
+* **mobile:** let any file be saved into any shared folder ([797c885](https://github.com/opensome/some/commit/797c8858b72e764a963982f185143b2b8f76052e))
+* **mobile:** move the texts to a folder both apps can read ([c1ab331](https://github.com/opensome/some/commit/c1ab331fe4b90944423c966fe442ea527f2680d9))
+* **mobile:** read the picked quality from the player's parameters ([7858c30](https://github.com/opensome/some/commit/7858c308a329731deb120dfff4eadeb29ac0ca2b))
+* **mobile:** recognize songs through the shared core ([0af26ec](https://github.com/opensome/some/commit/0af26ec2124dce81d9ae3183cb4a80506c635970))
+* share the texts of both apps ([461d233](https://github.com/opensome/some/commit/461d233e1edaeba40b90b17dcfecf6f33bb1de37))
+
 ## [0.27.0](https://github.com/opensome/some/compare/mobile-v0.26.0...mobile-v0.27.0) (2026-12-24)
 
 
