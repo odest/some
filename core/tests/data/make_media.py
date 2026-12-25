@@ -32,7 +32,7 @@ Second line
 
 # Four seconds of ten pictures each. Every tenth needs none before it.
 PICTURES = "-f lavfi -i testsrc=size=64x48:rate=10:duration=4"
-H264 = "-c:v libx264 -preset veryslow -crf 40 -g 10 -bf 2"
+H264 = "-c:v libx264 -preset veryslow -crf 40 -g 10 -bf 2 -pix_fmt yuv420p"
 TONES = "-f lavfi -i sine=f=440:r=44100:d=4 -f lavfi -i sine=f=880:r=44100:d=4"
 
 
