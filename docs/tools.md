@@ -58,6 +58,10 @@ How others do it was looked at first: LocalSend, Quick Share, AirDrop, and PairD
 - **To send, the files come first and the device under them**, in one column on every window. That is the
   order it is done in, and LocalSend's. A device can be pressed without any files, too: then they are picked
   and go there.
+- **The devices are looked for all the time, and anew with the button over them.** Without it every address of
+  the network is only asked while no device is there, so a second one that doesn't hear the call to all of
+  them would stay out of the list. LocalSend empties its list for that; here the devices stay in their
+  places. On the desktop F5 does it, too.
 - **How it goes is said in the row of the device that was pressed**, with the files, the size, the time
   that is left, and Stop. So files can go to several devices without a mode for that, which LocalSend has.
   AirDrop only draws a ring, and people ask how long it still takes.
