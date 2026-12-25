@@ -118,7 +118,7 @@ mod tests {
             "README",
             "archive.tar.gz",
             ".profile",
-            "şarkı ğüıİ.mp3",
+            "čřž ñåø.mp3",
             "写真 (1).jpeg",
             "🎵 #1 & 100% 'a'.m4a",
         ] {
@@ -133,8 +133,8 @@ mod tests {
 
     #[test]
     fn a_long_name_keeps_its_ending() {
-        let name = file_name(&("ğ".repeat(200) + ".mp4"));
-        assert!(name.len() <= LONGEST && name.ends_with("ğ.mp4"), "{name}");
+        let name = file_name(&("ø".repeat(200) + ".mp4"));
+        assert!(name.len() <= LONGEST && name.ends_with("ø.mp4"), "{name}");
         let name = file_name(&"a".repeat(400));
         assert_eq!(name.len(), LONGEST);
     }
@@ -143,7 +143,7 @@ mod tests {
     fn a_device_is_named_in_one_line() {
         assert_eq!(said("  A phone\n "), Some("A phone".into()));
         assert_eq!(said("\u{202e} \n"), None);
-        let long = said(&"ü".repeat(500)).unwrap();
+        let long = said(&"ø".repeat(500)).unwrap();
         assert_eq!(long.chars().count(), LONGEST_DEVICE);
     }
 }

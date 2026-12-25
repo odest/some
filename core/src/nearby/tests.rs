@@ -180,7 +180,7 @@ fn files_arrive_as_they_were() {
     let files = [
         one.file("large.bin", &bytes(20_000_000)),
         one.file("empty", b""),
-        one.file("şarkı 写真 🎵 #1 & 100%+'a'.m4a", &bytes(1)),
+        one.file("čřž 写真 🎵 #1 & 100%+'a'.m4a", &bytes(1)),
         one.file(".profile", &bytes(70_000)),
     ];
     let long_ago = UNIX_EPOCH + Duration::from_secs(1_600_000_000);
