@@ -93,6 +93,12 @@ sealed class Playlists<T>(
         current.map { playlist -> playlist.copy(items = playlist.items.filterNot { idOf(it) in ids }) }
     }
 
+    /** Has every playlist that [item] is in show it as it is now. */
+    fun replaceEverywhere(item: T) = launchUpdate { current ->
+        val id = idOf(item)
+        current.map { playlist -> playlist.copy(items = playlist.items.map { if (idOf(it) == id) item else it }) }
+    }
+
     private fun launchUpdate(transform: (List<Playlist<T>>) -> List<Playlist<T>>) {
         scope.launch {
             store.edit { prefs -> prefs[KEY] = json.encodeToString(serializer, transform(decode(prefs))) }

@@ -122,6 +122,18 @@ object LocalMedia {
 
     /** All music, by title in the device's language order. */
     suspend fun music(resolver: ContentResolver): List<LocalSong> = withContext(Dispatchers.IO) {
+        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " AND ${MediaStore.MediaColumns.IS_PENDING} = 0" else ""
+        val collator = Collator.getInstance()
+        songs(resolver, selection).sortedWith { a, b -> collator.compare(a.title, b.title) }
+    }
+
+    /** The song with [id], or null if it is gone or can't be read. */
+    suspend fun song(resolver: ContentResolver, id: Long): LocalSong? = withContext(Dispatchers.IO) {
+        songs(resolver, "${MediaStore.Audio.Media._ID} = $id").firstOrNull()
+    }
+
+    private fun songs(resolver: ContentResolver, selection: String): List<LocalSong> {
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
@@ -133,9 +145,7 @@ object LocalMedia {
             FolderColumn,
             MediaStore.Audio.Media.DISPLAY_NAME,
         )
-        val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0" +
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) " AND ${MediaStore.MediaColumns.IS_PENDING} = 0" else ""
-        val songs = resolver.query(audioCollection, projection, selection, null, null)?.use { cursor ->
+        return resolver.query(audioCollection, projection, selection, null, null)?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
             val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -165,7 +175,5 @@ object LocalMedia {
                 }
             }
         }.orEmpty()
-        val collator = Collator.getInstance()
-        songs.sortedWith { a, b -> collator.compare(a.title, b.title) }
     }
 }

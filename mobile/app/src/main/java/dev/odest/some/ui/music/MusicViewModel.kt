@@ -20,6 +20,7 @@ import dev.odest.some.music.toMediaItem
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.MusicCollection
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -267,6 +268,32 @@ class MusicViewModel(application: Application) : AndroidViewModel(application) {
         // A song that can't be queued is left out, so the tapped one keeps its place.
         val start = songs.take(index).count { it.toMediaItem() != null }
         return playItems(items, start.coerceAtMost(items.lastIndex))
+    }
+
+    /**
+     * Runs [rewrite], which writes the file of the song with [mediaId] anew and gives the song as it
+     * is then. The queue shows it so from then on. If it plays, or is about to, it stops for that long:
+     * the player would read a file that is half the old one and half the new.
+     */
+    suspend fun rewriting(mediaId: String, rewrite: suspend () -> LocalSong?) {
+        val controller = _controller.value
+        if (controller == null) {
+            rewrite()
+            return
+        }
+        val isRead = controller.playbackState != Player.STATE_IDLE &&
+            listOf(controller.currentMediaItemIndex, controller.nextMediaItemIndex)
+                .any { it in 0 until controller.mediaItemCount && controller.getMediaItemAt(it).mediaId == mediaId }
+        if (isRead) controller.stop()
+        try {
+            val item = rewrite()?.toMediaItem() ?: return
+            for (index in 0 until controller.mediaItemCount) {
+                if (controller.getMediaItemAt(index).mediaId == mediaId) controller.replaceMediaItem(index, item)
+            }
+        } finally {
+            // It plays on from where it was, unless it was paused.
+            if (isRead) controller.prepare()
+        }
     }
 
     private fun playItems(items: List<MediaItem>, index: Int): Boolean {
