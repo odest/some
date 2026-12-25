@@ -12,6 +12,7 @@ pub mod hls;
 mod http;
 mod innertube;
 mod json;
+pub mod media;
 mod mp4;
 pub mod music;
 pub mod nearby;

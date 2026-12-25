@@ -68,7 +68,7 @@ pub(crate) struct Mp4<W> {
 }
 
 /// A box with `parts` in it.
-fn boxed(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
+pub(crate) fn boxed(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
     let size = HEADER as usize + parts.iter().map(|part| part.len()).sum::<usize>();
     let mut bytes = Vec::with_capacity(size);
     bytes.extend((size as u32).to_be_bytes());
@@ -78,7 +78,7 @@ fn boxed(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
 }
 
 /// A box that starts with its version and flags.
-fn full(kind: &[u8; 4], version: u8, flags: u32, parts: &[&[u8]]) -> Vec<u8> {
+pub(crate) fn full(kind: &[u8; 4], version: u8, flags: u32, parts: &[&[u8]]) -> Vec<u8> {
     let start = (u32::from(version) << 24 | flags).to_be_bytes();
     let parts: Vec<&[u8]> = [&start[..]]
         .into_iter()
@@ -88,7 +88,7 @@ fn full(kind: &[u8; 4], version: u8, flags: u32, parts: &[&[u8]]) -> Vec<u8> {
 }
 
 /// A box with a list of numbers, which is preceded by how many entries of `each` numbers it has.
-fn table(kind: &[u8; 4], each: usize, numbers: &[u32]) -> Vec<u8> {
+pub(crate) fn table(kind: &[u8; 4], each: usize, numbers: &[u32]) -> Vec<u8> {
     let count = (numbers.len() / each) as u32;
     let bytes: Vec<u8> = numbers
         .iter()
