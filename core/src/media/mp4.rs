@@ -45,10 +45,10 @@ fn boxes(mut bytes: &[u8]) -> impl Iterator<Item = (&[u8; 4], &[u8])> {
         let kind = bytes.get(4..8)?.first_chunk()?;
         let (head, size) = match size {
             0 => (8, bytes.len()),
-            1 => (
-                16,
-                u64::from_be_bytes(*bytes.get(8..)?.first_chunk()?) as usize,
-            ),
+            1 => {
+                let size = u64::from_be_bytes(*bytes.get(8..)?.first_chunk()?);
+                (16, size.try_into().ok()?)
+            }
             size => (8, size),
         };
         let content = bytes.get(head..size)?;

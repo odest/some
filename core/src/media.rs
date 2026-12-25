@@ -15,7 +15,7 @@ mod wave;
 
 use std::{
     fmt,
-    io::{self, Read, Seek, SeekFrom, Write},
+    io::{self, BufWriter, Read, Seek, SeekFrom, Write},
     ops::Range,
     sync::atomic::{AtomicBool, Ordering},
 };
@@ -217,6 +217,9 @@ impl Media {
         if !left {
             return Err(Error::Nothing);
         }
+        // A picture or a frame of sound is written in several small parts.
+        let mut out = BufWriter::with_capacity(1 << 18, out);
+        let out = &mut out;
         match &self.0 {
             Held::Flac(song) => song.make(file, make, out, work)?,
             Held::Matroska(film) => film.make(file, make, out, work)?,
