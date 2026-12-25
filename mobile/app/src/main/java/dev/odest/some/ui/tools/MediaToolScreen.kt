@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -182,7 +181,7 @@ internal fun MediaToolScreen(
     val places = rememberSaveableStateHolder()
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        ToolHeader(stringResource(tool.title), job?.media?.name, back)
+        ToolHeader(stringResource(tool.title), back)
         if (job == null) {
             places.SaveableStateProvider(tool) {
                 MediaChooser(tool, opening, bottomPadding, onOpen = { viewModel.open(tool, it) })
@@ -193,41 +192,24 @@ internal fun MediaToolScreen(
     }
 }
 
-/**
- * The header of a tool's page.
- *
- * @param file What the open file is called, under the [title].
- */
+/** The header of a tool's page. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ToolHeader(title: String, file: String?, onBack: () -> Unit) {
+internal fun ToolHeader(title: String, onBack: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .padding(start = IconButtonEdgeInset, top = EdgePadding, end = EdgePadding)
-            .heightIn(min = HeaderHeight),
+        modifier = Modifier.padding(start = IconButtonEdgeInset, top = EdgePadding, end = EdgePadding).height(HeaderHeight),
     ) {
         IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
         }
-        Column(Modifier.weight(1f).padding(start = ItemGap)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
-            file?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.MiddleEllipsis,
-                )
-            }
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = ItemGap).semantics { heading() },
+        )
     }
 }
 
