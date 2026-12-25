@@ -99,6 +99,8 @@ pub struct NearbyState {
     /// Whether there is no network that other devices could be on
     pub offline: bool,
     pub devices: Vec<NearbyDevice>,
+    /// Whether they are looked for because of [`Nearby::refresh`]
+    pub refreshing: bool,
     pub offer: Option<NearbyOffer>,
     /// The newest first
     pub transfers: Vec<Transfer>,
@@ -201,6 +203,7 @@ impl From<(u64, nearby::State)> for NearbyState {
             visible: state.visible,
             offline: state.offline,
             devices: state.devices.into_iter().map(Into::into).collect(),
+            refreshing: state.refreshing,
             offer: state.offer.as_deref().map(Into::into),
             transfers: state.transfers.into_iter().map(Into::into).collect(),
         }
@@ -248,6 +251,11 @@ impl Nearby {
     /// again.
     pub fn look(&self, looking: bool) {
         self.0.look(looking);
+    }
+
+    /// Looks for others at every address of the network, also if some were found already.
+    pub fn refresh(&self) {
+        self.0.refresh();
     }
 
     /// What there is to show now.

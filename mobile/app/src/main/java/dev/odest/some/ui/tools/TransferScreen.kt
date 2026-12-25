@@ -40,12 +40,12 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ClearAll
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.WifiOff
@@ -289,7 +289,7 @@ private fun LazyListScope.send(state: NearbyState, trouble: (@Composable () -> U
     item(key = "files") { FilesToSend(viewModel) }
     item(key = "devices") {
         Spacer(Modifier.height(GroupGap - SegmentGap * 2))
-        GroupHeader(stringResource(R.string.transfer_devices))
+        GroupHeader(stringResource(R.string.transfer_devices)) { RefreshButton(state) }
     }
     // Those that are gone, too, if what was sent to them last still says how it ended
     val sent = state.transfers.filter { it.sending }
@@ -336,6 +336,23 @@ private fun GroupHeader(title: String, buttons: (@Composable () -> Unit)? = null
     }
 }
 
+/** Looks for devices anew, and shows how long that takes. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RefreshButton(state: NearbyState) {
+    IconButton(
+        onClick = Transfers::refresh,
+        enabled = state.visible && !state.refreshing,
+        shapes = IconButtonDefaults.shapes(),
+    ) {
+        if (state.refreshing) {
+            LoadingIndicator(Modifier.size(IconButtonDefaults.mediumIconSize))
+        } else {
+            Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.refresh))
+        }
+    }
+}
+
 /** The files that will be sent, or the button that picks them. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -375,7 +392,7 @@ private fun FilesToSend(viewModel: TransferViewModel) {
                 }
             }
             IconButton(onClick = viewModel::clear, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.Outlined.ClearAll, contentDescription = stringResource(R.string.clear))
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
             }
         }
         val isShort = files.size > FEW_FILES + 1 && !showAll

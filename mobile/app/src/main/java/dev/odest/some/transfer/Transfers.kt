@@ -64,7 +64,7 @@ internal object Transfers {
     /** Files are saved apart from the other calls, so those don't wait for them. */
     private val saving = Dispatchers.IO.limitedParallelism(8)
 
-    private val _state = MutableStateFlow(NearbyState(0, false, false, emptyList(), null, emptyList()))
+    private val _state = MutableStateFlow(NearbyState(0, false, false, emptyList(), false, null, emptyList()))
     val state: StateFlow<NearbyState> = _state.asStateFlow()
 
     private val _failed = MutableStateFlow(false)
@@ -210,6 +210,11 @@ internal object Transfers {
     fun look(looking: Boolean) {
         this.looking = looking
         scope.launch { nearby?.look(Transfers.looking) }
+    }
+
+    /** Looks for devices at every address of the network, also if some are there already. */
+    fun refresh() {
+        scope.launch { nearby?.refresh() }
     }
 
     /** Offers [files] to [device] and sends those that it wants, one after the other. */
