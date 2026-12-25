@@ -1,12 +1,15 @@
 # The shared core
 
-How both apps reach YouTube and YouTube Music and recognize songs, what was decided on the way, and
-where the work of moving the Android app onto it stands. Read this first after a break.
+How both apps reach YouTube and YouTube Music, recognize songs, and exchange files with other devices,
+what was decided on the way, and where the work of moving the Android app onto it stands. Read this
+first after a break.
 
 ## Structure
 
 ```
-core/             some-core: YouTube, YouTube Music, and song recognition, in Rust, for both apps
+core/             some-core: YouTube, YouTube Music, song recognition, and file transfer, in Rust, for
+                  both apps
+core/localsend/   LocalSend's core, unchanged, which only core/src/nearby/ uses
 desktop/          uses it as a Rust dependency
 mobile/bridge/    some-bridge: what Kotlin sees of it, through UniFFI
 mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
@@ -18,13 +21,17 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 ## Decisions
 
 - **The core stays in the desktop's Cargo workspace** (`members = ["../core"]`), so its tests run with
-  the versions the desktop ships, from either folder, and there is no third lock file.
+  the versions the desktop ships, from either folder, and there is no third lock file. Cargo takes
+  `core/localsend` for a member, too, and leaves no way to say otherwise without changing it, so
+  `--exclude localsend` leaves its tests out: one of them fails on Windows, whose clock is too coarse.
 - **One `rust-toolchain.toml`, at the root**, so every Rust folder is built with the same version.
 - **TLS**: Windows keeps its own. Elsewhere it is rustls with Mozilla's roots inside the library.
   Android 8.0 doesn't know Google's own roots, only the older one that vouches for them until January
   2028, so asking the system (rustls-platform-verifier) would stop working there one day, and it needs
   a Kotlin part and a start-up call besides. rustls's cryptography is aws-lc-rs: 600 KB more than ring,
-  whose use rustls has deprecated, and the NDK's clang is all it needs.
+  whose use rustls has deprecated, and the NDK's clang is all it needs. LocalSend's core brings ring
+  along and makes it rustls's default, but the core names aws-lc-rs wherever it asks YouTube, so each
+  keeps its own.
 - **The bridge is UniFFI 0.33 with JNA** (`java_8_compatible`, since minSdk is below 28); its bindings
   without JNA are still experimental. `mobile/bridge` is a workspace of its own, with a release profile
   made for size. It copies the core's types into its own, because a video or song of the core can hold
@@ -58,6 +65,18 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 - **The fingerprint is Audile's Rust code**, in `core/src/recognition/`, nearly as it is there, so that
   its fixes can be taken over. Shazam gets the fingerprint, never the sound, and no place: where it asks
   for a time zone, every device names the same one.
+- **LocalSend's core is a copy, not a dependency** ([why, and how to update it](../core/localsend/README.md)),
+  and nothing outside `core/src/nearby/` sees its types, so a new version only changes something there.
+- **LocalSend's core is asynchronous and `some-core` waits.** `nearby` has a small tokio runtime of its
+  own, and an app waits for its next `State` on a thread it has for that, as for any call.
+- **The app opens the files and the core moves the bytes**, piece by piece. On Android a picked file is
+  only an address the system opens, and a saved one belongs to MediaStore: both give a file descriptor,
+  which the bridge takes over. A file is only reported as arrived once the app has put it in its place.
+- **What comes from the network isn't trusted.** `nearby/names.rs` makes every name one that can't leave
+  its folder or pass for another, a file may not be larger than it was said to be, and a device is known
+  by the hash of its certificate.
+- **The devices are found again by themselves**: by multicast, by asking each address of the network, and
+  whenever the network changes. A device that stops answering disappears from the list.
 - **The core has no version of its own**, since it is only released inside the apps. release-please
   looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
   `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that
@@ -85,6 +104,8 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   microphone, also in a shrunk build.
 - NewPipe Extractor, InnerTubeX, and what only they needed are gone from the Android app: ktor,
   nanojson, desugaring, JitPack, and their keep rules.
+- File transfer in both apps. How it was tried is in [Tools](tools.md#done). LocalSend's core makes each
+  APK about 3 MB larger: it has an HTTP client and server and cryptography of its own.
 - The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.
 
 ## Stuck

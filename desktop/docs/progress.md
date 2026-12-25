@@ -79,7 +79,7 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
   that stands in for it doesn't say when they came out.
 - A download ends with the app. On the phone it goes on without it. What was written until then is
   deleted when the app is opened again.
-- A transfer of files ends with the app, too, and the other side is told that the connection was lost.
+- A transfer of files ends with the app, too. The other side then says that the connection was lost.
 - The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck

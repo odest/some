@@ -74,6 +74,27 @@ How others do it was looked at first: LocalSend, Quick Share, AirDrop, and PairD
   open. Before that Windows' firewall would ask, and Android for a permission, people who never want this.
 - **Nothing is refused silently.** Folders and texts, which LocalSend can send, are declined, and the
   Receive side says so. A device that wants a PIN says that this isn't supported.
+- **What the network breaks off isn't sent again by itself.** The file that didn't arrive leaves nothing
+  behind, both sides count it as missing, and pressing the device sends the files again.
+
+#### On Android
+
+- **The panel for picking files is low**, a shape and a button, so that the devices are in sight under it on
+  the smallest phone.
+- **The device is on the network while the app is on the screen**, and for up to three minutes behind the
+  system's file picker, which would otherwise cut off the search at every pick. A transfer that has begun
+  goes on without the app.
+- **A foreground service of the type `connectedDevice` carries it on.** `dataSync` may only run six hours a
+  day from Android 15 on. Its notification shows the progress and stops the transfer. It also keeps the
+  processor and Wi-Fi awake, or both would sleep soon after the screen.
+- **Android 17 closes the local network** until the user allows it (`ACCESS_LOCAL_NETWORK`). That is asked
+  for when the tool is first opened, and the page says so and offers it again after a refusal. Older ones
+  don't ask.
+- **Permission for notifications is asked for with the first transfer.** Without it transfers work the same.
+- **Music goes to Music, videos to Movies, and everything else to Download**, through MediaStore, which shows
+  a file to others only once it is whole and gives a taken name a number.
+- **"Show in Library" opens the side where the files are**: Music if any of them is music, else Video.
+- **It isn't in the share menu, nor in the menus of songs and videos.** It starts in Tools alone.
 
 ## Done
 
@@ -93,12 +114,29 @@ How others do it was looked at first: LocalSend, Quick Share, AirDrop, and PairD
   other side being closed in the middle. The two sides were laid out after that, and tried in tests and in
   pictures.
 
+- File transfer on Android. Tried on a phone's emulator with Android 15, against a program on the computer
+  that uses the same core: both ways, with files that came out the same, 200 files at once, an empty one,
+  one without an ending, names that are taken or have special characters, no room left, no network, a
+  refusal, stopping from both sides, the other side dying in the middle, turning the device, and leaving the
+  app or turning off the screen while files move. The page and receiving were also tried on a small phone and
+  a foldable, and the shrunk release build along with a search and a video of YouTube.
+
+- LocalSend 1.19.1 for Windows, both ways, with the core on the same computer and with the app on the
+  emulator. The files came out the same, and refusing, stopping, and a folder it offers are said rightly on
+  both sides. A text was only tried in the core's tests.
+
 ## Next
 
-- File transfer on Android: the page, the permission, saving, and the notification.
-- Trying it with LocalSend itself.
-- The README and the other documents.
+To be tried on a real phone, where the emulator says nothing:
+
+- Finding each other over real Wi-Fi in both directions, and how fast a large file goes. The emulator is on
+  a network of its own, which the computer's multicast doesn't reach.
+- The permission of Android 17. The page's side of it was only tried with another permission in its place.
+- LocalSend on a phone.
 
 ## Stuck
 
-Nothing.
+- Once, right after the foldable's emulator had started, the connection broke off near the end of a file of
+  60 MB. It was handled rightly: three of four files arrived, both sides said so, and nothing of the fourth
+  was left. It didn't come back in 14 more tries there, some under load, nor in 40 between two copies on the
+  computer, so why is open.

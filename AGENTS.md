@@ -9,7 +9,7 @@ Scope is deliberately narrow. Implement only what the current features need, and
 ## Layout
 
 ```
-core/      YouTube and YouTube Music access and song recognition both apps share, in Rust
+core/      YouTube and YouTube Music access, song recognition, and file transfer both apps share, in Rust
 mobile/    Android app
 desktop/   Windows app, in Rust
 i18n/      The texts both apps have, in every language
@@ -18,11 +18,12 @@ docs/      UI design and feature guides, the Tools tab, the shared core and the 
 tools/     Logo and badge generators, screenshot tools
 ```
 
-Before working in `mobile/` or `desktop/`, read its instructions: [mobile](mobile/AGENTS.md), [desktop](desktop/AGENTS.md). Before changing how either app reaches YouTube, read [The shared core](docs/core.md). Before adding or changing what either app says, read [The texts of the apps](docs/i18n.md). Before adding or changing a tool, read [Tools](docs/tools.md).
+Before working in `mobile/` or `desktop/`, read its instructions: [mobile](mobile/AGENTS.md), [desktop](desktop/AGENTS.md). Before changing how either app reaches YouTube or other devices, read [The shared core](docs/core.md). Before adding or changing what either app says, read [The texts of the apps](docs/i18n.md). Before adding or changing a tool, read [Tools](docs/tools.md).
 
 ## Conventions
 
 - Commit messages follow Conventional Commits.
+- `core/localsend/` is a copy of LocalSend's core. Change nothing in it: [its README](core/localsend/README.md) says how to take over a new version.
 - The tools of both apps live under `tools/`, such as `tools/logo/generate_logo.py` and `tools/screenshots/desktop.ps1`.
 
 ## Screenshots

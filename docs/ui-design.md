@@ -60,7 +60,7 @@ What a cover shows and where it shows it is the same on every screen, for cards,
 - **A shelf's or group's action** sits at the end of its header (`ShelfHeader`), as one `IconButton` whose icon says what it does: `ShowAllButton` (an arrow, "Show all") opens everything in the group; a play icon plays it. Don't put "All" or "See all" as text, and don't add a card at the end of a row to open the rest.
 - **A list's controls**, which change how the list below shows (its order, rows or a grid), sit at the end of its header (`ListControls` in `ui/library/ListControls.kt`). Order comes first, the layout switch last.
 - **Sub-pages** opened inside a tab, such as all the saved collections, start with a 48 dp header: an `IconButton` back button, its 40 dp button 16 dp from the edge, and the page's title beside it in `titleLarge`. Detail pages use `CollectionToolbar`, whose back button is the same.
-- **Empty and failed states:** a whole page with nothing to show uses `EmptyState`; one empty shelf on a page with others uses `EmptyShelf`, with an icon for the kind of thing that will show there. A list whose next page failed shows the error message with the retry button 8 dp below it (`LoadMoreFooter`).
+- **Empty and failed states:** a whole page with nothing to show uses `EmptyState`; one empty shelf on a page with others uses `EmptyShelf`, with an icon for the kind of thing that will show there. Where the rows of a segmented group would be, it is a card as wide as they are, such as `TransferPanel` in `ui/tools/TransferParts.kt`. A list whose next page failed shows the error message with the retry button 8 dp below it (`LoadMoreFooter`).
 
 ### Colour
 
