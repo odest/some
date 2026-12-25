@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="https://github.com/opensome/some/releases/latest"><img src="assets/badges/android.svg" alt="Latest Android release" height="32"></a>
-  <a href="https://github.com/opensome/some/releases/tag/desktop-v0.2.0"><img src="assets/badges/windows.svg" alt="Latest Windows release" height="32"></a>
+  <a href="https://github.com/opensome/some/releases/tag/desktop-v0.3.0"><img src="assets/badges/windows.svg" alt="Latest Windows release" height="32"></a>
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: GPL-3.0" height="32"></a>
 </p>
 
@@ -52,7 +52,7 @@ It runs on Windows only for now. Linux and macOS versions are planned, but there
 
 <p align="center">
   <a href="https://github.com/opensome/some/releases/latest"><img src="assets/badges/get-android.svg" alt="Get it for Android" height="60"></a>
-  <a href="https://github.com/opensome/some/releases/tag/desktop-v0.2.0"><img src="assets/badges/get-windows.svg" alt="Get it for Windows" height="60"></a>
+  <a href="https://github.com/opensome/some/releases/tag/desktop-v0.3.0"><img src="assets/badges/get-windows.svg" alt="Get it for Windows" height="60"></a>
 </p>
 
 ### Android

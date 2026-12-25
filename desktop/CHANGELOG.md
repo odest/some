@@ -1,5 +1,52 @@
 # Changelog
 
+## [0.3.0](https://github.com/opensome/some/compare/desktop-v0.2.0...desktop-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* add a Tools tab, and file transfer between devices ([ee939f1](https://github.com/opensome/some/commit/ee939f1f4e45271e2a06eccabdc0877861b5f8cf))
+* **core:** exchange files with the devices nearby ([b324fd9](https://github.com/opensome/some/commit/b324fd9c03a1b463fc42a81bda432f56071a2b73))
+* **core:** look for devices at every address when asked to ([9edaf4d](https://github.com/opensome/some/commit/9edaf4dc4233406c16fe1c4ea4dba6d87ad25423))
+* **core:** recognize songs by their sound ([c66dc84](https://github.com/opensome/some/commit/c66dc84694b8c77d504b2e1b4e5e7522bade66b2))
+* **desktop:** add a Tools page, with music recognition as its first tool ([46cd0c9](https://github.com/opensome/some/commit/46cd0c9d8c7b3e7f3813246a6ded709d1bc8271c))
+* **desktop:** bring back the design of song recognition ([e76a195](https://github.com/opensome/some/commit/e76a1951efe26bdb4689f78dc94123305af30a36))
+* **desktop:** keep videos playing while their quality changes ([2f7fbd7](https://github.com/opensome/some/commit/2f7fbd74328f41c9b3e57afa89aa2050216b31c0))
+* **desktop:** recognize the song playing in the room ([c941cd9](https://github.com/opensome/some/commit/c941cd9d543b095c3b89b2a012b0ea526d4a388d))
+* **desktop:** refresh the devices nearby, and clear the picked files with a cross ([eeb4cec](https://github.com/opensome/some/commit/eeb4cec2f3e5317c865e2feeeba26569233dd9bd))
+* **desktop:** send files to the devices nearby, and receive theirs ([08d0367](https://github.com/opensome/some/commit/08d036753512b09277285e5f04bdcd47a644d7ed))
+* keep videos playing while their quality changes ([a028000](https://github.com/opensome/some/commit/a028000719fd87c363826405b4b9cf57d0a5648f))
+* recognize songs in both apps through the shared core ([f57a3a1](https://github.com/opensome/some/commit/f57a3a1f887ecff62942b7b73088453a62e29758))
+
+
+### Bug Fixes
+
+* **core:** find a device again that couldn't be reached for a while ([ab25dd4](https://github.com/opensome/some/commit/ab25dd4bee5eb5c009f56be8f51a0f3caa6de2f5))
+* **core:** name the qualities of wide videos as YouTube does ([dbf44d6](https://github.com/opensome/some/commit/dbf44d6a9104ea06cb984334deca4f565d1d16f1))
+* **core:** say that there is no network when its interface is off ([3cdaa18](https://github.com/opensome/some/commit/3cdaa187fd00b340d3de05f8110e70e170e4dbc6))
+* **core:** tell a transfer that broke off from one that is done ([af9bb3c](https://github.com/opensome/some/commit/af9bb3c0e8e377651f10e18fb06b0805ab1498ef))
+* **desktop:** align the create playlist card with the cards beside it ([b231bfd](https://github.com/opensome/some/commit/b231bfdd35451a34ce7464a0e1850eb24b4efdb1))
+* **desktop:** center empty, failed, and loading states on their page ([7063643](https://github.com/opensome/some/commit/7063643de0406d71eda08c450ff9ee1bae8d6acb))
+* **desktop:** look for media in the user's own folders too ([b5f9399](https://github.com/opensome/some/commit/b5f9399a8f74241ee714018be4c9b599c67a60bf))
+* **desktop:** show the whole shadow of the buttons beside a list ([2ed7dd8](https://github.com/opensome/some/commit/2ed7dd8ea5764aca817a59a0f9512762410bc466))
+
+
+### Performance
+
+* **desktop:** keep the shaders videos are drawn with ([9375425](https://github.com/opensome/some/commit/93754253437497ac92b76dc817b44caf18632345))
+
+
+### Refactoring
+
+* **desktop:** build what only the pictures need for them alone ([c2d8ed4](https://github.com/opensome/some/commit/c2d8ed4fad6db03bbacfc1b4fe3b9c3a426ec3db))
+* **desktop:** keep an mpv together with what draws it ([f190c36](https://github.com/opensome/some/commit/f190c36ee12388be3f8b345ba56fc89c17288766))
+* **desktop:** keep the texts only this app has in its folder ([6ff573b](https://github.com/opensome/some/commit/6ff573bac424ea96dfb4e4cba9521445b3f70626))
+* **desktop:** let a page switch between other sides than Video and Music ([b0f5b9c](https://github.com/opensome/some/commit/b0f5b9c278c493383d9d6263039be69165495bce))
+* **desktop:** take the texts from the shared folder ([bc0de6e](https://github.com/opensome/some/commit/bc0de6e06b89460072aae197a3c82c7542e6bd7b))
+* **desktop:** write numbers and ages with Windows' ICU ([585f940](https://github.com/opensome/some/commit/585f940617d8a6df750647f1e5e69555970a9f01))
+* keep only the shared texts in i18n ([59e8fc3](https://github.com/opensome/some/commit/59e8fc3648ca58fecc1c4089a62174cce51dc292))
+* share the texts of both apps ([461d233](https://github.com/opensome/some/commit/461d233e1edaeba40b90b17dcfecf6f33bb1de37))
+
 ## [0.2.0](https://github.com/opensome/some/compare/desktop-v0.1.0...desktop-v0.2.0) (2026-12-24)
 
 
