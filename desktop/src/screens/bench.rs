@@ -71,8 +71,13 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             )
         }
     };
-    // Wherever it is dropped, it can only be meant for the tool.
-    page.on_drop(ui.on(|app, paths: &ExternalPaths, _, cx| app.drop_media(paths, cx)))
+    // Wherever it is dropped, it can only be meant for the tool. A button would keep what is dropped on
+    // it from the page, but not from what lies over both.
+    let over = div()
+        .absolute()
+        .inset_0()
+        .on_drop(ui.on(|app, paths: &ExternalPaths, _, cx| app.drop_media(paths, cx)));
+    page.relative().child(over)
 }
 
 /// Where a file is dropped or chosen, which also says why the last one couldn't be opened.

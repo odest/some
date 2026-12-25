@@ -669,4 +669,34 @@ mod tests {
         let takes = |name: &str| Tool::Details.takes(Path::new(name));
         assert!(takes("a.OGG") && takes("a.aiff") && takes("a.opus") && !takes("a.mka"));
     }
+
+    #[gpui_kit::test]
+    fn what_is_dropped_goes_where_it_belongs(cx: &mut TestAppContext) {
+        let (folder, path) = Folder::with("song.mp3", "Example.mp3");
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| app.open_tool(Tool::Details, cx));
+        let drop = |path: &Path, cx: &mut VisualTestContext| {
+            cx.run_until_parked();
+            let position = point(px(700.), px(400.));
+            let paths = ExternalPaths([path.to_owned()].into_iter().collect());
+            cx.simulate_event(FileDropEvent::Entered { position, paths });
+            cx.simulate_event(FileDropEvent::Pending { position });
+            cx.simulate_event(FileDropEvent::Submit { position });
+            cx.run_until_parked();
+        };
+        drop(&path, cx);
+        let picture = a_picture(&folder, "cover.png", 40, 40);
+        assert!(app.read_with(cx, |app, _| app.takes_cover(&picture)));
+        assert!(!is_changed(&app, cx));
+        drop(&picture, cx);
+        assert!(is_changed(&app, cx));
+        // The song that is open stays when something else can't be.
+        cx.simulate_keystrokes("ctrl-s");
+        drop(&folder.0.join("missing.mp3"), cx);
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.message.as_deref(), Some(Trouble::Closed.words()));
+            assert_eq!(app.bench.desk.sheet.as_ref().unwrap().name, "Example.mp3");
+        });
+        assert!(cover_of(&path).is_some());
+    }
 }
