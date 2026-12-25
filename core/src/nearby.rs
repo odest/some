@@ -163,6 +163,8 @@ pub struct State {
     pub offline: bool,
     /// The devices that can be sent to, those that were found first at the start
     pub devices: Vec<Device>,
+    /// Whether they are looked for because of [`Nearby::refresh`]
+    pub refreshing: bool,
     pub offer: Option<Arc<Offer>>,
     /// Those that go on, and those that have ended and weren't [forgotten](Nearby::forget)
     pub transfers: Vec<Transfer>,
@@ -231,6 +233,12 @@ impl Nearby {
     /// again, and those that are gone left out.
     pub fn look(&self, looking: bool) {
         self.engine.looking.send_replace(looking);
+    }
+
+    /// Looks for others at every address of the network. Without this it is only done while there is
+    /// no device yet, so one that doesn't hear the call to all of them could be missed.
+    pub fn refresh(&self) {
+        self.engine.runtime.block_on(self.engine.refresh());
     }
 
     /// What there is to show now, and a number for [`Self::state_after`].

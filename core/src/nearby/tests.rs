@@ -423,6 +423,26 @@ fn a_device_that_was_gone_comes_back() {
 }
 
 #[test]
+fn a_refresh_looks_whether_the_others_are_there() {
+    let (one, other) = Test::pair();
+    let refreshed = || {
+        one.nearby.refresh();
+        assert!(one.nearby.state().1.refreshing);
+        one.until(|state| !state.refreshing).devices.len()
+    };
+    assert_eq!(refreshed(), 1);
+    let engine = &other.nearby.engine;
+    engine.runtime.block_on(engine.vanish());
+    // One that only doesn't answer in time is given a second chance.
+    refreshed();
+    assert_eq!(refreshed(), 0);
+
+    one.nearby.hide();
+    one.nearby.refresh();
+    assert!(!one.nearby.state().1.refreshing, "nobody looks for others");
+}
+
+#[test]
 fn a_file_that_cant_be_read_or_saved_is_left_out() {
     let (one, other) = Test::pair();
     let files = [

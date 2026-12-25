@@ -39,7 +39,7 @@ use localsend::{
 };
 use tokio::{
     runtime::Handle,
-    sync::{mpsc, oneshot, watch},
+    sync::{Notify, mpsc, oneshot, watch},
     task::JoinSet,
     time::{sleep, timeout},
 };
@@ -87,6 +87,8 @@ struct Server {
 struct Finder {
     discovery: DiscoveryHandle,
     networks: Networks,
+    /// Has every address asked, whoever was found already
+    refresh: Notify,
     stop: Mutex<Option<oneshot::Sender<()>>>,
     stopped: CancellationToken,
 }
@@ -408,6 +410,7 @@ impl Engine {
         let finder = Arc::new(Finder {
             discovery,
             networks,
+            refresh: Notify::new(),
             stop: Mutex::new(Some(stop)),
             stopped: CancellationToken::new(),
         });
@@ -450,7 +453,10 @@ impl Engine {
             _ = stop.send(());
         }
         finder.discovery.wait_stopped().await;
-        self.board.change(|state| state.devices.clear());
+        self.board.change(|state| {
+            state.devices.clear();
+            state.refreshing = false;
+        });
     }
 
     /// Starts the search again, on the networks there are now, unless `old` isn't what searches
@@ -514,6 +520,15 @@ impl Engine {
         self.board.change(|state| state.devices = devices);
     }
 
+    /// Has the others looked for at every address.
+    pub async fn refresh(&self) {
+        let presence = self.presence.lock().await;
+        if let Some(finder) = &presence.finder {
+            self.board.change(|state| state.refreshing = true);
+            finder.refresh.notify_one();
+        }
+    }
+
     /// Calls the others and looks whether they are still there, for as long as somebody wants to
     /// know, and begins again on another network.
     async fn search(self: Arc<Self>, finder: Arc<Finder>) {
@@ -521,14 +536,23 @@ impl Engine {
         // Those who look now see this device at once.
         finder.discovery.announce().await;
         let mut missed = HashSet::new();
+        // Whether every address is asked in any case
+        let mut everywhere = false;
         loop {
-            if *looking.borrow_and_update() {
-                self.look_around(&finder, &mut missed).await;
+            let looks = *looking.borrow_and_update();
+            let mut again = false;
+            if everywhere || looks {
+                again = self.look_around(&finder, &mut missed, everywhere).await;
             }
-            tokio::select! {
-                () = sleep(EVERY) => {}
-                _ = looking.changed() => {}
+            if everywhere && !again {
+                self.board.change(|state| state.refreshing = false);
             }
+            everywhere = again
+                || tokio::select! {
+                    () = sleep(EVERY) => false,
+                    _ = looking.changed() => false,
+                    () = finder.refresh.notified() => true,
+                };
             let networks = tokio::task::spawn_blocking(Networks::now).await;
             if networks.is_ok_and(|networks| networks != finder.networks) {
                 log::info!("this device is on another network");
@@ -538,12 +562,21 @@ impl Engine {
         }
     }
 
-    async fn look_around(&self, finder: &Arc<Finder>, missed: &mut HashSet<String>) {
+    /// Calls the others, looks whether those that were found are still there, and asks every address
+    /// if there is nobody or it is to be done `everywhere`. Says whether that was broken off to begin
+    /// once more.
+    async fn look_around(
+        &self,
+        finder: &Arc<Finder>,
+        missed: &mut HashSet<String>,
+        everywhere: bool,
+    ) -> bool {
         let ask = async {
             self.check(finder, missed).await;
             sleep(GRACE).await;
-            if self.is_alone() || finder.discovery.devices().iter().any(is_reachable) {
-                return;
+            let is_enough = finder.discovery.devices().iter().any(is_reachable) && !everywhere;
+            if self.is_alone() || is_enough {
+                return false;
             }
             // Not every network lets a call through to everyone on it.
             let mut asked = JoinSet::new();
@@ -557,9 +590,20 @@ impl Engine {
                     }
                 });
             }
-            while asked.join_next().await.is_some() {}
+            loop {
+                tokio::select! {
+                    done = asked.join_next() => if done.is_none() {
+                        return false;
+                    },
+                    // Somebody who came after their address was asked would be missed.
+                    () = finder.refresh.notified() => {
+                        asked.shutdown().await;
+                        return true;
+                    }
+                }
+            }
         };
-        tokio::join!(finder.discovery.announce(), ask);
+        tokio::join!(finder.discovery.announce(), ask).1
     }
 
     /// Asks those that were there whether they still are. One that doesn't answer, rather than
