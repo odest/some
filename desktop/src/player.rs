@@ -60,6 +60,8 @@ pub struct Status {
     pub channels: u32,
     /// The sound tracks and the subtitles that are in it
     pub tracks: Arc<[Track]>,
+    /// How many times as wide as high its picture is, once that is known
+    pub aspect: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -366,6 +368,9 @@ struct Tracker {
     rate: Option<f64>,
     channels: u32,
     tracks: Arc<[Track]>,
+    /// The shape of the picture before it is turned, by this many degrees
+    aspect: Option<f64>,
+    turned: Option<f64>,
     starved: bool,
     ended: bool,
     /// Whether mpv has nothing open
@@ -448,6 +453,7 @@ fn run(
         let moved = (status.position * 4.).floor() != (told.position * 4.).floor();
         let changed = status.state != told.state
             || status.length != told.length
+            || status.aspect != told.aspect
             || status.tracks != told.tracks;
         if drawn || moved || changed {
             told = status;
@@ -494,9 +500,11 @@ impl Tracker {
             turn: self.turn + 1,
             sent: self.sent + 1,
             // The speakers can stay open from one to the next, and then mpv says nothing new of them.
-            // It doesn't of the tracks either if the next has the same.
+            // It doesn't of the tracks and the picture's shape either if the next has the same.
             channels: self.channels,
             tracks: self.tracks.clone(),
+            aspect: self.aspect,
+            turned: self.turned,
             ..Self::default()
         };
     }
@@ -594,6 +602,8 @@ impl Tracker {
             Event::Property(engine::CHANNELS, value) => {
                 self.channels = number(value).unwrap_or_default() as u32;
             }
+            Event::Property(engine::ASPECT, value) => self.aspect = number(value),
+            Event::Property(engine::TURN, value) => self.turned = number(value),
             Event::Property(engine::STARVED, value) => self.starved = value == Value::Flag(true),
             Event::Property(engine::ENDED, value) => self.ended = value == Value::Flag(true),
             Event::Property(engine::TRACKS, Value::Text(list)) => {
@@ -668,6 +678,13 @@ impl Tracker {
         self.goal.or(self.position.map(|at| at + self.shift))
     }
 
+    /// How many times as wide as high the picture is, the way up it is shown.
+    fn shape(&self) -> Option<f64> {
+        let aspect = self.aspect.filter(|aspect| *aspect > 0.)?;
+        let lies = self.turned.is_some_and(|turned| turned % 180. != 0.);
+        Some(if lies { 1. / aspect } else { aspect })
+    }
+
     /// Tells `status` how it is now.
     fn tell(&self, status: &mut Status) {
         if status.state == State::Idle {
@@ -685,6 +702,7 @@ impl Tracker {
         }
         status.length = self.length.map(|length| length + self.shift);
         status.tracks = self.tracks.clone();
+        status.aspect = self.shape();
         status.loaded = self.loaded.unwrap_or_default() + self.shift;
         // Where it is, is told a moment after it starts, which matters for a live stream.
         if !self.started || (self.position.is_none() && !self.ended) {
@@ -827,6 +845,18 @@ mod tests {
         let stream = stream(&id);
         assert!(stream.live);
         stream
+    }
+
+    #[test]
+    fn a_picture_that_was_turned_has_another_shape() {
+        let mut tracker = Tracker::default();
+        assert_eq!(tracker.shape(), None);
+        tracker.aspect = Some(16. / 9.);
+        assert_eq!(tracker.shape(), Some(16. / 9.));
+        tracker.turned = Some(90.);
+        assert_eq!(tracker.shape(), Some(9. / 16.));
+        tracker.turned = Some(180.);
+        assert_eq!(tracker.shape(), Some(16. / 9.));
     }
 
     #[test]
