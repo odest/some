@@ -98,6 +98,8 @@ import dev.odest.some.ui.settings.SettingsScreen
 import dev.odest.some.media.MediaTool
 import dev.odest.some.ui.tools.MediaToolScreen
 import dev.odest.some.ui.tools.OfferDialog
+import dev.odest.some.ui.tools.SongDetailsScreen
+import dev.odest.some.ui.tools.SongRewrite
 import dev.odest.some.ui.tools.ToolsScreen
 import dev.odest.some.ui.tools.TransferNews
 import dev.odest.some.ui.tools.TransferScreen
@@ -513,6 +515,7 @@ private fun Tabs(
                 },
                 onOpenLink = { link -> scope.launch { open(SharedMedia.Link(link)) } },
                 onPlayFile = { uri, isAudio -> scope.launch { open(SharedMedia.File(uri, isAudio)) } },
+                onRewriteSong = musicViewModel::rewriting,
                 onPlayVideos = { videos ->
                     videoViewModel.playAll(videos.map { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) })
                     playerSheet.expand()
@@ -705,6 +708,7 @@ private fun TabsScaffold(
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
     onPlayFile: (uri: Uri, isAudio: Boolean) -> Unit,
+    onRewriteSong: SongRewrite,
     onPlayVideos: (List<YouTubeVideo>) -> Unit,
     onPlayKeptVideos: (List<KeptVideo>) -> Unit,
 ) {
@@ -931,7 +935,9 @@ private fun TabsScaffold(
                 mediaTool?.let { tool ->
                     // Kept under a channel opened from the player over it, too.
                     Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
-                        MediaToolScreen(
+                        if (tool == MediaTool.DETAILS) {
+                            SongDetailsScreen(bottomPadding = miniPlayerHeight, onBack = { mediaTool = null }, onRewrite = onRewriteSong)
+                        } else MediaToolScreen(
                             tool = tool,
                             bottomPadding = miniPlayerHeight,
                             onBack = { mediaTool = null },

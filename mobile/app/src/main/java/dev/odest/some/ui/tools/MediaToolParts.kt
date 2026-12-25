@@ -424,17 +424,6 @@ private fun TimeField(name: String, second: Double, enabled: Boolean, onTime: (D
         // Typing takes the place of the old time.
         if (focused) text.edit { selectAll() } else text.setTextAndPlaceCursorAtEnd(exactTime(second))
     }
-    val view = remember { BringIntoViewRequester() }
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val keyboard = WindowInsets.ime
-    val density = LocalDensity.current
-    LaunchedEffect(focused) {
-        if (!focused) return@LaunchedEffect
-        // With the handles of the selection, which would otherwise lie on the keyboard.
-        val low = with(density) { SelectionHandleHeight.toPx() }
-        snapshotFlow { keyboard.getBottom(density) }
-            .collectLatest { view.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + low)) }
-    }
     var typing by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CoverCorner)
@@ -452,8 +441,7 @@ private fun TimeField(name: String, second: Double, enabled: Boolean, onTime: (D
             decorator = { field -> Box(contentAlignment = Alignment.Center) { field() } },
             modifier = Modifier
                 .fillMaxWidth()
-                .bringIntoViewRequester(view)
-                .onSizeChanged { size = it }
+                .keptAboveKeyboard(focused)
                 .heightIn(min = HeaderHeight)
                 .clip(shape)
                 .background(colors.surfaceContainerHighest)
@@ -468,6 +456,22 @@ private fun TimeField(name: String, second: Double, enabled: Boolean, onTime: (D
                 .semantics { contentDescription = name },
         )
     }
+}
+
+/** Scrolls a field that is [focused] above the keyboard, and the handles of its selection with it. */
+@Composable
+internal fun Modifier.keptAboveKeyboard(focused: Boolean): Modifier {
+    val view = remember { BringIntoViewRequester() }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val keyboard = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(focused) {
+        if (!focused) return@LaunchedEffect
+        val low = with(density) { SelectionHandleHeight.toPx() }
+        snapshotFlow { keyboard.getBottom(density) }
+            .collectLatest { view.bringIntoView(Rect(0f, 0f, size.width.toFloat(), size.height + low)) }
+    }
+    return bringIntoViewRequester(view).onSizeChanged { size = it }
 }
 
 /** Gives the fields in [content] a keyboard for times, whose colon the ones for numbers lack. */

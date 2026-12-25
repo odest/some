@@ -137,7 +137,7 @@ internal suspend fun openMedia(context: Context, uri: Uri, tool: MediaTool): Ope
 }
 
 /** The file at [uri], open for reading, for the core to close. */
-private fun ContentResolver.descriptor(uri: Uri): Int = try {
+internal fun ContentResolver.descriptor(uri: Uri): Int = try {
     openFileDescriptor(uri, "r")?.detachFd()
 } catch (e: Exception) {
     // Whatever the app that has it threw
@@ -145,7 +145,7 @@ private fun ContentResolver.descriptor(uri: Uri): Int = try {
     null
 } ?: throw MediaTroubleException(MediaTrouble.CLOSED)
 
-private fun MediaException.trouble(uri: Uri): MediaTroubleException {
+internal fun MediaException.trouble(uri: Uri): MediaTroubleException {
     Log.w(TAG, "Nothing can be made of $uri", this)
     return MediaTroubleException(
         when (this) {
@@ -156,7 +156,7 @@ private fun MediaException.trouble(uri: Uri): MediaTroubleException {
     )
 }
 
-private fun <T> ifReadable(read: () -> T): T? = try {
+internal fun <T> ifReadable(read: () -> T): T? = try {
     read()
 } catch (e: MediaException) {
     Log.i(TAG, "A song can't say what it is", e)

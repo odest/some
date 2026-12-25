@@ -26,6 +26,7 @@ import androidx.glance.appwidget.updateAll
 import dev.odest.some.widget.NowPlayingWidget
 import dev.odest.some.widget.SearchWidget
 import dev.odest.some.widget.publishWidgetPreviews
+import dev.odest.some.media.SongCorrections
 import dev.odest.some.recognition.RecognitionTileService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
             mediaToPlay = intent.mediaToPlay()
             appEntry = intent.appEntry()
         }
+        lifecycleScope.launch { SongCorrections.finish(applicationContext) }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
         // Nothing else redraws Search: if the app was stopped while drawing it, as after an update,
         // it would be left loading. Now playing is redrawn by the player's state, which doesn't

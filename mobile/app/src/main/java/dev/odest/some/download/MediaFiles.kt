@@ -129,7 +129,7 @@ private suspend fun saveToFolder(
 }
 
 /** Has the media scanner read the file at [path], and says where it is in MediaStore from then on. */
-private suspend fun scan(context: Context, path: String, mimeType: String): Uri? = withTimeoutOrNull(SCAN_TIMEOUT_MS) {
+internal suspend fun scan(context: Context, path: String, mimeType: String?): Uri? = withTimeoutOrNull(SCAN_TIMEOUT_MS) {
     suspendCancellableCoroutine { continuation ->
         MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeType)) { _, uri ->
             if (continuation.isActive) continuation.resume(uri)

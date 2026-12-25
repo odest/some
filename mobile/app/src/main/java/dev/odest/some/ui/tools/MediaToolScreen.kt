@@ -39,11 +39,13 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MusicVideo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,6 +67,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.WindowInsetsRulers
@@ -124,6 +131,7 @@ internal val MediaTool.title: Int
         MediaTool.CUT -> R.string.media_cut
         MediaTool.SOUND -> R.string.media_sound
         MediaTool.SILENT -> R.string.media_silent
+        MediaTool.DETAILS -> R.string.media_details
     }
 
 @get:StringRes
@@ -132,6 +140,7 @@ internal val MediaTool.summary: Int
         MediaTool.CUT -> R.string.media_cut_summary
         MediaTool.SOUND -> R.string.media_sound_summary
         MediaTool.SILENT -> R.string.media_silent_summary
+        MediaTool.DETAILS -> R.string.media_details_summary
     }
 
 internal val MediaTool.icon: ImageVector
@@ -139,6 +148,7 @@ internal val MediaTool.icon: ImageVector
         MediaTool.CUT -> Icons.Outlined.ContentCut
         MediaTool.SOUND -> Icons.Outlined.MusicVideo
         MediaTool.SILENT -> Icons.AutoMirrored.Outlined.VolumeOff
+        MediaTool.DETAILS -> Icons.Outlined.EditNote
     }
 
 /** The shape behind the tool's icon on its card. */
@@ -148,10 +158,11 @@ internal val MediaTool.shape: RoundedPolygon
         MediaTool.CUT -> MaterialShapes.Clover4Leaf
         MediaTool.SOUND -> MaterialShapes.Cookie12Sided
         MediaTool.SILENT -> MaterialShapes.Pentagon
+        MediaTool.DETAILS -> MaterialShapes.Gem
     }
 
 /**
- * A tool that makes a new file of one of the user's songs or videos. First the file is chosen, then
+ * A [tool] that makes a new file of one of the user's songs or videos. First the file is chosen, then
  * it shows with what can be chosen of it. It opens over the Tools tab.
  *
  * @param onPlay Called to play the new file.
@@ -271,15 +282,33 @@ private fun Editor(
     }
 }
 
-/** The cards of a page, one below the other. While something is typed, it ends above the keyboard. */
+/**
+ * What a page is made of, one below the other. While something is typed, it ends above the keyboard.
+ *
+ * @param shape What it is cut to. As it is, that suits cards. Cut straight, it has a line at its end
+ *   while there is more below, since that may be out of sight altogether.
+ */
 @Composable
-internal fun ScrollingPane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScrollingPane(
+    modifier: Modifier,
+    shape: Shape = RoundedCornerShape(ContainerCorner),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val line = MaterialTheme.colorScheme.outlineVariant
     Column(
         verticalArrangement = Arrangement.spacedBy(ItemGap),
         modifier = modifier
             .fitInside(WindowInsetsRulers.Ime.current)
-            .clip(RoundedCornerShape(ContainerCorner))
-            .verticalScroll(rememberScrollState()),
+            .clip(shape)
+            .drawWithContent {
+                drawContent()
+                if (shape == RectangleShape && scroll.canScrollForward) {
+                    val wide = DividerDefaults.Thickness.toPx()
+                    drawRect(line, Offset(0f, size.height - wide), Size(size.width, wide))
+                }
+            }
+            .verticalScroll(scroll),
         content = content,
     )
 }
@@ -290,12 +319,12 @@ private fun Choices(job: MediaJob, viewModel: MediaToolViewModel) {
     when (job.tool) {
         MediaTool.CUT -> PartEnds(job, viewModel)
         MediaTool.SOUND -> if (job.media.sounds.size > 1) Sounds(job, viewModel::pickSound)
-        MediaTool.SILENT -> Unit
+        else -> Unit
     }
     val hint = when (job.tool) {
         MediaTool.CUT -> if (job.span.starts.isEmpty()) R.string.media_part_hint else R.string.media_start_hint
         MediaTool.SOUND -> R.string.media_sound_hint
-        MediaTool.SILENT -> R.string.media_silent_hint
+        else -> R.string.media_silent_hint
     }
     Text(
         text = stringResource(hint),

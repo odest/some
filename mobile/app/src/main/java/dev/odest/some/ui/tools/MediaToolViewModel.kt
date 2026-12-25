@@ -172,9 +172,9 @@ internal class MediaToolViewModel(application: Application) : AndroidViewModel(a
         if (preview != null) return
         preview = MediaPreview(getApplication(), job.media, place).apply {
             when (job.tool) {
-                MediaTool.CUT -> Unit
                 MediaTool.SOUND -> pick(job.sound)
                 MediaTool.SILENT -> mute()
+                else -> Unit
             }
         }
     }
@@ -342,6 +342,7 @@ internal class MediaToolViewModel(application: Application) : AndroidViewModel(a
             // It has another ending than the video.
             MediaTool.SOUND -> media.make(context, MediaKeep.Sound(sound), null, media.stem, work)
             MediaTool.SILENT -> media.make(context, MediaKeep.Silent, null, named(R.string.media_silent_name), work)
+            MediaTool.DETAILS -> error("It makes no new file")
         }
     }
 
