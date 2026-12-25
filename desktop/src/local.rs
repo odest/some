@@ -625,6 +625,7 @@ impl SomeApp {
             Page::Kept(kept) => !kept.is_on_device() || app.device.group(*kept).is_some(),
             _ => true,
         });
+        self.follow_files(&self.device.songs.clone());
     }
 
     /// Deletes the files of `items`, and forgets them everywhere.
@@ -896,6 +897,43 @@ mod tests {
             assert!(app.library.items(Kept::LikedSongs).unwrap().is_empty());
             assert_eq!(app.library.items(Kept::Songs(1)).unwrap().len(), 1);
             assert_eq!(app.message, None);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn lists_say_what_the_files_do(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+        });
+        let song = |title: &str| {
+            let track = a_track("one.mp3", ["", "", "", ""]);
+            let title = title.to_owned();
+            Media::Song(Song {
+                title,
+                ..track.song
+            })
+        };
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        app.update(cx, |app, cx| {
+            let other = sample::songs(1)[0].clone();
+            app.like(&[song("Old name"), other.clone()], true);
+            app.make_playlist(false, "Mine".into(), &[song("Old name")]);
+            app.play_songs(&[song("Old name"), other.clone()], 0, None, cx);
+            app.take_found(Found::of(&[song("New name")], &[]));
+            let titles = |kept| {
+                let songs = app.library.items(kept).unwrap().iter();
+                songs
+                    .map(|song| song.title().to_string())
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                titles(Kept::LikedSongs),
+                ["New name".into(), other.title().to_string()]
+            );
+            assert_eq!(titles(Kept::Songs(1)), ["New name"]);
+            assert_eq!(app.deck.queue.song().unwrap().title, "New name");
         });
     }
 }

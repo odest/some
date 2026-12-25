@@ -1,7 +1,10 @@
 //! What the user keeps: likes, videos for later, playlists of their own, and the albums and the
 //! playlists they saved.
 
-use std::{collections::HashSet, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 use gpui_kit::SharedString;
 use serde::{Deserialize, Serialize};
@@ -395,6 +398,35 @@ impl SomeApp {
                 let rest = changed(list, items, false);
                 if rest.len() < list.len() {
                     *list = rest;
+                    library.write(kept, store);
+                }
+            }
+        });
+    }
+
+    /// Has every list, and the queue, say of the songs in `files` what these do: they were just read,
+    /// and a list remembers a song as it was when it was put there.
+    pub fn follow_files(&mut self, files: &[Media]) {
+        let files: HashMap<&str, &Media> = files.iter().map(|file| (file.id(), file)).collect();
+        let newer = |song: &Media| {
+            let file = files.get(song.id()).copied()?;
+            (file != song).then(|| file.clone())
+        };
+        self.deck.queue.correct(newer);
+        let playlists = self.library.songs.iter().map(|list| Kept::Songs(list.id));
+        let lists = playlists.chain([Kept::LikedSongs]).filter(|kept| {
+            let songs = self.library.items(*kept);
+            songs.is_some_and(|songs| songs.iter().any(|song| newer(song).is_some()))
+        });
+        let lists: Vec<Kept> = lists.collect();
+        if lists.is_empty() {
+            return;
+        }
+        self.change_library(|library, store| {
+            for kept in lists {
+                if let Some(songs) = library.items_mut(kept) {
+                    let song = |song: &Media| newer(song).unwrap_or_else(|| song.clone());
+                    *songs = Items::new(songs.iter().map(song).collect());
                     library.write(kept, store);
                 }
             }
