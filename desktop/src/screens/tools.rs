@@ -22,7 +22,7 @@ pub fn page(ui: &Ui) -> Div {
         texts::transfer_summary(),
         ui.act(|app: &mut SomeApp, _, cx| app.open_transfers(false, cx)),
     );
-    let bench = [Tool::Cut].map(|tool| {
+    let bench = Tool::ALL.map(|tool| {
         card(
             tool.id(),
             tool.sign(),

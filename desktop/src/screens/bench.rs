@@ -5,7 +5,7 @@ use gpui_kit_material::prelude::*;
 
 use crate::{
     app::{Section, SomeApp},
-    bench::{Grip, Job, Made, Making},
+    bench::{Grip, Job, Made, Making, Tool},
     dimens::*,
     local,
     media::{Media, artists},
@@ -44,14 +44,16 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             )
         }
         None => {
-            let sides = section_switcher(ui, app.section, window, cx);
+            let sides = tool
+                .takes_songs()
+                .then(|| section_switcher(ui, app.section, window, cx));
             let content = column()
                 .w_full()
                 .gap(rem(GROUP_GAP))
                 .child(place(app, ui))
                 .children(on_device(app, ui));
             under_bar(
-                page_bar(ui, tool.name(), Some(sides), None),
+                page_bar(ui, tool.name(), sides, None),
                 scroll_page(ui, "bench-choose", FORM_MAX_WIDTH, 0., content),
             )
         }
@@ -75,27 +77,22 @@ fn place(app: &SomeApp, ui: &Ui) -> impl IntoElement {
     } else {
         shaped_icon("media-shape", shape, symbol, SIGN)
     };
-    let title = bench
-        .trouble
-        .map_or(texts::media_drop(), |trouble| trouble.words());
+    let (drop, kinds) = match bench.tool.takes_songs() {
+        true => (texts::media_drop(), texts::media_kinds()),
+        false => (texts::media_drop_video(), texts::media_video_kinds()),
+    };
+    let title = bench.trouble.map_or(drop, |trouble| trouble.words());
     let words = column()
         .items_center()
         .gap(rem(4.))
         .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, title).text_center())
-        .child(
-            text(
-                TypeRole::BodyMedium,
-                ColorRole::ON_SURFACE_VARIANT,
-                texts::media_kinds(),
-            )
-            .text_center(),
-        );
+        .child(text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, kinds).text_center());
     let choose = primary_button("choose-media", ButtonVariant::Filled)
         .icon(icon("folder_open"))
         .child(texts::media_choose())
         .disabled(bench.opening.is_some())
         .on_click(ui.act(|app, _, cx| app.pick_media(cx)));
-    drop_target("drop-media", texts::media_drop(), false)
+    drop_target("drop-media", drop, false)
         .w_full()
         .min_h(rem(PLACE))
         .rounded(rem(CONTAINER_CORNER))
@@ -111,8 +108,8 @@ fn on_device(app: &SomeApp, ui: &Ui) -> Option<Div> {
     const LIST: &str = "bench-media";
     let tool = app.bench.tool;
     let all = match app.section {
-        Section::Video => app.views.sorted(&DEVICE_VIDEOS, &app.device.videos),
-        Section::Music => app.views.sorted(&DEVICE_SONGS, &app.device.songs),
+        Section::Music if tool.takes_songs() => app.views.sorted(&DEVICE_SONGS, &app.device.songs),
+        _ => app.views.sorted(&DEVICE_VIDEOS, &app.device.videos),
     };
     let fitting: Vec<&Media> = all
         .iter()
@@ -154,7 +151,9 @@ fn editor(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
     let width = ui.content();
     let all = column().w_full().gap(rem(CARD_GAP));
     if width < TWO_PANES {
-        let high = (width * 9. / 16.).min((ui.height - PAGE_BAR) * 0.42);
+        // The sounds to choose from need some of the room.
+        let share = if has_choice(job) { 0.36 } else { 0.42 };
+        let high = (width * 9. / 16.).min((ui.height - PAGE_BAR) * share);
         let preview = match job.about.pictures {
             true => screen(ui, job).h(rem(high.max(160.))),
             false => song_line(job),
@@ -344,36 +343,43 @@ fn timeline_card(app: &SomeApp, ui: &Ui, job: &Job, width: f32) -> Div {
             .on_click(act);
         tip(button, id, label).into_any_element()
     };
+    let cuts = job.tool == Tool::Cut;
     let buttons = row()
         .justify_center()
         .gap(rem(ITEM_GAP))
-        .child(here(Grip::Start))
+        .children(cuts.then(|| here(Grip::Start)))
         .child(play)
-        .child(here(Grip::End));
+        .children(cuts.then(|| here(Grip::End)));
     let at = format!(
         "{} / {}",
         words::exact(job.preview.at),
         words::exact(job.about.seconds)
     );
     let at = text(TypeRole::LabelLarge, ColorRole::ON_SURFACE_VARIANT, at).whitespace_nowrap();
-    let kept = row()
-        .gap(rem(6.))
-        .child(glyph(icon("content_cut"), 18., ColorRole::PRIMARY))
-        .child(text(
-            TypeRole::LabelLarge,
-            ColorRole::PRIMARY,
-            words::exact(job.span.seconds()),
-        ));
+    let kept = cuts.then(|| {
+        row()
+            .gap(rem(6.))
+            .child(glyph(icon("content_cut"), 18., ColorRole::PRIMARY))
+            .child(text(
+                TypeRole::LabelLarge,
+                ColorRole::PRIMARY,
+                words::exact(job.span.seconds()),
+            ))
+    });
     let line = timeline(ui, &app.bench, job, inner);
     if inner >= LABELLED {
         let top = row()
             .w_full()
             .child(row().flex_1().child(at))
             .child(buttons)
-            .child(row().flex_1().justify_end().child(kept));
+            .child(row().flex_1().justify_end().children(kept));
         return card().child(top).child(line);
     }
-    let times = row().w_full().justify_between().child(at).child(kept);
+    if !cuts {
+        let top = row().w_full().justify_between().child(at).child(buttons);
+        return card().child(top).child(line);
+    }
+    let times = row().w_full().justify_between().child(at).children(kept);
     card().child(buttons).child(line).child(times)
 }
 
@@ -406,10 +412,11 @@ fn facts(job: &Job) -> Div {
 
 /// What there is to know before it is saved.
 fn hint(job: &Job) -> Option<Div> {
-    let hint = if job.span.starts.is_empty() {
-        texts::media_part_hint()
-    } else {
-        texts::media_start_hint()
+    let hint = match job.tool {
+        Tool::Cut if job.span.starts.is_empty() => texts::media_part_hint(),
+        Tool::Cut => texts::media_start_hint(),
+        Tool::Sound => texts::media_sound_hint(),
+        Tool::Silent => texts::media_silent_hint(),
     };
     let is_early = job.making.is_none() && job.made.is_none();
     is_early.then(|| text(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, hint))
@@ -424,34 +431,69 @@ fn card() -> Div {
         .bg(color(ColorRole::SURFACE_CONTAINER))
 }
 
-/// The times of the part, and what saves it, beside the preview.
+/// What is chosen of the file, and what saves it, beside the preview.
 fn pane(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
-    let times = column()
-        .gap(rem(12.))
-        .child(time(app, ui, job, Grip::Start, true))
-        .child(time(app, ui, job, Grip::End, true))
-        .children(hint(job));
-    card()
-        .child(facts(job))
-        .child(times)
-        // What saves it is at the foot of a pane that is higher than what is in it.
-        .child(div().flex_1())
+    let card = card().child(facts(job));
+    let card = match job.tool {
+        Tool::Cut => card.child(
+            column()
+                .gap(rem(12.))
+                .child(time(app, ui, job, Grip::Start, true))
+                .child(time(app, ui, job, Grip::End, true)),
+        ),
+        // A film can have more languages than there is room for.
+        _ if has_choice(job) => card.child(scroll_area(ui, "bench-sounds", sounds(ui, job))),
+        _ => card,
+    };
+    // What saves it is at the foot of a pane that is higher than what is in it.
+    let gap = div().when(!has_choice(job), Styled::flex_1);
+    card.children(hint(job))
+        .child(gap)
         .child(ending_of(ui, job))
 }
 
 /// The same under the timeline, where what saves it should be seen without scrolling.
 fn low_pane(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
     let buttons = ui.content() >= MEDIUM;
-    let times = row()
-        .w_full()
-        .gap(rem(if buttons { 24. } else { ITEM_GAP }))
-        .child(time(app, ui, job, Grip::Start, buttons))
-        .child(time(app, ui, job, Grip::End, buttons));
+    let chosen = match job.tool {
+        Tool::Cut => Some(
+            row()
+                .w_full()
+                .gap(rem(if buttons { 24. } else { ITEM_GAP }))
+                .child(time(app, ui, job, Grip::Start, buttons))
+                .child(time(app, ui, job, Grip::End, buttons)),
+        ),
+        Tool::Sound => has_choice(job).then(|| sounds(ui, job)),
+        Tool::Silent => None,
+    };
     card()
-        .child(times)
+        .children(chosen)
         .child(ending_of(ui, job))
         .children(hint(job))
         .child(facts(job))
+}
+
+/// Whether one of several sounds is taken.
+fn has_choice(job: &Job) -> bool {
+    job.tool == Tool::Sound && job.about.sounds.len() > 1
+}
+
+/// The sounds of a video, one of which is taken.
+fn sounds(ui: &Ui, job: &Job) -> Div {
+    let group = job.sounds().into_iter().fold(
+        MaterialRadioGroup::new("media-sound", texts::media_which_sound()),
+        |group, name| group.option(name, true),
+    );
+    let group = group
+        .selected(Some(job.sound))
+        .disabled(job.making.is_some())
+        .on_change(ui.on(|app, index: &usize, _, _| app.pick_media_sound(*index)));
+    let title = texts::media_which_sound();
+    column()
+        .gap(rem(4.))
+        .child(text(TypeRole::TitleSmall, ColorRole::ON_SURFACE, title))
+        // The buttons have room around them, which would set them in.
+        .child(div().ml(rem(-12.)).child(group))
 }
 
 /// Where the part starts or ends, to type it, or with `buttons` to move it a little.
@@ -526,8 +568,11 @@ fn ending_of(ui: &Ui, job: &Job) -> Div {
     });
     let save = primary_button("save-media", ButtonVariant::Filled)
         .w_full()
-        .icon(icon("content_cut"))
-        .child(texts::media_save_copy())
+        .icon(icon(job.tool.sign().1))
+        .child(match job.tool {
+            Tool::Sound => texts::media_save_sound(),
+            _ => texts::media_save_copy(),
+        })
         .disabled(!job.can_make())
         .on_click(ui.act(|app, _, cx| app.make(cx)));
     foot.children(failure).child(save)

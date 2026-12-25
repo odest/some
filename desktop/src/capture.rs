@@ -406,6 +406,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         }
         "receive" => app.transfers.receives = true,
         "cut" => app.open_tool(Tool::Cut, cx),
+        "take-sound" => app.open_tool(Tool::Sound, cx),
+        "remove-sound" => app.open_tool(Tool::Silent, cx),
         "play-preview" => app.toggle_preview(cx),
         "make" => app.make(cx),
         "stop-making" => app.stop_making(),

@@ -30,8 +30,8 @@ use crate::{
     film::Picture,
     language::texts,
     pictures::{decode, to_image},
-    player::{self, Player, State, loudness, strip},
-    words,
+    player::{self, Player, State, TrackKind, loudness, strip},
+    tracks, words,
 };
 
 /// The shortest part that can be kept, in seconds.
@@ -53,12 +53,20 @@ const LOUDNESS: usize = 600;
 pub enum Tool {
     /// A part of a song or a video
     Cut,
+    /// The sound of a video
+    Sound,
+    /// A video without its sound
+    Silent,
 }
 
 impl Tool {
+    pub const ALL: [Self; 3] = [Self::Cut, Self::Sound, Self::Silent];
+
     pub fn id(self) -> &'static str {
         match self {
             Self::Cut => "cut",
+            Self::Sound => "sound",
+            Self::Silent => "silent",
         }
     }
 
@@ -66,29 +74,53 @@ impl Tool {
     pub fn name(self) -> &'static str {
         match self {
             Self::Cut => texts::media_cut(),
+            Self::Sound => texts::media_sound(),
+            Self::Silent => texts::media_silent(),
         }
     }
 
     pub fn summary(self) -> &'static str {
         match self {
             Self::Cut => texts::media_cut_summary(),
+            Self::Sound => texts::media_sound_summary(),
+            Self::Silent => texts::media_silent_summary(),
         }
     }
 
     pub fn sign(self) -> (ShapeKind, &'static str) {
         match self {
             Self::Cut => (ShapeKind::Clover4Leaf, "content_cut"),
+            Self::Sound => (ShapeKind::Cookie12Sided, "music_video"),
+            Self::Silent => (ShapeKind::Pentagon, "volume_off"),
         }
+    }
+
+    /// Whether it does something with songs too.
+    pub fn takes_songs(self) -> bool {
+        self == Self::Cut
     }
 
     /// Whether what is at `path` looks as if it could be opened. What is in it decides in the end.
     pub fn takes(self, path: &Path) -> bool {
-        const KINDS: [&str; 13] = [
-            "mp4", "m4v", "mov", "3gp", "mkv", "webm", "mp3", "m4a", "m4b", "mka", "opus", "flac",
-            "wav",
-        ];
+        const VIDEOS: [&str; 6] = ["mp4", "m4v", "mov", "3gp", "mkv", "webm"];
+        const SONGS: [&str; 7] = ["mp3", "m4a", "m4b", "mka", "opus", "flac", "wav"];
         let ending = path.extension().and_then(|ending| ending.to_str());
-        ending.is_some_and(|ending| KINDS.contains(&ending.to_ascii_lowercase().as_str()))
+        ending.is_some_and(|ending| {
+            let ending = ending.to_ascii_lowercase();
+            VIDEOS.contains(&ending.as_str())
+                || self.takes_songs() && SONGS.contains(&ending.as_str())
+        })
+    }
+
+    /// Why nothing can be made of a file with this in it, if nothing can.
+    fn refuses(self, about: &About) -> Option<Trouble> {
+        if self.takes_songs() {
+            None
+        } else if !about.pictures {
+            Some(Trouble::Song)
+        } else {
+            about.sounds.is_empty().then_some(Trouble::Silent)
+        }
     }
 }
 
@@ -98,6 +130,10 @@ pub enum Trouble {
     /// It is of a kind that can't be read.
     Unsupported,
     Damaged,
+    /// It is a song where only videos can be opened.
+    Song,
+    /// It is a video without the sound that the tool is for.
+    Silent,
     /// It is gone, or somebody else has it.
     Closed,
 }
@@ -107,6 +143,8 @@ impl Trouble {
         match self {
             Self::Unsupported => texts::media_unsupported(),
             Self::Damaged => texts::media_damaged(),
+            Self::Song => texts::media_no_video(),
+            Self::Silent => texts::media_no_sound(),
             Self::Closed => texts::media_closed(),
         }
     }
@@ -256,6 +294,8 @@ pub struct Preview {
     /// Where it stops by itself
     stops: Option<f64>,
     failed: bool,
+    /// Whether the sound is the one that is picked
+    tuned: bool,
     /// How large it was asked to be drawn, in the screen's pixels
     shown: Cell<(u32, u32)>,
 }
@@ -301,6 +341,7 @@ pub struct Made {
     pub name: String,
     pub size: u64,
     pub seconds: f64,
+    is_song: bool,
 }
 
 /// Why there is no new file.
@@ -331,6 +372,7 @@ struct Found {
 
 /// The song or the video that something is made of.
 pub struct Job {
+    pub tool: Tool,
     pub path: PathBuf,
     /// As the file is called
     pub name: String,
@@ -341,6 +383,8 @@ pub struct Job {
     pub details: Details,
     pub has_cover: bool,
     pub span: Span,
+    /// Which of the sounds of a video is taken, by its place among them
+    pub sound: usize,
     pub look: Look,
     pub preview: Preview,
     pub making: Option<Making>,
@@ -351,10 +395,11 @@ pub struct Job {
 }
 
 impl Job {
-    fn new(found: Found) -> Self {
+    fn new(tool: Tool, found: Found) -> Self {
         let about = found.media.about();
         let span = Span::new(about.seconds, found.media.starts());
         Self {
+            tool,
             path: found.path,
             name: found.name,
             size: found.size,
@@ -369,6 +414,7 @@ impl Job {
                 ..Preview::default()
             },
             span,
+            sound: 0,
             about,
             media: Arc::new(found.media),
             making: None,
@@ -387,16 +433,34 @@ impl Job {
 
     /// Whether there is something to make.
     pub fn can_make(&self) -> bool {
-        self.making.is_none() && !self.span.is_whole()
+        self.making.is_none() && (self.tool != Tool::Cut || !self.span.is_whole())
     }
 
+    /// What the sounds of a video are called.
+    pub fn sounds(&self) -> Vec<String> {
+        let sounds = self.about.sounds.iter().map(|sound| tracks::About {
+            language: sound.language.clone(),
+            title: sound.name.clone(),
+            channels: Some(sound.channels.into()),
+            original: false,
+        });
+        tracks::names(&sounds.collect::<Vec<_>>())
+    }
+
+    /// What to make, and what to call it.
     fn make(&self) -> (Make, String) {
-        let make = Make {
-            keep: Keep::All,
-            part: Some(self.span.from..self.span.until),
-        };
         let stem = Path::new(&self.name).file_stem().unwrap_or_default();
-        (make, texts::media_cut_name(stem.to_string_lossy()))
+        let stem = stem.to_string_lossy();
+        let (keep, part, name) = match self.tool {
+            Tool::Cut => {
+                let part = self.span.from..self.span.until;
+                (Keep::All, Some(part), texts::media_cut_name(&stem))
+            }
+            // It has another ending than the video.
+            Tool::Sound => (Keep::Sound(self.sound), None, stem.into_owned()),
+            Tool::Silent => (Keep::Silent, None, texts::media_silent_name(&stem)),
+        };
+        (Make { keep, part }, name)
     }
 }
 
@@ -485,7 +549,7 @@ impl Bench {
 }
 
 /// Finds out what is in the file at `path`.
-fn look(path: PathBuf) -> Result<Found, Trouble> {
+fn look(path: PathBuf, tool: Tool) -> Result<Found, Trouble> {
     if path.is_dir() {
         return Err(Trouble::Unsupported);
     }
@@ -503,6 +567,9 @@ fn look(path: PathBuf) -> Result<Found, Trouble> {
         log::warn!("couldn't open a file: {error}");
         Trouble::from(error)
     })?;
+    if let Some(trouble) = tool.refuses(&media.about()) {
+        return Err(trouble);
+    }
     let name = path.file_name().unwrap_or_default();
     Ok(Found {
         name: name.to_string_lossy().into_owned(),
@@ -608,15 +675,16 @@ impl SomeApp {
 
     /// Opens the file at `path` in the tool, in place of the one before.
     pub fn open_media(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let tool = self.bench.tool;
         self.bench.trouble = None;
         self.bench.opening = Some(cx.spawn(async move |app, cx| {
-            let found = away(cx, move || look(path)).await;
+            let found = away(cx, move || look(path, tool)).await;
             let _ = app.update(cx, |app, cx| {
                 app.bench.opening = None;
                 match found {
                     Ok(found) => {
                         app.close_media(cx);
-                        app.bench.job = Some(Job::new(found));
+                        app.bench.job = Some(Job::new(tool, found));
                         app.bench.rewrites = true;
                         app.look_inside(cx);
                     }
@@ -766,12 +834,35 @@ impl SomeApp {
             }
             _ => preview.at = status.position,
         }
+        if !preview.tuned && !status.tracks.is_empty() {
+            preview.tuned = true;
+            let sounds = status.tracks.iter();
+            let mut sounds = sounds.filter(|track| track.kind == TrackKind::Audio);
+            match job.tool {
+                Tool::Cut => {}
+                Tool::Sound => {
+                    if let Some(sound) = sounds.nth(job.sound) {
+                        player.pick(TrackKind::Audio, Some(sound.id));
+                    }
+                }
+                Tool::Silent => player.pick(TrackKind::Audio, None),
+            }
+        }
         let ends = preview.stops.filter(|stop| status.position >= *stop);
         if preview.playing && (ends.is_some() || status.state == State::Ended) {
             preview.pause();
             if let Some(end) = ends {
                 preview.seek(end);
             }
+        }
+    }
+
+    /// Takes the sound at `index` of the open video.
+    pub fn pick_media_sound(&mut self, index: usize) {
+        if let Some(job) = self.bench.job.as_mut().filter(|job| job.making.is_none()) {
+            job.sound = index;
+            job.preview.tuned = false;
+            (job.made, job.failure) = (None, None);
         }
     }
 
@@ -837,7 +928,8 @@ impl SomeApp {
 
     /// Changes the part, and shows the end that was moved.
     fn change_span(&mut self, grip: Grip, change: impl FnOnce(&mut Span)) {
-        let Some(job) = self.bench.job.as_mut().filter(|job| job.making.is_none()) else {
+        let job = self.bench.job.as_mut();
+        let Some(job) = job.filter(|job| job.making.is_none() && job.tool == Tool::Cut) else {
             return;
         };
         let before = job.span.clone();
@@ -1002,9 +1094,11 @@ impl SomeApp {
         let (make, name) = job.make();
         let seconds = make.part.as_ref().map(|part| part.end - part.start);
         let seconds = seconds.unwrap_or(job.about.seconds);
-        let saving = match job.about.pictures {
-            true => Saving::Video,
-            false => Saving::Sound,
+        let is_song = !job.about.pictures || job.tool == Tool::Sound;
+        let saving = if is_song {
+            Saving::Sound
+        } else {
+            Saving::Video
         };
         let (path, media) = (job.path.clone(), job.media.clone());
         let mark = gone.clone();
@@ -1041,6 +1135,7 @@ impl SomeApp {
                     name: name.to_string_lossy().into_owned(),
                     size: path.metadata()?.len(),
                     seconds,
+                    is_song,
                     path,
                 })
             })
@@ -1110,7 +1205,7 @@ impl SomeApp {
             added: words::now(),
         };
         let seconds = Some(made.seconds.round() as u64);
-        if job.about.pictures {
+        if !made.is_song {
             let video = some_core::youtube::Video {
                 id,
                 title: made.name.clone(),
@@ -1425,9 +1520,14 @@ mod tests {
     #[gpui_kit::test]
     fn it_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        for (file, name) in [("film.mp4", "Example.mp4"), ("song.flac", "Example.flac")] {
+        for (tool, file, name) in [
+            (Tool::Cut, "film.mp4", "Example.mp4"),
+            (Tool::Cut, "song.flac", "Example.flac"),
+            (Tool::Sound, "film.mkv", "Example.mkv"),
+            (Tool::Silent, "film.mp4", "Example.mp4"),
+        ] {
             let (_folder, path) = Folder::with(file, name);
-            open_in(Tool::Cut, &path, &app, cx);
+            open_in(tool, &path, &app, cx);
             for (width, height) in [
                 (400., 480.),
                 (700., 900.),
@@ -1448,5 +1548,72 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[gpui_kit::test]
+    fn the_sound_of_a_video_becomes_a_song(cx: &mut TestAppContext) {
+        let (folder, path) = Folder::with("film.mkv", "Example.mkv");
+        let (app, cx) = open(cx);
+        open_in(Tool::Sound, &path, &app, cx);
+        // The whole of it is taken, so its ends can't be moved.
+        cx.simulate_keystrokes("right i ctrl-s");
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            let job = app.bench.job.as_ref().unwrap();
+            assert!(job.span.is_whole());
+            let made = job.made.as_ref().expect("a song");
+            assert!(made.is_song);
+            let about = Media::read(&mut File::open(&made.path).unwrap()).unwrap();
+            assert!(!about.about().pictures && about.about().sounds.len() == 1);
+            assert_eq!(made.path.file_stem(), path.file_stem());
+        });
+        // Another of its sounds is another song.
+        let last = app.read_with(cx, |app, _| {
+            app.bench.job.as_ref().unwrap().sounds().len() - 1
+        });
+        app.update(cx, |app, cx| {
+            app.pick_media_sound(last);
+            assert!(app.bench.job.as_ref().unwrap().made.is_none());
+            app.make(cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(folder.names().len(), 3);
+    }
+
+    #[gpui_kit::test]
+    fn a_video_is_made_silent(cx: &mut TestAppContext) {
+        let (folder, path) = Folder::with("film.mp4", "Example.mp4");
+        let (app, cx) = open(cx);
+        open_in(Tool::Silent, &path, &app, cx);
+        app.update(cx, |app, cx| app.make(cx));
+        cx.run_until_parked();
+        assert_eq!(folder.names(), ["Example (silent).mp4", "Example.mp4"]);
+        let silent = folder.0.join("Example (silent).mp4");
+        let about = Media::read(&mut File::open(&silent).unwrap())
+            .unwrap()
+            .about();
+        assert!(about.pictures && about.sounds.is_empty());
+        // There is nothing left to remove from that, or to take from a song.
+        let trouble = |cx: &mut VisualTestContext| app.read_with(cx, |app, _| app.bench.trouble);
+        app.update(cx, |app, cx| app.close_media(cx));
+        open_in(Tool::Silent, &silent, &app, cx);
+        assert_eq!(trouble(cx), Some(Trouble::Silent));
+        let (_other, song) = Folder::with("song.m4a", "Example.m4a");
+        open_in(Tool::Sound, &song, &app, cx);
+        assert_eq!(trouble(cx), Some(Trouble::Song));
+        assert!(Tool::Cut.takes(&song) && !Tool::Sound.takes(&song) && Tool::Sound.takes(&path));
+    }
+
+    #[gpui_kit::test]
+    fn another_tool_starts_anew(cx: &mut TestAppContext) {
+        let (_folder, path) = Folder::with("film.mp4", "Example.mp4");
+        let (app, cx) = open(cx);
+        open_in(Tool::Cut, &path, &app, cx);
+        app.update(cx, |app, cx| app.open_tool(Tool::Silent, cx));
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert!(app.bench.job.is_none());
+            assert_eq!(app.pages.last(), Some(&Page::Bench(Tool::Silent)));
+        });
     }
 }

@@ -35,6 +35,7 @@
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <string name="media_drop">Şarkıyı ya da videoyu buraya bırak</string>
+    <string name="media_drop_video">Videoyu buraya bırak</string>
     <string name="media_show_in_folder">Klasörde göster</string>
 
     <!-- What can be done with songs and videos -->

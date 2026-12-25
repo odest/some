@@ -7,7 +7,7 @@ use gpui_kit_material::prelude::*;
 
 use super::*;
 use crate::{
-    bench::{Bench, FRAMES, Grip, Job, LEAP, Look},
+    bench::{Bench, FRAMES, Grip, Job, LEAP, Look, Tool},
     words,
 };
 
@@ -44,13 +44,15 @@ fn grip_at(x: f32, start: f32, end: f32) -> Grip {
     }
 }
 
-/// The timeline of `job`, `width` dp wide.
+/// The timeline of `job`, `width` dp wide, with the ends of the part where one is cut out.
 pub fn timeline(ui: &Ui, bench: &Bench, job: &Job, width: f32) -> Div {
+    let cuts = job.tool == Tool::Cut;
+    let side = if cuts { HANDLE } else { 0. };
     let length = job.about.seconds.max(0.1);
     let part = |second: f64| (second / length).clamp(0., 1.) as f32;
     let (from, until) = (part(job.span.from), part(job.span.until));
     let at = part(job.preview.at);
-    let inner = width - 2. * HANDLE;
+    let inner = width - 2. * side;
     let look = match &job.look {
         Look::Frames(frames) => film(frames, inner).into_any_element(),
         Look::Loudness(parts) => wave(parts.clone(), from, until).into_any_element(),
@@ -85,20 +87,23 @@ pub fn timeline(ui: &Ui, bench: &Bench, job: &Job, width: f32) -> Div {
     let track = div()
         .debug_selector(|| "timeline-track".into())
         .relative()
-        .mx(rem(HANDLE))
+        .mx(rem(side))
         .h(rem(HEIGHT))
         .child(look)
         .when(is_film, |track| {
             track.child(veil(0., from)).child(veil(until, 1.))
         })
         .children(starts.then(|| marks(&job.span.starts, length, inner)))
-        .child(edge().top_0())
-        .child(edge().bottom_0())
-        .child(handle(ui, bench, job, Grip::Start, from))
-        .child(handle(ui, bench, job, Grip::End, until))
+        .when(cuts, |track| {
+            track
+                .child(edge().top_0())
+                .child(edge().bottom_0())
+                .child(handle(ui, bench, job, Grip::Start, from))
+                .child(handle(ui, bench, job, Grip::End, until))
+        })
         .child(playhead(ui, bench, job, at))
         .children(held)
-        .child(pointer(ui, job, length));
+        .child(pointer(ui, job, length, side));
     div()
         .debug_selector(|| "timeline".into())
         .w_full()
@@ -107,9 +112,10 @@ pub fn timeline(ui: &Ui, bench: &Bench, job: &Job, width: f32) -> Div {
 }
 
 /// What takes the pointer, over all of the timeline and the room beside it.
-fn pointer(ui: &Ui, job: &Job, length: f64) -> impl IntoElement {
+fn pointer(ui: &Ui, job: &Job, length: f64, side: f32) -> impl IntoElement {
     let place = Rc::new(Cell::new(Bounds::<Pixels>::default()));
     let (from, until) = (job.span.from, job.span.until);
+    let cuts = job.tool == Tool::Cut;
     let app = ui.app.clone();
     let second = move |x: Pixels, bounds: Bounds<Pixels>| {
         f64::from((x - bounds.left()) / bounds.size.width.max(px(1.))) * length
@@ -117,13 +123,11 @@ fn pointer(ui: &Ui, job: &Job, length: f64) -> impl IntoElement {
     let measured = place.clone();
     let watcher = canvas(
         move |bounds, _, _| {
-            let side = rem(HANDLE);
             measured.set(bounds);
-            side
         },
-        move |bounds, side, window, _| {
+        move |bounds, _, window, _| {
             // The part of it that stands for the length, without the room for the handles
-            let side = side.to_pixels(window.rem_size());
+            let side = rem(side).to_pixels(window.rem_size());
             let track = Bounds::from_corners(
                 point(bounds.left() + side, bounds.top()),
                 point(bounds.right() - side, bounds.bottom()),
@@ -166,17 +170,20 @@ fn pointer(ui: &Ui, job: &Job, length: f64) -> impl IntoElement {
         .absolute()
         .top(rem(-OVER))
         .bottom(rem(-OVER))
-        .left(rem(-HANDLE))
-        .right(rem(-HANDLE))
+        .left(rem(-side))
+        .right(rem(-side))
         .cursor_pointer()
         .child(watcher)
         .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             let unit = rem(1.).to_pixels(window.rem_size());
             let bounds = place.get();
-            let track = bounds.size.width / unit - 2. * HANDLE;
-            let x = (event.position.x - bounds.left()) / unit - HANDLE;
+            let track = bounds.size.width / unit - 2. * side;
+            let x = (event.position.x - bounds.left()) / unit - side;
             let place = |second: f64| (second / length) as f32 * track;
-            let grip = grip_at(x, place(from), place(until));
+            let grip = match cuts {
+                true => grip_at(x, place(from), place(until)),
+                false => Grip::Place,
+            };
             let second = f64::from(x / track.max(1.)) * length;
             ui.on(move |app, _: &MouseDownEvent, window, cx| {
                 let focus = &app.bench.focus[grip as usize];

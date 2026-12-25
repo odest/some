@@ -204,11 +204,27 @@
     <string name="media_cut_summary">Keep only the part you want of a song or a video.</string>
     <!-- What the new file is called. %1$s is the name of the original. -->
     <string name="media_cut_name">%1$s (cut)</string>
+    <!-- Makes a song of the sound of a video -->
+    <string name="media_sound">Take sound from video</string>
+    <string name="media_sound_summary">Save the sound of a video as a song.</string>
+    <!-- Over the sounds of a video that has several, such as in different languages -->
+    <string name="media_which_sound">Which sound?</string>
+    <string name="media_sound_hint">The sound is saved as good as it is in the video.</string>
+    <string name="media_save_sound">Save sound</string>
+    <!-- Makes a video silent -->
+    <string name="media_silent">Remove sound</string>
+    <string name="media_silent_summary">Save a copy of a video without its sound.</string>
+    <!-- What the new file is called. %1$s is the name of the original. -->
+    <string name="media_silent_name">%1$s (silent)</string>
+    <string name="media_silent_hint">The video itself stays as it is.</string>
     <string name="media_choose">Choose file</string>
     <string name="media_choose_other">Choose another file</string>
     <string name="media_unsupported">This kind of file isn\'t supported</string>
     <string name="media_damaged">This file is damaged</string>
     <string name="media_closed">Couldn\'t open the file</string>
+    <!-- Where only videos can be opened -->
+    <string name="media_no_video">This is a song. Choose a video.</string>
+    <string name="media_no_sound">This video has no sound</string>
     <!-- Where the part that is kept starts and ends -->
     <string name="media_start">Start</string>
     <string name="media_end">End</string>
