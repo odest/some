@@ -171,8 +171,8 @@ impl Media {
     }
 
     /// Where a part that should start at `from` really does. In a video it is the last picture until
-    /// then that can be shown without those before it, often a few seconds earlier. Sound starts
-    /// where it should, but for FLAC, whose frames are a tenth of a second long.
+    /// then that can be shown without those before it, often a few seconds earlier. Songs start where
+    /// they should, but for FLAC, whose frames are a tenth of a second long.
     pub fn start(&self, keep: Keep, from: f64) -> f64 {
         match &self.0 {
             Held::Flac(song) => song.start(from),

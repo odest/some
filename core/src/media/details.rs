@@ -3,6 +3,7 @@
 use std::{
     error::Error as _,
     io::{self, Cursor, Read, Seek, SeekFrom},
+    panic::{self, AssertUnwindSafe},
 };
 
 use lofty::{
@@ -49,7 +50,7 @@ const TEXTS: [ItemKey; 4] = [
 impl Details {
     /// What `file` says, whatever it is called.
     pub fn read(file: &mut (impl Read + Seek)) -> Result<Self> {
-        let file = open(file, ParseOptions::new().read_cover_art(false))?;
+        let file = open(file, false)?;
         let tag = file.primary_tag().or_else(|| file.first_tag());
         Ok(tag.map(Self::of).unwrap_or_default())
     }
@@ -110,20 +111,28 @@ impl Details {
     }
 }
 
-fn open(file: &mut (impl Read + Seek), options: ParseOptions) -> Result<TaggedFile> {
+const UNREADABLE: Error = Error::Broken("what it says about itself can't be read");
+
+/// What lofty makes of a file, which can be a panic if the file is damaged.
+fn careful<T>(work: impl FnOnce() -> T) -> Result<T> {
+    panic::catch_unwind(AssertUnwindSafe(work)).map_err(|_| UNREADABLE)
+}
+
+fn open(file: &mut (impl Read + Seek), covers: bool) -> Result<TaggedFile> {
+    let options = ParseOptions::new()
+        .read_properties(false)
+        .read_cover_art(covers);
     file.seek(SeekFrom::Start(0))?;
     let probe = Probe::new(file).options(options).guess_file_type()?;
     if probe.file_type().is_none() {
         return Err(Error::Unsupported("this kind of file"));
     }
-    probe
-        .read()
-        .map_err(|_| Error::Broken("what it says about itself can't be read"))
+    careful(|| probe.read())?.map_err(|_| UNREADABLE)
 }
 
 /// The cover of `file`, as the picture file it is.
 pub fn cover(file: &mut (impl Read + Seek)) -> Result<Option<Vec<u8>>> {
-    let file = open(file, ParseOptions::new().read_properties(false))?;
+    let file = open(file, true)?;
     let tag = file.primary_tag().or_else(|| file.first_tag());
     let pictures = tag.map(Tag::pictures).unwrap_or_default();
     let front = pictures
@@ -140,7 +149,7 @@ pub fn correct(
     cover: Cover,
     out: &mut impl FileLike,
 ) -> Result<()> {
-    let mut song = open(file, ParseOptions::new().read_properties(false))?;
+    let mut song = open(file, true)?;
     let kind = song.primary_tag_type();
     if song.primary_tag().is_none() {
         song.insert_tag(Tag::new(kind));
@@ -183,7 +192,7 @@ pub fn correct(
     io::copy(&mut Cursor::new(start).chain(file), out)?;
     let mut options = WriteOptions::default();
     options.use_id3v23(older);
-    song.save_to(out, options).map_err(failed)?;
+    careful(|| song.save_to(out, options))?.map_err(failed)?;
     out.flush()?;
     Ok(())
 }
@@ -277,6 +286,22 @@ mod tests {
         details.write(&mut tag);
         assert_eq!((tag.track(), tag.track_total()), (None, None));
         assert_eq!(tag.get_string(ItemKey::RecordingDate), Some("1999"));
+    }
+
+    #[test]
+    fn damaged_files_do_no_harm() {
+        for name in ["song.m4a", "song.mp3", "song.flac", "song.opus"] {
+            let song = data(name);
+            for length in (0..song.len()).step_by(song.len() / 200 + 1) {
+                let mut file = Cursor::new(&song[..length]);
+                let Ok(mut details) = Details::read(&mut file) else {
+                    continue;
+                };
+                details.title = text("Another");
+                let mut out = Cursor::new(Vec::new());
+                let _ = correct(&mut file, &details, Cover::Replace(PICTURE), &mut out);
+            }
+        }
     }
 
     #[test]
