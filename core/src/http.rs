@@ -25,11 +25,15 @@ fn tls() -> TlsConfig {
         .build()
 }
 
-/// Mozilla's certificates, so a system too old to know YouTube's can still reach it.
+/// Mozilla's certificates, so a system too old to know YouTube's can still reach it. The cryptography
+/// is named, as it would otherwise depend on whether LocalSend's core has already chosen its own for
+/// the whole app.
 #[cfg(not(windows))]
 fn tls() -> TlsConfig {
+    let cryptography = rustls::crypto::aws_lc_rs::default_provider();
     TlsConfig::builder()
         .provider(TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(std::sync::Arc::new(cryptography))
         .root_certs(RootCerts::WebPki)
         .build()
 }

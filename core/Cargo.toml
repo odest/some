@@ -19,6 +19,15 @@ rustfft = "6.4"
 # Reads and writes what the files of songs say about them. MIT or Apache-2.0.
 lofty = "0.26"
 log = "0.4"
+# Finds the devices nearby and moves files between them. A copy, see its README.md. Apache-2.0.
+localsend = { path = "localsend", default-features = false, features = ["discovery"] }
+# What it is called with. All are MIT, some also Apache-2.0 or BSD-3-Clause.
+bytes = "1"
+if-addrs = "0.15"
+time = { version = "0.3", default-features = false, features = ["formatting", "std"] }
+tokio = { version = "1.53", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-stream = "0.1"
+tokio-util = "0.7"
 roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -36,4 +45,5 @@ ureq = { version = "3.6", default-features = false, features = ["native-tls-no-d
 # Elsewhere rustls with Mozilla's certificates, which are newer than those of old systems. Its
 # cryptography, aws-lc-rs, is C under ISC, Apache-2.0, MIT, and BSD-3-Clause.
 [target.'cfg(not(windows))'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs"] }
 ureq = { version = "3.6", default-features = false, features = ["rustls"] }
