@@ -122,13 +122,10 @@ impl Work<'_> {
     }
 }
 
-/// A song or a video to make something of.
-pub struct Media<R> {
-    file: R,
-    held: Held,
-}
+/// What is known of a song or a video that something can be made of. The file itself isn't kept, so
+/// this can be asked while it is being worked on.
+pub struct Media(Held);
 
-/// What is known of a file, by its kind
 enum Held {
     Flac(flac::Song),
     Matroska(matroska::Film),
@@ -138,32 +135,32 @@ enum Held {
     Wave(wave::Song),
 }
 
-impl<R: Read + Seek> Media<R> {
+impl Media {
     /// Finds out what `file` holds. What it is called doesn't matter.
-    pub fn open(mut file: R) -> Result<Self> {
+    pub fn read(file: &mut (impl Read + Seek)) -> Result<Self> {
         let mut start = Vec::new();
         file.seek(SeekFrom::Start(0))?;
         file.by_ref().take(16).read_to_end(&mut start)?;
         let held = if mp4::is(&start) {
-            Held::Mp4(mp4::Movie::read(&mut file)?)
+            Held::Mp4(mp4::Movie::read(file)?)
         } else if mp3::is(&start) {
-            Held::Mp3(mp3::Song::read(&mut file)?)
+            Held::Mp3(mp3::Song::read(file)?)
         } else if matroska::is(&start) {
-            Held::Matroska(matroska::Film::read(&mut file)?)
+            Held::Matroska(matroska::Film::read(file)?)
         } else if ogg::is(&start) {
-            Held::Opus(ogg::Song::read(&mut file)?)
+            Held::Opus(ogg::Song::read(file)?)
         } else if flac::is(&start) {
-            Held::Flac(flac::Song::read(&mut file)?)
+            Held::Flac(flac::Song::read(file)?)
         } else if wave::is(&start) {
-            Held::Wave(wave::Song::read(&mut file)?)
+            Held::Wave(wave::Song::read(file)?)
         } else {
             return Err(Error::Unsupported("this kind of file"));
         };
-        Ok(Self { file, held })
+        Ok(Self(held))
     }
 
     pub fn about(&self) -> About {
-        match &self.held {
+        match &self.0 {
             Held::Flac(song) => song.about(),
             Held::Matroska(film) => film.about(),
             Held::Mp3(song) => song.about(),
@@ -177,7 +174,7 @@ impl<R: Read + Seek> Media<R> {
     /// then that can be shown without those before it, often a few seconds earlier. Sound starts
     /// where it should, but for FLAC, whose frames are a tenth of a second long.
     pub fn start(&self, keep: Keep, from: f64) -> f64 {
-        match &self.held {
+        match &self.0 {
             Held::Flac(song) => song.start(from),
             Held::Matroska(film) => film.start(keep, from),
             Held::Mp4(movie) => movie.start(keep, from),
@@ -187,7 +184,7 @@ impl<R: Read + Seek> Media<R> {
 
     /// The ending of the name of what is made of it, such as "m4a"
     pub fn ending(&self, keep: Keep) -> &'static str {
-        match &self.held {
+        match &self.0 {
             Held::Flac(_) => "flac",
             Held::Matroska(film) => film.ending(keep),
             Held::Mp3(_) => "mp3",
@@ -197,8 +194,15 @@ impl<R: Read + Seek> Media<R> {
         }
     }
 
-    /// Writes a new file to `out`, which is empty. If it fails, what was written is of no use.
-    pub fn make(&mut self, make: &Make, out: &mut (impl Write + Seek), work: &Work) -> Result<()> {
+    /// Writes a new file to `out`, which is empty, from the `file` this was read of. If it fails, what
+    /// was written is of no use.
+    pub fn make(
+        &self,
+        file: &mut (impl Read + Seek),
+        make: &Make,
+        out: &mut (impl Write + Seek),
+        work: &Work,
+    ) -> Result<()> {
         if let Some(part) = &make.part
             && !(part.start >= 0. && part.start < part.end.min(self.about().seconds))
         {
@@ -213,13 +217,13 @@ impl<R: Read + Seek> Media<R> {
         if !left {
             return Err(Error::Nothing);
         }
-        match &self.held {
-            Held::Flac(song) => song.make(&mut self.file, make, out, work)?,
-            Held::Matroska(film) => film.make(&mut self.file, make, out, work)?,
-            Held::Mp3(song) => song.make(&mut self.file, make, out, work)?,
-            Held::Mp4(movie) => movie.make(&mut self.file, make, out, work)?,
-            Held::Opus(song) => song.make(&mut self.file, make, out, work)?,
-            Held::Wave(song) => song.make(&mut self.file, make, out, work)?,
+        match &self.0 {
+            Held::Flac(song) => song.make(file, make, out, work)?,
+            Held::Matroska(film) => film.make(file, make, out, work)?,
+            Held::Mp3(song) => song.make(file, make, out, work)?,
+            Held::Mp4(movie) => movie.make(file, make, out, work)?,
+            Held::Opus(song) => song.make(file, make, out, work)?,
+            Held::Wave(song) => song.make(file, make, out, work)?,
         }
         out.flush()?;
         work.did(1, 1)
@@ -336,8 +340,9 @@ mod tests {
             stop: &stop,
             progress: &|done| assert!((0. ..=1.).contains(&done)),
         };
-        let mut media = Media::open(Cursor::new(file))?;
-        media.make(&Make { keep, part }, &mut out, &work)?;
+        let mut file = Cursor::new(file);
+        let media = Media::read(&mut file)?;
+        media.make(&mut file, &Make { keep, part }, &mut out, &work)?;
         Ok(out.into_inner())
     }
 
@@ -380,7 +385,8 @@ mod tests {
 
     #[test]
     fn it_stops_when_told_to() {
-        let mut media = Media::open(Cursor::new(data("film.mp4"))).unwrap();
+        let mut file = Cursor::new(data("film.mp4"));
+        let media = Media::read(&mut file).unwrap();
         let stop = AtomicBool::new(false);
         let work = Work {
             stop: &stop,
@@ -390,7 +396,7 @@ mod tests {
             keep: Keep::All,
             part: None,
         };
-        let stopped = media.make(&make, &mut Cursor::new(Vec::new()), &work);
+        let stopped = media.make(&mut file, &make, &mut Cursor::new(Vec::new()), &work);
         assert!(matches!(stopped, Err(Error::Stopped)));
     }
 }

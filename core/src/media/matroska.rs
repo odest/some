@@ -1317,13 +1317,13 @@ mod tests {
         let song = made(&film, Keep::Sound(0), None).unwrap();
         let sound = joined(&film, 1);
         assert!(song.windows(sound.len()).any(|it| it == sound));
-        let about = crate::media::Media::open(Cursor::new(song))
+        let about = crate::media::Media::read(&mut Cursor::new(song))
             .unwrap()
             .about();
         assert!((3.99..4.1).contains(&about.seconds) && !about.pictures);
 
         let song = made(&film, Keep::Sound(1), Some(1.5..2.75)).unwrap();
-        let about = crate::media::Media::open(Cursor::new(song))
+        let about = crate::media::Media::read(&mut Cursor::new(song))
             .unwrap()
             .about();
         assert!((about.seconds - 1.25).abs() < 0.001, "{}", about.seconds);
