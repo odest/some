@@ -85,7 +85,6 @@
     <string name="transfer_sending">Sending files to %1$s</string>
     <string name="transfer_permission_title">Devices nearby</string>
     <string name="transfer_permission">Allow access to your network to find the devices on it and exchange files with them.</string>
-    <string name="transfer_pick">Pick what to send</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Not all of the files can be read</string>
 </resources>

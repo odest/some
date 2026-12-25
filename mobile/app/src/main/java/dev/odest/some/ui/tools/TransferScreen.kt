@@ -349,7 +349,7 @@ private fun FilesToSend(viewModel: TransferViewModel) {
         if (files.isEmpty()) {
             GroupHeader(stringResource(R.string.transfer_files))
             TransferPanel(
-                title = stringResource(R.string.transfer_pick),
+                title = null,
                 message = null,
                 action = {
                     Button(onClick = { pick(null) }, enabled = !reading) {
@@ -362,7 +362,7 @@ private fun FilesToSend(viewModel: TransferViewModel) {
                         Text(stringResource(R.string.transfer_choose))
                     }
                 },
-            ) { PanelSign(Icons.Outlined.Upload, Shapes.pick) }
+            ) { PanelSign(Icons.Outlined.Upload, Shapes.pick, small = true) }
             return@Column
         }
         val size = Formatter.formatShortFileSize(context, files.sumOf { it.size })

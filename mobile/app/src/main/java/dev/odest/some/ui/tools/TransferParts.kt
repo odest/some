@@ -66,10 +66,14 @@ import dev.odest.some.ui.components.SupportingGap
 import dev.odest.some.ui.components.avatarShape
 import kotlinx.coroutines.flow.collectLatest
 
-/** A panel that says how it is where there is nothing else to show, and the shape in it. */
+/** A panel that says how it is where there is nothing else to show, as high whatever it says. */
 private val PanelMinHeight = 240.dp
 private val PanelShapeSize = 96.dp
 private val PanelIconSize = 40.dp
+
+/** What is on top of other things leaves them room, on a small phone too. */
+private val SmallPanelShapeSize = 72.dp
+private val SmallPanelIconSize = 32.dp
 
 internal val DeviceKind.icon: ImageVector
     get() = when (this) {
@@ -88,10 +92,13 @@ private fun fileIcon(name: String): ImageVector {
     }
 }
 
-/** A [sign] over a [title], a [message], and an [action], in a card where rows would be. */
+/**
+ * A [sign] over a [title], a [message], and an [action], in a card where rows would be. Without a
+ * title it is only as high as it has to be.
+ */
 @Composable
 internal fun TransferPanel(
-    title: String,
+    title: String?,
     message: String?,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
@@ -105,15 +112,17 @@ internal fun TransferPanel(
         Column(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.heightIn(min = PanelMinHeight).padding(GroupGap),
+            modifier = Modifier.heightIn(min = if (title != null) PanelMinHeight else 0.dp).padding(GroupGap),
         ) {
             sign()
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = RowLeadingGap),
-            )
+            title?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = RowLeadingGap),
+                )
+            }
             message?.let {
                 Text(
                     text = it,
@@ -131,11 +140,11 @@ internal fun TransferPanel(
 /** The [icon] on a Material shape that a [TransferPanel] has. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun PanelSign(icon: ImageVector, shape: RoundedPolygon) {
+internal fun PanelSign(icon: ImageVector, shape: RoundedPolygon, small: Boolean = false) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(PanelShapeSize)
+            .size(if (small) SmallPanelShapeSize else PanelShapeSize)
             .clip(shape.toShape())
             .background(MaterialTheme.colorScheme.primaryContainer),
     ) {
@@ -143,7 +152,7 @@ internal fun PanelSign(icon: ImageVector, shape: RoundedPolygon) {
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(PanelIconSize),
+            modifier = Modifier.size(if (small) SmallPanelIconSize else PanelIconSize),
         )
     }
 }
