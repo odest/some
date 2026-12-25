@@ -5,6 +5,7 @@
     <string name="empty_home">İzlediklerin ve dinlediklerin burada görünecek.</string>
     <string name="empty_search">YouTube ve YouTube Music\'te ara.</string>
     <string name="empty_library">Bu cihazdaki müzikler ve videolar burada görünecek.</string>
+    <string name="empty_tools">Araçlar mikrofon kullanıyor ama bu cihazda mikrofon yok.</string>
     <string name="empty_settings">Ayarlar burada görünecek.</string>
 
     <string name="home_music_load_failed">Müzik yüklenemedi.</string>

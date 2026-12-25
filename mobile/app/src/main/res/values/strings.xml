@@ -6,6 +6,8 @@
     <string name="empty_home">What you watch and listen to will appear here.</string>
     <string name="empty_search">Search YouTube and YouTube Music.</string>
     <string name="empty_library">Music and videos on this device will appear here.</string>
+    <!-- In Tools, on a device without a microphone -->
+    <string name="empty_tools">The tools need a microphone, which this device doesn\'t have.</string>
     <string name="empty_settings">Settings will appear here.</string>
 
     <string name="home_music_load_failed">Couldn\'t load music.</string>

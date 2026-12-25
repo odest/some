@@ -3,6 +3,7 @@
     <string name="tab_home">Ana sayfa</string>
     <string name="tab_search">Ara</string>
     <string name="tab_library">Kitaplık</string>
+    <string name="tab_tools">Araçlar</string>
     <string name="tab_settings">Ayarlar</string>
 
     <!-- On buttons and in menus -->
@@ -95,6 +96,7 @@
 
     <!-- Identifying the song that plays around the user -->
     <string name="recognition_button">Müziği tanı</string>
+    <string name="recognition_summary">Yakınında çalan şarkıyı bul.</string>
     <string name="recognition_listening">Dinleniyor…</string>
     <string name="recognition_identifying">Tanınıyor…</string>
     <string name="recognition_identifying_message">Eşleşme aranıyor.</string>

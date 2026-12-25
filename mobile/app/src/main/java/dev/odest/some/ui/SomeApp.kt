@@ -26,10 +26,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.HomeRepairService
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.HomeRepairService
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -92,6 +94,7 @@ import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
 import dev.odest.some.ui.settings.SettingsScreen
+import dev.odest.some.ui.tools.ToolsScreen
 import dev.odest.some.ui.music.MiniPlayer
 import dev.odest.some.ui.music.MusicPlayer
 import dev.odest.some.ui.music.MusicViewModel
@@ -155,6 +158,7 @@ private enum class Destination(
     HOME(R.string.tab_home, Icons.Filled.Home, Icons.Outlined.Home, MaterialShapes.Cookie9Sided, R.string.empty_home),
     SEARCH(R.string.tab_search, Icons.Filled.Search, Icons.Outlined.Search, MaterialShapes.SoftBurst, R.string.empty_search),
     LIBRARY(R.string.tab_library, Icons.Filled.Folder, Icons.Outlined.Folder, MaterialShapes.Clover4Leaf, R.string.empty_library),
+    TOOLS(R.string.tab_tools, Icons.Filled.HomeRepairService, Icons.Outlined.HomeRepairService, MaterialShapes.Cookie9Sided, R.string.empty_tools),
     SETTINGS(R.string.tab_settings, Icons.Filled.Settings, Icons.Outlined.Settings, MaterialShapes.Cookie4Sided, R.string.empty_settings),
 }
 
@@ -320,8 +324,8 @@ private fun Tabs(
         onMediaPlayed()
     }
 
-    // A widget or a shortcut opens the player over the tabs, the Search tab ready to type or listen,
-    // or the Library tab.
+    // A widget or a shortcut opens the player over the tabs, the Search tab ready to type, the Tools
+    // tab listening for a song, or the Library tab.
     var tabEntry by remember { mutableStateOf<AppEntry?>(null) }
     val musicReady by rememberUpdatedState(hasMusic)
     LaunchedEffect(appEntry) {
@@ -337,7 +341,11 @@ private fun Tabs(
             AppEntry.SEARCH, AppEntry.RECOGNIZE, AppEntry.LIBRARY -> {
                 openCollection(null)
                 playerSheet.collapse()
-                current = if (entry == AppEntry.LIBRARY) Destination.LIBRARY else Destination.SEARCH
+                current = when (entry) {
+                    AppEntry.RECOGNIZE -> Destination.TOOLS
+                    AppEntry.LIBRARY -> Destination.LIBRARY
+                    else -> Destination.SEARCH
+                }
                 tabEntry = entry
             }
         }
@@ -686,6 +694,8 @@ private fun TabsScaffold(
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     // The video list open over the tab, if any: one of the app's own or a playlist made in it.
     var videoListJson by rememberSaveable { mutableStateOf<String?>(null) }
+    // What a tool asked the Search tab to search for, until it does.
+    var searchRequest by remember { mutableStateOf<String?>(null) }
     val videoListOpen = remember(videoListJson) { videoListJson?.let { Json.decodeFromString<VideoListRoute>(it) } }
     // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
     val tabReselected = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -710,7 +720,7 @@ private fun TabsScaffold(
         playlistUrl = null
         subscriptionsOpen = false
         videoListJson = null
-        // The Search tab opens its bar or the recognition itself; the Library tab is all there is.
+        // The Search tab opens its bar and the Tools tab the tool; the Library tab is all there is.
         if (tabEntry == AppEntry.LIBRARY) onTabEntryOpened()
     }
     androidx.compose.runtime.CompositionLocalProvider(
@@ -793,8 +803,14 @@ private fun TabsScaffold(
                         onOpenVideoList = { videoListJson = Json.encodeToString<VideoListRoute>(it) },
                         onOpenShort = onOpenShort,
                         onOpenLink = onOpenLink,
-                        searchEntry = tabEntry,
-                        onSearchEntryOpened = onTabEntryOpened,
+                        entry = tabEntry,
+                        onEntryOpened = onTabEntryOpened,
+                        searchRequest = searchRequest,
+                        onSearchRequested = { searchRequest = null },
+                        onSearchFor = { text ->
+                            searchRequest = text
+                            onSelect(Destination.SEARCH)
+                        },
                         searchReselected = tabReselected,
                     )
                     }
@@ -933,8 +949,11 @@ private fun TabContent(
     onOpenVideoList: (VideoListRoute) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
-    searchEntry: AppEntry?,
-    onSearchEntryOpened: () -> Unit,
+    entry: AppEntry?,
+    onEntryOpened: () -> Unit,
+    searchRequest: String?,
+    onSearchRequested: () -> Unit,
+    onSearchFor: (String) -> Unit,
     searchReselected: Flow<Unit>,
 ) {
     val emptyState: @Composable (Modifier) -> Unit = { modifier ->
@@ -971,8 +990,10 @@ private fun TabContent(
             onPlayTrack = onPlayTrack,
             onOpenLink = onOpenLink,
             currentVideoId = currentMusicUri?.youTubeMusicVideoId,
-            entry = searchEntry,
-            onEntryOpened = onSearchEntryOpened,
+            entry = entry,
+            onEntryOpened = onEntryOpened,
+            request = searchRequest,
+            onRequestSearched = onSearchRequested,
             reselected = searchReselected,
         )
         Destination.LIBRARY -> LibraryScreen(
@@ -986,6 +1007,14 @@ private fun TabContent(
             onOpenMusicPlaylist = onOpenMusicPlaylist,
             onOpenDeviceGroup = onOpenDeviceGroup,
             onOpenVideoList = onOpenVideoList,
+        )
+        Destination.TOOLS -> ToolsScreen(
+            contentPadding = contentPadding,
+            emptyState = emptyState,
+            onPlayTrack = onPlayTrack,
+            onSearch = onSearchFor,
+            entry = entry,
+            onEntryOpened = onEntryOpened,
         )
         Destination.SETTINGS -> SettingsScreen(contentPadding = contentPadding)
     }

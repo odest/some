@@ -13,7 +13,7 @@ enum class AppEntry {
     /** The Search tab, with its bar expanded for typing. */
     SEARCH,
 
-    /** The Search tab, listening for a song to identify. */
+    /** The Tools tab, listening for a song to identify. */
     RECOGNIZE,
 
     /** The Library tab. */

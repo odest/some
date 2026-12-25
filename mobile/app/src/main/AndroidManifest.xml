@@ -34,7 +34,7 @@
         is open. The audio isn't kept or sent; only its fingerprint is.
     -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- The rest of the app works without one; the button is hidden on devices that have none. -->
+    <!-- The rest of the app works without one; the tool is left out on devices that have none. -->
     <uses-feature
         android:name="android.hardware.microphone"
         android:required="false" />
