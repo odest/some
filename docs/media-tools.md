@@ -93,16 +93,24 @@ what is in them, not by their names.
   what it does; an editor with everything in it would have to be understood first.
 - **A file is chosen on the tool's page**: dropped there on the desktop, picked in the system's dialog, or
   taken from the list of what is on the device, which only has what the tool can do something with.
-- **What was begun stays** when the page is left. Another tool, or the same one after it has saved, starts
-  anew. Corrections to a song also wait while other tools are used, and another song asks before they go.
+- **What was begun stays** when the page is left: a part that was chosen, or a file that is being written.
+  Another tool, or the same one after it has saved, starts anew, and so does one whose file was only opened.
+  Corrections to a song also wait while other tools are used, and another song asks before they go.
+- **An open file can be closed**, which leads back to the list of what is on the device: with a button beside
+  the one for another file on the desktop, and by going back on Android.
 - **Only a part to cut can be chosen, not one to take the sound of or to silence**: these are done in one step,
   and a part can be cut before or after.
 - **The ends of a part can be dragged, typed, moved with buttons and keys, and set to where it plays.**
   Dragging alone is too coarse on a long video, and not everybody can drag.
 - **The start of a video jumps from key picture to key picture**, so it always shows where the new file
-  really begins, and a line under it says why.
+  really begins.
 - **The preview plays the part and stops at its end.** It is a player of its own: the queue stays as it is, and
   one of the two is heard at a time. With a sound to take it plays that one, and without sound none.
+- **The preview is a card like the others**, with the video in it as large as it fits, never on black bars:
+  those are lost on a dark page. A loader shows until the first picture is there, which takes up to half a
+  second for a large video. On the desktop the last picture stays while the page is left.
+- **Only what is needed is said, in one line**: the file's name, and what was saved. Its length is at the
+  timeline already. Nothing repeats what the tool does or how its handles are used.
 - **The new file goes beside the original**, called after it, such as "Name (cut)". Where nothing can be
   written it goes where downloads do.
 - **A song is corrected in its own file**, unlike the other tools: a second one with the right title would be
@@ -110,6 +118,8 @@ what is in them, not by their names.
   title at once, and it plays on.
 - **A cover becomes a JPEG of at most 1500 pixels** if it is of a kind that few players know, is larger than
   4 MB, or is only turned by a note of the camera. Any other is kept as it is.
+- **A cover can be saved as a picture**, where the user picks in the system's dialog. It is the one that shows,
+  so also a new one that isn't in the song yet, and byte for byte as it is there.
 
 ### On Android
 
