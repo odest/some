@@ -1,4 +1,4 @@
-package dev.odest.some.ui.search
+package dev.odest.some.ui.tools
 
 import android.Manifest
 import android.annotation.SuppressLint
