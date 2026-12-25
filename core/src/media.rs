@@ -182,6 +182,19 @@ impl Media {
         }
     }
 
+    /// Every place a part of a video can start at, the first one first. A song has none, as it can
+    /// start anywhere.
+    pub fn starts(&self) -> Vec<f64> {
+        let mut starts = match &self.0 {
+            Held::Matroska(film) => film.starts(),
+            Held::Mp4(movie) => movie.starts(),
+            Held::Flac(_) | Held::Mp3(_) | Held::Opus(_) | Held::Wave(_) => Vec::new(),
+        };
+        starts.sort_by(f64::total_cmp);
+        starts.dedup();
+        starts
+    }
+
     /// The ending of the name of what is made of it, such as "m4a"
     pub fn ending(&self, keep: Keep) -> &'static str {
         match &self.0 {
@@ -384,6 +397,25 @@ mod tests {
         assert!(matches!(page, Err(Error::Unsupported(_))));
         let short = made(&film[..film.len() / 2], Keep::All, None);
         assert!(matches!(short, Err(Error::Broken(_))));
+    }
+
+    #[test]
+    fn only_videos_are_bound_to_places_to_start_at() {
+        let starts = |name| Media::read(&mut Cursor::new(data(name))).unwrap().starts();
+        for name in ["film.mp4", "film_pieces.mp4", "film.mkv"] {
+            let (film, starts) = (data(name), starts(name));
+            let film = Media::read(&mut Cursor::new(film)).unwrap();
+            assert!(starts.len() > 1 && starts.is_sorted());
+            for start in starts {
+                assert_eq!(film.start(Keep::All, start), start);
+                assert_eq!(film.start(Keep::All, start + 0.1), start);
+            }
+        }
+        assert!(
+            ["song.m4a", "song.mp3"]
+                .iter()
+                .all(|name| starts(name).is_empty())
+        );
     }
 
     #[test]

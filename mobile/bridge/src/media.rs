@@ -174,6 +174,12 @@ impl MediaFile {
         self.media.start(keep.into(), from)
     }
 
+    /// Every place a part of a video can start at, the first one first. A song has none, as it can
+    /// start anywhere.
+    pub fn starts(&self) -> Vec<f64> {
+        self.media.starts()
+    }
+
     /// The ending of the name of what is made of it, such as "m4a"
     pub fn ending(&self, keep: MediaKeep) -> String {
         self.media.ending(keep.into()).into()

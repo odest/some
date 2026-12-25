@@ -619,6 +619,11 @@ impl Film {
         }
     }
 
+    pub fn starts(&self) -> Vec<f64> {
+        let keys = self.keys.iter().filter(|_| self.pictures().is_some());
+        keys.map(|key| self.seconds(key.time.max(0))).collect()
+    }
+
     pub fn ending(&self, keep: Keep) -> &'static str {
         match keep {
             Keep::Sound(number) => match self.sounds().nth(number).map(Form::of) {
@@ -1240,6 +1245,7 @@ mod tests {
         let start = read(&film).start(Keep::All, 2.7);
         assert_eq!(start, 2.023);
         assert_eq!(read(&film).start(Keep::Sound(0), 2.7), 2.7);
+        assert_eq!(read(&film).starts(), [0.023, 1.023, 2.023, 3.023]);
         let part = made(&film, Keep::All, Some(2.7..start + 1.5)).unwrap();
         assert_eq!(read(&part).about().seconds, 1.5);
         assert_eq!(read(&part).about().sounds, read(&film).about().sounds);

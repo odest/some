@@ -74,6 +74,7 @@ let mut file = File::open(&path)?;
 let media = Media::read(&mut file)?;
 let about = media.about();                 // its length, whether it is a video, and its sounds
 let start = media.start(Keep::All, 83.2);  // show this as where it starts
+let starts = media.starts();               // all the places a video can start at; none for a song
 let mut out = File::create(&new)?;         // named with media.ending(keep)
 media.make(&mut file, &make, &mut out, &Work { stop: &stop, progress: &progress })?;
 ```
@@ -83,8 +84,8 @@ On Android, `MediaFile.open(descriptor)` stands for the first two, and `MediaWor
 so detach it: `openFileDescriptor(uri, "r")!!.detachFd()`. The new file of `correctSong` has to be open for
 reading too, as `"rw"`.
 
-- Reading and making block: use `Dispatchers.IO`, or a background task. `about`, `start`, and `ending` are
-  quick, also while a file is being made.
+- Reading and making block: use `Dispatchers.IO`, or a background task. `about`, `start`, `starts`, and
+  `ending` are quick, also while a file is being made.
 - Write to a new file, and delete it on any error, also after stopping.
 - On Android, a new file in `MediaStore` should be pending until it is whole. Replacing a song the app didn't
   make needs the user's consent (`MediaStore.createWriteRequest`).

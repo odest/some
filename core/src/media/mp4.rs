@@ -528,6 +528,14 @@ impl Movie {
         }
     }
 
+    pub fn starts(&self) -> Vec<f64> {
+        let keys = self.pictures().map(|track| {
+            let keys = track.samples.iter().filter(|it| it.key);
+            keys.map(|key| track.seconds(key.shown()).max(0.))
+        });
+        keys.into_iter().flatten().collect()
+    }
+
     pub fn ending(&self, keep: Keep) -> &'static str {
         let sound = matches!(keep, Keep::Sound(_)) || self.pictures().is_none();
         match self.brands.get(8..12) {
@@ -1076,6 +1084,7 @@ mod tests {
         let film = data("film.mp4");
         assert_eq!(read(&film).start(Keep::All, 2.7), 2.);
         assert_eq!(read(&film).start(Keep::Sound(0), 2.7), 2.7);
+        assert_eq!(read(&film).starts(), [0., 1., 2., 3.]);
 
         let part = made(&film, Keep::All, Some(2.7..3.5)).unwrap();
         let movie = read(&part);
