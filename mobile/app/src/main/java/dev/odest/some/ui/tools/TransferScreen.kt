@@ -566,7 +566,7 @@ private fun showDownloads(context: Context) = try {
 @Composable
 private fun StopButton(transfer: Transfer) {
     FilledTonalIconButton(onClick = { Transfers.stop(transfer.id) }, shapes = IconButtonDefaults.shapes()) {
-        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.transfer_stop))
+        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.stop))
     }
 }
 

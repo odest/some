@@ -289,7 +289,7 @@ fn stop_button(ui: &Ui, id: u64) -> AnyElement {
     icon_button(
         ("stop-transfer", id),
         "close",
-        texts::transfer_stop(),
+        texts::stop(),
         ui.act(move |app, _, _| app.stop_transfer(id)),
     )
 }

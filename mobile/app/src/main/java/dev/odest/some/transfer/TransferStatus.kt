@@ -43,7 +43,7 @@ internal fun statusText(context: Context, transfer: Transfer): String = with(tra
         TransferStage.LOST -> context.getString(R.string.transfer_lost)
         TransferStage.STOPPED_HERE -> context.getString(R.string.transfer_stopped)
         TransferStage.STOPPED_THERE -> context.getString(R.string.transfer_stopped_there)
-        TransferStage.FULL -> context.getString(R.string.transfer_full)
+        TransferStage.FULL -> context.getString(R.string.storage_full)
         TransferStage.UNSUPPORTED -> context.getString(R.string.transfer_unsupported)
     }
 }

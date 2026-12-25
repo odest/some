@@ -145,7 +145,7 @@ pub fn status(transfer: &Transfer) -> (String, bool) {
         End::Unreachable => texts::transfer_unreachable(),
         End::Lost => texts::transfer_lost(),
         End::StoppedThere => texts::transfer_stopped_there(),
-        End::Full => texts::transfer_full(),
+        End::Full => texts::storage_full(),
         End::Unsupported => texts::transfer_unsupported(),
     };
     (said.into(), true)

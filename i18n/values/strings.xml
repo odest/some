@@ -24,6 +24,9 @@
     <string name="create">Create</string>
     <string name="remove">Remove</string>
     <string name="delete">Delete</string>
+    <!-- A verb: ends something that is under way -->
+    <string name="stop">Stop</string>
+    <string name="storage_full">There isn\'t enough space on this device</string>
     <string name="share">Share</string>
     <string name="select">Select</string>
     <string name="select_all">Select all</string>
@@ -175,11 +178,8 @@
     <string name="transfer_lost">The connection was lost</string>
     <string name="transfer_stopped">Stopped</string>
     <string name="transfer_stopped_there">Stopped on the other device</string>
-    <string name="transfer_full">There isn\'t enough space on this device</string>
     <!-- What the other device wanted to send -->
     <string name="transfer_unsupported">Folders and texts can\'t be received</string>
-    <!-- A verb, on a button -->
-    <string name="transfer_stop">Stop</string>
     <!-- %2$s is the device that asks -->
     <plurals name="transfer_offer">
         <item quantity="one">%2$s wants to send %1$d file</item>

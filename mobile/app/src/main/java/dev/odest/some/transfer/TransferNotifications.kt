@@ -50,7 +50,7 @@ internal class TransferNotifications(private val context: Context) {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, context.getString(R.string.transfer_stop), stop)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, context.getString(R.string.stop), stop)
             .build()
     }
 

@@ -21,6 +21,8 @@
     <string name="create">Oluştur</string>
     <string name="remove">Kaldır</string>
     <string name="delete">Sil</string>
+    <string name="stop">Durdur</string>
+    <string name="storage_full">Bu cihazda yeterli yer yok</string>
     <string name="share">Paylaş</string>
     <string name="select">Seç</string>
     <string name="select_all">Tümünü seç</string>
@@ -153,9 +155,7 @@
     <string name="transfer_lost">Bağlantı koptu</string>
     <string name="transfer_stopped">Durduruldu</string>
     <string name="transfer_stopped_there">Diğer cihazda durduruldu</string>
-    <string name="transfer_full">Bu cihazda yeterli yer yok</string>
     <string name="transfer_unsupported">Klasör ve metin alınamıyor</string>
-    <string name="transfer_stop">Durdur</string>
     <plurals name="transfer_offer">
         <item quantity="one">%2$s %1$d dosya göndermek istiyor</item>
         <item quantity="other">%2$s %1$d dosya göndermek istiyor</item>
