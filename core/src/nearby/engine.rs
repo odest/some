@@ -767,20 +767,37 @@ impl Engine {
         let Some(finder) = finder else {
             return;
         };
+        let (id, host) = (info.fingerprint, ip.to_string());
+        let (port, protocol) = (info.port, info.protocol);
+        let channel = DeviceChannel::Http(HttpChannel {
+            host: host.clone(),
+            port,
+            protocol,
+        });
         let device = DiscoveredDevice {
             alias: info.alias,
             version: info.version,
             device_model: info.device_model,
             device_type: info.device_type,
-            fingerprint: info.fingerprint,
-            channel: DeviceChannel::Http(HttpChannel {
-                host: ip.to_string(),
-                port: info.port,
-                protocol: info.protocol,
-            }),
+            fingerprint: id.clone(),
+            channel: channel.clone(),
             download: info.download,
         };
         finder.discovery.observe_inbound(device).await;
+        // LocalSend's core tries one that it couldn't reach again only once it hears it by multicast,
+        // which not every network lets through.
+        let known = finder.discovery.device_by_fingerprint(&id);
+        let was_gone = known
+            .and_then(|known| known.channels.get(&channel).cloned())
+            .is_some_and(|channel| matches!(channel.outbound, Outbound::Failed(_)));
+        if was_gone {
+            tokio::spawn(async move {
+                let answer = finder.discovery.discover(&host, port, protocol).await;
+                if let Err(error) = answer {
+                    log::info!("a device that called can't be reached: {error}");
+                }
+            });
+        }
     }
 
     fn offered(

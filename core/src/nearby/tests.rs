@@ -406,6 +406,23 @@ fn a_device_that_is_gone_is_noticed() {
 }
 
 #[test]
+fn a_device_that_was_gone_comes_back() {
+    let (one, other) = Test::pair();
+    let id = &one.nearby.state().1.devices[0].id;
+    let runtime = &one.nearby.engine.runtime;
+    runtime.block_on(async {
+        let (_, channels) = one.nearby.engine.found(id).await.unwrap();
+        for channel in channels {
+            let gone = Err("no answer".into());
+            one.nearby.engine.tried(id, &channel, gone).await;
+        }
+    });
+    one.until(|state| state.devices.is_empty());
+    other.meet(&one);
+    one.until(|state| state.devices.len() == 1);
+}
+
+#[test]
 fn a_file_that_cant_be_read_or_saved_is_left_out() {
     let (one, other) = Test::pair();
     let files = [
