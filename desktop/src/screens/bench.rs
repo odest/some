@@ -68,7 +68,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
                 ));
             under_bar(
                 page_bar(ui, tool.name(), None, Some(buttons.into_any_element())),
-                scroll_page(ui, "bench", FULL_WIDTH, 0., editor),
+                scroll_page(ui, "bench", 0., editor),
             )
         }
         None => {
@@ -81,7 +81,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
                 .children(on_device(app, ui));
             under_bar(
                 page_bar(ui, tool.name(), sides, None),
-                scroll_page(ui, "bench-choose", FULL_WIDTH, 0., content),
+                scroll_page(ui, "bench-choose", 0., content),
             )
         }
     };

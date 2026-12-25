@@ -72,7 +72,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     } else {
         "library-music"
     };
-    scroll_page(ui, key, FULL_WIDTH, 0., content)
+    scroll_page(ui, key, 0., content)
 }
 
 fn playlists_listing(video: bool) -> &'static Listing {
@@ -143,13 +143,7 @@ pub fn all_saved(app: &SomeApp, ui: &Ui) -> Div {
         let bar = page_bar(ui, texts::library_saved(), None, None);
         return under_bar(
             bar,
-            scroll_page(
-                ui,
-                texts::library_saved(),
-                FULL_WIDTH,
-                0.,
-                column().child(blank),
-            ),
+            scroll_page(ui, texts::library_saved(), 0., column().child(blank)),
         );
     }
     all_page(
@@ -219,7 +213,7 @@ fn all_page(
             },
         )
     });
-    under_bar(bar, scroll_page(ui, title, FULL_WIDTH, 0., content))
+    under_bar(bar, scroll_page(ui, title, 0., content))
 }
 
 /// A playlist, or something saved: its cover over its title.

@@ -26,12 +26,9 @@ pub const CARD_COVER_CORNER: f32 = CONTAINER_CORNER - CARD_INSET;
 /// A cover on its own.
 pub const COVER_CORNER: f32 = 16.;
 
-/// The widest a page of rows gets on a phone's layout.
-pub const LIST_MAX_WIDTH: f32 = 640.;
-/// The widest a page of settings gets, with the groups' titles beside them.
-pub const FORM_MAX_WIDTH: f32 = 960.;
-/// For pages that use all the room there is.
-pub const FULL_WIDTH: f32 = 100_000.;
+/// The widest that what floats over a page gets: the bar of what plays, and the queue. The pages
+/// themselves have no limit.
+pub const FLOATING_MAX_WIDTH: f32 = 640.;
 pub const VIDEO_CARD_MIN: f32 = 256.;
 pub const COLLECTION_WIDTH: f32 = 152.;
 /// A video or a playlist of videos in a shelf.

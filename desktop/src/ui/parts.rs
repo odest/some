@@ -226,9 +226,9 @@ pub fn dashed_outline(corner: f32) -> impl IntoElement {
     .inset_0()
 }
 
-/// A page that scrolls, its content between the page's margins and at most `max` dp wide. The
+/// A page that scrolls, its content as wide as there is room between the page's margins. The
 /// content is at least as high as the page, so that what grows in it can lie in the middle.
-pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, content: Div) -> Div {
+pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div) -> Div {
     let key = key.into();
     let scroller = ui.page_scroll(key.clone());
     // The end of the page can be scrolled out from under what floats over its foot.
@@ -252,11 +252,10 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                 .restrict_scroll_to_axis()
                 .track_scroll(&scroller.handle)
                 .child(
-                    column().w_full().min_h_full().items_center().child(
+                    column().w_full().min_h_full().child(
                         content
                             .flex_grow(1.)
                             .w_full()
-                            .max_w(rem(max + 2. * ui.inset()))
                             .px(rem(ui.inset()))
                             .pt(rem(top))
                             .pb(rem(foot)),
@@ -370,7 +369,7 @@ pub fn detail_page(
             // The wheel over it scrolls the list too.
             .child(ui.scroll(key.clone()).wheel());
         let list = column().child(list(beside));
-        let list = scroll_page(beside, key, FULL_WIDTH, 24., list);
+        let list = scroll_page(beside, key, 24., list);
         return ground.child(
             div()
                 .relative()
@@ -390,7 +389,7 @@ pub fn detail_page(
         .child(words.items_center())
         .child(about.actions.draw(room).w(rem(room)));
     let content = column().gap(rem(24.)).child(head).child(list(ui));
-    ground.child(scroll_page(ui, key, FULL_WIDTH, 24., content))
+    ground.child(scroll_page(ui, key, 24., content))
 }
 
 /// The bar at the top of a page: its title, `middle` in its middle, and `end` at its end. The page

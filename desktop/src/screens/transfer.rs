@@ -42,14 +42,12 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         [Some(files(app, ui)), Some(devices(app, ui))]
     };
     let content = column()
-        .w_full()
-        .max_w(rem(FORM_MAX_WIDTH))
         .gap(rem(GROUP_GAP))
         .children(parts.into_iter().flatten());
     let key = if receives { "receive" } else { "send" };
     let page = under_bar(
         page_bar(ui, texts::transfer_title(), Some(switcher), None),
-        scroll_page(ui, key, FULL_WIDTH, 0., content),
+        scroll_page(ui, key, 0., content),
     );
     // Files dropped beside what takes them are meant for it too.
     page.on_drop(ui.on(|app, paths: &ExternalPaths, _, cx| app.drop_files(paths, cx)))

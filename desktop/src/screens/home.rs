@@ -20,7 +20,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         Section::Music => ("home-music", music(app, ui)),
     };
     // The page has its own room at the top, in place of what it holds.
-    scroll_page(ui, key, FULL_WIDTH, 0., column().child(content))
+    scroll_page(ui, key, 0., column().child(content))
 }
 
 /// The newest videos of the subscriptions.

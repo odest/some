@@ -53,7 +53,6 @@ pub fn page(ui: &Ui) -> Div {
         scroll_page(
             ui,
             "tools",
-            FULL_WIDTH,
             0.,
             column().gap(rem(gap)).child(large).child(others),
         ),

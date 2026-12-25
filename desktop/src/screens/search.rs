@@ -74,7 +74,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         );
         return under_bar(
             column().w_full().children(bar),
-            scroll_page(ui, "search-start", FULL_WIDTH, 0., column().child(start)),
+            scroll_page(ui, "search-start", 0., column().child(start)),
         );
     };
     let results = match app.section {
@@ -88,7 +88,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
             .w_full()
             .children(bar)
             .child(page_bar(ui, title, Some(switcher), None)),
-        scroll_page(ui, results_key(app), FULL_WIDTH, 0., results),
+        scroll_page(ui, results_key(app), 0., results),
     )
 }
 
@@ -189,7 +189,6 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
         .child(div().flex_1().min_h_0().child(scroll_page(
             ui,
             "searches",
-            LIST_MAX_WIDTH,
             16.,
             column().children(searches(app, ui, cx)),
         )))
