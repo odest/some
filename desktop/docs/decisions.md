@@ -178,6 +178,21 @@ the end of its section.
   Windows would need the app to be registered for them.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
 
+## Media tools
+
+What the tools do and how their pages work is in [Media tools](../../docs/media-tools.md#on-the-screen). Here is
+what only concerns Windows.
+
+- **Frames for the timeline come from mpv**, one player that jumps through the file and draws small pictures,
+  so there is no second decoder. How loud a song is comes from it, too, played as fast as it can be.
+- **On the pages of the first three tools single keys belong to the file**: Space plays, the arrows go a second
+  on or back, and I and O start and end the part, as in many editors. They do nothing while something is typed.
+- **In a low window the timeline is beside the pane with the fields** rather than under it, so that the video,
+  the timeline, and Save are seen at once.
+- **A corrected song takes the old one's place with `ReplaceFileW`.** The file keeps its age, by which the library
+  is sorted, and its permissions. mpv reads on from the old one, which Windows deletes once it is let go of.
+- **Save is always there, and only pressed once something was changed**, so the page never jumps.
+
 ## Microphone
 
 - **It is heard as it is (`AUDCLNT_STREAMOPTIONS_RAW`).** The noise suppression many drivers have takes

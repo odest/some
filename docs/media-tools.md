@@ -1,8 +1,8 @@
 # Media tools
 
 What the tools do with the user's own songs and videos. The work is done in the shared core, and both apps
-can call it. No screen uses it yet. This file says what there is, what was decided on the way, and what a
-screen has to do.
+can call it. The desktop app has the screens. This file says what there is, what was decided on the way, and
+what a screen has to do.
 
 ## The tools
 
@@ -13,7 +13,7 @@ screen has to do.
 | Remove the sound of a video | `Keep::Silent` |
 | Edit what a song says about itself: title, artist, album, album artist, year, track number, cover | `Details`, `correct` |
 
-The first three are one call with other values, so they can also be one screen.
+The first three are one call with other values, and the desktop has one page for them.
 
 ## Structure
 
@@ -25,6 +25,17 @@ core/src/media/mp3.rs, ogg.rs, flac.rs, wave.rs
 core/src/media/details.rs   Reading and correcting tags, through lofty
 core/tests/data/            Small files for the tests, made by make_media.py with ffmpeg
 mobile/bridge/src/media.rs  The same for Kotlin
+```
+
+The desktop's screens:
+
+```
+desktop/src/bench.rs            What is open in a tool, its preview, and saving
+desktop/src/screens/bench.rs    The page where a file is chosen, and the one of the first three tools
+desktop/src/ui/timeline.rs      The timeline, whose ends are dragged
+desktop/src/player/still.rs     Frames of a video and how loud a song is, through mpv
+desktop/src/details.rs          Correcting a song in its place
+desktop/src/screens/details.rs  The page for that
 ```
 
 ## Which files
@@ -65,6 +76,30 @@ what is in them, not by their names.
 - **No new dependency.** The containers are read and written here, and lofty, which was already used, does
   the tags. It can panic on damaged files, which `details.rs` makes an error of.
 
+### On the screen
+
+- **Each tool has a card and a page of its own**, though three of them share the code. "Remove sound" says
+  what it does; an editor with everything in it would have to be understood first.
+- **A file is chosen on the tool's page**: dropped there, picked in the system's dialog, or taken from the
+  list of what is on the computer, which only has what the tool can do something with.
+- **What was begun stays** when the page is left. Another tool, or the same one after it has saved, starts
+  anew. Corrections to a song also wait while other tools are used, and another song asks before they go.
+- **Only a part to cut can be chosen, not one to take the sound of or to silence**: these are done in one step,
+  and a part can be cut before or after.
+- **The ends of a part can be dragged, typed, moved with buttons and keys, and set to where it plays.**
+  Dragging alone is too coarse on a long video, and not everybody can drag.
+- **The start of a video jumps from key picture to key picture**, so it always shows where the new file
+  really begins, and a line under it says why.
+- **The preview plays the part and stops at its end.** It is a player of its own: the queue stays as it is, and
+  one of the two is heard at a time. With a sound to take it plays that one, and without sound none.
+- **The new file goes beside the original**, called after it, such as "Name (cut)". Where nothing can be
+  written it goes where downloads do.
+- **A song is corrected in its own file**, unlike the other tools: a second one with the right title would be
+  in the library beside the wrong one. The song keeps its place in lists and in the queue, which say the new
+  title at once, and it plays on.
+- **A cover becomes a JPEG of at most 1500 pixels** if it is of a kind that few players know, is larger than
+  4 MB, or is only turned by a note of the camera. Any other is kept as it is.
+
 ## What a screen has to do
 
 On the desktop:
@@ -102,10 +137,14 @@ reading too, as `"rw"`.
 - The core on an Android emulator, on shared storage: the files are the same as those made on Windows, and
   Android's own scanner reads their length and titles.
 - A part of a minute of a video of 356 MB takes a tenth of a second on the development computer.
+- The desktop's screens. Tried in tests, in pictures of narrow, low, and wide windows, and with files made by
+  ffmpeg: a part of a video in two languages, stopping while 1.5 GB are written, the sound of either
+  language, a silent copy, and corrections to all kinds of songs, also while mpv plays them. ffprobe read
+  what came out.
 
 ## Not done
 
-- The screens, and the texts for them in `i18n/`.
+- The screens on Android. Their texts are in `i18n/`.
 - The bridge compiles and its Kotlin side is written, but no Kotlin code has called it.
 - MKV files know the time of a frame of sound but not of a sample, so a sound taken out of a part of one
   starts and ends up to 35 ms from where it was asked to.

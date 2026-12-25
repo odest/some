@@ -64,6 +64,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   that is missing or not allowed, were only tried in tests and pictures.
 - File transfer, from its card in Tools, with the devices nearby that have Some or LocalSend. What was tried is
   in [Tools](../../docs/tools.md#done).
+- The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
+  details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
+  page was only tried in tests.
 
 ## Next
 
@@ -80,6 +83,7 @@ tiles, shortcuts, and Android's share menu aren't part of the desktop app.
 - A download ends with the app. On the phone it goes on without it. What was written until then is
   deleted when the app is opened again.
 - A transfer of files ends with the app, too. The other side then says that the connection was lost.
+- A new file that is being written ends with the app, too. Nothing of it stays.
 - The pointer only goes away over a video on the full screen, not over one on its page.
 
 ## Stuck

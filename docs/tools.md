@@ -11,6 +11,10 @@ built, what was decided on the way, and how far the work is.
 | A card | `ui/tools/ToolCard.kt` | `src/screens/tools.rs` |
 | Music recognition | `ui/tools/RecognitionSheet.kt`, `recognition/` | `src/screens/dialogs.rs`, `src/recognition.rs` |
 | File transfer | `ui/tools/`, `transfer/` | `src/screens/transfer.rs`, `src/transfers.rs` |
+| Media tools | | `src/screens/bench.rs`, `src/screens/details.rs` |
+
+The media tools cut songs and videos, take the sound out of a video or remove it, and correct what a song says
+about itself. [Media tools](media-tools.md) is about them.
 
 What happens on the network is in the core for both: `core/src/nearby.rs` and its folder, over the copy of
 LocalSend's core in `core/localsend/`.
@@ -108,6 +112,8 @@ How others do it was looked at first: LocalSend, Quick Share, AirDrop, and PairD
 
 - The Tools page on the desktop, with music recognition moved there from Search. Tried in tests and in
   pictures of a narrow, a medium, and a wide window, in both themes and both languages.
+
+- The media tools on the desktop. [What was tried](media-tools.md#done) is with their decisions.
 
 - The core's file exchange, over a copy of LocalSend's core, and its bridge to Kotlin. Tried between the
   emulator and a computer both ways, with files of 30 and 25 MB that came out the same.
