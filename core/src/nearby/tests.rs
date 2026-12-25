@@ -286,8 +286,20 @@ fn stopped_midway(one: &Test, other: &Test, stop: impl FnOnce() + Send) -> (End,
         one.file("large", &bytes(60_000_000)),
         one.file("z", b"z"),
     ];
+    let ends = stopped_at(one, other, &files, stop);
+    assert_eq!(other.all_received(), ["first"]);
+    ends
+}
+
+/// Sends `files` and calls `stop` once some of the large one is there.
+fn stopped_at(
+    one: &Test,
+    other: &Test,
+    files: &[PathBuf],
+    stop: impl FnOnce() + Send,
+) -> (End, End) {
     thread::scope(|scope| {
-        scope.spawn(|| one.send_all(&files));
+        scope.spawn(|| one.send_all(files));
         scope.spawn(|| other.take_all());
         other.until(|state| {
             let transfer = state.transfers.first();
@@ -295,7 +307,6 @@ fn stopped_midway(one: &Test, other: &Test, stop: impl FnOnce() + Send) -> (End,
         });
         stop();
     });
-    assert_eq!(other.all_received(), ["first"]);
     (one.end().0, other.end().0)
 }
 
@@ -318,6 +329,23 @@ fn either_side_can_stop() {
         other.take_all();
     });
     assert_eq!(other.end().0, End::Done);
+}
+
+#[test]
+fn a_file_that_breaks_off_as_the_last_one_isnt_done() {
+    let stop = |test: &Test| test.nearby.stop(test.nearby.state().1.transfers[0].id);
+    for (is_sender, wanted) in [
+        (true, (End::StoppedHere, End::StoppedThere)),
+        (false, (End::StoppedThere, End::StoppedHere)),
+    ] {
+        let (one, other) = Test::pair();
+        let files = [one.file("large", &bytes(60_000_000))];
+        let ends = stopped_at(&one, &other, &files, || {
+            stop(if is_sender { &one } else { &other });
+        });
+        assert_eq!(ends, wanted);
+        assert!(other.all_received().is_empty());
+    }
 }
 
 #[test]

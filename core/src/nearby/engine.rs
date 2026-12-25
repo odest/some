@@ -8,7 +8,7 @@ use std::{
     pin::Pin,
     sync::{
         Arc, Mutex, MutexGuard, OnceLock, PoisonError,
-        atomic::{AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -129,6 +129,8 @@ pub struct Moving {
     meter: Mutex<Meter>,
     /// How many files move right now
     pub busy: AtomicUsize,
+    /// Whether a file broke off while it came
+    pub cut: AtomicBool,
     /// Where what arrives goes
     arriving: Option<mpsc::UnboundedSender<Arriving>>,
 }
@@ -142,6 +144,7 @@ impl Moving {
             remote: OnceLock::new(),
             meter: Mutex::default(),
             busy: AtomicUsize::new(0),
+            cut: AtomicBool::new(false),
             arriving: None,
         })
     }
@@ -150,7 +153,7 @@ impl Moving {
 pub struct Engine {
     pub runtime: Handle,
     pub folder: PathBuf,
-    me: Me,
+    pub me: Me,
     ports: &'static [u16],
     pub board: Board,
     pub looking: watch::Sender<bool>,
@@ -714,15 +717,21 @@ impl Engine {
                 }
                 ServerEventV2::SessionEnd { session_id, reason } => {
                     if let Some(moving) = self.moving_as(&session_id, false) {
-                        let end = match reason {
-                            SessionEndReasonV2::Finished => End::Done,
-                            SessionEndReasonV2::Cancelled => End::StoppedThere,
-                        };
-                        self.end(moving.id, end);
+                        match reason {
+                            SessionEndReasonV2::Finished => {
+                                tokio::spawn(self.clone().finish(moving));
+                            }
+                            SessionEndReasonV2::Cancelled => {
+                                self.end(moving.id, End::StoppedThere);
+                            }
+                        }
                     }
                 }
                 ServerEventV2::CancelReceived { ip, session_id } => {
+                    // Also of what comes: a file that breaks off as the last one ends the session
+                    // before its sender says why.
                     let moving = self.moving_as(&session_id, true);
+                    let moving = moving.or_else(|| self.moving_as(&session_id, false));
                     let is_theirs = |moving: &Arc<Moving>| {
                         let remote = moving.remote.get();
                         remote.is_some_and(|remote| remote.hosts.contains(&ip.to_string()))
@@ -875,6 +884,7 @@ impl Engine {
             remote: OnceLock::from(asked.remote),
             meter: Mutex::default(),
             busy: AtomicUsize::new(0),
+            cut: AtomicBool::new(false),
             arriving: Some(arriving),
         });
         self.begin(moving.clone(), transfer);
@@ -922,6 +932,31 @@ impl Engine {
             }
             engine.settle().await;
         });
+    }
+
+    /// Ends `moving`, of whose files no more come.
+    async fn finish(self: Arc<Self>, moving: Arc<Moving>) {
+        /// How long a sender that has stopped may take to say so
+        const EXPLAINED: Duration = Duration::from_secs(1);
+        let why = async {
+            // What broke off as the last one is still being given up.
+            while moving.busy.load(Ordering::Relaxed) > 0 {
+                sleep(Duration::from_millis(10)).await;
+            }
+            if !moving.cut.load(Ordering::Relaxed) {
+                return End::Done;
+            }
+            sleep(EXPLAINED).await;
+            match moving.remote.get() {
+                Some(remote) if !self.answers(remote).await => End::Lost,
+                // It couldn't read that file.
+                _ => End::Done,
+            }
+        };
+        tokio::select! {
+            () = moving.ended.cancelled() => {}
+            end = why => self.end(moving.id, end),
+        }
     }
 
     /// Tells the other side of `moving` that it has been stopped here.

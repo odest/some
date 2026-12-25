@@ -180,6 +180,7 @@ impl Arriving {
             result_rx: result,
         };
         if target.send(stream).is_err() {
+            self.moving.cut.store(true, Ordering::Relaxed);
             return Err(ErrorKind::ConnectionAborted.into());
         }
         let written = self.engine.runtime.block_on(self.pour(pieces, &file));
@@ -233,6 +234,7 @@ impl Arriving {
         }
         file.flush().map_err(|error| (written, error))?;
         if written < self.size {
+            self.moving.cut.store(true, Ordering::Relaxed);
             return Err((written, ErrorKind::UnexpectedEof.into()));
         }
         if let (Some(hasher), Some(hash)) = (hasher, &self.hash) {

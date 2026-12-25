@@ -205,6 +205,11 @@ impl Nearby {
         })
     }
 
+    /// What others see this device as.
+    pub fn name(&self) -> &str {
+        &self.engine.me.name
+    }
+
     /// Whether this device was on the network before. Until then it only gets there when it is
     /// asked for.
     pub fn was_shown(&self) -> bool {
