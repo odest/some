@@ -57,6 +57,7 @@ def main() -> None:
     ffmpeg(f"-i film.mp4 -i subtitles.srt {mkv} film.mkv")
     subtitles.unlink()
     ffmpeg("-f lavfi -i sine=f=440:d=2 -c:a libopus -b:a 12k -metadata title=Example song.opus")
+    ffmpeg("-f lavfi -i sine=f=440:r=22050:d=2 -c:a flac -metadata title=Example song.flac")
 
 
 main()

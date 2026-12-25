@@ -6,10 +6,12 @@
 //! picture that needs no other, see [`Media::start`].
 
 mod details;
+mod flac;
 mod matroska;
 mod mp3;
 mod mp4;
 mod ogg;
+mod wave;
 
 use std::{
     fmt,
@@ -128,10 +130,12 @@ pub struct Media<R> {
 
 /// What is known of a file, by its kind
 enum Held {
+    Flac(flac::Song),
     Matroska(matroska::Film),
     Mp3(mp3::Song),
     Mp4(mp4::Movie),
     Opus(ogg::Song),
+    Wave(wave::Song),
 }
 
 impl<R: Read + Seek> Media<R> {
@@ -148,6 +152,10 @@ impl<R: Read + Seek> Media<R> {
             Held::Matroska(matroska::Film::read(&mut file)?)
         } else if ogg::is(&start) {
             Held::Opus(ogg::Song::read(&mut file)?)
+        } else if flac::is(&start) {
+            Held::Flac(flac::Song::read(&mut file)?)
+        } else if wave::is(&start) {
+            Held::Wave(wave::Song::read(&mut file)?)
         } else {
             return Err(Error::Unsupported("this kind of file"));
         };
@@ -156,31 +164,36 @@ impl<R: Read + Seek> Media<R> {
 
     pub fn about(&self) -> About {
         match &self.held {
+            Held::Flac(song) => song.about(),
             Held::Matroska(film) => film.about(),
             Held::Mp3(song) => song.about(),
             Held::Mp4(movie) => movie.about(),
             Held::Opus(song) => song.about(),
+            Held::Wave(song) => song.about(),
         }
     }
 
     /// Where a part that should start at `from` really does. In a video it is the last picture until
-    /// then that can be shown without those before it, often a few seconds earlier. Sound can start
-    /// anywhere.
+    /// then that can be shown without those before it, often a few seconds earlier. Sound starts
+    /// where it should, but for FLAC, whose frames are a tenth of a second long.
     pub fn start(&self, keep: Keep, from: f64) -> f64 {
         match &self.held {
+            Held::Flac(song) => song.start(from),
             Held::Matroska(film) => film.start(keep, from),
             Held::Mp4(movie) => movie.start(keep, from),
-            Held::Mp3(_) | Held::Opus(_) => from,
+            Held::Mp3(_) | Held::Opus(_) | Held::Wave(_) => from,
         }
     }
 
     /// The ending of the name of what is made of it, such as "m4a"
     pub fn ending(&self, keep: Keep) -> &'static str {
         match &self.held {
+            Held::Flac(_) => "flac",
             Held::Matroska(film) => film.ending(keep),
             Held::Mp3(_) => "mp3",
             Held::Mp4(movie) => movie.ending(keep),
             Held::Opus(_) => "opus",
+            Held::Wave(_) => "wav",
         }
     }
 
@@ -201,10 +214,12 @@ impl<R: Read + Seek> Media<R> {
             return Err(Error::Nothing);
         }
         match &self.held {
+            Held::Flac(song) => song.make(&mut self.file, make, out, work)?,
             Held::Matroska(film) => film.make(&mut self.file, make, out, work)?,
             Held::Mp3(song) => song.make(&mut self.file, make, out, work)?,
             Held::Mp4(movie) => movie.make(&mut self.file, make, out, work)?,
             Held::Opus(song) => song.make(&mut self.file, make, out, work)?,
+            Held::Wave(song) => song.make(&mut self.file, make, out, work)?,
         }
         out.flush()?;
         work.did(1, 1)
