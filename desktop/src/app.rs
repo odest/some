@@ -21,6 +21,7 @@ use some_core::{
 };
 
 use crate::{
+    bench::{Bench, Grip, Tool},
     controls::Controls,
     deck::{self, Deck},
     dimens::*,
@@ -99,6 +100,8 @@ pub enum Page {
     Kept(Kept),
     /// Sending files to devices nearby, and receiving theirs.
     Transfer,
+    /// Making a new file of a song or a video.
+    Bench(Tool),
 }
 
 impl Page {
@@ -114,6 +117,7 @@ impl Page {
             Self::Saved => texts::library_saved(),
             Self::Kept(_) => "",
             Self::Transfer => texts::transfer_title(),
+            Self::Bench(tool) => tool.name(),
         }
     }
 }
@@ -127,6 +131,7 @@ impl PartialEq for Page {
             (Self::Artist(a), Self::Artist(b)) => a.id == b.id,
             (Self::VideoPlaylist(a), Self::VideoPlaylist(b)) => a.id == b.id,
             (Self::Kept(a), Self::Kept(b)) => a == b,
+            (Self::Bench(a), Self::Bench(b)) => a == b,
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
@@ -292,6 +297,7 @@ pub struct SomeApp {
     pub device: Device,
     pub downloads: Downloads,
     pub transfers: Transfers,
+    pub bench: Bench,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -462,6 +468,7 @@ impl SomeApp {
             device: Device::default(),
             downloads: Downloads::default(),
             transfers: Transfers::default(),
+            bench: Bench::new(window, cx),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -940,6 +947,8 @@ impl SomeApp {
             "f5" => self.refresh(cx),
             "r" if held.secondary(cx) => self.refresh(cx),
             "o" if held.secondary(cx) && self.shows_transfers() => self.pick_files(None, cx),
+            "o" if held.secondary(cx) && self.shows_bench() => self.pick_media(cx),
+            "s" if held.secondary(cx) && self.shows_bench() => self.make(cx),
             "a" if held.secondary(cx) => {
                 if let Some(selection) = &mut self.selection {
                     selection.pick_all();
@@ -947,6 +956,13 @@ impl SomeApp {
             }
             _ if held.modified() || !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
+            "space" if self.cuts() => self.toggle_preview(cx),
+            "i" if self.cuts() => self.cut_here(Grip::Start),
+            "o" if self.cuts() => self.cut_here(Grip::End),
+            "left" if self.cuts() => self.step_preview(-1.),
+            "right" if self.cuts() => self.step_preview(1.),
+            "home" if self.cuts() => self.go_to_grip(Grip::Start),
+            "end" if self.cuts() => self.go_to_grip(Grip::End),
             "space" => self.toggle_play(cx),
             "down" | "pagedown" if shorts => self.turn_short(1, cx),
             "up" | "pageup" if shorts => self.turn_short(-1, cx),
@@ -1154,6 +1170,7 @@ impl SomeApp {
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
             Some(Page::Transfer) => screens::transfer::page(self, ui, window, cx),
+            Some(Page::Bench(_)) => screens::bench::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
                     let switcher = section_switcher(ui, self.section, window, cx);
@@ -1390,6 +1407,7 @@ impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         theme::apply(self.settings.theme, window, cx);
         self.follow_device(window, cx);
+        self.follow_bench(window, cx);
 
         let width = design_width(window);
         // In dp too, which are larger where Windows makes text larger.

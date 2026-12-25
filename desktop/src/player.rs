@@ -24,7 +24,7 @@ use mpv::{Event, Mpv, Value};
 use stage::Stage;
 
 use crate::tracks::About;
-pub use still::still;
+pub use still::{loudness, still, strip};
 
 /// How it is with what plays.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

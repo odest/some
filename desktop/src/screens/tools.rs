@@ -1,7 +1,7 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 
-use crate::{app::SomeApp, dimens::*, ui::*};
+use crate::{app::SomeApp, bench::Tool, dimens::*, ui::*};
 
 /// What the app can do besides playing, a card each. A tool opens over the page: in a dialog if it is
 /// done in a moment, or as a page of its own.
@@ -22,6 +22,15 @@ pub fn page(ui: &Ui) -> Div {
         texts::transfer_summary(),
         ui.act(|app: &mut SomeApp, _, cx| app.open_transfers(false, cx)),
     );
+    let bench = [Tool::Cut].map(|tool| {
+        card(
+            tool.id(),
+            tool.sign(),
+            tool.name(),
+            tool.summary(),
+            ui.act(move |app: &mut SomeApp, _, cx| app.open_tool(tool, cx)),
+        )
+    });
     let columns = card_columns(ui.content(), CARD_MIN);
     let cards = div()
         .w_full()
@@ -29,7 +38,8 @@ pub fn page(ui: &Ui) -> Div {
         .grid_cols(columns as u16)
         .gap(rem(if ui.wide { CARD_GAP } else { ITEM_GAP }))
         .child(recognition)
-        .child(transfer);
+        .child(transfer)
+        .children(bench);
     under_bar(
         page_bar(ui, texts::tab_tools(), None, None),
         scroll_page(ui, "tools", FULL_WIDTH, 0., column().child(cards)),

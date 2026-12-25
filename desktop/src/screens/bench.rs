@@ -1,0 +1,612 @@
+//! The pages of the tools that make a new file of one of the user's songs or videos.
+
+use gpui_kit::{prelude::*, *};
+use gpui_kit_material::prelude::*;
+
+use crate::{
+    app::{Section, SomeApp},
+    bench::{Grip, Job, Made, Making},
+    dimens::*,
+    local,
+    media::{Media, artists},
+    ui::*,
+    words,
+};
+
+use super::library::{DEVICE_SONGS, DEVICE_VIDEOS};
+
+/// How large the shape in the place for a file is.
+const SIGN: f32 = 96.;
+/// How high that place is.
+const PLACE: f32 = 264.;
+/// How high the card with the timeline is, with its buttons in one row.
+const EDITOR: f32 = 196.;
+/// The least the timeline is wide where the buttons over it have labels.
+const LABELLED: f32 = 680.;
+/// How wide the pane beside the preview is.
+const PANE: f32 = 336.;
+
+pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
+    let tool = app.bench.tool;
+    let page = match &app.bench.job {
+        Some(job) => {
+            let other = IconButton::new(
+                "other-media",
+                icon("folder_open"),
+                texts::media_choose_other(),
+            )
+            .disabled(job.making.is_some())
+            .on_click(ui.act(|app, _, cx| app.pick_media(cx)));
+            let other = tip(other, "other-media", texts::media_choose_other());
+            under_bar(
+                page_bar(ui, tool.name(), None, Some(other.into_any_element())),
+                scroll_page(ui, "bench", FULL_WIDTH, 0., editor(app, ui, job)),
+            )
+        }
+        None => {
+            let sides = section_switcher(ui, app.section, window, cx);
+            let content = column()
+                .w_full()
+                .gap(rem(GROUP_GAP))
+                .child(place(app, ui))
+                .children(on_device(app, ui));
+            under_bar(
+                page_bar(ui, tool.name(), Some(sides), None),
+                scroll_page(ui, "bench-choose", FORM_MAX_WIDTH, 0., content),
+            )
+        }
+    };
+    // Wherever it is dropped, it can only be meant for the tool.
+    page.on_drop(ui.on(|app, paths: &ExternalPaths, _, cx| app.drop_media(paths, cx)))
+}
+
+/// Where a file is dropped or chosen, which also says why the last one couldn't be opened.
+fn place(app: &SomeApp, ui: &Ui) -> impl IntoElement {
+    let bench = &app.bench;
+    let (shape, symbol) = match bench.trouble {
+        Some(_) => (ShapeKind::SoftBurst, "error"),
+        None => bench.tool.sign(),
+    };
+    let sign = if bench.opening.is_some() {
+        let sign = LoadingIndicator::new("opening-media", texts::loading())
+            .contained(true)
+            .size(72.);
+        row().size(rem(SIGN)).justify_center().child(sign)
+    } else {
+        shaped_icon("media-shape", shape, symbol, SIGN)
+    };
+    let title = bench
+        .trouble
+        .map_or(texts::media_drop(), |trouble| trouble.words());
+    let words = column()
+        .items_center()
+        .gap(rem(4.))
+        .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, title).text_center())
+        .child(
+            text(
+                TypeRole::BodyMedium,
+                ColorRole::ON_SURFACE_VARIANT,
+                texts::media_kinds(),
+            )
+            .text_center(),
+        );
+    let choose = primary_button("choose-media", ButtonVariant::Filled)
+        .icon(icon("folder_open"))
+        .child(texts::media_choose())
+        .disabled(bench.opening.is_some())
+        .on_click(ui.act(|app, _, cx| app.pick_media(cx)));
+    drop_target("drop-media", texts::media_drop(), false)
+        .w_full()
+        .min_h(rem(PLACE))
+        .rounded(rem(CONTAINER_CORNER))
+        .p(rem(24.))
+        .gap(rem(16.))
+        .child(sign)
+        .child(words)
+        .child(choose)
+}
+
+/// The songs or the videos on this computer that the tool takes, to pick one of them.
+fn on_device(app: &SomeApp, ui: &Ui) -> Option<Div> {
+    const LIST: &str = "bench-media";
+    let tool = app.bench.tool;
+    let all = match app.section {
+        Section::Video => app.views.sorted(&DEVICE_VIDEOS, &app.device.videos),
+        Section::Music => app.views.sorted(&DEVICE_SONGS, &app.device.songs),
+    };
+    let fitting: Vec<&Media> = all
+        .iter()
+        .filter(|media| media.file().is_some_and(|file| tool.takes(&file.path)))
+        .collect();
+    let list = long_list(ui, LIST, fitting.len(), |index, corners| {
+        let media = fitting[index];
+        let picture = row_cover(&Face::of(media), ROW_COVER);
+        let (details, length) = match media {
+            Media::Song(song) => (artists(song), song.seconds),
+            Media::Video(video) => {
+                let size = video.file.as_ref().map(|file| words::size(file.size));
+                (size.unwrap_or_default().into(), video.seconds)
+            }
+            _ => Default::default(),
+        };
+        let path = media.file().map(|file| file.path.clone());
+        Row::new((LIST, index), media.title(), picture)
+            .details(details)
+            .corners(corners)
+            .ending(div().children(ending(false, false, length.map(words::length))))
+            .on_click(ui.act(move |app, _, cx| {
+                if let Some(path) = path.clone() {
+                    app.open_media(path, cx);
+                }
+            }))
+    });
+    (!fitting.is_empty()).then(|| {
+        column()
+            .child(header(texts::library_on_device()))
+            .child(list)
+    })
+}
+
+/// The open file: its preview, what is made of it, and the timeline.
+fn editor(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
+    /// What the pane needs with everything that can be in it.
+    const LEAST: f32 = 372.;
+    let width = ui.content();
+    let all = column().w_full().gap(rem(CARD_GAP));
+    if width < TWO_PANES {
+        let high = (width * 9. / 16.).min((ui.height - PAGE_BAR) * 0.42);
+        let preview = match job.about.pictures {
+            true => screen(ui, job).h(rem(high.max(160.))),
+            false => song_line(job),
+        };
+        return all
+            .child(preview)
+            .child(timeline_card(app, ui, job, width))
+            .child(low_pane(app, ui, job));
+    }
+    let foot = if ui.has_mini { MINI_PLAYER_AREA } else { 24. };
+    let high = ui.height - PAGE_BAR - foot;
+    let pane = pane(app, ui, job).w(rem(PANE)).h_full().flex_shrink_0();
+    let panes = |height: f32| {
+        row()
+            .items_stretch()
+            .w_full()
+            .h(rem(height))
+            .gap(rem(CARD_GAP))
+    };
+    let above = high - EDITOR - CARD_GAP;
+    if above >= LEAST {
+        let preview = preview(ui, job, above).flex_1().min_w_0().h_full();
+        let top = panes(above).child(preview).child(pane);
+        return all.child(top).child(timeline_card(app, ui, job, width));
+    }
+    // In a low window the timeline lies beside the pane, so that all of it is seen at once.
+    let high = high.max(LEAST);
+    let width = width - PANE - CARD_GAP;
+    let editor = if width - 2. * CARD_GAP >= LABELLED {
+        EDITOR
+    } else {
+        EDITOR + 36.
+    };
+    let above = preview(ui, job, high - editor - CARD_GAP);
+    let left = column()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .gap(rem(CARD_GAP))
+        .child(above.flex_1().min_h_0().w_full())
+        .child(timeline_card(app, ui, job, width).flex_shrink_0());
+    all.child(panes(high).child(left).child(pane))
+}
+
+/// The video or the song, `height` dp high.
+fn preview(ui: &Ui, job: &Job, height: f32) -> Div {
+    /// What the cover needs with the words under it.
+    const SHEET: f32 = 272.;
+    if job.about.pictures {
+        screen(ui, job)
+    } else if height >= SHEET {
+        song_sheet(job, height)
+    } else {
+        song_line(job)
+    }
+}
+
+/// The video, which a click plays or pauses.
+fn screen(ui: &Ui, job: &Job) -> Div {
+    let shown = ui.app.clone();
+    let watcher = canvas(
+        move |bounds, window, cx| {
+            let scale = window.scale_factor();
+            let pixels = |length: Pixels| (f32::from(length) * scale).round() as u32;
+            let size = (pixels(bounds.size.width), pixels(bounds.size.height));
+            if let Some(app) = shown.upgrade()
+                && let Some(job) = &app.read(cx).bench.job
+            {
+                job.preview.draw_in(size);
+            }
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0();
+    let frame = job.preview.frame.clone();
+    div()
+        .relative()
+        .w_full()
+        .overflow_hidden()
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(black())
+        .children(frame.map(|frame| super::video_player::frame_view(frame, CONTAINER_CORNER)))
+        .child(watcher)
+        .child(tap(
+            "preview",
+            play_symbol(job).1,
+            all(CONTAINER_CORNER),
+            ui.act(|app, _, cx| app.toggle_preview(cx)),
+        ))
+}
+
+fn song_cover(job: &Job, side: f32) -> Div {
+    let cover = job.has_cover.then(|| local::picture(&job.path));
+    art(cover.as_deref(), &job.name, "music_note", side)
+}
+
+/// The song in a pane `height` dp high.
+fn song_sheet(job: &Job, height: f32) -> Div {
+    let artist = job.details.artist.clone();
+    column()
+        .items_center()
+        .justify_center()
+        .gap(rem(20.))
+        .p(rem(24.))
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .child(song_cover(job, (height - 168.).clamp(96., 320.)))
+        .child(
+            column()
+                .w_full()
+                .gap(rem(4.))
+                .child(
+                    line(
+                        TypeRole::TitleLarge,
+                        ColorRole::ON_SURFACE,
+                        job.title().to_owned(),
+                    )
+                    .text_center(),
+                )
+                .children(artist.map(|artist| {
+                    line(TypeRole::BodyLarge, ColorRole::ON_SURFACE_VARIANT, artist).text_center()
+                })),
+        )
+}
+
+/// The song where there is little room.
+fn song_line(job: &Job) -> Div {
+    let artist = job.details.artist.clone();
+    row()
+        .w_full()
+        .gap(rem(16.))
+        .p(rem(CARD_GAP))
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .child(song_cover(job, 72.))
+        .child(
+            column()
+                .flex_1()
+                .min_w_0()
+                .child(line(
+                    TypeRole::TitleMedium,
+                    ColorRole::ON_SURFACE,
+                    job.title().to_owned(),
+                ))
+                .children(artist.map(|artist| {
+                    line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, artist)
+                })),
+        )
+}
+
+fn play_symbol(job: &Job) -> (&'static str, &'static str) {
+    if job.preview.playing {
+        ("pause", texts::player_pause())
+    } else {
+        ("play_arrow", texts::player_play())
+    }
+}
+
+/// The timeline under the buttons that go with it.
+fn timeline_card(app: &SomeApp, ui: &Ui, job: &Job, width: f32) -> Div {
+    let inner = width - 2. * CARD_GAP;
+    let (symbol, label) = play_symbol(job);
+    let play = IconButton::new("play-preview", filled(symbol), label)
+        .variant(IconButtonVariant::Filled)
+        .button_size(ButtonSize::Medium)
+        .width(IconButtonWidth::Wide)
+        .on_click(ui.act(|app, _, cx| app.toggle_preview(cx)));
+    let play = tip(play, "play-preview", label);
+    let here = |grip: Grip| {
+        let (id, symbol, label) = match grip {
+            Grip::Start => ("start-here", "line_start", texts::media_start_here()),
+            _ => ("end-here", "line_end", texts::media_end_here()),
+        };
+        let act = ui.act(move |app, _, _| app.cut_here(grip));
+        let is_off = job.making.is_some();
+        if inner >= LABELLED {
+            return primary_button(id, ButtonVariant::Tonal)
+                .icon(icon(symbol))
+                .child(label)
+                .disabled(is_off)
+                .on_click(act)
+                .into_any_element();
+        }
+        let button = big_icon_button(id, icon(symbol), label)
+            .disabled(is_off)
+            .on_click(act);
+        tip(button, id, label).into_any_element()
+    };
+    let buttons = row()
+        .justify_center()
+        .gap(rem(ITEM_GAP))
+        .child(here(Grip::Start))
+        .child(play)
+        .child(here(Grip::End));
+    let at = format!(
+        "{} / {}",
+        words::exact(job.preview.at),
+        words::exact(job.about.seconds)
+    );
+    let at = text(TypeRole::LabelLarge, ColorRole::ON_SURFACE_VARIANT, at).whitespace_nowrap();
+    let kept = row()
+        .gap(rem(6.))
+        .child(glyph(icon("content_cut"), 18., ColorRole::PRIMARY))
+        .child(text(
+            TypeRole::LabelLarge,
+            ColorRole::PRIMARY,
+            words::exact(job.span.seconds()),
+        ));
+    let line = timeline(ui, &app.bench, job, inner);
+    if inner >= LABELLED {
+        let top = row()
+            .w_full()
+            .child(row().flex_1().child(at))
+            .child(buttons)
+            .child(row().flex_1().justify_end().child(kept));
+        return card().child(top).child(line);
+    }
+    let times = row().w_full().justify_between().child(at).child(kept);
+    card().child(buttons).child(line).child(times)
+}
+
+/// What the file is.
+fn facts(job: &Job) -> Div {
+    let facts = [
+        words::length(job.about.seconds.round() as u64),
+        words::size(job.size),
+    ];
+    let symbol = if job.about.pictures {
+        "movie"
+    } else {
+        "music_note"
+    };
+    let name = line(
+        TypeRole::TitleMedium,
+        ColorRole::ON_SURFACE,
+        job.name.clone(),
+    );
+    let facts = text(
+        TypeRole::BodyMedium,
+        ColorRole::ON_SURFACE_VARIANT,
+        facts.join(" · "),
+    );
+    row()
+        .gap(rem(12.))
+        .child(glyph(icon(symbol), 24., ColorRole::ON_SURFACE_VARIANT))
+        .child(column().flex_1().min_w_0().child(name).child(facts))
+}
+
+/// What there is to know before it is saved.
+fn hint(job: &Job) -> Option<Div> {
+    let hint = if job.span.starts.is_empty() {
+        texts::media_part_hint()
+    } else {
+        texts::media_start_hint()
+    };
+    let is_early = job.making.is_none() && job.made.is_none();
+    is_early.then(|| text(TypeRole::BodySmall, ColorRole::ON_SURFACE_VARIANT, hint))
+}
+
+fn card() -> Div {
+    column()
+        .w_full()
+        .p(rem(CARD_GAP))
+        .gap(rem(CARD_GAP))
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+}
+
+/// The times of the part, and what saves it, beside the preview.
+fn pane(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
+    let times = column()
+        .gap(rem(12.))
+        .child(time(app, ui, job, Grip::Start, true))
+        .child(time(app, ui, job, Grip::End, true))
+        .children(hint(job));
+    card()
+        .child(facts(job))
+        .child(times)
+        // What saves it is at the foot of a pane that is higher than what is in it.
+        .child(div().flex_1())
+        .child(ending_of(ui, job))
+}
+
+/// The same under the timeline, where what saves it should be seen without scrolling.
+fn low_pane(app: &SomeApp, ui: &Ui, job: &Job) -> Div {
+    let buttons = ui.content() >= MEDIUM;
+    let times = row()
+        .w_full()
+        .gap(rem(if buttons { 24. } else { ITEM_GAP }))
+        .child(time(app, ui, job, Grip::Start, buttons))
+        .child(time(app, ui, job, Grip::End, buttons));
+    card()
+        .child(times)
+        .child(ending_of(ui, job))
+        .children(hint(job))
+        .child(facts(job))
+}
+
+/// Where the part starts or ends, to type it, or with `buttons` to move it a little.
+fn time(app: &SomeApp, ui: &Ui, job: &Job, grip: Grip, buttons: bool) -> Div {
+    let starts = grip == Grip::Start;
+    let (id, input, earlier, later) = if starts {
+        (
+            "start-time",
+            &app.bench.times[0],
+            texts::media_start_earlier(),
+            texts::media_start_later(),
+        )
+    } else {
+        (
+            "end-time",
+            &app.bench.times[1],
+            texts::media_end_earlier(),
+            texts::media_end_later(),
+        )
+    };
+    let is_off = job.making.is_some();
+    let button = |id: &'static str, symbol, label, later: bool| {
+        let button = IconButton::new(id, icon(symbol), label)
+            .variant(IconButtonVariant::Tonal)
+            .disabled(is_off)
+            .on_click(ui.act(move |app, _, _| app.nudge(grip, later)));
+        tip(button, id, label)
+    };
+    let (less, more) = if starts {
+        ("start-less", "start-more")
+    } else {
+        ("end-less", "end-more")
+    };
+    row()
+        .w_full()
+        .gap(rem(ITEM_GAP))
+        .child(
+            div().flex_1().min_w_0().child(
+                TextField::new(id, input)
+                    .w_full()
+                    .min_w_0()
+                    .outlined()
+                    .density(TextFieldDensity::Compact)
+                    .label(grip.name())
+                    .disabled(is_off),
+            ),
+        )
+        .when(buttons, |row| {
+            row.child(button(less, "remove", earlier, false))
+                .child(button(more, "add", later, true))
+        })
+}
+
+/// What saves the new file, or how far that is, or where it is now.
+fn ending_of(ui: &Ui, job: &Job) -> Div {
+    let foot = column().w_full().gap(rem(12.));
+    if let Some(making) = &job.making {
+        return foot.child(progress(ui, making));
+    }
+    if let Some(made) = &job.made {
+        return foot.child(result(ui, made));
+    }
+    let failure = job.failure.map(|failure| {
+        row()
+            .gap(rem(ITEM_GAP))
+            .child(glyph(icon("error"), 20., ColorRole::ERROR))
+            .child(text(
+                TypeRole::BodyMedium,
+                ColorRole::ERROR,
+                failure.words(),
+            ))
+    });
+    let save = primary_button("save-media", ButtonVariant::Filled)
+        .w_full()
+        .icon(icon("content_cut"))
+        .child(texts::media_save_copy())
+        .disabled(!job.can_make())
+        .on_click(ui.act(|app, _, cx| app.make(cx)));
+    foot.children(failure).child(save)
+}
+
+fn progress(ui: &Ui, making: &Making) -> Div {
+    let percent = format!("{}%", (making.progress * 100.) as u32);
+    let bar = LinearProgress::new("media-progress", texts::media_saving())
+        .wavy()
+        .value(Some(making.progress));
+    let words = row()
+        .w_full()
+        .justify_between()
+        .child(text(
+            TypeRole::BodyMedium,
+            ColorRole::ON_SURFACE,
+            texts::media_saving(),
+        ))
+        .child(text(
+            TypeRole::BodyMedium,
+            ColorRole::ON_SURFACE_VARIANT,
+            percent,
+        ));
+    let stop = primary_button("stop-media", ButtonVariant::Tonal)
+        .w_full()
+        .icon(icon("close"))
+        .child(texts::stop())
+        .on_click(ui.act(|app, _, _| app.stop_making()));
+    column()
+        .w_full()
+        .gap(rem(12.))
+        .child(words)
+        .child(bar)
+        .child(stop)
+}
+
+fn result(ui: &Ui, made: &Made) -> Div {
+    let words = row()
+        .w_full()
+        .gap(rem(12.))
+        .child(shaped_icon("made-shape", ShapeKind::Sunny, "check", 40.))
+        .child(
+            column()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    text(
+                        TypeRole::BodyMedium,
+                        ColorRole::ON_SURFACE,
+                        texts::media_saved_as(&made.name),
+                    )
+                    .line_clamp(2)
+                    .text_ellipsis(),
+                )
+                .child(text(
+                    TypeRole::BodySmall,
+                    ColorRole::ON_SURFACE_VARIANT,
+                    format!(
+                        "{} · {}",
+                        words::length(made.seconds.round() as u64),
+                        words::size(made.size)
+                    ),
+                )),
+        );
+    let path = made.path.clone();
+    let show = material_button("show-made", ButtonVariant::Tonal)
+        .w_full()
+        .icon(icon("folder_open"))
+        .child(texts::media_show_in_folder())
+        .on_click(move |_, _, cx| cx.reveal_path(&path));
+    let play = material_button("play-made", ButtonVariant::Filled)
+        .icon(filled("play_arrow"))
+        .child(texts::player_play())
+        .on_click(ui.act(|app, _, cx| app.play_made(cx)));
+    column().w_full().gap(rem(12.)).child(words).child(
+        row()
+            .w_full()
+            .gap(rem(ITEM_GAP))
+            .child(div().flex_1().min_w_0().child(show))
+            .child(play),
+    )
+}

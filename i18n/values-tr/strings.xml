@@ -169,6 +169,30 @@
     <string name="transfer_in_library">Kitaplık\'ta göster</string>
     <string name="transfer_in_downloads">İndirilenler\'de göster</string>
 
+    <!-- The tools that make a new file of one of the user's songs or videos -->
+    <string name="media_cut">Kes</string>
+    <string name="media_cut_summary">Bir şarkının ya da videonun yalnızca istediğin kısmını al.</string>
+    <string name="media_cut_name">%1$s (kesit)</string>
+    <string name="media_choose">Dosya seç</string>
+    <string name="media_choose_other">Başka dosya seç</string>
+    <string name="media_unsupported">Bu dosya türü desteklenmiyor</string>
+    <string name="media_damaged">Bu dosya bozuk</string>
+    <string name="media_closed">Dosya açılamadı</string>
+    <string name="media_start">Başlangıç</string>
+    <string name="media_end">Bitiş</string>
+    <string name="media_start_here">Buradan başlat</string>
+    <string name="media_end_here">Burada bitir</string>
+    <string name="media_start_earlier">Daha önce başlat</string>
+    <string name="media_start_later">Daha geç başlat</string>
+    <string name="media_end_earlier">Daha önce bitir</string>
+    <string name="media_end_later">Daha geç bitir</string>
+    <string name="media_part_hint">Kalacak kısmı seçmek için uçları kaydır.</string>
+    <string name="media_start_hint">Bu video yalnızca belirli yerlerden başlayabilir. Başlangıç bu yüzden biraz kayabilir.</string>
+    <string name="media_save_copy">Kopyasını kaydet</string>
+    <string name="media_saving">Kaydediliyor…</string>
+    <string name="media_saved_as">“%1$s” adıyla kaydedildi</string>
+    <string name="media_save_failed">Dosya kaydedilemedi</string>
+
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Abone ol</string>
     <string name="channel_live">Canlı</string>

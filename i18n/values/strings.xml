@@ -198,6 +198,38 @@
     <!-- Opens the folder where the files are that were received -->
     <string name="transfer_in_downloads">Show in Downloads</string>
 
+    <!-- The tools that make a new file of one of the user's songs or videos -->
+    <!-- Verbs: keeps a part of a song or a video -->
+    <string name="media_cut">Cut</string>
+    <string name="media_cut_summary">Keep only the part you want of a song or a video.</string>
+    <!-- What the new file is called. %1$s is the name of the original. -->
+    <string name="media_cut_name">%1$s (cut)</string>
+    <string name="media_choose">Choose file</string>
+    <string name="media_choose_other">Choose another file</string>
+    <string name="media_unsupported">This kind of file isn\'t supported</string>
+    <string name="media_damaged">This file is damaged</string>
+    <string name="media_closed">Couldn\'t open the file</string>
+    <!-- Where the part that is kept starts and ends -->
+    <string name="media_start">Start</string>
+    <string name="media_end">End</string>
+    <!-- On buttons: the part starts, or ends, at what is shown right now -->
+    <string name="media_start_here">Start here</string>
+    <string name="media_end_here">End here</string>
+    <!-- Move the start, or the end, a little -->
+    <string name="media_start_earlier">Start earlier</string>
+    <string name="media_start_later">Start later</string>
+    <string name="media_end_earlier">End earlier</string>
+    <string name="media_end_later">End later</string>
+    <string name="media_part_hint">Move the ends to choose the part to keep.</string>
+    <!-- Why the start doesn't stay where the user puts it -->
+    <string name="media_start_hint">This video can only start at some places, so its start may move a little.</string>
+    <!-- Saves what was made as a new file, and leaves the original as it is -->
+    <string name="media_save_copy">Save copy</string>
+    <string name="media_saving">Saving…</string>
+    <!-- %1$s is the name of the new file -->
+    <string name="media_saved_as">Saved as “%1$s”</string>
+    <string name="media_save_failed">Couldn\'t save the file</string>
+
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Subscribe</string>
     <string name="channel_shorts" translatable="false">Shorts</string>

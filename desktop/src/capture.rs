@@ -21,6 +21,7 @@ use some_core::{
 use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    bench::{Grip, Tool, Trouble},
     language::{self, Language, texts},
     media::{Items, Media},
     microphone::Failure,
@@ -404,6 +405,11 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.transfers.state.visible = true;
         }
         "receive" => app.transfers.receives = true,
+        "cut" => app.open_tool(Tool::Cut, cx),
+        "play-preview" => app.toggle_preview(cx),
+        "make" => app.make(cx),
+        "stop-making" => app.stop_making(),
+        "damaged" => app.bench.trouble = Some(Trouble::Damaged),
         "nearby-failed" => app.transfers.failed = true,
         "offline" => app.transfers.state.offline = true,
         "refreshing" => app.transfers.state.refreshing = true,
@@ -458,6 +464,28 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                     let transfer = sample::a_transfer(index, true, Stage::Ended(end));
                     app.transfers.state.transfers.push(transfer);
                 }
+            }
+            // A file in the folder `SOME_MEDIA`, with _ for spaces, in the open tool.
+            Some(("open-media", file)) => {
+                let folder = media().into_iter().next().expect("SOME_MEDIA");
+                app.open_media(folder.join(file.replace('_', " ")), cx);
+            }
+            // The part that is kept, as 12.5/40.
+            Some(("part", part)) => {
+                let (from, until) = part.split_once('/').expect("two times");
+                for (grip, second) in [(Grip::End, until), (Grip::Start, from)] {
+                    app.seek_preview(number(second));
+                    app.cut_here(grip);
+                }
+            }
+            // Holds an end of the part, as if it was dragged.
+            Some(("hold", end)) => {
+                let grip = if end == "start" {
+                    Grip::Start
+                } else {
+                    Grip::End
+                };
+                app.grab(grip, 0.);
             }
             Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
             Some(("filter", filter)) => {

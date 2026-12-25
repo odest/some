@@ -192,13 +192,28 @@ pub struct PartFile(PathBuf);
 
 impl PartFile {
     pub fn new() -> std::io::Result<Self> {
-        static NUMBER: AtomicU64 = AtomicU64::new(0);
-        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
         let folder = folder_of_parts();
         fs::create_dir_all(&folder)?;
-        Ok(Self(
-            folder.join(format!("{}-{number}", std::process::id())),
-        ))
+        Ok(Self(folder.join(Self::name())))
+    }
+
+    /// One for a file that will be in `folder`. It is on the same drive, if it can be, so that even
+    /// a large one is moved there in no time.
+    pub fn bound_for(folder: &Path) -> std::io::Result<Self> {
+        let drive = |path: &Path| path.components().next().map(|it| it.as_os_str().to_owned());
+        if drive(folder) != drive(&folder_of_parts()) {
+            let part = folder.join(format!("{}.part", Self::name()));
+            if fs::File::create_new(&part).is_ok() {
+                return Ok(Self(part));
+            }
+        }
+        Self::new()
+    }
+
+    fn name() -> String {
+        static NUMBER: AtomicU64 = AtomicU64::new(0);
+        let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+        format!("{}-{number}", std::process::id())
     }
 }
 

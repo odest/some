@@ -13,6 +13,7 @@ mod scroll;
 mod seek;
 mod selection;
 mod shelves;
+mod timeline;
 
 pub use crate::language::{TextFn, texts};
 pub use cards::*;
@@ -28,6 +29,7 @@ pub use scroll::*;
 pub use seek::*;
 pub use selection::*;
 pub use shelves::*;
+pub use timeline::*;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 

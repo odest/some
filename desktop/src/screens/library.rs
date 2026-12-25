@@ -20,7 +20,7 @@ pub const DEVICE_VIDEOS: Listing = Listing::new(
     "device-videos",
     &[Sort::Added, Sort::Title, Sort::Size, Sort::Length],
 );
-const DEVICE_SONGS: Listing = Listing::new(
+pub const DEVICE_SONGS: Listing = Listing::new(
     "device-songs",
     &[Sort::Added, Sort::Title, Sort::Artist, Sort::Length],
 );

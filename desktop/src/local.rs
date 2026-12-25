@@ -325,7 +325,7 @@ fn file_name(path: &Path) -> String {
 }
 
 /// Where the picture in or of the file at `path` is, as others have an address.
-fn picture(path: &Path) -> String {
+pub fn picture(path: &Path) -> String {
     format!("{PICTURE}{}", path.display())
 }
 
@@ -572,6 +572,7 @@ impl SomeApp {
         let page = match self.pages.last() {
             None => self.tab == Tab::Library,
             Some(Page::Kept(kept)) => kept.is_on_device(),
+            Some(Page::Bench(_)) => self.chooses_media(),
             Some(_) => false,
         };
         page && !self.player_open
