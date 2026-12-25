@@ -257,6 +257,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "home" => app.tab = Tab::Home,
         "search" => app.tab = Tab::Search,
         "library" => app.tab = Tab::Library,
+        "tools" => app.tab = Tab::Tools,
         "settings" => app.tab = Tab::Settings,
         "turkish" => app.speak(Language::Known("tr"), window, cx),
         "music" => app.section = Section::Music,

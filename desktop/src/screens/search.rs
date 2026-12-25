@@ -58,22 +58,12 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     // A wide window has the search in its own bar.
     let bar = (!ui.wide).then(|| {
         let clear = app.query.is_some().then(|| clear_button(ui));
-        row()
-            .w_full()
-            .px(rem(ui.inset()))
-            .pt(rem(ITEM_GAP))
-            .gap(rem(ITEM_GAP))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(search_field(&app.search, search_icon(), clear)),
-            )
-            .child(recognize_button(ui, |button| {
-                button
-                    .variant(IconButtonVariant::Tonal)
-                    .button_size(ButtonSize::Medium)
-            }))
+        row().w_full().px(rem(ui.inset())).pt(rem(ITEM_GAP)).child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(search_field(&app.search, search_icon(), clear)),
+        )
     });
     let Some(query) = &app.query else {
         let start = empty_state(
@@ -110,23 +100,6 @@ fn clear_button(ui: &Ui) -> MaterialTooltip {
     let clear = IconButton::new("clear-search", icon("close"), texts::clear())
         .on_click(ui.act(|app, window, cx| app.clear_search(window, cx)));
     tip(clear, "clear-search", texts::clear())
-}
-
-/// Opens the dialog that listens for the music in the room, with a button in this `style`.
-fn recognize_button(ui: &Ui, style: impl FnOnce(IconButton) -> IconButton) -> MaterialTooltip {
-    let wide = ui.wide;
-    let button = IconButton::new("recognize", icon("graphic_eq"), texts::recognition_button())
-        .on_click(ui.act(move |app, window, cx| {
-            // The past searches would lie over the dialog.
-            if wide && app.searching {
-                app.close_search(window, cx);
-            }
-            app.recognize(cx);
-        }));
-    let button = div()
-        .debug_selector(|| "recognize".into())
-        .child(style(button));
-    tip(button, "recognize", texts::recognition_button())
 }
 
 pub fn search_field(
@@ -201,11 +174,7 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
     let back = IconButton::new("close-search", icon("arrow_back"), texts::back())
         .on_click(ui.act(|app, window, cx| app.close_search(window, cx)));
     let back = tip(back, "close-search", texts::back());
-    let end = if app.search.read(cx).value().is_empty() {
-        recognize_button(ui, |button| button)
-    } else {
-        clear_button(ui)
-    };
+    let clear = (!app.search.read(cx).value().is_empty()).then(|| clear_button(ui));
     column()
         .size_full()
         .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
@@ -215,7 +184,7 @@ fn search_view(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
                 .py(rem(ITEM_GAP))
                 .border_b_1()
                 .border_color(color(ColorRole::OUTLINE))
-                .child(search_field(&app.search, back, Some(end))),
+                .child(search_field(&app.search, back, clear)),
         )
         .child(div().flex_1().min_h_0().child(scroll_page(
             ui,
@@ -264,17 +233,13 @@ pub fn bar(app: &SomeApp, ui: &Ui, width: f32, cx: &App) -> Div {
         )
         .with_priority(1)
     });
-    let field = title_bar_control(div())
+    title_bar_control(div())
         .relative()
         .w(rem(width))
         // With a list a press on that would be one beside the bar.
         .when(alone, |bar| bar.on_mouse_down_out(shut()))
         .child(search_field(&app.search, search_icon(), clear).density(SearchFieldDensity::Dense))
-        .children(list);
-    row()
-        .gap(rem(4.))
-        .child(field)
-        .child(title_bar_control(div()).child(recognize_button(ui, |button| button)))
+        .children(list)
 }
 
 fn video_results(app: &SomeApp, ui: &Ui, words: &str) -> Div {

@@ -55,15 +55,22 @@ pub enum Tab {
     Home,
     Search,
     Library,
+    Tools,
     Settings,
 }
 
 impl Tab {
     /// Each tab with its key, label, and icon.
-    pub const ALL: [(Self, &'static str, TextFn, &'static str); 4] = [
+    pub const ALL: [(Self, &'static str, TextFn, &'static str); 5] = [
         (Self::Home, "home", texts::tab_home, "home"),
         (Self::Search, "search", texts::tab_search, "search"),
         (Self::Library, "library", texts::tab_library, "folder"),
+        (
+            Self::Tools,
+            "tools",
+            texts::tab_tools,
+            "home_repair_service",
+        ),
         (Self::Settings, "settings", texts::tab_settings, "settings"),
     ];
 }
@@ -1130,6 +1137,7 @@ impl SomeApp {
                     Tab::Library => {
                         under_bar(bar(texts::tab_library()), screens::library::page(self, ui))
                     }
+                    Tab::Tools => screens::tools::page(ui),
                     Tab::Settings => screens::settings::page(self, ui),
                 }
             }
@@ -2482,10 +2490,20 @@ mod tests {
         assert_eq!(wheel.turn(notch, after(1300)), Some(1));
     }
 
+    /// Listens for a song from its card in Tools.
+    fn recognize(app: &Entity<SomeApp>, cx: &mut VisualTestContext) {
+        app.update(cx, |app, cx| {
+            app.go(Tab::Tools);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        click(cx, "recognize");
+    }
+
     #[gpui_kit::test]
     fn a_song_in_the_room_is_recognized_and_played(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        click(cx, "recognize");
+        recognize(&app, cx);
         app.read_with(cx, |app, _| {
             let found = Match::Found(Box::new(sample::a_song(0)));
             let found = Recognition::Found(sample::recognized(), found);
@@ -2508,7 +2526,7 @@ mod tests {
         app.update(cx, |app, _| {
             app.services.microphone = |_| Err(Failure::Missing);
         });
-        click(cx, "recognize");
+        recognize(&app, cx);
         app.read_with(cx, |app, _| {
             let missing = Recognition::Unheard(Failure::Missing);
             assert_eq!(app.recognition(), Some(&missing));
