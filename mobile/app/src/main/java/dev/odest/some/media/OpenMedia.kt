@@ -57,14 +57,12 @@ internal class MediaTroubleException(val trouble: MediaTrouble) : Exception(trou
  * A song or a video that something is made of.
  *
  * @property name As the file is called.
- * @property size In bytes.
  * @property title What a song says it is called, or null if it doesn't, and for videos.
  * @property cover The picture in a song.
  */
 internal class OpenMedia(
     val uri: Uri,
     val name: String,
-    val size: Long,
     val title: String?,
     val artist: String?,
     val cover: ByteArray?,
@@ -128,11 +126,9 @@ internal suspend fun openMedia(context: Context, uri: Uri, tool: MediaTool): Ope
     val isSong = !file.about().pictures
     // A song that says nothing of itself can be cut as well.
     val details = if (isSong) ifReadable { songDetails(resolver.descriptor(uri)) } else null
-    val picked = resolver.pickedFile(uri)
     OpenMedia(
         uri = uri,
-        name = picked?.name ?: uri.lastPathSegment.orEmpty(),
-        size = picked?.size ?: 0,
+        name = resolver.pickedFile(uri)?.name ?: uri.lastPathSegment.orEmpty(),
         title = details?.title,
         artist = details?.artist,
         cover = if (isSong) ifReadable { songCover(resolver.descriptor(uri)) } else null,
