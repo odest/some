@@ -26,7 +26,8 @@ internal data class Span(val length: Double, val starts: List<Double>, val from:
 
     private val first get() = starts.firstOrNull() ?: 0.0
 
-    val seconds get() = until - from
+    /** How long it is, between its ends as they are shown. */
+    val seconds get() = tenths(until) - tenths(from)
 
     /** Whether nothing would be cut off. */
     val isWhole get() = from <= first && until >= length

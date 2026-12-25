@@ -20,7 +20,8 @@ class SpanTest {
     fun beginsWithAllOfIt() {
         assertTrue(song.isWhole)
         assertTrue(video.isWhole)
-        assertSeconds(20.04, video.seconds)
+        // As long as its ends say, which are shown in tenths
+        assertSeconds(20.0, video.seconds)
         assertFalse(video.endAt(19.0).isWhole)
         // One that doesn't begin at 0 isn't cut by starting where it does.
         assertTrue(Span(10.0, listOf(0.08, 5.0)).isWhole)
