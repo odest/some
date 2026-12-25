@@ -43,4 +43,4 @@ cargo fmt                                # format
 
 ## Checking the design
 
-`cargo run --features capture -- home.png,1280x840,dark,home+music,0` saves a picture of a screen without clicking there. `src/capture.rs` lists what can be shown; `turkish+` in front shows it in Turkish. Look at a wide window and a narrow one, such as `420x800`.
+`cargo run --features capture -- home.png,1280x840,dark,home+music,0` saves a picture of a screen without clicking there. `src/capture.rs` lists what can be shown; `turkish+` in front shows it in Turkish. Look at a wide window and a narrow one, such as `420x800`. Build it in the usual `target`, without a `--target-dir` of its own: a second folder keeps another copy of every dependency, more than 10 GB. If `some.exe` can't be replaced because the app is open, ask for it to be closed.

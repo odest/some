@@ -46,7 +46,7 @@ if (-not (Test-Path $library)) {
 if (-not (Test-Path $loader)) {
     Get-Part $vulkanUrl $vulkanHash (Join-Path $folder "$vulkan.zip") "$vulkan/x64/vulkan-1.dll" 2
 }
-foreach ($profile in "debug", "release", "capture\debug") {
+foreach ($profile in "debug", "release") {
     $place = Join-Path $target $profile
     New-Item -ItemType Directory -Force $place | Out-Null
     Copy-Item $library, $loader $place -Force
