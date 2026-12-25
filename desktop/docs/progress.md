@@ -58,7 +58,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   them through Windows' own interface to them.
 - On the full screen a video can fill it. Tried with a real video of another shape and its subtitles,
   while it played and while it was paused. The pinch itself was only tried in a test.
-- Song recognition, from the button beside the search field, with Play, Download as music, and Search
+- The Tools page, with a card for each tool.
+- Song recognition, from its card in Tools, with Play, Download as music, and Search
   for it. Tried with a real song from the computer's own speakers. The three choices, and a microphone
   that is missing or not allowed, were only tried in tests and pictures.
 

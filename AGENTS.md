@@ -14,11 +14,11 @@ mobile/    Android app
 desktop/   Windows app, in Rust
 i18n/      The texts both apps have, in every language
 assets/    Logo, README badges and screenshots
-docs/      UI design and feature guides, the shared core and the texts
+docs/      UI design and feature guides, the Tools tab, the shared core and the texts
 tools/     Logo and badge generators, screenshot tools
 ```
 
-Before working in `mobile/` or `desktop/`, read its instructions: [mobile](mobile/AGENTS.md), [desktop](desktop/AGENTS.md). Before changing how either app reaches YouTube, read [The shared core](docs/core.md). Before adding or changing what either app says, read [The texts of the apps](docs/i18n.md).
+Before working in `mobile/` or `desktop/`, read its instructions: [mobile](mobile/AGENTS.md), [desktop](desktop/AGENTS.md). Before changing how either app reaches YouTube, read [The shared core](docs/core.md). Before adding or changing what either app says, read [The texts of the apps](docs/i18n.md). Before adding or changing a tool, read [Tools](docs/tools.md).
 
 ## Conventions
 
