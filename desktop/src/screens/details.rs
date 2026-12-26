@@ -25,7 +25,7 @@ pub fn editor(app: &SomeApp, ui: &Ui, sheet: &Sheet, cx: &App) -> Div {
         let top = row()
             .w_full()
             .gap(rem(CARD_GAP))
-            .child(cover(ui, sheet, LOW_COVER))
+            .child(cover(app, ui, sheet, LOW_COVER))
             .child(cover_buttons(ui, sheet).flex_1().min_w_0());
         let form = card()
             .child(top)
@@ -38,7 +38,7 @@ pub fn editor(app: &SomeApp, ui: &Ui, sheet: &Sheet, cx: &App) -> Div {
         .w(rem(COVER))
         .flex_shrink_0()
         .gap(rem(CARD_GAP))
-        .child(cover(ui, sheet, COVER))
+        .child(cover(app, ui, sheet, COVER))
         .child(cover_buttons(ui, sheet));
     let form = column()
         .flex_1()
@@ -58,41 +58,40 @@ pub fn editor(app: &SomeApp, ui: &Ui, sheet: &Sheet, cx: &App) -> Div {
 }
 
 /// The cover as it will be, `side` dp large, or the place for one. A click picks another.
-fn cover(ui: &Ui, sheet: &Sheet, side: f32) -> Stateful<Div> {
-    let frame = match &sheet.cover {
-        Some(cover) => div()
-            .id("song-cover")
-            .drag_over::<ExternalPaths>(|style, _, _, _| style.opacity(0.5))
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .child(drawn(cover.clone(), COVER_CORNER)),
-            ),
+fn cover(app: &SomeApp, ui: &Ui, sheet: &Sheet, side: f32) -> Div {
+    let dragged = ui
+        .dragged
+        .as_ref()
+        .and_then(|dragged| dragged.paths().first());
+    let is_over = !sheet.saving && dragged.is_some_and(|path| app.takes_cover(path));
+    let shown = match &sheet.cover {
+        Some(cover) => div().child(drawn(cover.clone(), COVER_CORNER)),
         None => {
-            let is_large = side > LOW_COVER;
             let symbol = if sheet.is_covered() {
                 "broken_image"
             } else {
                 "add_photo_alternate"
             };
-            let size = if is_large { 48. } else { 32. };
-            let words = is_large && !sheet.is_covered();
-            let words = words.then(|| {
-                let words = texts::media_drop_cover();
-                text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, words)
-            });
-            drop_target("song-cover", texts::media_cover_choose(), false)
-                .gap(rem(12.))
+            let size = if side > LOW_COVER { 48. } else { 32. };
+            row()
+                .justify_center()
+                .rounded(rem(COVER_CORNER))
+                .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST))
                 .child(glyph(icon(symbol), size, ColorRole::ON_SURFACE_VARIANT))
-                .children(words)
         }
     };
-    frame
+    let faded = if sheet.cover.is_some() { 0.24 } else { 0. };
+    div()
         .relative()
         .flex_shrink_0()
         .size(rem(side))
-        .rounded(rem(COVER_CORNER))
+        .child(
+            shown
+                .absolute()
+                .inset_0()
+                .when(is_over, |shown| shown.opacity(faded)),
+        )
+        .children(is_over.then(|| drop_here(texts::media_drop_cover(), COVER_CORNER)))
         .when(!sheet.saving, |frame| {
             frame.child(tap(
                 "pick-cover",

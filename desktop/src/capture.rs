@@ -8,7 +8,7 @@
 //! What it keeps goes to the folder `SOME_STORE`, if there is one, and `SOME_MEDIA` is a folder of
 //! music and videos to show as those of the computer. It plays too: `video.png,1280x840,dark,real+play:aqz-KE-bpKQ+wait:5000+seek:300+wait:3000,0`
 
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, rc::Rc, time::Duration};
 
 use gpui_kit::*;
 use some_core::{
@@ -405,6 +405,10 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.transfers.state.visible = true;
         }
         "receive" => app.transfers.receives = true,
+        "dragging" => {
+            let paths = ExternalPaths([PathBuf::from("Example.png")].into_iter().collect());
+            app.dragged = Some(Rc::new(paths));
+        }
         "cut" => app.open_tool(Tool::Cut, cx),
         "take-sound" => app.open_tool(Tool::Sound, cx),
         "remove-sound" => app.open_tool(Tool::Silent, cx),

@@ -95,7 +95,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
 }
 
 /// Where a file is dropped or chosen, which also says why the last one couldn't be opened.
-fn place(app: &SomeApp, ui: &Ui) -> impl IntoElement {
+fn place(app: &SomeApp, ui: &Ui) -> Div {
     let bench = &app.bench;
     let (shape, symbol) = match bench.trouble {
         Some(_) => (ShapeKind::SoftBurst, "error"),
@@ -114,26 +114,30 @@ fn place(app: &SomeApp, ui: &Ui) -> impl IntoElement {
         Tool::Sound | Tool::Silent => (texts::media_drop_video(), texts::media_video_kinds()),
         Tool::Details => (texts::media_drop_song(), texts::media_song_kinds()),
     };
-    let title = bench.trouble.map_or(drop, |trouble| trouble.words());
+    let trouble = bench.trouble.map(|trouble| {
+        let words = trouble.words();
+        text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, words).text_center()
+    });
     let words = column()
         .items_center()
         .gap(rem(4.))
-        .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, title).text_center())
+        .children(trouble)
         .child(text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, kinds).text_center());
     let choose = primary_button("choose-media", ButtonVariant::Filled)
         .icon(icon("folder_open"))
         .child(texts::media_choose())
         .disabled(bench.opening.is_some())
         .on_click(ui.act(|app, _, cx| app.pick_media(cx)));
-    drop_target("drop-media", drop, false)
-        .w_full()
+    let content = column()
         .min_h(rem(PLACE))
-        .rounded(rem(CONTAINER_CORNER))
+        .items_center()
+        .justify_center()
         .p(rem(24.))
         .gap(rem(16.))
         .child(sign)
         .child(words)
-        .child(choose)
+        .child(choose);
+    drop_card(ui, drop, content)
 }
 
 /// The songs or the videos on this computer that the tool takes, to pick one of them.

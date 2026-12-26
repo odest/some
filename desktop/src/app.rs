@@ -357,6 +357,8 @@ pub struct SomeApp {
     pub full_screen: bool,
     /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
     pointer_hidden: bool,
+    /// The files that are being dragged over the window
+    pub dragged: Option<Rc<ExternalPaths>>,
     /// The window's width when it was last drawn.
     width: f32,
     pub panel: Option<Panel>,
@@ -506,6 +508,7 @@ impl SomeApp {
             full: false,
             full_screen: false,
             pointer_hidden: false,
+            dragged: None,
             width: design_width(window),
             panel: None,
             selection: None,
@@ -1464,6 +1467,11 @@ impl Render for SomeApp {
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
         let asked = self.dialog.is_some() || self.is_addressed();
         ui.quiet = asked || menu || self.searching || under_queue;
+        if !cx.has_active_drag() && !cfg!(feature = "capture") {
+            // They were dropped, or taken out of the window again.
+            self.dragged = None;
+        }
+        ui.dragged = self.dragged.clone();
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1611,16 +1619,22 @@ impl Render for SomeApp {
             .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
                 app.press_key(&event.keystroke, window, cx);
             }))
-            .on_drag_move(|dragged: &DragMoveEvent<ExternalPaths>, window, cx| {
-                // Nothing is under the pointer for GPUI after a key was pressed, until the mouse moves.
-                // Files that are dragged over the window don't count as that by themselves.
-                if window.last_input_was_keyboard() {
-                    let moved = dragged.event.clone();
-                    window.defer(cx, move |window, cx| {
-                        window.dispatch_event(PlatformInput::MouseMove(moved), cx);
-                    });
-                }
-            })
+            .on_drag_move(
+                cx.listener(|app, dragged: &DragMoveEvent<ExternalPaths>, window, cx| {
+                    if app.dragged.is_none() {
+                        app.dragged = Some(Rc::new(dragged.drag(cx).clone()));
+                        cx.notify();
+                    }
+                    // Nothing is under the pointer for GPUI after a key was pressed, until the mouse moves.
+                    // Files that are dragged over the window don't count as that by themselves.
+                    if window.last_input_was_keyboard() {
+                        let moved = dragged.event.clone();
+                        window.defer(cx, move |window, cx| {
+                            window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+                        });
+                    }
+                }),
+            )
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
             .child(mouse_back)

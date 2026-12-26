@@ -226,6 +226,42 @@ pub fn dashed_outline(corner: f32) -> impl IntoElement {
     .inset_0()
 }
 
+/// What lies over a place that takes files while some are dragged into the window: dashed edges, and
+/// `label` in place of what is there. The place is relative and has the same `corner`.
+pub fn drop_here(label: &'static str, corner: f32) -> Div {
+    column()
+        .absolute()
+        .inset_0()
+        .items_center()
+        .justify_center()
+        .gap(rem(12.))
+        .p(rem(12.))
+        .rounded(rem(corner))
+        .border(rem(2.))
+        .border_dashed()
+        .border_color(color(ColorRole::PRIMARY))
+        .bg(translucent(ColorRole::PRIMARY, 0.08))
+        .child(glyph(icon("place_item"), 32., ColorRole::PRIMARY))
+        .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, label).text_center())
+}
+
+/// A card that takes files. While some are dragged into the window it only says `label`, as large as it
+/// was with its `content`.
+pub fn drop_card(ui: &Ui, label: &'static str, content: Div) -> Div {
+    let is_over = ui.dragged.is_some();
+    div()
+        .relative()
+        .w_full()
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .child(
+            content
+                .w_full()
+                .when(is_over, |content| content.opacity(0.)),
+        )
+        .children(is_over.then(|| drop_here(label, CONTAINER_CORNER)))
+}
+
 /// A page that scrolls, its content as wide as there is room between the page's margins. The
 /// content is at least as high as the page, so that what grows in it can lie in the middle.
 pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div) -> Div {

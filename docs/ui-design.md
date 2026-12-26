@@ -61,6 +61,7 @@ What a cover shows and where it shows it is the same on every screen, for cards,
 - **A list's controls**, which change how the list below shows (its order, rows or a grid), sit at the end of its header (`ListControls` in `ui/library/ListControls.kt`). Order comes first, the layout switch last.
 - **Sub-pages** opened inside a tab, such as all the saved collections, start with a 48 dp header: an `IconButton` back button, its 40 dp button 16 dp from the edge, and the page's title beside it in `titleLarge`. The title stands alone, with no line under it. Detail pages use `CollectionToolbar`, whose back button is the same.
 - **Empty and failed states:** a whole page with nothing to show uses `EmptyState`; one empty shelf on a page with others uses `EmptyShelf`, with an icon for the kind of thing that will show there. Where the rows of a segmented group would be, it is a card as wide as they are, such as `TransferPanel` in `ui/tools/TransferParts.kt`. A list whose next page failed shows the error message with the retry button 8 dp below it (`LoadMoreFooter`).
+- **Places that take files** on the desktop are cards like any other. While files are dragged into the window, wherever the pointer is, the card's edges turn dashed in `primary` and it says what to drop there in place of its content, without changing its size (`drop_card`, or `drop_here` over a picture). The rest of the page takes the files too.
 
 ### Colour
 

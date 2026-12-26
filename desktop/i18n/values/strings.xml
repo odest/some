@@ -38,10 +38,11 @@
     <string name="transfer_no_folders">Folders can\'t be sent.</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
+    <!-- These show while a file is dragged into the window -->
     <string name="media_drop">Drop a song or a video here</string>
     <string name="media_drop_video">Drop a video here</string>
     <string name="media_drop_song">Drop a song here</string>
-    <!-- In the place of a song's cover while it has none -->
+    <!-- On a song's cover, while a picture is dragged into the window -->
     <string name="media_drop_cover">Drop a picture here</string>
     <!-- The kinds of files that can be opened -->
     <string name="media_kinds" translatable="false">MP4, MOV, MKV, WebM, MP3, M4A, Opus, FLAC, WAV</string>

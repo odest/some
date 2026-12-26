@@ -799,8 +799,11 @@ mod tests {
             let paths = ExternalPaths([path.to_owned()].into_iter().collect());
             cx.simulate_event(FileDropEvent::Entered { position, paths });
             cx.simulate_event(FileDropEvent::Pending { position });
+            cx.run_until_parked();
+            assert!(app.read_with(cx, |app, _| app.dragged.is_some()));
             cx.simulate_event(FileDropEvent::Submit { position });
             cx.run_until_parked();
+            assert!(app.read_with(cx, |app, _| app.dragged.is_none()));
         };
         drop(&path, cx);
         let picture = a_picture(&folder, "cover.png", 40, 40);
