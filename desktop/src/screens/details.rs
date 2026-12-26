@@ -13,45 +13,43 @@ use crate::{
 
 use super::bench::{card, file_name, trouble_line};
 
-/// How large the cover is beside the fields, and over them.
-const COVER: f32 = 280.;
+/// How large the cover is beside the fields, and over them. Beside them its card is as wide as the pane of
+/// the other tools, and as high as the fields'.
+const COVER: f32 = 304.;
 const LOW_COVER: f32 = 112.;
 
-/// The cover and the fields of the open song, and what saves them.
+/// The cover of the open song on one card, and on another its fields and what saves them.
 pub fn editor(app: &SomeApp, ui: &Ui, sheet: &Sheet, cx: &App) -> Div {
     let file = file_name("music_note", &sheet.name);
     if ui.content() < TWO_PANES {
-        // What saves it should be seen without scrolling.
-        let top = row()
-            .w_full()
-            .gap(rem(CARD_GAP))
+        let side = card()
+            .flex_row()
+            .items_center()
             .child(cover(app, ui, sheet, LOW_COVER))
             .child(cover_buttons(ui, sheet).flex_1().min_w_0());
+        // What saves it should be seen without scrolling.
         let form = card()
-            .child(top)
             .child(fields(app, sheet))
             .child(foot(app, ui, sheet, cx))
             .child(file);
-        return column().child(form);
+        return column().gap(rem(CARD_GAP)).child(side).child(form);
     }
-    let side = column()
-        .w(rem(COVER))
+    let side = card()
+        .w_auto()
         .flex_shrink_0()
-        .gap(rem(CARD_GAP))
         .child(cover(app, ui, sheet, COVER))
         .child(cover_buttons(ui, sheet));
-    let form = column()
+    let form = card()
         .flex_1()
         .min_w_0()
         .gap(rem(GROUP_GAP))
         .child(file)
         .child(fields(app, sheet))
-        .child(foot(app, ui, sheet, cx));
-    let panes = card()
-        .flex_row()
-        .items_start()
-        .p(rem(24.))
-        .gap(rem(24.))
+        .child(foot(app, ui, sheet, cx).mt_auto());
+    let panes = row()
+        .items_stretch()
+        .w_full()
+        .gap(rem(CARD_GAP))
         .child(side)
         .child(form);
     column().child(panes)
