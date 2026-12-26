@@ -443,7 +443,7 @@ class VideoViewModel(application: Application) : AndroidViewModel(application) {
         if (player.duration == C.TIME_UNSET) return
         val positionMs = player.currentPosition
         val ended = player.playbackState == Player.STATE_ENDED
-        viewModelScope.launch { watchPositions.save(key, positionMs, ended) }
+        watchPositions.save(key, positionMs, ended)
     }
 
     fun setPlaybackSpeed(speed: Float) {

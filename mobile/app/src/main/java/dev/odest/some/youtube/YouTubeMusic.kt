@@ -376,7 +376,9 @@ object YouTubeMusic {
     private const val RADIO_PARAMS = "wAEB"
 
     /** Google's image server scales covers to the size the URL asks for. */
-    private fun String.large(): String = replace(COVER_SIZE, "=w544-h544")
+    internal fun largeCover(url: String): String = url.replace(COVER_SIZE, "=w544-h544")
+
+    private fun String.large(): String = largeCover(this)
 
     private fun List<Shelf>.toShelves(): List<MusicShelf> = map { shelf ->
         val tracks = shelf.items.mapNotNull { (it as? MusicItem.Song)?.song?.toTrack() }

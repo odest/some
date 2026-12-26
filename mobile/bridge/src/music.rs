@@ -19,6 +19,15 @@ impl From<music::Link> for Link {
     }
 }
 
+impl From<Link> for music::Link {
+    fn from(link: Link) -> Self {
+        Self {
+            id: link.id,
+            name: link.name,
+        }
+    }
+}
+
 fn links(links: Vec<music::Link>) -> Vec<Link> {
     links.into_iter().map(Link::from).collect()
 }
@@ -69,6 +78,19 @@ pub struct Collection {
     pub album: bool,
 }
 
+impl From<music::Collection> for Collection {
+    fn from(collection: music::Collection) -> Self {
+        Self {
+            album: collection.is_album(),
+            id: collection.id,
+            title: collection.title,
+            details: collection.details,
+            cover: collection.cover,
+            artists: links(collection.artists),
+        }
+    }
+}
+
 #[derive(uniffi::Record)]
 pub struct Artist {
     pub id: String,
@@ -111,14 +133,7 @@ impl From<music::Item> for MusicItem {
                 },
             },
             music::Item::Collection(collection) => Self::Collection {
-                collection: Collection {
-                    album: collection.is_album(),
-                    id: collection.id,
-                    title: collection.title,
-                    details: collection.details,
-                    cover: collection.cover,
-                    artists: links(collection.artists),
-                },
+                collection: collection.into(),
             },
             music::Item::Artist(artist) => Self::Artist {
                 artist: artist.into(),

@@ -81,7 +81,7 @@ sealed interface SearchItem {
     ) : SearchItem {
         /** The channel's ID, from its URL, or null if the URL doesn't hold one. */
         val channelId: String?
-            get() = url.substringAfter("/channel/", "").substringBefore('/').substringBefore('?').ifEmpty { null }
+            get() = YouTube.idOfChannel(url)
     }
 
     /**
@@ -344,12 +344,16 @@ object YouTube {
     /** What YouTube suggests searching for as [query] is being typed. */
     suspend fun searchSuggestions(query: String): List<String> = SharedCore.ask { suggestions(query) }
 
-    private fun videoUrl(id: String) = "https://www.youtube.com/watch?v=$id"
+    internal fun videoUrl(id: String) = "https://www.youtube.com/watch?v=$id"
 
-    private fun channelUrl(id: String) = "https://www.youtube.com/channel/$id"
+    /** The channel's ID, if [url] has it rather than its handle. */
+    internal fun idOfChannel(url: String): String? =
+        url.substringAfter("/channel/", "").substringBefore('/').substringBefore('?').ifEmpty { null }
+
+    internal fun channelUrl(id: String) = "https://www.youtube.com/channel/$id"
 
     /** A mix is an address of the video YouTube made it from, whose ID its own ends with. */
-    private fun playlistUrl(playlist: Playlist) =
+    internal fun playlistUrl(playlist: Playlist) =
         if (playlist.mix) "${videoUrl(playlist.id.takeLast(VIDEO_ID_LENGTH))}&list=${playlist.id}"
         else "https://www.youtube.com/playlist?list=${playlist.id}"
 
