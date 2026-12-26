@@ -177,52 +177,65 @@ fn selection(app: &SomeApp, ui: &Ui) -> Div {
     titled(texts::transfer_picked(), vec![clear], card)
 }
 
-/// The buttons that pick something to send, `from` one of the places that have them.
+/// The buttons that pick something to send, `from` one of the places that have them. On a narrow page
+/// they are in two rows, each where the phone's page has it. They fill the room there is.
 pub fn choices(ui: &Ui, from: &'static str) -> Div {
     type Act = fn(&mut SomeApp, &mut Window, &mut Context<SomeApp>);
-    let choices: [(&str, &str, Act); 4] = [
+    let choices: [(&'static str, &'static str, Act); 4] = [
         ("description", texts::transfer_file(), |app, _, cx| {
             app.pick_files(false, cx)
-        }),
-        ("folder", texts::transfer_folder(), |app, _, cx| {
-            app.pick_files(true, cx)
-        }),
-        ("subject", texts::transfer_message(), |app, window, cx| {
-            app.write_text(None, window, cx)
         }),
         ("content_paste", texts::transfer_paste(), |app, _, cx| {
             app.paste(cx)
         }),
+        ("subject", texts::transfer_message(), |app, window, cx| {
+            app.write_text(None, window, cx)
+        }),
+        ("folder", texts::transfer_folder(), |app, _, cx| {
+            app.pick_files(true, cx)
+        }),
     ];
-    row()
-        .w_full()
-        .gap(rem(ITEM_GAP))
-        .children(choices.map(|(symbol, label, act)| {
-            let ink = ColorRole::ON_SECONDARY_CONTAINER;
-            column()
-                .relative()
-                .flex_1()
-                .min_w_0()
-                .h(rem(80.))
-                .px(rem(4.))
-                .items_center()
-                .justify_center()
-                .gap(rem(4.))
-                .rounded(rem(CONTAINER_CORNER))
-                .bg(color(ColorRole::SECONDARY_CONTAINER))
-                .child(tap(
-                    (ElementId::from(from), symbol),
-                    label,
-                    all(CONTAINER_CORNER),
-                    ui.act(act),
-                ))
-                .child(glyph(icon(symbol), 24., ink))
-                .child(
-                    text(TypeRole::LabelLarge, ink, label)
-                        .max_w_full()
-                        .truncate(),
-                )
-        }))
+    let button = |&(symbol, label, act): &(&'static str, &'static str, Act)| {
+        let ink = ColorRole::ON_SECONDARY_CONTAINER;
+        column()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .min_h(rem(80.))
+            .px(rem(4.))
+            .items_center()
+            .justify_center()
+            .gap(rem(4.))
+            .rounded(rem(CONTAINER_CORNER))
+            .bg(color(ColorRole::SECONDARY_CONTAINER))
+            .child(tap(
+                (ElementId::from(from), symbol),
+                label,
+                all(CONTAINER_CORNER),
+                ui.act(act),
+            ))
+            .child(glyph(icon(symbol), 24., ink))
+            .child(
+                text(TypeRole::LabelLarge, ink, label)
+                    .max_w_full()
+                    .truncate(),
+            )
+    };
+    let in_a_row = if ui.width < EXPANDED {
+        2
+    } else {
+        choices.len()
+    };
+    let rows = choices.chunks(in_a_row).map(|row| {
+        // Not `row()`, whose items are only as high as they have to be.
+        let buttons = row.iter().map(button);
+        div()
+            .flex()
+            .flex_grow(1.)
+            .gap(rem(ITEM_GAP))
+            .children(buttons)
+    });
+    column().w_full().gap(rem(ITEM_GAP)).children(rows)
 }
 
 /// Pictures of `files` side by side, as many as anybody looks through this way.
