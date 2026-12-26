@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LibraryMusic
@@ -28,7 +29,6 @@ import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +48,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -61,16 +60,14 @@ import dev.odest.some.library.VideoSort
 import dev.odest.some.library.sortSongs
 import dev.odest.some.library.sortVideos
 import dev.odest.some.media.MediaTool
+import dev.odest.some.ui.components.ContainerCorner
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeaderHeight
-import dev.odest.some.ui.components.IconRowHorizontalPadding
-import dev.odest.some.ui.components.IconRowVerticalPadding
 import dev.odest.some.ui.components.ItemGap
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.PagerSection
 import dev.odest.some.ui.components.PermissionRequest
-import dev.odest.some.ui.components.RowLeadingGap
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.SegmentGap
@@ -92,7 +89,6 @@ private enum class FileKind(override val label: Int, override val icon: ImageVec
 }
 
 private val RowWidth = Modifier.widthIn(max = ListMaxWidth)
-private val RowMinHeight = 56.dp
 
 /**
  * Where a file is chosen for [tool]: among the videos and the songs on the device that it can do
@@ -151,7 +147,7 @@ private fun Files(kind: FileKind, tool: MediaTool, top: Dp, bottomPadding: Dp, o
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "elsewhere") {
-            ElsewhereRow { picker.launch(arrayOf(if (isVideos) "video/*" else "audio/*")) }
+            ElsewhereCard { picker.launch(arrayOf(if (isVideos) "video/*" else "audio/*")) }
         }
         if (!allowed) {
             item(key = "permission") {
@@ -231,26 +227,18 @@ private fun <T> LazyListScope.files(
 
 /** Opens the system's picker, for files that aren't in the library. */
 @Composable
-private fun ElsewhereRow(onClick: () -> Unit) {
+private fun ElsewhereCard(onClick: () -> Unit) {
     Surface(
-        onClick = onClick,
-        shape = segmentedShape(0, 1),
+        shape = RoundedCornerShape(ContainerCorner),
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = RowWidth.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .heightIn(min = RowMinHeight)
-                .padding(horizontal = IconRowHorizontalPadding, vertical = IconRowVerticalPadding),
-        ) {
-            Icon(Icons.Outlined.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                text = stringResource(R.string.media_choose),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = RowLeadingGap),
-            )
-        }
+        ChoiceButton(
+            icon = Icons.Outlined.FolderOpen,
+            label = stringResource(R.string.media_choose),
+            onClick = onClick,
+            modifier = Modifier.padding(EdgePadding).fillMaxWidth(),
+        )
     }
 }
 
