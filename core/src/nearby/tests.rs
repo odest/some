@@ -518,6 +518,59 @@ fn a_file_that_cant_be_read_or_saved_is_left_out() {
 }
 
 #[test]
+fn a_file_that_failed_is_sent_again() {
+    let (one, other) = Test::pair();
+    let files = [one.file("a", b"a"), one.file("b", b"bbb")];
+    let sending = one.offer_all(&files);
+    let send = |sending: &Sending| {
+        for index in sending.answer() {
+            sending.send(index, File::open(&files[index]));
+        }
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| send(&sending));
+        let offer = other.offer();
+        let receiving = other.nearby.accept(&offer.id).unwrap();
+        while let Some(arriving) = receiving.next() {
+            match arriving.name() {
+                "b" => arriving.end(Err(io::Error::other("no"))),
+                _ => arriving.end(other.save(&arriving)),
+            }
+        }
+    });
+    let (_, transfer) = one.end();
+    assert_eq!((transfer.arrived(), transfer.failed()), (1, 1));
+    assert!(sending.again(0).is_none(), "it is there");
+
+    let refused = sending.again(1).unwrap();
+    assert!(sending.again(1).is_none(), "it is on its way");
+    let (_, state) = one.nearby.state();
+    assert_eq!(state.transfers.len(), 1);
+    let transfer = &state.transfers[0];
+    assert_eq!((transfer.id, transfer.stage), (sending.id(), Stage::Asking));
+    assert!(transfer.has_begun());
+    thread::scope(|scope| {
+        scope.spawn(|| send(&refused));
+        let offer = other.offer();
+        assert_eq!((offer.files.len(), &*offer.files[0].name), (1, "b"));
+        other.nearby.refuse(&offer.id);
+    });
+    let (end, transfer) = one.end();
+    assert_eq!((end, transfer.failed()), (End::Refused, 1));
+
+    let again = refused.again(1).unwrap();
+    drop((sending, refused));
+    thread::scope(|scope| {
+        scope.spawn(|| send(&again));
+        other.take_all();
+    });
+    let (end, transfer) = one.end();
+    assert_eq!((end, transfer.arrived()), (End::Done, 2));
+    assert_eq!((transfer.moved(), transfer.progress()), (4, 1.));
+    assert_eq!(other.all_received(), ["a", "b"]);
+}
+
+#[test]
 fn nothing_more_comes_once_there_is_no_room() {
     let (one, other) = Test::pair();
     let files = [

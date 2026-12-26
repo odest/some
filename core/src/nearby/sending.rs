@@ -41,7 +41,9 @@ pub struct Sending {
     engine: Arc<Engine>,
     moving: Arc<Moving>,
     device: Device,
-    files: Vec<Outgoing>,
+    files: Arc<[Outgoing]>,
+    /// The places of those the other side is asked about: all of them, or one that is sent again
+    asked: Vec<usize>,
     /// Where the other side was seen, what works best first
     channels: Vec<HttpChannel>,
     /// What the other side wants of each file it takes, by the file's place among [`Self::files`]
@@ -78,7 +80,8 @@ impl Engine {
             engine: self,
             moving,
             device,
-            files,
+            asked: (0..files.len()).collect(),
+            files: files.into(),
             channels,
             wanted: OnceLock::new(),
         })
@@ -110,6 +113,37 @@ impl Sending {
         self.moving.id
     }
 
+    /// Offers the file at `index`, which didn't arrive, once more after the transfer has ended. That
+    /// goes on with it then, through what this gives in place of `self`. The other side is asked
+    /// again: what it had agreed to is over.
+    pub fn again(&self, index: usize) -> Option<Self> {
+        let is_free = self.engine.board.transfer(self.id(), |transfer| {
+            let has_ended = transfer.has_ended();
+            let file = transfer.files.get_mut(index)?;
+            if !has_ended || !matches!(file.fate, Fate::Failed(_)) {
+                return None;
+            }
+            file.fate = Fate::Waiting;
+            file.moved = 0;
+            transfer.stage = Stage::Asking;
+            Some(())
+        });
+        is_free??;
+        let moving = Moving::sending(self.id());
+        self.engine.go_on(moving.clone());
+        let found = self.engine.found(&self.device.id);
+        let found = self.engine.runtime.block_on(found);
+        Some(Self {
+            engine: self.engine.clone(),
+            moving,
+            device: self.device.clone(),
+            files: self.files.clone(),
+            asked: vec![index],
+            channels: found.map_or_else(|| self.channels.clone(), |(_, channels)| channels),
+            wanted: OnceLock::new(),
+        })
+    }
+
     /// Waits for the other side to say which of the files it wants, by their places in what was
     /// offered. Each has to be [sent](Self::send) then. There are none if it doesn't want them or
     /// can't be reached, which is what the transfer ends with.
@@ -118,12 +152,13 @@ impl Sending {
     }
 
     async fn ask(&self) -> Vec<usize> {
-        let ids: Vec<String> = self
-            .files
+        let ids: Vec<(usize, String)> = self
+            .asked
             .iter()
-            .map(|_| Uuid::new_v4().to_string())
+            .map(|index| (*index, Uuid::new_v4().to_string()))
             .collect();
-        let offered = ids.iter().zip(&self.files).map(|(id, file)| {
+        let offered = ids.iter().map(|(index, id)| {
+            let file = &self.files[*index];
             let file = FileDto {
                 id: id.clone(),
                 file_name: file.name.clone(),
@@ -158,7 +193,6 @@ impl Sending {
         });
         let wanted: HashMap<usize, Wanted> = ids
             .into_iter()
-            .enumerate()
             .filter_map(|(index, id)| {
                 let token = tokens.remove(&id)?;
                 Some((index, Wanted { id, token }))
@@ -175,9 +209,9 @@ impl Sending {
                 return;
             }
             transfer.stage = Stage::Moving;
-            for (index, file) in transfer.files.iter_mut().enumerate() {
-                if !wanted.contains_key(&index) {
-                    file.fate = Fate::Unwanted;
+            for index in &self.asked {
+                if !wanted.contains_key(index) {
+                    transfer.files[*index].fate = Fate::Unwanted;
                 }
             }
         });
@@ -390,7 +424,10 @@ impl Sending {
 
 impl Drop for Sending {
     fn drop(&mut self) {
-        // Whatever hasn't been sent isn't going to be.
-        self.engine.end(self.moving.id, End::StoppedHere);
+        // Whatever hasn't been sent isn't going to be. If this has ended, what goes on under its name
+        // is a file that is sent again.
+        if !self.moving.ended.is_cancelled() {
+            self.engine.end(self.moving.id, End::StoppedHere);
+        }
     }
 }

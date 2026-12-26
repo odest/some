@@ -969,8 +969,13 @@ impl Engine {
 
     // Transfers
 
-    pub fn begin(&self, moving: Arc<Moving>, transfer: Transfer) {
+    /// Has `moving` stopped and told about like any other that hasn't ended.
+    pub fn go_on(&self, moving: Arc<Moving>) {
         lock(&self.moving).insert(moving.id, moving);
+    }
+
+    pub fn begin(&self, moving: Arc<Moving>, transfer: Transfer) {
+        self.go_on(moving);
         self.board
             .change(|state| state.transfers.insert(0, transfer));
     }

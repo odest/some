@@ -379,6 +379,13 @@ impl Sending {
         long(self.0.id())
     }
 
+    /// Offers the file at `index`, which didn't arrive, once more after the transfer has ended. That
+    /// goes on with it through what this gives, unless it can't.
+    pub fn again(&self, index: i32) -> Option<Arc<Self>> {
+        let sending = self.0.again(index as usize)?;
+        Some(Arc::new(Self(sending)))
+    }
+
     /// Waits for the other side to say which of the files it wants, by their places in what was
     /// offered. Each has to be [sent](Self::send) then.
     pub fn answer(&self) -> Vec<i32> {
