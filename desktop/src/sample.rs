@@ -11,7 +11,7 @@ use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
-    nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
+    nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Text, Transfer},
     recognition::{Listening, Recognized},
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
@@ -113,6 +113,15 @@ pub fn an_offer(count: usize) -> Arc<Offer> {
         id: format!("offer-{count}"),
         from: devices(1).remove(0),
         files: files(count).collect(),
+    })
+}
+
+/// `text` from a made-up device.
+pub fn a_text(text: &str) -> Arc<Text> {
+    Arc::new(Text {
+        id: text.into(),
+        from: devices(1).remove(0),
+        text: text.into(),
     })
 }
 

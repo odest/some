@@ -1,6 +1,6 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::nearby::{Device, End, Kind, Offered, Stage, Transfer};
+use some_core::nearby::{Device, End, Kind, Offered, Stage, Text, Transfer};
 
 use crate::{
     app::SomeApp,
@@ -388,8 +388,102 @@ fn received(app: &SomeApp, ui: &Ui, transfer: &Transfer, corners: Corners<Pixels
     line.trailing(close).below(places).still()
 }
 
-/// Asks whether the user wants what another device offers, whatever page is open.
-pub fn offer(app: &SomeApp, ui: &Ui) -> MaterialDialog {
+/// Who a dialog is about: the picture of `device` and its name.
+fn sender(device: &Device) -> Div {
+    let name = line(TypeRole::TitleLarge, ColorRole::ON_SURFACE, &device.name);
+    let model = device.model.clone();
+    let model = model.map(|it| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, it));
+    let name = column().flex_1().min_w_0().child(name).children(model);
+    row()
+        .w_full()
+        .gap(rem(ROW_LEADING_GAP))
+        .child(art(None, &device.id, symbol(device.kind), ROW_COVER))
+        .child(name)
+}
+
+/// Whether `text` is an address to be opened and nothing else.
+fn is_link(text: &str) -> bool {
+    let starts = ["https://", "http://"]
+        .iter()
+        .any(|it| text.starts_with(it));
+    starts && !text.contains(char::is_whitespace)
+}
+
+/// What other devices ask or say, whatever page is open.
+pub fn addressed(app: &SomeApp, ui: &Ui) -> MaterialDialog {
+    let state = &app.transfers.state;
+    match state.texts.first().filter(|_| state.offer.is_none()) {
+        Some(text) => message(text, ui),
+        None => offer(app, ui),
+    }
+}
+
+/// A text that another device has sent.
+fn message(message: &Text, ui: &Ui) -> MaterialDialog {
+    let (said, link) = (message.text.trim(), is_link(message.text.trim()));
+    let close = ui.on(|app, _: &(), _, _| app.close_text());
+    let title = match link {
+        true => texts::transfer_link(),
+        false => texts::transfer_text(),
+    };
+    let words = text(TypeRole::BodyLarge, ColorRole::ON_SURFACE, said.to_owned())
+        .id("message")
+        .w_full()
+        .max_h(rem(240.))
+        .overflow_y_scroll()
+        .p(rem(16.))
+        .rounded(rem(COVER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST));
+    let content = column()
+        .w_full()
+        // The room of a headline, which it has none of.
+        .mt(rem(-16.))
+        .px(rem(24.))
+        .gap(rem(16.))
+        .child(sender(&message.from))
+        .child(text(TypeRole::BodyLarge, ColorRole::ON_SURFACE, title))
+        .child(words);
+    let (copied, opened) = (message.text.clone(), said.to_owned());
+    let copy = match link {
+        true => ButtonVariant::Tonal,
+        false => ButtonVariant::Filled,
+    };
+    let copy = material_button("copy-message", copy)
+        .child(texts::transfer_copy())
+        .on_click(ui.act(move |app, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(copied.clone()));
+            app.close_text();
+            app.say(texts::transfer_copied(), cx);
+        }));
+    let open = link.then(|| {
+        material_button("open-message", ButtonVariant::Filled)
+            .child(texts::transfer_open())
+            .on_click(ui.act(move |app, _, cx| {
+                cx.open_url(&opened);
+                app.close_text();
+            }))
+    });
+    let dialog = MaterialDialog::new("message")
+        .modal(true)
+        .dismiss_on_scrim(false)
+        .on_dismiss(move |window, cx| close(&(), window, cx))
+        .width(400.)
+        .label(message.from.name.clone())
+        .content(content)
+        .action(
+            material_button("close-message", ButtonVariant::Text)
+                .child(texts::close())
+                .on_click(ui.act(|app, _, _| app.close_text())),
+        )
+        .action(copy);
+    match open {
+        Some(open) => dialog.action(open),
+        None => dialog,
+    }
+}
+
+/// Asks whether the user wants what another device offers.
+fn offer(app: &SomeApp, ui: &Ui) -> MaterialDialog {
     /// The files that are named. The others are only counted.
     const NAMED: usize = 50;
     let refuse = ui.on(|app, _: &(), _, _| app.refuse_offer());

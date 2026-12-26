@@ -38,6 +38,14 @@ pub fn file_path(name: &str) -> String {
     }
 }
 
+/// What a file with `text` is called: how its first line begins.
+pub fn text_file(text: &str) -> String {
+    const LETTERS: usize = 40;
+    let line = text.trim_start().lines().next().unwrap_or_default();
+    let begins: String = line.chars().take(LETTERS).collect();
+    file_name(&format!("{}.txt", begins.trim()))
+}
+
 /// `name` cut before its ending, which says what it is, if it is too long.
 fn shortened(name: &str) -> String {
     if name.len() <= LONGEST {
@@ -122,6 +130,13 @@ mod tests {
         assert_eq!(file_name(".nomedia"), "_.nomedia");
         #[cfg(windows)]
         assert_eq!(file_name("con.txt"), "_.txt");
+    }
+
+    #[test]
+    fn a_text_is_called_what_it_begins_with() {
+        assert_eq!(text_file("\n Milk, eggs\nand bread"), "Milk, eggs.txt");
+        assert_eq!(text_file(&"ø".repeat(90)), "ø".repeat(40) + ".txt");
+        assert_eq!(text_file("https://a/b"), "https___a_b.txt");
     }
 
     #[test]

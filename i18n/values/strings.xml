@@ -178,8 +178,6 @@
     <string name="transfer_lost">The connection was lost</string>
     <string name="transfer_stopped">Stopped</string>
     <string name="transfer_stopped_there">Stopped on the other device</string>
-    <!-- What the other device wanted to send -->
-    <string name="transfer_unsupported">Folders and texts can\'t be received</string>
     <!-- %2$s is the device that asks -->
     <plurals name="transfer_offer">
         <item quantity="one">%2$s wants to send %1$d file</item>
@@ -197,6 +195,14 @@
     <string name="transfer_in_library">Show in Library</string>
     <!-- Opens the folder where the files are that were received -->
     <string name="transfer_in_downloads">Show in Downloads</string>
+
+    <!-- Under the name of the device it comes from, and over the text itself -->
+    <string name="transfer_text">sent you a message:</string>
+    <string name="transfer_link">sent you a link:</string>
+    <string name="transfer_copy">Copy</string>
+    <string name="transfer_copied">Copied to the clipboard</string>
+    <!-- Opens what came: the link in the browser, or a file -->
+    <string name="transfer_open">Open</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <!-- Verbs: keeps a part of a song or a video -->

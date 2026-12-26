@@ -146,7 +146,6 @@ pub fn status(transfer: &Transfer) -> (String, bool) {
         End::Lost => texts::transfer_lost(),
         End::StoppedThere => texts::transfer_stopped_there(),
         End::Full => texts::storage_full(),
-        End::Unsupported => texts::transfer_unsupported(),
     };
     (said.into(), true)
 }
@@ -184,6 +183,7 @@ fn send(nearby: &Nearby, id: &str, paths: &[PathBuf]) -> bool {
                 .into(),
             size: about.map_or(0, |about| about.len()),
             modified,
+            text: None,
         }
     });
     let Some(sending) = nearby.send(id, outgoing.collect()) else {
@@ -410,6 +410,16 @@ impl SomeApp {
         let ended: Vec<Transfer> = state.transfers.iter().filter(ended_now).cloned().collect();
         let is_new = |id: &str| before.offer.as_ref().is_none_or(|offer| offer.id != id);
         let offer = state.offer.clone().filter(|offer| is_new(&offer.id));
+        if offer.is_some() || state.texts.len() > before.texts.len() {
+            let window = self.window;
+            cx.defer(move |cx| {
+                let _ = window.update(cx, |_, window, _| {
+                    if !window.is_window_active() {
+                        system::call_attention(window);
+                    }
+                });
+            });
+        }
 
         for transfer in ended {
             let in_library = |saved: &Saved| saved.section.is_some();
@@ -423,14 +433,6 @@ impl SomeApp {
             }
         }
         if let Some(offer) = offer {
-            let window = self.window;
-            cx.defer(move |cx| {
-                let _ = window.update(cx, |_, window, _| {
-                    if !window.is_window_active() {
-                        system::call_attention(window);
-                    }
-                });
-            });
             self.transfers.room = None;
             let names: Vec<String> = offer.files.iter().map(|file| file.name.clone()).collect();
             cx.spawn(async move |app, cx| {
@@ -596,6 +598,23 @@ impl SomeApp {
         let offer = self.transfers.state.offer.take();
         if let (Some(offer), Some(nearby)) = (offer, &self.services.nearby) {
             nearby.refuse(&offer.id);
+        }
+    }
+
+    /// Whether somebody else has asked or told something that lies over the page.
+    pub fn is_addressed(&self) -> bool {
+        self.transfers.state.offer.is_some() || !self.transfers.state.texts.is_empty()
+    }
+
+    /// Closes the text that shows, which came from another device. The next one shows then.
+    pub fn close_text(&mut self) {
+        let texts = &mut self.transfers.state.texts;
+        if texts.is_empty() {
+            return;
+        }
+        let text = texts.remove(0);
+        if let Some(nearby) = &self.services.nearby {
+            nearby.close_text(&text.id);
         }
     }
 

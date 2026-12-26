@@ -165,7 +165,7 @@ impl Sending {
                 size: file.size,
                 file_type: names::media_type(&file.name).to_owned(),
                 sha256: None,
-                preview: None,
+                preview: file.text.clone(),
                 metadata: file.modified.and_then(metadata),
             };
             (id.clone(), file)
@@ -201,7 +201,20 @@ impl Sending {
         let mut indices: Vec<usize> = wanted.keys().copied().collect();
         indices.sort_unstable();
         if indices.is_empty() {
-            self.engine.end(self.moving.id, End::Refused);
+            let only = self.asked.first().filter(|_| self.asked.len() == 1);
+            let text = only.filter(|index| self.files[**index].text.is_some());
+            let end = match text {
+                // It has read it in the offer.
+                Some(index) => {
+                    self.engine.board.file(self.moving.id, *index, |file| {
+                        file.fate = Fate::Arrived;
+                        file.moved = file.size;
+                    });
+                    End::Done
+                }
+                None => End::Refused,
+            };
+            self.engine.end(self.moving.id, end);
             return indices;
         }
         self.engine.board.transfer(self.moving.id, |transfer| {
@@ -244,8 +257,11 @@ impl Sending {
             match answer {
                 Ok(answer) => {
                     self.engine.tried(id, channel, Ok(())).await;
-                    let answer = answer.response.ok_or(End::Refused)?;
-                    return Ok((channel.clone(), answer.session_id, answer.files));
+                    // Without one it wants no file.
+                    let (session, files) = answer
+                        .response
+                        .map_or_else(Default::default, |answer| (answer.session_id, answer.files));
+                    return Ok((channel.clone(), session, files));
                 }
                 Err(ClientError::Cancelled) => return Err(End::StoppedHere),
                 Err(ClientError::StatusCode(StatusCodeError { status, .. })) => {
@@ -266,7 +282,8 @@ impl Sending {
     }
 
     /// Sends the one at `index` of the files, read from `file`, and says whether there is any use
-    /// in sending the next one. If there is no such file anymore, the other side is told so.
+    /// in sending the next one. If there is no such file anymore, the other side is told so. A text
+    /// is sent whatever `file` is.
     pub fn send(&self, index: usize, file: io::Result<File>) -> bool {
         let wanted = self.wanted.get().and_then(|wanted| wanted.get(&index));
         let (Some(wanted), Some(remote)) = (wanted, self.moving.remote.get()) else {
@@ -336,14 +353,15 @@ impl Sending {
         remote: &Remote,
         file: io::Result<File>,
     ) -> Outcome {
-        let file = match file {
-            Ok(file) => file,
-            Err(error) => return self.leave_out(wanted, remote, &error).await,
+        let source: Box<dyn Read + Send> = match (&self.files[index].text, file) {
+            (Some(text), _) => Box::new(io::Cursor::new(text.clone())),
+            (None, Ok(file)) => Box::new(file),
+            (None, Err(error)) => return self.leave_out(wanted, remote, &error).await,
         };
         let (sender, pieces) = mpsc::channel(WAITING);
         let body = Body::wrap_stream(ReceiverStream::new(pieces));
         let mut request = self.put(wanted, remote, body);
-        let read = self.pour(file, index, sender).await;
+        let read = self.pour(source, index, sender).await;
         let answer = match &read {
             Err(error) if error.kind() == ErrorKind::TimedOut => None,
             _ => timeout(PUT_AWAY, &mut request).await.ok(),
@@ -386,10 +404,11 @@ impl Sending {
         Outcome::Failed(Failure::Unread)
     }
 
-    /// Reads `file`, the one at `index`, into `pieces`, for as long as somebody takes them.
+    /// Reads `source`, which is the file at `index`, into `pieces`, for as long as somebody takes
+    /// them.
     async fn pour(
         &self,
-        file: File,
+        mut source: Box<dyn Read + Send>,
         index: usize,
         pieces: mpsc::Sender<io::Result<Bytes>>,
     ) -> io::Result<()> {
@@ -397,7 +416,10 @@ impl Sending {
         while left > 0 {
             let mut piece = Vec::with_capacity(PIECE);
             // This thread has nothing else to do, so it may wait for the disk.
-            let read = (&file).take(left.min(PIECE as u64)).read_to_end(&mut piece);
+            let read = source
+                .by_ref()
+                .take(left.min(PIECE as u64))
+                .read_to_end(&mut piece);
             let error = match read {
                 Ok(0) => ErrorKind::UnexpectedEof.into(),
                 Ok(_) => {

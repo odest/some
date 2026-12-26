@@ -65,7 +65,7 @@ internal object Transfers {
     /** Files are saved apart from the other calls, so those don't wait for them. */
     private val saving = Dispatchers.IO.limitedParallelism(8)
 
-    private val _state = MutableStateFlow(NearbyState(0, false, false, emptyList(), false, null, emptyList()))
+    private val _state = MutableStateFlow(NearbyState(0, false, false, emptyList(), false, null, emptyList(), emptyList()))
     val state: StateFlow<NearbyState> = _state.asStateFlow()
 
     private val _failed = MutableStateFlow(false)
@@ -228,7 +228,7 @@ internal object Transfers {
         receives.value = false
         scope.launch {
             last?.let { nearby.forget(it.id) }
-            val sending = nearby.send(device.id, files.map { OutgoingFile(it.name, it.size, it.modified) })
+            val sending = nearby.send(device.id, files.map { OutgoingFile(it.name, it.size, it.modified, null) })
             if (sending != null) publish(app, nearby.state())
             beginning.remove(device.id)
             if (sending == null) {
@@ -301,6 +301,11 @@ internal object Transfers {
 
     fun refuse(offer: NearbyOffer) {
         scope.launch { nearby?.refuse(offer.id) }
+    }
+
+    /** Closes the text [id], which was read. */
+    fun closeText(id: String) {
+        scope.launch { nearby?.closeText(id) }
     }
 
     fun stop(id: Long) {

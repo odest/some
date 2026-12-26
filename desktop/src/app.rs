@@ -661,7 +661,7 @@ impl SomeApp {
     /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
     /// themselves.
     pub fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.transfers.state.offer.is_some() {
+        if self.is_addressed() {
             // It wants an answer rather than to be left.
         } else if self.open_menu.is_some() {
             self.open_menu = None;
@@ -1462,8 +1462,8 @@ impl Render for SomeApp {
         // The queue of a narrower window lies over the page.
         let pointer = window.mouse_position().x / window.viewport_size().width * width;
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
-        let offered = self.transfers.state.offer.is_some();
-        ui.quiet = self.dialog.is_some() || offered || menu || self.searching || under_queue;
+        let asked = self.dialog.is_some() || self.is_addressed();
+        ui.quiet = asked || menu || self.searching || under_queue;
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1651,7 +1651,7 @@ impl Render for SomeApp {
             .child(screens::video_player::panel(self, &ui))
             .child(screens::dialogs::dialog(self, &ui, cx))
             // Over all of it, as somebody waits for the answer.
-            .child(screens::transfer::offer(self, &ui))
+            .child(screens::transfer::addressed(self, &ui))
             // A press outside an open menu closes it, and shouldn't open what lies there too.
             .when(menu, |root| {
                 root.child(div().absolute().inset_0().occlude())

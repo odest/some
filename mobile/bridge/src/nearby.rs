@@ -42,6 +42,14 @@ pub struct NearbyOffer {
     pub size: i64,
 }
 
+/// A text that another device has sent, until it is closed.
+#[derive(uniffi::Record)]
+pub struct NearbyText {
+    pub id: String,
+    pub from: NearbyDevice,
+    pub text: String,
+}
+
 /// Where a transfer stands. All but the first two are how it can end.
 #[derive(uniffi::Enum)]
 pub enum TransferStage {
@@ -62,8 +70,6 @@ pub enum TransferStage {
     StoppedThere,
     /// There is no room left for it here.
     Full,
-    /// The other side sent a folder or a text, neither of which is received here.
-    Unsupported,
 }
 
 /// What has become of a file so far. All after the first three are why it didn't arrive.
@@ -134,18 +140,23 @@ pub struct NearbyState {
     /// Whether they are looked for because of [`Nearby::refresh`]
     pub refreshing: bool,
     pub offer: Option<NearbyOffer>,
+    /// Those that weren't closed, the first one first
+    pub texts: Vec<NearbyText>,
     /// The newest first
     pub transfers: Vec<Transfer>,
 }
 
-/// A file to send.
+/// A file or a text to send.
 #[derive(uniffi::Record)]
 pub struct OutgoingFile {
+    /// With `/` between the folders it is in, if it is sent as a part of one
     pub name: String,
     /// In bytes. Exactly as much is sent, or it fails.
     pub size: i64,
     /// In milliseconds since 1970
     pub modified: Option<i64>,
+    /// All there is of a text, which is named and measured by itself
+    pub text: Option<String>,
 }
 
 /// More than Kotlin can count doesn't exist.
@@ -187,6 +198,32 @@ impl From<&nearby::Offer> for NearbyOffer {
     }
 }
 
+impl From<&nearby::Text> for NearbyText {
+    fn from(text: &nearby::Text) -> Self {
+        Self {
+            id: text.id.clone(),
+            from: text.from.clone().into(),
+            text: text.text.clone(),
+        }
+    }
+}
+
+impl From<OutgoingFile> for nearby::Outgoing {
+    fn from(file: OutgoingFile) -> Self {
+        if let Some(text) = file.text {
+            return Self::text(text);
+        }
+        let since = |at: i64| Some(Duration::from_millis(at.try_into().ok()?));
+        let modified = file.modified.and_then(since);
+        Self {
+            name: file.name,
+            size: file.size.max(0) as u64,
+            modified: modified.and_then(|since| UNIX_EPOCH.checked_add(since)),
+            text: None,
+        }
+    }
+}
+
 impl From<Stage> for TransferStage {
     fn from(stage: Stage) -> Self {
         match stage {
@@ -202,7 +239,6 @@ impl From<Stage> for TransferStage {
                 End::StoppedHere => Self::StoppedHere,
                 End::StoppedThere => Self::StoppedThere,
                 End::Full => Self::Full,
-                End::Unsupported => Self::Unsupported,
             },
         }
     }
@@ -267,6 +303,7 @@ impl From<(u64, nearby::State)> for NearbyState {
             devices: state.devices.into_iter().map(Into::into).collect(),
             refreshing: state.refreshing,
             offer: state.offer.as_deref().map(Into::into),
+            texts: state.texts.iter().map(|text| (&**text).into()).collect(),
             transfers: state.transfers.into_iter().map(Into::into).collect(),
         }
     }
@@ -332,13 +369,7 @@ impl Nearby {
 
     /// Offers `files` to the device `id`, and null if it isn't there anymore.
     pub fn send(&self, id: &str, files: Vec<OutgoingFile>) -> Option<Arc<Sending>> {
-        let files = files.into_iter().map(|file| nearby::Outgoing {
-            name: file.name,
-            size: file.size.max(0) as u64,
-            modified: file
-                .modified
-                .and_then(|at| UNIX_EPOCH.checked_add(Duration::from_millis(at.try_into().ok()?))),
-        });
+        let files = files.into_iter().map(Into::into);
         let sending = self.0.send(id, files.collect())?;
         Some(Arc::new(Sending(sending)))
     }
@@ -350,6 +381,11 @@ impl Nearby {
 
     pub fn refuse(&self, id: &str) {
         self.0.refuse(id);
+    }
+
+    /// Leaves the text `id`, which was read, out of the state.
+    pub fn close_text(&self, id: &str) {
+        self.0.close_text(id);
     }
 
     /// Stops the transfer `id` and tells the other side. One that has ended stays as it is.
@@ -393,7 +429,7 @@ impl Sending {
     }
 
     /// Sends the one at `index`, read from what is open as `descriptor`, and closes that. It is null
-    /// if the file can't be opened. Says whether there is any use in sending the next one.
+    /// for a text, and if the file can't be opened. Says whether there is any use in sending the next one.
     pub fn send(&self, index: i32, descriptor: Option<i32>) -> bool {
         let gone = || io::Error::from(io::ErrorKind::NotFound);
         let file = descriptor.ok_or_else(gone);

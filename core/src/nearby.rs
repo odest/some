@@ -79,6 +79,14 @@ impl Offer {
     }
 }
 
+/// A text that another device has sent, until it is [closed](Nearby::close_text) here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Text {
+    pub id: String,
+    pub from: Device,
+    pub text: String,
+}
+
 /// Why nothing moves anymore.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum End {
@@ -100,8 +108,6 @@ pub enum End {
     StoppedThere,
     /// There is no room left for it here.
     Full,
-    /// The other side sent a text, which isn't received here. It was refused.
-    Unsupported,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -273,18 +279,35 @@ pub struct State {
     /// Whether they are looked for because of [`Nearby::refresh`]
     pub refreshing: bool,
     pub offer: Option<Arc<Offer>>,
+    /// The texts that came and weren't closed, the first one first
+    pub texts: Vec<Arc<Text>>,
     /// Those that go on, and those that have ended and weren't [forgotten](Nearby::forget)
     pub transfers: Vec<Transfer>,
 }
 
-/// A file to send.
-#[derive(Clone, Debug)]
+/// A file or a text to send.
+#[derive(Clone, Debug, Default)]
 pub struct Outgoing {
     /// With `/` between the folders it is in, if it is sent as a part of one
     pub name: String,
     /// In bytes. Exactly as much is sent, or it fails.
     pub size: u64,
     pub modified: Option<SystemTime>,
+    /// All there is of a text, for which no file is asked. The other side shows one that comes
+    /// alone, and saves it as a file otherwise.
+    pub text: Option<String>,
+}
+
+impl Outgoing {
+    /// `text`, called what it begins with where it is saved as a file.
+    pub fn text(text: String) -> Self {
+        Self {
+            name: names::text_file(&text),
+            size: text.len() as u64,
+            modified: None,
+            text: Some(text),
+        }
+    }
 }
 
 /// This device among the others. It is on the network from [`Self::show`] to [`Self::hide`].
@@ -375,6 +398,13 @@ impl Nearby {
 
     pub fn refuse(&self, id: &str) {
         self.engine.refuse(id);
+    }
+
+    /// Leaves the text `id`, which was read, out of the state.
+    pub fn close_text(&self, id: &str) {
+        self.engine
+            .board
+            .change(|state| state.texts.retain(|text| text.id != id));
     }
 
     /// Stops the transfer `id` and tells the other side.

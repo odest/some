@@ -96,6 +96,7 @@ impl Test {
             name: name(path),
             size: path.metadata().unwrap().len(),
             modified: path.metadata().unwrap().modified().ok(),
+            text: None,
         });
         let device = self.nearby.state().1.devices.remove(0);
         self.nearby.send(&device.id, outgoing.collect()).unwrap()
@@ -614,23 +615,57 @@ fn a_folder_arrives_as_one() {
 }
 
 #[test]
-fn texts_are_refused() {
-    use localsend::model::transfer::FileDto;
-
-    let text = |preview: Option<&str>| {
-        let file = FileDto {
-            id: "1".into(),
-            file_name: "1.txt".into(),
-            size: 5,
-            file_type: "text/plain".into(),
-            sha256: None,
-            preview: preview.map(str::to_owned),
-            metadata: None,
-        };
-        engine::is_unsupported(&[("1".to_owned(), file)].into())
+fn a_text_alone_is_shown() {
+    let (one, other) = Test::pair();
+    let device = one.nearby.state().1.devices.remove(0);
+    let send = |texts: &[&str]| {
+        let texts = texts.iter().map(|text| Outgoing::text((*text).into()));
+        one.nearby.send(&device.id, texts.collect()).unwrap()
     };
-    assert!(text(Some("hello")));
-    assert!(!text(None));
+    let long = "čřž 写真 🎵\n".repeat(10_000);
+    for text in ["first", &long] {
+        assert!(send(&[text]).answer().is_empty());
+        let (end, transfer) = one.end();
+        assert_eq!((end, transfer.arrived()), (End::Done, 1));
+        assert_eq!(transfer.progress(), 1.);
+    }
+    let (_, state) = other.nearby.state();
+    assert!(state.offer.is_none() && state.transfers.is_empty());
+    let texts: Vec<&str> = state.texts.iter().map(|text| &*text.text).collect();
+    assert_eq!(texts, ["first", &long]);
+    assert_eq!(state.texts[0].from.name, "One");
+    other.nearby.close_text(&state.texts[0].id);
+    assert_eq!(other.nearby.state().1.texts, state.texts[1..]);
+
+    // Among others it is a file.
+    let sending = send(&["one", "two"]);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            for index in sending.answer() {
+                sending.send(index, Err(io::ErrorKind::NotFound.into()));
+            }
+        });
+        other.take_all();
+    });
+    assert_eq!(one.end().1.arrived(), 2);
+    assert_eq!(other.all_received(), ["one.txt", "two.txt"]);
+    assert_eq!(fs::read(other.received("two.txt")).unwrap(), b"two");
+}
+
+#[test]
+fn nobody_can_send_texts_without_end() {
+    let (one, other) = Test::pair();
+    let device = one.nearby.state().1.devices.remove(0);
+    let send = || {
+        let text = vec![Outgoing::text("again".into())];
+        one.nearby.send(&device.id, text).unwrap().answer();
+        one.end().0
+    };
+    while send() == End::Done {}
+    assert_eq!(one.end().0, End::Refused);
+    let texts = other.nearby.state().1.texts;
+    other.nearby.close_text(&texts[0].id);
+    assert_eq!(send(), End::Done);
 }
 
 #[test]

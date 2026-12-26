@@ -36,12 +36,18 @@ import dev.odest.some.ui.components.segmentedShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Asks whether the user wants what another device offers, over whatever is open. */
+/** What other devices ask or say, over whatever is open. */
 @Composable
-fun OfferDialog() {
+fun Addressed() {
     val state by Transfers.state.collectAsStateWithLifecycle()
-    // Each one is asked about anew.
-    state.offer?.let { offer -> key(offer.id) { OfferDialog(offer) } }
+    val offer = state.offer
+    val text = state.texts.firstOrNull()
+    // Each one is shown anew.
+    if (offer != null) {
+        key(offer.id) { OfferDialog(offer) }
+    } else if (text != null) {
+        key(text.id) { MessageScreen(text) }
+    }
 }
 
 @Composable

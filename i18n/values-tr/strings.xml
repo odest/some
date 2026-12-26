@@ -155,7 +155,6 @@
     <string name="transfer_lost">Bağlantı koptu</string>
     <string name="transfer_stopped">Durduruldu</string>
     <string name="transfer_stopped_there">Diğer cihazda durduruldu</string>
-    <string name="transfer_unsupported">Klasör ve metin alınamıyor</string>
     <plurals name="transfer_offer">
         <item quantity="one">%2$s %1$d dosya göndermek istiyor</item>
         <item quantity="other">%2$s %1$d dosya göndermek istiyor</item>
@@ -168,6 +167,11 @@
     <string name="transfer_show">Göster</string>
     <string name="transfer_in_library">Kitaplık\'ta göster</string>
     <string name="transfer_in_downloads">İndirilenler\'de göster</string>
+    <string name="transfer_text">sana bir mesaj gönderdi:</string>
+    <string name="transfer_link">sana bir bağlantı gönderdi:</string>
+    <string name="transfer_copy">Kopyala</string>
+    <string name="transfer_copied">Panoya kopyalandı</string>
+    <string name="transfer_open">Aç</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <string name="media_cut">Kes</string>

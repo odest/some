@@ -96,8 +96,8 @@ import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
 import dev.odest.some.ui.settings.SettingsScreen
 import dev.odest.some.media.MediaTool
+import dev.odest.some.ui.tools.Addressed
 import dev.odest.some.ui.tools.MediaToolScreen
-import dev.odest.some.ui.tools.OfferDialog
 import dev.odest.some.ui.tools.SongDetailsScreen
 import dev.odest.some.ui.tools.SongRewrite
 import dev.odest.some.ui.tools.ToolsScreen
@@ -530,8 +530,8 @@ private fun Tabs(
         shortsSession?.let { session ->
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
-        // Asks wherever the app is, over whatever is open.
-        OfferDialog()
+        // Wherever the app is, over whatever is open.
+        Addressed()
         if (assistantOpen) {
             AssistantSheet(
                 onDismiss = {

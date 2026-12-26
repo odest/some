@@ -456,6 +456,11 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 let offer = sample::an_offer(count.parse().expect("a number"));
                 app.transfers.state.offer = Some(offer);
             }
+            // A text that came, with _ for spaces.
+            Some(("message", text)) => {
+                let text = sample::a_text(&text.replace('_', " "));
+                app.transfers.state.texts.push(text);
+            }
             // How what was sent to the first devices ended.
             Some(("ended", ends)) => {
                 for (index, end) in ends.split('.').enumerate() {

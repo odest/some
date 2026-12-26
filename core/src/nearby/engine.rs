@@ -46,7 +46,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    Arriving, Device, End, Failure, Fate, Kind, Me, Offer, Offered, Part, Receiving, Stage,
+    Arriving, Device, End, Failure, Fate, Kind, Me, Offer, Offered, Part, Receiving, Stage, Text,
     Transfer,
     board::{Board, Meter},
     identity::Identity,
@@ -204,10 +204,14 @@ fn is_reachable(device: &StatefulDevice) -> bool {
     channels.any(|channel| matches!(channel.outbound, Outbound::Reachable(_)))
 }
 
-/// Whether `files` is a text that LocalSend shows instead of saving it.
-pub fn is_unsupported(files: &HashMap<String, FileDto>) -> bool {
-    let is_text = |file: &FileDto| file.file_type.starts_with("text") && file.preview.is_some();
-    files.len() == 1 && files.values().all(is_text)
+/// The text that `files` is, if it is one to be shown rather than files to be saved.
+fn text_of(files: &HashMap<String, FileDto>) -> Option<&String> {
+    let mut all = files.values();
+    let (Some(file), None) = (all.next(), all.next()) else {
+        return None;
+    };
+    let is_text = file.file_type.starts_with("text");
+    file.preview.as_ref().filter(|_| is_text)
 }
 
 impl Engine {
@@ -857,7 +861,19 @@ impl Engine {
         }
         let model = info.device_model.as_deref();
         let from = device(&remote.id, &info.alias, model, info.device_type.as_ref());
-        let is_unsupported = is_unsupported(&files);
+        if let Some(text) = text_of(&files) {
+            let text = Text {
+                id: remote.session,
+                from,
+                text: text.clone(),
+            };
+            _ = answer.send(match self.shown_text(text) {
+                // All of it is here already, so there is no file to ask for.
+                true => PrepareUploadDecisionV2::Accept(HashSet::new()),
+                false => PrepareUploadDecisionV2::Decline,
+            });
+            return;
+        }
         let mut offered: Vec<(String, Offered)> = files
             .into_iter()
             .map(|(id, file)| {
@@ -873,22 +889,6 @@ impl Engine {
             from,
             files: offered,
         };
-        if is_unsupported {
-            _ = answer.send(PrepareUploadDecisionV2::Decline);
-            let refused = Transfer {
-                stage: Stage::Ended(End::Unsupported),
-                ..self.incoming(&offer)
-            };
-            self.board.change(|state| {
-                // Once is enough, however often it is tried.
-                let same = |other: &Transfer| {
-                    other.stage == refused.stage && other.device.id == refused.device.id
-                };
-                state.transfers.retain(|other| !same(other));
-                state.transfers.insert(0, refused);
-            });
-            return;
-        }
         let offer = Arc::new(offer);
         *lock(&self.asked) = Some(Asked {
             offer: offer.clone(),
@@ -897,6 +897,18 @@ impl Engine {
             answer,
         });
         self.board.change(|state| state.offer = Some(offer));
+    }
+
+    /// Shows `text`, unless there are too many already that nobody has closed.
+    fn shown_text(&self, text: Text) -> bool {
+        const MOST: usize = 20;
+        self.board.change(|state| {
+            let has_room = state.texts.len() < MOST;
+            if has_room {
+                state.texts.push(Arc::new(text));
+            }
+            has_room
+        })
     }
 
     pub fn new_id(&self) -> u64 {
