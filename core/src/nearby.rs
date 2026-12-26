@@ -14,7 +14,8 @@ mod networks;
 mod receiving;
 mod sending;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
+mod words;
 
 use std::{net::Ipv4Addr, path::PathBuf, sync::Arc, time::SystemTime};
 
@@ -25,6 +26,7 @@ use identity::Identity;
 
 pub use receiving::{Arriving, Receiving};
 pub use sending::Sending;
+pub(crate) use words::{Listener, Unheard};
 
 /// What a device is, as far as its picture goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -52,6 +54,8 @@ pub struct Device {
     pub name: String,
     pub model: Option<String>,
     pub kind: Kind,
+    /// Whether it is another Some, rather than LocalSend
+    pub runs_some: bool,
 }
 
 /// A file that another device wants to send.
@@ -329,7 +333,11 @@ impl Nearby {
     }
 
     /// As [`Self::new`], on the first of `ports` that is free.
-    fn on(folder: impl Into<PathBuf>, me: Me, ports: &'static [u16]) -> std::io::Result<Self> {
+    pub(crate) fn on(
+        folder: impl Into<PathBuf>,
+        me: Me,
+        ports: &'static [u16],
+    ) -> std::io::Result<Self> {
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("nearby")
@@ -367,7 +375,9 @@ impl Nearby {
     /// Whether somebody is looking at the devices nearby. Only then are they asked for again and
     /// again, and those that are gone left out.
     pub fn look(&self, looking: bool) {
-        self.engine.looking.send_replace(looking);
+        self.engine
+            .looking
+            .send_modify(|looks| looks.user = looking);
     }
 
     /// Looks for others at every address of the network. Without this it is only done while there is

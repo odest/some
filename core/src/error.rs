@@ -11,6 +11,9 @@ pub enum Error {
     Unreadable(String),
     /// YouTube doesn't let this be played, with the reason it gives.
     Unavailable(String),
+    /// YouTube takes us for a bot, with the reason it gives. It passes: the same is often answered a
+    /// moment later.
+    Refused(String),
     /// It was told to stop.
     Stopped,
 }
@@ -30,6 +33,7 @@ impl fmt::Display for Error {
             Self::Status(status) => write!(f, "the server answered {status}"),
             Self::Unreadable(what) => write!(f, "couldn't read the answer: {what}"),
             Self::Unavailable(reason) => write!(f, "not available: {reason}"),
+            Self::Refused(reason) => write!(f, "refused: {reason}"),
             Self::Stopped => write!(f, "stopped"),
         }
     }

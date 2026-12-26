@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import dev.odest.some.music.youTubeMusicVideoId
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.HomeRepairService
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -94,6 +96,7 @@ import dev.odest.some.ui.library.DeviceSelection
 import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
+import dev.odest.some.ui.settings.PairingSheet
 import dev.odest.some.ui.settings.SettingsScreen
 import dev.odest.some.media.MediaTool
 import dev.odest.some.ui.tools.Addressed
@@ -143,6 +146,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import dev.odest.some.AppEntry
+import dev.odest.some.settings.AppUpdates
+import dev.odest.some.ui.settings.UpdateNews
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -458,6 +463,7 @@ private fun Tabs(
                 tabEntry = tabEntry,
                 onTabEntryOpened = { tabEntry = null },
                 onOpenTransfers = { openTab(AppEntry.TRANSFERS) },
+                isCovered = !sheetDown || shortsSession != null || assistantOpen,
                 miniPlayer = {
                     MiniPlayerToolbar(
                         expanded = miniPlayerContent != null,
@@ -531,6 +537,7 @@ private fun Tabs(
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
         // Wherever the app is, over whatever is open.
+        PairingSheet()
         Addressed()
         if (assistantOpen) {
             AssistantSheet(
@@ -681,6 +688,8 @@ private fun controlPlayback(
  * The navigation bar or rail, the current destination's screen, and the mini player bar floating over the
  * bottom of the screen. Screens get the bar's height as extra bottom padding, so their lists
  * scroll under it but can still reveal their last items.
+ *
+ * @param isCovered Whether something lies over all of it, such as a player.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -696,6 +705,7 @@ private fun TabsScaffold(
     tabEntry: AppEntry?,
     onTabEntryOpened: () -> Unit,
     onOpenTransfers: () -> Unit,
+    isCovered: Boolean,
     miniPlayer: @Composable () -> Unit,
     onOpenVideo: (VideoSource) -> Unit,
     onPlayMusic: (List<LocalSong>, Int) -> Unit,
@@ -763,6 +773,8 @@ private fun TabsScaffold(
     ) {
     // A navigation bar on a narrow window and a navigation rail at the start on a wide one, as
     // Material 3 Expressive picks from the window size class.
+    val context = LocalContext.current
+    val updateNews by remember { AppUpdates(context).news }.collectAsStateWithLifecycle(initialValue = null)
     val navigationSuiteType = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfoV2())
     NavigationSuiteScaffold(
         navigationSuiteType = navigationSuiteType,
@@ -794,6 +806,12 @@ private fun TabsScaffold(
                         )
                     },
                     label = { Text(stringResource(destination.label)) },
+                    badge = updateNews?.takeIf { destination == Destination.SETTINGS }?.let { version ->
+                        {
+                            val news = stringResource(R.string.update_title, version.name)
+                            Badge(Modifier.semantics { contentDescription = news })
+                        }
+                    },
                 )
             }
         },
@@ -994,6 +1012,11 @@ private fun TabsScaffold(
                 TransferNews(
                     toolOpen = transfersOpen,
                     onShow = onOpenTransfers,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerHeight),
+                )
+                UpdateNews(
+                    canTell = !isCovered,
+                    inSettings = current == Destination.SETTINGS,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerHeight),
                 )
             }

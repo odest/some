@@ -6,23 +6,16 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.net.toUri
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import dev.odest.some.core.KeptList
 import dev.odest.some.library.LocalVideo
 import dev.odest.some.library.MediaThumbnail
+import dev.odest.some.library.SharedLibrary
+import dev.odest.some.library.toKept
+import dev.odest.some.library.toKeptVideo
+import dev.odest.some.library.videoId
 import dev.odest.some.share.parseYouTubeLink
 import dev.odest.some.youtube.YouTubeVideo
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /**
  * A video kept in one of the app's lists, from YouTube or the device: enough to show it and open
@@ -33,7 +26,6 @@ import kotlinx.serialization.json.Json
  * @param thumbnailUrl A YouTube video's thumbnail; a file's comes from MediaStore.
  * @param mediaId A file's ID in MediaStore, for its thumbnail.
  */
-@Serializable
 data class KeptVideo(
     val id: String,
     val title: String,
@@ -45,63 +37,33 @@ data class KeptVideo(
     val mediaId: Long = 0,
 )
 
-private val Context.likedVideosDataStore: DataStore<Preferences> by preferencesDataStore(name = "liked_videos")
-private val Context.watchLaterDataStore: DataStore<Preferences> by preferencesDataStore(name = "watch_later")
-
 /** A list of videos kept on the device in the order they were added. */
-sealed class VideoList(private val store: DataStore<Preferences>) {
+sealed class VideoList(private val context: Context, private val list: KeptList) {
 
-    val items: Flow<List<KeptVideo>> = store.data.map(::decode)
-
-    /** Adds [video], after the others, unless it is already in the list. */
-    suspend fun add(video: KeptVideo) = update { current ->
-        if (current.any { it.id == video.id }) current else current + video
-    }
-
-    /** Takes the video with [id] out of the list. */
-    suspend fun remove(id: String) = update { current -> current.filterNot { it.id == id } }
+    val items: Flow<List<KeptVideo>> = SharedLibrary.watch(context) { videos(list).map { it.toKeptVideo() } }
 
     /**
-     * Adds [video] or takes it out, without waiting: the change is kept even if the menu or player
-     * that made it closes at once.
+     * Adds [video], after the others unless it is already in the list, or takes it out, without
+     * waiting: the change is kept even if the menu or player that made it closes at once.
      */
-    fun set(video: KeptVideo, inList: Boolean) {
-        scope.launch { if (inList) add(video) else remove(video.id) }
-    }
+    fun set(video: KeptVideo, inList: Boolean) = set(listOf(video), inList)
 
     /** Adds [videos], in their order after the others, or takes them out, as [set]. */
     fun set(videos: List<KeptVideo>, inList: Boolean) {
-        val ids = videos.mapTo(HashSet()) { it.id }
-        scope.launch {
-            update { current ->
-                if (inList) current + videos.distinctBy { it.id }.filter { video -> current.none { it.id == video.id } }
-                else current.filterNot { it.id in ids }
-            }
+        SharedLibrary.change(context) {
+            if (inList) keepVideos(list, videos.map { it.toKept() }) else take(listOf(list), videos.map { videoId(it.id) })
         }
-    }
-
-    private suspend fun update(transform: (List<KeptVideo>) -> List<KeptVideo>) {
-        store.edit { prefs -> prefs[KEY] = json.encodeToString(transform(decode(prefs))) }
-    }
-
-    private fun decode(prefs: Preferences): List<KeptVideo> =
-        prefs[KEY]?.let { json.decodeFromString<List<KeptVideo>>(it) }.orEmpty()
-
-    private companion object {
-        val KEY = stringPreferencesKey("items")
-        val json = Json { ignoreUnknownKeys = true }
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }
 
 /** The videos liked in Some, from YouTube or the device. */
-class LikedVideos(context: Context) : VideoList(context.applicationContext.likedVideosDataStore)
+class LikedVideos(context: Context) : VideoList(context, KeptList.LikedVideos)
 
 /**
  * The YouTube videos saved to watch later. They stay until taken out, even once watched. Files on
  * the device and live streams aren't saved: the one is already here, the other is gone once it ends.
  */
-class WatchLater(context: Context) : VideoList(context.applicationContext.watchLaterDataStore)
+class WatchLater(context: Context) : VideoList(context, KeptList.WatchLater)
 
 /** Whether [video] can be saved to watch later. */
 fun canWatchLater(video: KeptVideo) = !video.isLocal && !video.isLive

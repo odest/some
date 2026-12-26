@@ -9,9 +9,8 @@ use std::{
 
 use gpui_base::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::{prelude::*, *};
-use serde::{Deserialize, Serialize};
 use some_core::{
-    Store,
+    Error, Store,
     hls::{Quality, Tracks},
     sponsorblock::Skip,
     youtube::{Chapter, Details, Stream, Video},
@@ -25,12 +24,8 @@ use crate::{
     player::{Media, Player, State, Status, Track, TrackKind},
 };
 
-/// What the places videos were left at are kept as.
-const POSITIONS: &str = "positions";
 /// What the connection's speed is kept as.
 const NETWORK: &str = "network";
-/// How many places are kept. The ones left longest ago go beyond that.
-const MOST_POSITIONS: usize = 200;
 /// A video left before this starts from its beginning anyway.
 const LEFT_EARLY: f64 = 5.;
 /// How many seconds play before the place is kept again, in case the app doesn't end as it should.
@@ -95,13 +90,6 @@ pub enum Phase {
     /// It can't be played. The user can try again.
     Failed,
     Ready,
-}
-
-/// Where a video was left.
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Left {
-    key: String,
-    seconds: f64,
 }
 
 pub struct Film {
@@ -556,10 +544,10 @@ impl SomeApp {
             // It is picked for all the Shorts.
             self.film.speed = old.speed;
         }
-        self.film.start = self.film.key().and_then(|key| {
-            let mut known = self.positions.iter();
-            known.find(|left| left.key == key).map(|left| left.seconds)
-        });
+        self.film.start = self
+            .film
+            .key()
+            .and_then(|key| self.positions.get(&key).copied());
         self.film.status.position = self.film.start.unwrap_or_default();
         self.load_film(cx);
         if self.film.video.file.is_none() {
@@ -603,7 +591,7 @@ impl SomeApp {
                     Ok(stream) => app.take_stream((Instant::now(), Rc::new(stream)), cx),
                     Err(error) => {
                         log::warn!("couldn't get {}: {error}", app.film.video.id);
-                        if app.film.tries > 0 {
+                        if app.film.tries > 0 || matches!(error, Error::Refused(_)) {
                             app.try_later(cx);
                         } else {
                             app.film.phase = Phase::Failed;
@@ -1182,23 +1170,22 @@ impl SomeApp {
         let Some(key) = self.film.key() else {
             return;
         };
-        self.positions.retain(|left| left.key != key);
-        if status.state != State::Ended && status.position >= LEFT_EARLY {
-            let seconds = status.position;
-            self.positions.insert(0, Left { key, seconds });
+        let goes_on = status.state != State::Ended && status.position >= LEFT_EARLY;
+        let seconds = goes_on.then_some(status.position);
+        match seconds {
+            Some(seconds) => _ = self.positions.insert(key.clone(), seconds),
+            None => _ = self.positions.remove(&key),
         }
-        self.positions.truncate(MOST_POSITIONS);
-        self.services.store.write(POSITIONS, &self.positions);
+        let keeper = &self.services.library;
+        keeper.write(move |library| library.leave(&key, seconds));
         self.film.kept = status.position;
     }
 }
 
-/// The places videos were left at, and the connection's speed in bits a second, as they were last
-/// time.
-pub fn known(store: &Store) -> (Vec<Left>, f64) {
+/// The connection's speed in bits a second, as it was last time.
+pub fn known_rate(store: &Store) -> f64 {
     let rate: f64 = store.read(NETWORK);
-    let rate = if rate > 100_000. { rate } else { FIRST_RATE };
-    (store.read(POSITIONS), rate)
+    if rate > 100_000. { rate } else { FIRST_RATE }
 }
 
 #[cfg(test)]
@@ -1280,13 +1267,8 @@ mod tests {
         let (app, cx) =
             cx.add_window_view(|window, cx| SomeApp::new(crate::sample::services(), window, cx));
         let left = |app: &mut SomeApp, seconds| {
-            app.positions.insert(
-                0,
-                Left {
-                    key: format!("youtube:{}", crate::sample::a_video(1).id),
-                    seconds,
-                },
-            );
+            let key = format!("youtube:{}", crate::sample::a_video(1).id);
+            app.positions.insert(key, seconds);
         };
         // It was left in the middle of a part from 60 to 95.
         app.update(cx, |app, cx| {

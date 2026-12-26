@@ -66,6 +66,7 @@
     <string name="music_hide_queue">Sırayı gizle</string>
     <string name="track_unavailable">Bu şarkı çalınamıyor</string>
     <string name="track_play_failed">Çalınamadı. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="track_refused">YouTube şu anda şarkıların çalmasına izin vermiyor. Daha sonra tekrar dene.</string>
     <string name="player_go_live">Canlıya git</string>
     <string name="player_quality_auto_at">Otomatik (%1$s)</string>
     <string name="player_subtitles_error">Altyazı yüklenemedi</string>
@@ -74,4 +75,7 @@
 
     <!-- Settings -->
     <string name="settings_video_quality_summary">Otomatik, bağlantına göre ayarlanır</string>
+    <string name="about_report_message">GitHub\'da yeni bir bildirim açılır. Log dosyası kendiliğinden gönderilmez; işe yarayacaksa bildirime sen ekle.</string>
+    <!-- Shows the file in its folder -->
+    <string name="about_show_log">Log dosyasını göster</string>
 </resources>

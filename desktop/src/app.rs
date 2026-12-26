@@ -16,6 +16,7 @@ use gpui_kit_material::{
     prelude::*,
 };
 use some_core::{
+    library::Uuid,
     music::{Artist, Collection},
     nearby,
     youtube::{self, Channel, Playlist, Video},
@@ -28,8 +29,8 @@ use crate::{
     dimens::*,
     downloads::Downloads,
     feeds::{Feeds, away},
-    film::{self, Film, Left},
-    library::Library,
+    film::{self, Film},
+    library::{Library, positions},
     local::Device,
     media::{self, Items, Media},
     pictures::{self, logo},
@@ -38,9 +39,11 @@ use crate::{
     settings::Settings,
     source::Services,
     subscriptions::Subscriptions,
+    sync::Syncing,
     system, theme,
     transfers::Transfers,
     ui::*,
+    updates::Updates,
     views::Views,
     zoom::Zoom,
 };
@@ -152,9 +155,9 @@ pub enum Kept {
     LikedVideos,
     WatchLater,
     /// The user's own playlist of songs with this ID
-    Songs(u64),
+    Songs(Uuid),
     /// The same of videos
-    Videos(u64),
+    Videos(Uuid),
     /// Songs on this computer that are of the same album
     Album(u64),
     Artist(u64),
@@ -250,6 +253,19 @@ pub enum Dialog {
         id: u64,
         index: usize,
     },
+    /// Says how a problem with the app is reported
+    Report,
+    /// Asks whether a paired device is to be forgotten
+    Unpair,
+}
+
+/// Where the button on a message leads.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Lead {
+    /// To the transfer with this ID
+    Transfer(u64),
+    /// To the page of a new version, at this address
+    Page(String),
 }
 
 /// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.
@@ -314,6 +330,7 @@ const PAST_SEARCHES: usize = 50;
 
 pub struct SomeApp {
     pub services: Services,
+    pub sync: Syncing,
     pub feeds: Feeds,
     pub subscriptions: Subscriptions,
     pub library: Rc<Library>,
@@ -354,7 +371,7 @@ pub struct SomeApp {
     /// The Shorts that may be opened next.
     pub ahead: Vec<film::Asked>,
     /// Where videos were left, the last one first.
-    pub positions: Vec<Left>,
+    pub positions: HashMap<String, f64>,
     /// The connection's speed, in bits a second.
     pub rate: f64,
     /// How many lines the screen has.
@@ -399,6 +416,7 @@ pub struct SomeApp {
     /// The user closed the chapters beside the video.
     pub chapters_closed: bool,
     pub settings: Settings,
+    pub updates: Updates,
     /// The lists picked on the pages of channels, by the channels' IDs. Others show their first.
     pub channel_tabs: HashMap<String, youtube::Tab>,
     /// The picked item of each group of chips, tabs, or choices.
@@ -410,9 +428,7 @@ pub struct SomeApp {
     pub open_menu: Option<&'static str>,
     pub message: Option<SharedString>,
     message_timer: Option<Task<()>>,
-    /// The side of the transfers that a button on the message leads to: whether it is the one that
-    /// receives.
-    message_leads: Option<u64>,
+    message_leads: Option<Lead>,
     /// The search whose results show.
     pub query: Option<SharedString>,
     /// The past searches, the last one first.
@@ -480,20 +496,24 @@ impl SomeApp {
         cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
             .detach();
         cx.on_release(|app, _| app.keep_position()).detach();
-        let (positions, rate) = film::known(&services.store);
+        let kept = &services.library.library;
+        let positions = positions(kept);
+        let rate = film::known_rate(&services.store);
         let lines = window.display(cx).map_or(1080, |display| {
             (f32::from(display.bounds().size.height) * window.scale_factor()) as u32
         });
         let adapter = window.gpu_specs().filter(|_| services.plays);
         let adapter = adapter.map(|specs| specs.device_name);
         let settings = Settings::new(&services.store);
+        let updates = Updates::new(&services.store);
         let plays = services.plays;
         let mut app = Self {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
             suggesting: None,
-            subscriptions: Subscriptions::new(&services.store),
-            library: Rc::new(Library::new(&services.store)),
+            sync: Syncing::default(),
+            subscriptions: Subscriptions::new(kept),
+            library: Rc::new(Library::new(kept)),
             device: Device::default(),
             downloads: Downloads::default(),
             transfers: Transfers::default(),
@@ -547,6 +567,7 @@ impl SomeApp {
             rail_opened: false,
             chapters_closed: false,
             settings,
+            updates,
             channel_tabs: HashMap::new(),
             picks: HashMap::new(),
             switches: HashSet::new(),
@@ -567,6 +588,8 @@ impl SomeApp {
             app.use_controls(window, cx);
         }
         app.rejoin_nearby(cx);
+        app.follow_sync(cx);
+        app.look_for_updates(cx);
         app
     }
 
@@ -1093,10 +1116,21 @@ impl SomeApp {
 
     /// Shows `message` at the bottom for a moment.
     pub fn say(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.say_for(Duration::from_secs(4), message, None, cx);
+    }
+
+    /// Shows `message` for this long, with a button if it leads somewhere.
+    pub fn say_for(
+        &mut self,
+        long: Duration,
+        message: impl Into<SharedString>,
+        leads: Option<Lead>,
+        cx: &mut Context<Self>,
+    ) {
         self.message = Some(message.into());
-        self.message_leads = None;
+        self.message_leads = leads;
         self.message_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(4)).await;
+            cx.background_executor().timer(long).await;
             let _ = this.update(cx, |app, cx| {
                 app.message = None;
                 cx.notify();
@@ -1111,13 +1145,13 @@ impl SomeApp {
         id: u64,
         cx: &mut Context<Self>,
     ) {
-        self.say(message, cx);
-        self.message_leads = Some(id);
+        let leads = Some(Lead::Transfer(id));
+        self.say_for(Duration::from_secs(4), message, leads, cx);
     }
 
     /// Whether the message that shows has a button that opens the transfer `id`.
     pub fn message_leads_to(&self, id: u64) -> bool {
-        self.message.is_some() && self.message_leads == Some(id)
+        self.message.is_some() && self.message_leads == Some(Lead::Transfer(id))
     }
 
     #[cfg(feature = "capture")]
@@ -1520,6 +1554,7 @@ impl Render for SomeApp {
             self.dragged = None;
         }
         ui.dragged = self.dragged.clone();
+        ui.has_update = self.news().is_some();
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1586,6 +1621,7 @@ impl Render for SomeApp {
         });
         self.load_feeds(cx);
         self.look_nearby();
+        self.look_synced();
         self.watch_subscriptions(cx);
         // After the page, which says what there is to refresh.
         let top = (wide && !covers).then(|| self.top_bar(&ui, width, cx));
@@ -1695,8 +1731,8 @@ impl Render for SomeApp {
                     .when(!wide, |body| {
                         body.child(
                             NavigationBar::new("bar", texts::navigation())
-                                .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
-                                .selected(nav_item(self.tab).value().clone())
+                                .items(Tab::ALL.map(|(tab, ..)| nav_item(&ui, tab)))
+                                .selected(nav_item(&ui, self.tab).value().clone())
                                 .on_change(ui.on(|app, key: &SharedString, window, cx| {
                                     if let Some((tab, ..)) = Tab::ALL
                                         .into_iter()
@@ -1711,6 +1747,7 @@ impl Render for SomeApp {
             .children(player)
             .child(screens::video_player::panel(self, &ui))
             .child(screens::dialogs::dialog(self, &ui, cx))
+            .child(screens::sync::dialog(self, &ui))
             // Over all of it, as somebody waits for the answer.
             .child(screens::transfer::addressed(self, &ui))
             // A press outside an open menu closes it, and shouldn't open what lies there too.
@@ -1724,13 +1761,20 @@ impl Render for SomeApp {
                 };
                 let bottom = if wide { foot + 16. } else { MINI_PLAYER_AREA };
                 let snackbar = Snackbar::new("message", message);
-                let snackbar = match self.message_leads {
-                    Some(id) => {
+                let snackbar = match self.message_leads.clone() {
+                    Some(Lead::Transfer(id)) => {
                         let open = ui.act(move |app, _, cx| {
                             app.open_transfer(id, cx);
                             app.message = None;
                         });
                         snackbar.action(texts::transfer_show(), open)
+                    }
+                    Some(Lead::Page(address)) => {
+                        let open = ui.act(move |app, _, cx| {
+                            cx.open_url(&address);
+                            app.message = None;
+                        });
+                        snackbar.action(texts::update_open(), open)
                     }
                     None => snackbar,
                 };
@@ -1753,6 +1797,7 @@ mod tests {
     use crate::microphone::Failure;
     use crate::recognition::{Match, Recognition};
     use crate::sample;
+    use crate::updates;
     use crate::views::{Order, Sort};
     use core::prelude::v1::test;
     use some_core::music::{Link, Watch};
@@ -1802,6 +1847,83 @@ mod tests {
         assert!(cx.debug_bounds("mini-player").is_none());
         play(&app, cx);
         assert!(cx.debug_bounds("mini-player").is_some());
+    }
+
+    #[gpui_kit::test]
+    fn a_song_youtube_refuses_is_waited_for(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut songs = sample::songs(3).to_vec();
+        if let Media::Song(song) = &mut songs[0] {
+            song.id = sample::REFUSED.into();
+        }
+        app.update(cx, |app, cx| app.play_songs(&songs, 0, None, cx));
+        cx.run_until_parked();
+        // The songs after it would be refused as well.
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.playing_song(), Some(sample::REFUSED));
+            assert!(app.playing && app.message.is_none());
+        });
+        for _ in 0..80 {
+            if app.read_with(cx, |app, _| app.playing) {
+                cx.executor().advance_clock(Duration::from_secs(1));
+                cx.run_until_parked();
+            }
+        }
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.playing_song(), Some(sample::REFUSED));
+            assert!(!app.playing);
+            assert_eq!(app.message.as_deref(), Some(texts::track_refused()));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_new_version_is_told_of_once(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let hear = |pressed, cx: &mut VisualTestContext| {
+            app.update(cx, |app, cx| {
+                app.message = None;
+                app.hear(Ok(Some(sample::an_update())), pressed, cx);
+            });
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.message.is_some())
+        };
+        // Not over what is watched, but after it.
+        app.update(cx, |app, _| app.player_open = true);
+        assert!(!hear(false, cx));
+        app.update(cx, |app, _| app.player_open = false);
+        assert!(hear(false, cx));
+        assert!(!hear(false, cx));
+
+        app.update(cx, |app, cx| {
+            app.tab = Tab::Settings;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("update").is_some());
+        // Closing its card leaves it at the version.
+        app.update(cx, |app, cx| {
+            app.close_news();
+            assert!(app.news().is_none() && app.updates.found().is_some());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("update").is_none());
+        assert!(!hear(true, cx));
+        app.read_with(cx, |app, _| assert!(app.news().is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn who_wants_no_news_only_hears_when_asking(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.set_updates(false, cx);
+            app.hear(Err(some_core::Error::Status(403)), true, cx);
+            assert_eq!(app.updates.look, updates::Look::Failed);
+            app.hear(Ok(Some(sample::an_update())), true, cx);
+            assert_eq!(app.updates.look, updates::Look::Done);
+            assert!(app.updates.found().is_some());
+            assert!(app.news().is_none() && app.message.is_none());
+        });
     }
 
     #[gpui_kit::test]
@@ -2946,7 +3068,7 @@ mod tests {
                 Some("Morning".into())
             );
         });
-        let made = Kept::Songs(33);
+        let made = app.read_with(cx, |app, _| sample::playlist(app, false, 16));
         assert_eq!(kept(&app, cx, made), ["song-0", "song-1"]);
         // It is the first in the list the next time, and takes them out again.
         app.update(cx, |app, cx| {
@@ -2979,7 +3101,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_deleted_playlists_page_closes(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        let list = Kept::Videos(2);
+        let list = app.read_with(cx, |app, _| sample::playlist(app, true, 0));
         app.update_in(cx, |app, window, cx| {
             app.open(Page::Playlists);
             app.open(Page::Kept(list));
@@ -3001,7 +3123,7 @@ mod tests {
     #[gpui_kit::test]
     fn what_is_selected_leaves_its_list(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        let list = Kept::Songs(1);
+        let list = app.read_with(cx, |app, _| sample::playlist(app, false, 0));
         app.update(cx, |app, cx| {
             app.open(Page::Kept(list));
             let songs = app.kept_items(list);
@@ -3232,7 +3354,11 @@ mod tests {
     #[gpui_kit::test]
     fn every_page_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        let folder = app.read_with(cx, |app, _| app.device.groups(2)[0].page());
+        let (folder, songs, videos) = app.read_with(cx, |app, _| {
+            let folder = app.device.groups(2)[0].page();
+            let own = |videos, index| sample::playlist(app, videos, index);
+            (folder, own(false, 0), own(true, 2))
+        });
         for (width, height) in [
             (400., 480.),
             (700., 900.),
@@ -3253,8 +3379,8 @@ mod tests {
                     Some(Page::Saved),
                     Some(Page::Kept(Kept::LikedSongs)),
                     Some(Page::Kept(Kept::WatchLater)),
-                    Some(Page::Kept(Kept::Songs(1))),
-                    Some(Page::Kept(Kept::Videos(6))),
+                    Some(Page::Kept(songs)),
+                    Some(Page::Kept(videos)),
                     folder.clone(),
                 ] {
                     app.update(cx, |app, cx| {

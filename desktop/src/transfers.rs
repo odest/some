@@ -558,14 +558,7 @@ impl SomeApp {
             self.transfers.taken_back = before.offer.clone();
         }
         if offer.is_some() || state.texts.len() > before.texts.len() {
-            let window = self.window;
-            cx.defer(move |cx| {
-                let _ = window.update(cx, |_, window, _| {
-                    if !window.is_window_active() {
-                        system::call_attention(window);
-                    }
-                });
-            });
+            self.call_attention(cx);
         }
 
         for transfer in ended {

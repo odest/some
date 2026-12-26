@@ -76,6 +76,8 @@
     <string name="music_hide_queue">Hide queue</string>
     <string name="track_unavailable">This song can\'t be played</string>
     <string name="track_play_failed">Couldn\'t play it. Check your connection and try again.</string>
+    <!-- YouTube takes the app for a bot, which passes -->
+    <string name="track_refused">YouTube isn\'t letting songs play right now. Try again later.</string>
     <!-- Goes on with what a live stream shows right now -->
     <string name="player_go_live">Go to live</string>
     <!-- %1$s is the quality the app has chosen, such as 1080p -->
@@ -86,4 +88,7 @@
 
     <!-- Settings -->
     <string name="settings_video_quality_summary">Auto adapts to your connection</string>
+    <string name="about_report_message">This opens a new report on GitHub. The log file isn\'t sent by itself: add it to the report if it helps.</string>
+    <!-- Shows the file in its folder -->
+    <string name="about_show_log">Show log file</string>
 </resources>

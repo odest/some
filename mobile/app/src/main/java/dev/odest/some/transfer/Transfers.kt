@@ -21,6 +21,7 @@ import dev.odest.some.core.Transfer
 import dev.odest.some.core.TransferStage
 import dev.odest.some.download.SharedFolder
 import dev.odest.some.download.saveFile
+import dev.odest.some.library.Syncing
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration.Companion.minutes
@@ -47,8 +48,8 @@ internal val Transfer.hasEnded: Boolean
 /**
  * Files that go to the devices on the same network, and those that come from them.
  *
- * Others see the phone while the app is on screen, from the first time the tool is opened. What
- * has begun goes on while the app is away, in [TransferService].
+ * Others see the phone while the app is on screen, from the first time the tool is opened or [Syncing]
+ * is turned on. What has begun goes on while the app is away, in [TransferService].
  */
 internal object Transfers {
 
@@ -180,6 +181,7 @@ internal object Transfers {
         }
         this.nearby = nearby
         nearby.look(looking)
+        Syncing.begin(context, nearby)
         scope.launch { watch(context, nearby) }
         // Without it, many phones don't hear what is said to every device.
         val multicast = context.getSystemService(WifiManager::class.java)?.createMulticastLock("some:nearby")

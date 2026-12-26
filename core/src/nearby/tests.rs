@@ -16,6 +16,13 @@ use super::*;
 /// Whichever port is free
 const ANY: &[u16] = &[0];
 
+/// Has `one` find `other`.
+pub fn meet(one: &Nearby, other: &Nearby) {
+    let runtime = &one.engine.runtime;
+    let port = runtime.block_on(other.engine.port());
+    runtime.block_on(one.engine.meet(port));
+}
+
 struct Test {
     nearby: Nearby,
     folder: PathBuf,
@@ -48,9 +55,7 @@ impl Test {
     }
 
     fn meet(&self, other: &Self) {
-        let runtime = &self.nearby.engine.runtime;
-        let port = runtime.block_on(other.nearby.engine.port());
-        runtime.block_on(self.nearby.engine.meet(port));
+        meet(&self.nearby, &other.nearby);
     }
 
     /// The state once it is as `wanted`.

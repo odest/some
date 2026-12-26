@@ -24,6 +24,8 @@ pub struct Settings {
     pub quality: Option<u32>,
     /// Whether videos skip what SponsorBlock marks
     pub skips: bool,
+    /// Whether the app looks for its new versions by itself, and says so
+    pub updates: bool,
 }
 
 impl Default for Settings {
@@ -33,6 +35,7 @@ impl Default for Settings {
             language: Language::System,
             quality: None,
             skips: true,
+            updates: true,
         }
     }
 }

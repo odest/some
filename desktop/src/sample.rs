@@ -10,22 +10,31 @@ use image::RgbaImage;
 use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
+    library::Library,
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
     nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
+    releases::Release,
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
 
 #[cfg(feature = "capture")]
+use some_core::sync;
+
+#[cfg(feature = "capture")]
 use crate::transfers::{Picked, What};
 use crate::{
     app::{Kept, SomeApp},
+    library::Keeper,
     local::{self, Found},
     media::{Items, Media},
     source::{About, Part, Query, Services, Shelf, Source},
     words,
 };
+
+/// The ID of what YouTube never plays because it takes the app for a bot
+pub const REFUSED: &str = "refused";
 
 /// Answers everything with made-up content, and keeps nothing.
 struct Samples;
@@ -35,10 +44,12 @@ pub fn services() -> Services {
         source: Arc::new(Samples),
         store: Store::default(),
         cache: Store::default(),
+        library: Keeper::new(Library::passing()),
         plays: false,
         folders: None,
         saved: None,
         nearby: None,
+        sync: None,
         microphone: |_| Ok(()),
     }
 }
@@ -56,8 +67,52 @@ pub fn devices(count: usize) -> Vec<Device> {
         name: name.into(),
         model: model.map(str::to_owned),
         kind,
+        runs_some: model.is_some(),
     };
     devices.map(device).collect()
+}
+
+/// Devices the library is the same on, in each state one can be in.
+#[cfg(feature = "capture")]
+pub fn synced() -> sync::State {
+    use sync::Link as Synced;
+    let ago = |minutes: i64| Some((words::now() - 60 * minutes) * 1000);
+    let states = [
+        (Synced::Here, ago(0)),
+        (Synced::Syncing, ago(5)),
+        (Synced::Away, ago(3000)),
+        (Synced::Old { here: false }, None),
+    ];
+    let devices = devices(states.len()).into_iter().zip(states);
+    let device = |(device, (link, synced)): (Device, _)| sync::Paired {
+        id: device.id,
+        name: device.name,
+        kind: device.kind,
+        link,
+        synced,
+    };
+    sync::State {
+        on: true,
+        devices: devices.map(device).collect(),
+        ..Default::default()
+    }
+}
+
+/// Adding a device while `count` are around, the first of which is at `step`.
+#[cfg(feature = "capture")]
+pub fn adding(count: usize, step: Option<sync::Step>) -> sync::State {
+    let device = devices(1).remove(0);
+    let pairing = |step| sync::Pairing {
+        device,
+        asked_there: false,
+        step,
+    };
+    sync::State {
+        adding: true,
+        around: devices(count),
+        pairing: step.map(pairing),
+        ..Default::default()
+    }
 }
 
 /// Files of several kinds going to device `index`, or coming from it.
@@ -227,6 +282,9 @@ impl Source for Samples {
     }
 
     fn stream(&self, id: &str) -> some_core::Result<Stream> {
+        if id == REFUSED {
+            return Err(some_core::Error::Refused("not a bot".into()));
+        }
         let sound = |name: &str, language: &str| {
             format!(
                 "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"
@@ -378,6 +436,18 @@ impl Source for Samples {
 
     fn picture(&self, _: &str) -> some_core::Result<Option<String>> {
         Ok(some_picture())
+    }
+
+    fn update(&self) -> some_core::Result<Option<Release>> {
+        Ok(None)
+    }
+}
+
+/// A made-up version newer than any other.
+pub fn an_update() -> Release {
+    Release {
+        version: "99.0.0".into(),
+        page: "https://example.com".into(),
     }
 }
 
@@ -743,6 +813,15 @@ pub fn keep(app: &mut SomeApp) {
         let name = collection(index);
         app.make_playlist(false, name.into(), &songs(count));
         app.make_playlist(true, name.into(), &videos(count));
+    }
+}
+
+/// The one at `index` of the user's own playlists of videos or of songs.
+#[cfg(any(test, feature = "capture"))]
+pub fn playlist(app: &SomeApp, videos: bool, index: usize) -> Kept {
+    match &app.library.playlists(videos)[index] {
+        Media::Own(own) => own.kept,
+        _ => unreachable!("only those are listed"),
     }
 }
 

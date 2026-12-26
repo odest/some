@@ -31,11 +31,13 @@ mod settings;
 mod shell;
 mod source;
 mod subscriptions;
+mod sync;
 mod system;
 mod theme;
 mod tracks;
 mod transfers;
 mod ui;
+mod updates;
 mod views;
 mod words;
 mod zoom;
@@ -52,12 +54,14 @@ use crate::source::Services;
 use crate::{app::SomeApp, settings::Settings};
 
 fn main() {
-    logging::init();
+    // Pictures of the design say nothing of how the app does.
+    logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
     #[cfg(not(feature = "capture"))]
     let services = Services::new();
     #[cfg(feature = "capture")]
     let services = capture::services();
     let stores = [services.store.clone(), services.cache.clone()];
+    let library = services.library.clone();
     if services.saved.is_some() {
         std::thread::spawn(downloads::clear_parts);
     }
@@ -99,4 +103,5 @@ fn main() {
             cx.activate(true);
         });
     stores.iter().for_each(Store::flush);
+    library.flush();
 }

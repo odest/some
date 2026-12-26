@@ -13,8 +13,10 @@ use std::{path::PathBuf, rc::Rc, time::Duration};
 use gpui_kit::*;
 use some_core::{
     Saving, Store,
+    library::Library,
     music::{Artist, Collection, Song},
     nearby::{self, End, Fate, Stage},
+    sync::Step,
     youtube::{self, Channel, Playlist, Video},
 };
 
@@ -117,10 +119,14 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                                 let folder = folder.as_ref().map(|folder| folder.join(name));
                                 folder.map_or_else(Store::default, Store::new)
                             };
+                            let library =
+                                folder.as_ref().map(|folder| folder.join("data/library.db"));
+                            let library =
+                                library.map_or_else(Library::passing, |file| Library::open(&file));
                             Services {
                                 folders: std::env::var_os("SOME_MEDIA").map(|_| media as _),
                                 saved: std::env::var_os("SOME_MEDIA").map(|_| saved as _),
-                                ..Services::keeping(store("data"), store("cache"))
+                                ..Services::keeping(store("data"), store("cache"), library)
                             }
                         } else {
                             sample::services()
@@ -299,9 +305,9 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "saved" => app.open(Page::Saved),
         "liked-songs" => app.open(Page::Kept(Kept::LikedSongs)),
         "watch-later" => app.open(Page::Kept(Kept::WatchLater)),
-        "own-playlist" => app.open(Page::Kept(Kept::Videos(2))),
-        "own-songs" => app.open(Page::Kept(Kept::Songs(1))),
-        "empty-playlist" => app.open(Page::Kept(Kept::Songs(5))),
+        "own-playlist" => app.open(Page::Kept(sample::playlist(app, true, 0))),
+        "own-songs" => app.open(Page::Kept(sample::playlist(app, false, 0))),
+        "empty-playlist" => app.open(Page::Kept(sample::playlist(app, false, 2))),
         "albums" => app.pick("library-kind", 1),
         "artists" => app.pick("library-kind", 2),
         "folders" => app.pick("library-kind", 3),
@@ -381,7 +387,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.ask_name(dialog, Items::default(), "".into(), window, cx);
         }
         "rename-playlist" => {
-            let dialog = Dialog::RenamePlaylist(Kept::Songs(1));
+            let dialog = Dialog::RenamePlaylist(sample::playlist(app, false, 0));
             app.ask_name(dialog, Items::default(), "Example mix".into(), window, cx);
         }
         "add-to-playlist" => app.ask_about(Dialog::AddToPlaylist, sample::songs(2)),
@@ -427,10 +433,34 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "song-details" => app.open_tool(Tool::Details, cx),
         "remove-cover" => app.remove_cover(cx),
         "discard" => app.ask(Dialog::DiscardDetails),
+        "update" => app.hear(Ok(Some(sample::an_update())), false, cx),
+        "no-update" => app.hear(Ok(None), true, cx),
+        "report" => app.ask(Dialog::Report),
         "play-preview" => app.toggle_preview(cx),
         "make" => app.make(cx),
         "stop-making" => app.stop_making(),
         "damaged" => app.bench.trouble = Some(Trouble::Damaged),
+        "sync" => app.sync.state = sample::synced(),
+        "sync-unpair" => {
+            app.sync.state = sample::synced();
+            app.ask_to_unpair(app.sync.state.devices[0].clone());
+        }
+        "sync-search" => app.sync.state = sample::adding(0, None),
+        "sync-found" => app.sync.state = sample::adding(2, None),
+        "sync-asking" => app.sync.state = sample::adding(2, Some(Step::Asking)),
+        "sync-code" => app.sync.state = sample::adding(2, Some(Step::Compare("482 915".into()))),
+        "sync-waiting" => app.sync.state = sample::adding(2, Some(Step::Waiting)),
+        "sync-failed" => app.sync.state = sample::adding(2, Some(Step::Failed)),
+        "sync-old" => app.sync.state = sample::adding(2, Some(Step::Old { here: false })),
+        // Another device wants to be added.
+        "sync-asked" => {
+            let state = sample::adding(0, Some(Step::Compare("482 915".into())));
+            app.sync.state = state;
+            app.sync.state.adding = false;
+            if let Some(pairing) = &mut app.sync.state.pairing {
+                pairing.asked_there = true;
+            }
+        }
         "nearby-failed" => app.transfers.failed = true,
         "offline" => app.transfers.state.offline = true,
         "refreshing" => app.transfers.state.refreshing = true,

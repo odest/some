@@ -18,15 +18,31 @@ the end of its section.
   after the frame, in one place for every page. Lists stay for half an hour, so going back is instant.
 - **Everything outside the app is behind the `Source` trait.** Tests and screenshots run on made-up
   content and never ask YouTube. `sample.rs` is there for them only; the app itself is to end up without it.
-- **What the user keeps is one JSON file per list**, written by a thread of its own and replaced as a
-  whole, so a crash can't leave half a file. The lists are small, and a database would add more than it saves.
+- **What the user keeps is in the [library of the core](../../docs/core.md)**, `library.db`, which the phone has
+  too. The app has all of it in memory, where pages read it, and a thread of its own writes each change.
+- **What only this computer needs is one JSON file each**: settings, past searches, how lists are shown.
+  They are replaced as a whole, so a crash can't leave half a file.
 - **Pictures are decoded at the size they are drawn in**, away from the interface's thread, and only
   while something draws them.
+
+## Log
+
+- **What goes wrong is written to `%LOCALAPPDATA%\Some\logs\some.log`.** Started from the Start menu the app
+  has no terminal, so nobody could say afterwards why something failed. The folder is the one that
+  stays on the computer, and Zed, which is made with GPUI too, has its log in the same place.
+- **It holds up to 1 MB, and one older file stays**, `some.old.log`. It goes on from run to run, and each
+  line is written at once, so that a crash leaves its reason. Panics are written too.
+- **It is made to be shown to others.** Addresses are cut after their host, since YouTube's hold the user's
+  own, the user's folder is `~`, and what was searched for isn't named. Nothing is sent anywhere.
+- **No logging library.** All this takes is a file and a rule for when it is full.
 
 ## Playback
 
 - **The `VISIONOS` client's HLS address plays everything.** It needs no JavaScript and no PO token.
   Direct `googlevideo.com` addresses stop with 403 after the first megabytes without a PO token.
+- **When YouTube takes the app for a bot, it waits and asks again** instead of going on to the next song. Of
+  120 requests 5 were refused this way, and the same songs came when they were asked for again. Going on
+  ran through a whole queue in seconds.
 - **mpv gets a list with one quality and one sound track**, written by us from YouTube's main list.
   With the main list mpv probes every quality, which took 9 to 19 s before the first frame.
 - **A dubbed video plays in its original sound** unless another is picked. YouTube's list marks no track
@@ -208,6 +224,15 @@ what only concerns Windows.
 - **WASAPI is used directly**, and turns the sound into what the fingerprint needs, 16 kHz in mono, so
   no library for sound is added for it.
 - **It is open only while the dialog listens.** Closing the dialog lets go of it at once.
+
+## Syncing
+
+- **What another device has changed is read whole**, on the thread that writes, so it is read after
+  everything that was changed here. If something changes here meanwhile, it is read once more.
+- **Syncing puts the computer on the network**, as opening the file transfer does, so it is there the next
+  time the app is opened. Turning it on is when Windows' firewall asks.
+- **Another device's wish to be paired opens a dialog over any page**, as files that are offered do, and
+  flashes the taskbar's button.
 
 ## Requests
 

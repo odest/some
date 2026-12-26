@@ -9,7 +9,8 @@ Scope is deliberately narrow. Implement only what the current features need, and
 ## Layout
 
 ```
-core/      YouTube and YouTube Music access, song recognition, and file transfer both apps share, in Rust
+core/      YouTube and YouTube Music access, song recognition, file transfer, and the user's library
+           with its syncing, which both apps share, in Rust
 mobile/    Android app
 desktop/   Windows app, in Rust
 i18n/      The texts both apps have, in every language

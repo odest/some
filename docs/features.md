@@ -67,6 +67,31 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 
 What the app can do besides playing is a card in the Tools tab. How it is built and why is in [Tools](tools.md).
 
+### New versions
+
+Both apps work the same way: `settings/AppUpdates.kt` on Android, `desktop/src/updates.rs` on the desktop.
+
+- The app only tells of a new version and leads to its page on GitHub. It doesn't download or install one, and shows no release notes.
+- It looks once a day while it is open, unless "Announce new versions" is off in Settings. Then it looks only when Check is pressed.
+- One message tells of a version, once, and never over an open player. In Settings there is none, since the card is there.
+- Until the card on top of Settings is closed, a dot on the Settings tab leads to it. The version's row under About names the new version even after that.
+- A look that fails says so only where the user pressed Check. Otherwise it is only logged.
+- What was found is forgotten once the app itself is another version.
+- To see it all, build the app with an older version name, and don't commit that.
+
+### Syncing devices
+
+"Sync your devices" in Settings keeps likes, playlists, saved albums, Watch later, subscriptions, and where videos were left the same on the user's own devices. How the devices talk and why is in [The shared core](core.md#decisions); the state both apps show is `core/src/sync.rs`.
+
+- It only works while Some is open on both devices and they are on the same network. There is no account and no server.
+- It is off until a device is paired: turning it on without one opens "Add device", and closing that leaves it off. When the last device is unpaired it turns itself off, on both sides.
+- Both devices show a code of six digits, and the user says on both that it is the same. Either side can decline.
+- Devices sync when they meet and a few seconds after every change. "Sync now" doesn't wait for that, and isn't there for a device that isn't connected.
+- The list of devices to add has only those that run Some, never LocalSend's.
+- Unpairing deletes nothing. Settings, past searches, downloads, and files on the device are never synced.
+- On the phone the steps of pairing are bottom sheets, on the desktop dialogs. Only unpairing is a dialog on both.
+- If the devices' versions of Some don't understand each other, each says which one is to be updated (`VERSION` in `core/src/sync.rs`). Raise it only when what the devices say to each other changes in a way the older one can't take.
+
 ### App shortcuts
 
 Long-pressing the app's icon offers Search, Identify music, and Library (`AppShortcuts.kt`).

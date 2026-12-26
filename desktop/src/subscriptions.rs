@@ -12,7 +12,9 @@ use std::{
 use gpui_kit::{prelude::*, *};
 use serde::{Deserialize, Serialize};
 use some_core::{
-    Store, Subscription, read_subscriptions, write_subscriptions,
+    Store, Subscription,
+    library::{Library, List},
+    read_subscriptions, write_subscriptions,
     youtube::{Channel, Video},
 };
 
@@ -25,8 +27,6 @@ use crate::{
     words,
 };
 
-/// What the channels are kept as.
-const CHANNELS: &str = "subscriptions";
 /// What their videos are kept as.
 const VIDEOS: &str = "newest";
 /// What the file is called that the channels are written to for another app.
@@ -290,9 +290,9 @@ pub struct Subscriptions {
 }
 
 impl Subscriptions {
-    pub fn new(store: &Store) -> Self {
+    pub fn new(library: &Library) -> Self {
         Self {
-            subscribed: store.read::<Vec<Subscription>>(CHANNELS).into(),
+            subscribed: library.items(List::Subscriptions).into(),
             known: Arc::default(),
             videos: Items::default(),
             shorts: Items::default(),
@@ -424,10 +424,27 @@ impl SomeApp {
         if channels.len() == self.subscriptions.len() {
             return;
         }
-        self.services.store.write(CHANNELS, &channels);
+        let gone = self.subscriptions.subscribed.iter().filter(|known| {
+            let mut left = channels.iter();
+            left.all(|channel| channel.id != known.id)
+        });
+        let gone: Vec<String> = gone.map(|channel| channel.id.clone()).collect();
+        let left = channels.clone();
+        self.services.library.write(move |library| {
+            library.take(&[List::Subscriptions], &gone);
+            library.put(List::Subscriptions, &left);
+        });
         self.subscriptions.subscribed = channels.into();
         self.subscriptions.import = Import::None;
         self.update_subscriptions(cx);
+    }
+
+    /// Follows `channels` from now on, as another device says.
+    pub fn subscriptions_are(&mut self, channels: Vec<Subscription>, cx: &mut Context<Self>) {
+        if *self.subscriptions.subscribed != channels[..] {
+            self.subscriptions.subscribed = channels.into();
+            self.update_subscriptions(cx);
+        }
     }
 
     fn work(&self) -> Work {

@@ -1,14 +1,14 @@
 # The shared core
 
-How both apps reach YouTube and YouTube Music, recognize songs, and exchange files with other devices,
-what was decided on the way, and where the work of moving the Android app onto it stands. Read this
-first after a break.
+How both apps reach YouTube and YouTube Music, recognize songs, exchange files with other devices, and
+keep what the user has, what was decided on the way, and where the work of moving the Android app onto
+it stands. Read this first after a break.
 
 ## Structure
 
 ```
-core/             some-core: YouTube, YouTube Music, song recognition, and file transfer, in Rust, for
-                  both apps
+core/             some-core: YouTube, YouTube Music, song recognition, file transfer, the library, and
+                  keeping it the same on several devices, in Rust, for both apps
 core/localsend/   LocalSend's core, unchanged, which only core/src/nearby/ uses
 desktop/          uses it as a Rust dependency
 mobile/bridge/    some-bridge: what Kotlin sees of it, through UniFFI
@@ -65,6 +65,9 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 - **The fingerprint is Audile's Rust code**, in `core/src/recognition/`, nearly as it is there, so that
   its fixes can be taken over. Shazam gets the fingerprint, never the sound, and no place: where it asks
   for a time zone, every device names the same one.
+- **New versions are looked for on GitHub**, in the list of the latest 30 releases (`core/src/releases.rs`).
+  Both apps are released from one repository, so the one GitHub calls the latest may be the other app's.
+  A release counts once it has a file to install: the files come some minutes after it.
 - **LocalSend's core is a copy, not a dependency** ([why, and how to update it](../core/localsend/README.md)),
   and nothing outside `core/src/nearby/` sees its types, so a new version only changes something there.
 - **LocalSend's core is asynchronous and `some-core` waits.** `nearby` has a small tokio runtime of its
@@ -79,6 +82,34 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   whenever the network changes. A device that stops answering disappears from the list.
 - **The media tools are in the core too**, in `core/src/media/`: cutting songs and videos and editing tags
   is the same work in both apps. [Media tools](media-tools.md) has the rest.
+- **What the user keeps is one SQLite database**, `library.db`, laid out the same in both apps
+  (`core/src/library.rs`): likes, Watch later, saved albums and playlists, playlists of the user's own,
+  subscriptions, and where videos were left. Two devices can only have the same if each entry says when it
+  was changed, which one file per list couldn't. SQLite is in the public domain and is built along.
+- **Every list is in one table**, an entry as the JSON of the core's own type. A new field of a song or a
+  new kind of list needs no new layout, and entries are only ever read as whole lists.
+- **An entry has the same ID everywhere**: YouTube's for what is there, a UUID for a playlist of the user's
+  own. A file is marked as being only on this device.
+- **A list is in the order things were added in**, each later than the last one whatever the clock says.
+  What is taken out and added again comes last.
+- **A database that can't be read is put aside** as `library.unreadable.db` and a new one begun. One of a
+  newer version isn't touched: what is changed then is gone once the app is closed.
+- **Paired devices are kept the same without a server** (`core/src/sync.rs`), while Some is open on both
+  and they are on the same network. Each one asks the other what has changed after the last thing it
+  knows of, when they meet and after every change.
+- **The last change of an entry counts**, and the first time both get everything. What was taken out is
+  remembered until every paired device knows of it. Files are left out, as the other device hasn't got them.
+- **Devices say it over file transfer's connection**, as the preview of a file of a kind that only Some
+  knows (`core/src/nearby/words.rs`): encrypted, and each side is known by its certificate. LocalSend's
+  core stays as it is, and there is no second port for a firewall to ask about. Some says after its
+  model that it is Some, so LocalSend is never told any of this.
+- **Two devices are paired by a code that both show.** It is made of both certificates and of a number
+  from each side, the first of which is settled before the second is known, so nobody in between can have
+  both show the same (`core/src/sync/pairing.rs`).
+- **A library that comes to another device isn't paired there**, as from a backup: the others know the
+  device by its certificate, which stays where it was.
+- **What belongs to one device stays out of it**, in the apps: settings, past searches, how lists are shown,
+  and the speed of the connection.
 - **The core has no version of its own**, since it is only released inside the apps. release-please
   looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
   `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that
@@ -108,6 +139,11 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   nanojson, desugaring, JitPack, and their keep rules.
 - File transfer in both apps. How it was tried is in [Tools](tools.md#done). LocalSend's core makes each
   APK about 3 MB larger: it has an HTTP client and server and cryptography of its own.
+- Syncing in both apps. Tried between the desktop's real window and the app on an emulator, and between that
+  and a program on the computer that uses the same core: pairing from either side, a refusal, changes on
+  both sides, 2500 songs at once, changes made while the app was in the background, a device that leaves
+  and comes back, and unpairing. The shrunk release build was tried then, too. An emulator is on a network
+  of its own, so two devices finding each other over real Wi-Fi is still to be tried.
 - The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.
 
 ## Stuck

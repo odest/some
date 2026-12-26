@@ -1,25 +1,19 @@
 package dev.odest.some.youtube
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import dev.odest.some.core.CoreException
+import dev.odest.some.core.KeptList
 import dev.odest.some.core.readSubscriptions
+import dev.odest.some.library.SharedLibrary
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.InputStream
 import java.util.zip.ZipInputStream
+import dev.odest.some.core.Subscription as CoreSubscription
 
 /**
  * A subscribed YouTube channel, kept as YouTube's own Takeout keeps it, so the list can go back out
  * as `subscriptions.csv`.
  */
-@Serializable
 data class Subscription(val channelId: String, val name: String)
 
 /**
@@ -73,54 +67,32 @@ fun subscriptionsCsv(channels: List<Subscription>): String = buildString {
     }
 }
 
-private val Context.subscriptionsDataStore: DataStore<Preferences> by preferencesDataStore(name = "subscriptions")
-
 /**
  * The subscribed channels, kept on the device in the order they were added: imported from YouTube,
  * subscribed to in Some, or both.
  */
-class Subscriptions(context: Context) {
+class Subscriptions(private val context: Context) {
 
-    private val store = context.applicationContext.subscriptionsDataStore
-
-    val channels: Flow<List<Subscription>> = store.data.map(::decode)
+    val channels: Flow<List<Subscription>> =
+        SharedLibrary.watch(context) { subscriptions().map { Subscription(channelId = it.id, name = it.name) } }
 
     /** Subscribes to [channel], after the others, unless it is already subscribed to. */
-    suspend fun add(channel: Subscription) = update { current ->
-        if (current.any { it.channelId == channel.channelId }) current else current + channel
-    }
+    suspend fun add(channel: Subscription) = merge(listOf(channel))
 
     /** Unsubscribes from the channel with [channelId]. */
     suspend fun remove(channelId: String) = remove(setOf(channelId))
 
     /** Unsubscribes from the channels with [channelIds] at once. */
-    suspend fun remove(channelIds: Set<String>) = update { current ->
-        current.filterNot { it.channelId in channelIds }
-    }
+    suspend fun remove(channelIds: Set<String>) =
+        SharedLibrary.ask(context) { take(listOf(KeptList.Subscriptions), channelIds.toList()) }
 
     /**
      * Adds the channels of [imported] not yet subscribed to, after the others, so subscriptions
      * made in Some stay.
      */
-    suspend fun merge(imported: List<Subscription>) = update { current ->
-        val subscribed = current.mapTo(HashSet()) { it.channelId }
-        current + imported.filter { it.channelId !in subscribed }
-    }
+    suspend fun merge(imported: List<Subscription>) =
+        SharedLibrary.ask(context) { subscribe(imported.map { CoreSubscription(it.channelId, it.name) }) }
 
     /** Drops every channel, after which Home shows live streams again. */
-    suspend fun clear() {
-        store.edit { it.remove(KEY) }
-    }
-
-    private suspend fun update(transform: (List<Subscription>) -> List<Subscription>) {
-        store.edit { prefs -> prefs[KEY] = json.encodeToString(transform(decode(prefs))) }
-    }
-
-    private fun decode(prefs: Preferences): List<Subscription> =
-        prefs[KEY]?.let { json.decodeFromString<List<Subscription>>(it) }.orEmpty()
-
-    private companion object {
-        val KEY = stringPreferencesKey("channels")
-        val json = Json { ignoreUnknownKeys = true }
-    }
+    suspend fun clear() = SharedLibrary.ask(context) { clear(KeptList.Subscriptions) }
 }

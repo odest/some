@@ -9,7 +9,10 @@ import dev.odest.some.assistant.GeminiKey
 import dev.odest.some.assistant.KeyCheckResult
 import dev.odest.some.search.SearchHistory
 import dev.odest.some.settings.AppSettings
+import dev.odest.some.settings.AppUpdates
 import dev.odest.some.settings.DefaultVideoQuality
+import dev.odest.some.settings.KnownUpdates
+import dev.odest.some.settings.NewVersion
 import dev.odest.some.settings.ThemeMode
 import dev.odest.some.youtube.FeedCache
 import dev.odest.some.youtube.Subscription
@@ -39,12 +42,16 @@ enum class ImportState { IDLE, IMPORTING, FAILED }
 /** Where checking the assistant's key stands; [SAVED] once it worked and was kept. */
 enum class KeyCheckState { IDLE, CHECKING, SAVED, INVALID, OFFLINE, FAILED }
 
+/** Where looking for a new version stands, once the user asked for it. */
+enum class UpdateLookState { IDLE, LOOKING, FAILED }
+
 class SettingsViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settings = AppSettings(application)
     private val subscriptions = Subscriptions(application)
     private val searchHistory = SearchHistory(application)
     private val feedCache = FeedCache(application)
+    private val updates = AppUpdates(application)
 
     /** The theme, or null until it is read. */
     val themeMode: StateFlow<ThemeMode?> = settings.themeMode.stateInScope()
@@ -60,6 +67,21 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     /** How many searches the history holds, or null until that is read. */
     val searchHistoryCount: StateFlow<Int?> = searchHistory.entries.map { it.size }.stateInScope()
+
+    /** The version of this app. */
+    val version: String = updates.version
+
+    /** What is known of newer versions, or null until it is read. */
+    val knownUpdates: StateFlow<KnownUpdates?> = updates.known.stateInScope()
+
+    /** The new version to tell of on top, if there is one. */
+    val updateNews: StateFlow<NewVersion?> = updates.news.stateInScope()
+
+    /** Whether the app looks for new versions by itself, or null until it is read. */
+    val announcesUpdates: StateFlow<Boolean?> = settings.announcesUpdates.stateInScope()
+
+    private val _updateLook = MutableStateFlow(UpdateLookState.IDLE)
+    val updateLook: StateFlow<UpdateLookState> = _updateLook.asStateFlow()
 
     private val _importState = MutableStateFlow(ImportState.IDLE)
     val importState: StateFlow<ImportState> = _importState.asStateFlow()
@@ -79,6 +101,25 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setSkipSponsors(skip: Boolean) {
         viewModelScope.launch { settings.setSkipSponsors(skip) }
+    }
+
+    fun setAnnouncesUpdates(announce: Boolean) {
+        viewModelScope.launch {
+            settings.setAnnouncesUpdates(announce)
+            updates.lookIfDue()
+        }
+    }
+
+    fun lookForUpdate() {
+        if (_updateLook.value == UpdateLookState.LOOKING) return
+        _updateLook.value = UpdateLookState.LOOKING
+        viewModelScope.launch {
+            _updateLook.value = if (updates.look(pressed = true)) UpdateLookState.IDLE else UpdateLookState.FAILED
+        }
+    }
+
+    fun closeUpdateNews(version: NewVersion) {
+        viewModelScope.launch { updates.close(version) }
     }
 
     /** Whether the assistant is on, or null until it is read. */

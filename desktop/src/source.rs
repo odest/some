@@ -12,17 +12,21 @@ use serde::{Deserialize, Serialize};
 use some_core::{
     Error, Http, Page, Result, Saving, Store,
     hls::Subtitles,
+    library::Library,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
     nearby::{Kind, Me, Nearby},
     recognition::{Listening, Recognized, Shazam},
+    releases::{self, Release},
     sponsorblock::{Skip, SponsorBlock},
+    sync::DeviceSync,
     youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
 };
 
 use crate::{
     language,
+    library::Keeper,
     media::{Items, Media},
-    microphone, shell, system, words,
+    microphone, shell, system, updates, words,
 };
 
 /// What a list asks for.
@@ -46,6 +50,17 @@ pub enum Query {
     Playlist(String),
     /// What is live now
     Live,
+}
+
+impl Query {
+    /// What the log calls it, which doesn't say what the user searched for.
+    pub fn name(&self) -> String {
+        match self {
+            Self::Videos(..) | Self::Music(..) | Self::AllMusic(_) => "a search".into(),
+            Self::Songs(list) => format!("the songs of {}", list.id),
+            _ => format!("{self:?}"),
+        }
+    }
 }
 
 /// Part of a list, and what to ask for the next part with.
@@ -161,6 +176,9 @@ pub trait Source: Send + Sync {
 
     /// The address of the picture of the channel `id`, if it has one.
     fn picture(&self, id: &str) -> Result<Option<String>>;
+
+    /// The newest version of the app, if this one is older.
+    fn update(&self) -> Result<Option<Release>>;
 }
 
 /// What the app works with outside itself.
@@ -168,6 +186,7 @@ pub trait Source: Send + Sync {
 pub struct Services {
     pub source: Arc<dyn Source>,
     pub store: Store,
+    pub library: Keeper,
     /// What can be asked for again, and is only kept to have it sooner
     pub cache: Store,
     /// Whether anything is really played, rather than only shown
@@ -178,6 +197,8 @@ pub struct Services {
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
     /// This computer among the devices nearby, if it can be
     pub nearby: Option<Arc<Nearby>>,
+    /// Keeps the library the same on the user's other devices, if this one can be among them
+    pub sync: Option<Arc<DeviceSync>>,
     /// Lets something hear the room until it has heard enough
     pub microphone: fn(&Listening) -> std::result::Result<(), microphone::Failure>,
 }
@@ -202,15 +223,23 @@ impl Services {
             let failed = |error: &_| log::error!("no devices nearby: {error}");
             nearby.inspect_err(failed).ok()
         });
+        let library = dirs::data_dir().map_or_else(Library::passing, |folder| {
+            Library::open(&folder.join("Some").join("library.db"))
+        });
+        let nearby = nearby.map(Arc::new);
+        let sync = nearby.clone();
+        let sync = sync.map(|nearby| DeviceSync::new(library.clone(), nearby));
         Self {
-            nearby: nearby.map(Arc::new),
-            ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()))
+            nearby,
+            sync: sync.map(Arc::new),
+            ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library)
         }
     }
 
-    /// YouTube itself, and what is kept in `store` and `cache`.
-    pub fn keeping(store: Store, cache: Store) -> Self {
+    /// YouTube itself, and what is kept in `store`, `cache`, and `library`.
+    pub fn keeping(store: Store, cache: Store, library: Library) -> Self {
         Self {
+            library: Keeper::new(library),
             source: Arc::new(Online::new(cache.clone())),
             store,
             cache,
@@ -218,6 +247,7 @@ impl Services {
             folders: Some(shell::media_folders),
             saved: Some(shell::save_folder),
             nearby: None,
+            sync: None,
             microphone: microphone::record,
         }
     }
@@ -463,6 +493,10 @@ impl Source for Online {
 
     fn picture(&self, id: &str) -> Result<Option<String>> {
         Ok(self.youtube.channel(id, None)?.channel.avatar)
+    }
+
+    fn update(&self) -> Result<Option<Release>> {
+        releases::newer(&self.http, releases::App::Desktop, updates::VERSION)
     }
 }
 

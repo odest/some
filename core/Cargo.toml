@@ -29,12 +29,14 @@ tokio = { version = "1.53", features = ["macros", "rt-multi-thread", "sync", "ti
 tokio-stream = "0.1"
 tokio-util = "0.7"
 roxmltree = "0.21"
+# Keeps what the user has. SQLite itself is in the public domain and built along. MIT.
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # SponsorBlock is asked with a hash. MIT or Apache-2.0.
 sha2 = "0.11"
 ureq = { version = "3.6", default-features = false, features = ["gzip"] }
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["serde", "v4"] }
 # A Google Takeout with the user's subscriptions is a zip.
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
