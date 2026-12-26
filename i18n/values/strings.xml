@@ -164,6 +164,11 @@
     <string name="transfer_no_files">There are no files in it</string>
     <!-- Nothing can be pasted -->
     <string name="transfer_nothing_copied">Nothing to paste</string>
+    <!-- Shows what others see this device as, and where they reach it, as in the lines below -->
+    <string name="transfer_about">This device</string>
+    <string name="transfer_name">Device name</string>
+    <string name="transfer_address" translatable="false">IP</string>
+    <string name="transfer_port" translatable="false">Port</string>
     <string name="transfer_devices">Nearby devices</string>
     <!-- Looks for them once more -->
     <string name="transfer_search">Look for devices</string>

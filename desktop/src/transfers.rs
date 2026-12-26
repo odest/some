@@ -1221,6 +1221,26 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_popup_tells_about_this_computer(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.open_transfers(cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let button = cx.debug_bounds("about-here").expect("the button").center();
+        let mut press = |at| {
+            cx.simulate_click(at, Modifiers::none());
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.open_menu)
+        };
+        assert_eq!(press(button), Some("about-here"));
+        assert_eq!(press(button), None);
+        assert_eq!(press(button), Some("about-here"));
+        assert_eq!(press(point(px(700.), px(700.))), None);
+    }
+
+    #[gpui_kit::test]
     fn an_offer_waits_for_its_answer(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let offered = State {

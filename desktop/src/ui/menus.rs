@@ -143,6 +143,38 @@ pub fn button_menu(
     .on_open_change(ui.on(move |app, open: &bool, _, _| app.open_menu = open.then_some(key)))
 }
 
+/// An icon button that shows `content` under it, which is only looked at. While that is open, a press
+/// anywhere closes it.
+pub fn info_button(
+    ui: &Ui,
+    key: &'static str,
+    symbol: Icon,
+    label: &'static str,
+    open: bool,
+    content: Div,
+) -> gpui_base::Popover {
+    let popup = content
+        .p(rem(16.))
+        .max_w(rem(320.))
+        .rounded(rem(16.))
+        .bg(color(ColorRole::SURFACE_CONTAINER_HIGH))
+        .shadow_md();
+    let button = IconButton::new(key, symbol, label)
+        .on_click(ui.act(move |app, _, _| app.open_menu = Some(key)));
+    gpui_base::Popover::new((ElementId::from(key), "popup"))
+        .anchor(Anchor::TopRight)
+        .offset(px(4.))
+        .trigger_with(move |_, _, _| {
+            div()
+                .debug_selector(move || key.into())
+                .child(tip(button, key, label))
+                .into_any_element()
+        })
+        .content(move |_, _, _| popup)
+        .open(open)
+        .on_open_change(ui.on(move |app, open: &bool, _, _| app.open_menu = open.then_some(key)))
+}
+
 /// A button that names the `picked` one of `labels` and lets another be picked from a menu.
 pub fn choice_menu(
     app: &SomeApp,

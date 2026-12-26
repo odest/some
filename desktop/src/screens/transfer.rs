@@ -9,7 +9,7 @@ use crate::{
     dimens::*,
     local::{self, Form, form},
     pictures::{self, picture},
-    transfers::{Picked, What, status},
+    transfers::{Picked, Transfers, What, status},
     ui::*,
     words,
 };
@@ -33,10 +33,24 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         .child(selection(app, ui))
         .child(devices(app, ui));
     let page = under_bar(
-        page_bar(ui, texts::transfer_title(), None, None),
+        page_bar(ui, texts::transfer_title(), None, Some(about_here(app, ui))),
         scroll_page(ui, "transfer", 0., content),
     );
     takes_files(ui, page)
+}
+
+/// Tells what others see this computer as, and where they reach it.
+fn about_here(app: &SomeApp, ui: &Ui) -> AnyElement {
+    const KEY: &str = "about-here";
+    let Transfers { state, name, .. } = &app.transfers;
+    let mut facts = vec![(texts::transfer_name(), name.to_string())];
+    if let Some(address) = state.addresses.first().filter(|_| state.visible) {
+        facts.push((texts::transfer_address(), address.to_string()));
+        facts.push((texts::transfer_port(), state.port.to_string()));
+    }
+    let open = app.open_menu == Some(KEY);
+    let label = texts::transfer_about();
+    info_button(ui, KEY, icon("info"), label, open, table(facts)).into_any_element()
 }
 
 /// `page` with files that are dropped anywhere on it being meant for what is to be sent.

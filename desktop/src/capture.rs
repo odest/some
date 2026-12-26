@@ -409,7 +409,10 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.tab = Tab::Tools;
             app.open(Page::Transfer);
             app.transfers.name = "Example computer".into();
-            app.transfers.state.visible = true;
+            let state = &mut app.transfers.state;
+            state.visible = true;
+            state.addresses = vec![[192, 0, 2, 20].into()];
+            state.port = 53317;
         }
         "picked-files" => app.open(Page::PickedFiles),
         "add-files" => app.ask(Dialog::AddFiles),

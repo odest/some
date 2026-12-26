@@ -136,6 +136,8 @@
     <string name="transfer_copied_picture">Yapıştırılan resim</string>
     <string name="transfer_no_files">İçinde dosya yok</string>
     <string name="transfer_nothing_copied">Yapıştırılacak bir şey yok</string>
+    <string name="transfer_about">Bu cihaz</string>
+    <string name="transfer_name">Cihaz adı</string>
     <string name="transfer_devices">Yakındaki cihazlar</string>
     <string name="transfer_search">Cihaz ara</string>
     <string name="transfer_searching">Cihazlar aranıyor…</string>
