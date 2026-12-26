@@ -19,6 +19,7 @@ pub mod nearby;
 mod numbers;
 mod page;
 pub mod recognition;
+pub mod releases;
 mod segments;
 pub mod sponsorblock;
 mod store;

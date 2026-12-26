@@ -65,6 +65,9 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 - **The fingerprint is Audile's Rust code**, in `core/src/recognition/`, nearly as it is there, so that
   its fixes can be taken over. Shazam gets the fingerprint, never the sound, and no place: where it asks
   for a time zone, every device names the same one.
+- **New versions are looked for on GitHub**, in the list of the latest 30 releases (`core/src/releases.rs`).
+  Both apps are released from one repository, so the one GitHub calls the latest may be the other app's.
+  A release counts once it has a file to install: the files come some minutes after it.
 - **LocalSend's core is a copy, not a dependency** ([why, and how to update it](../core/localsend/README.md)),
   and nothing outside `core/src/nearby/` sees its types, so a new version only changes something there.
 - **LocalSend's core is asynchronous and `some-core` waits.** `nearby` has a small tokio runtime of its
