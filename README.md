@@ -155,7 +155,7 @@ cargo test --workspace --exclude localsend   # run unit tests
     <th colspan="2">File transfer</th>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="assets/screenshots/desktop/file-transfer.webp" alt="File transfer with a place to drop files and the devices nearby" width="380"></td>
+    <td colspan="2" align="center"><img src="assets/screenshots/desktop/file-transfer.webp" alt="File transfer with buttons for what to send and the devices nearby" width="380"></td>
   </tr>
 </table>
 
