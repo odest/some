@@ -164,6 +164,11 @@ impl Arriving {
         }
     }
 
+    /// Its place among the files of the transfer.
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
     /// What it can be called here, with `/` between the folders it is in, if it is a part of one.
     /// There may be a file of that name already.
     pub fn name(&self) -> &str {
