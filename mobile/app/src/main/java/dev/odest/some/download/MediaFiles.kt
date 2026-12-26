@@ -3,13 +3,17 @@ package dev.odest.some.download
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
+import kotlin.coroutines.resume
 
 /** The folders of the device that other apps find files in, too. */
 internal enum class SharedFolder(val path: String) {
@@ -24,6 +28,9 @@ internal enum class MediaKind(val folder: SharedFolder, val mimeType: String, va
     VIDEO(SharedFolder.MOVIES, "video/mp4", "mp4"),
 }
 
+/** How long to wait for the media scanner. The file is there without it. */
+private const val SCAN_TIMEOUT_MS = 5_000L
+
 /** Characters file systems don't allow in names. */
 private val UNSAFE_NAME = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 
@@ -36,24 +43,31 @@ internal suspend fun saveMedia(
     kind: MediaKind,
     name: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
-) = saveFile(context, kind.folder, "$name.${kind.extension}", kind.mimeType, write)
+) {
+    saveFile(context, kind.folder, "$name.${kind.extension}", kind.mimeType, write = write)
+}
 
 /**
  * Saves a new file named [name] into the shared [folder], letting [write] fill it through a
  * readable and writable descriptor, which MP4 muxing needs. If [write] fails, the file is removed. A
- * file of that name stays, and the new one gets a number.
+ * file of that name stays, and the new one gets a number. With [within], it goes into that folder in
+ * there, which is made if it isn't there.
+ *
+ * @return Where the file is in MediaStore, or null if it couldn't be found there.
  */
 internal suspend fun saveFile(
     context: Context,
     folder: SharedFolder,
     name: String,
     mimeType: String,
+    within: String? = null,
     write: suspend (ParcelFileDescriptor) -> Unit,
-) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        saveToMediaStore(context, folder, name, mimeType, write)
+): Uri? {
+    val path = listOfNotNull(folder.path, within).joinToString("/")
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        saveToMediaStore(context, folder, path, name, mimeType, write)
     } else {
-        saveToFolder(context, folder, name, mimeType, write)
+        saveToFolder(context, path, name, mimeType, write)
     }
 }
 
@@ -65,10 +79,11 @@ internal suspend fun saveFile(
 private suspend fun saveToMediaStore(
     context: Context,
     folder: SharedFolder,
+    path: String,
     name: String,
     mimeType: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
-) {
+): Uri {
     val resolver = context.contentResolver
     val collection = when (folder) {
         SharedFolder.MUSIC -> MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
@@ -78,7 +93,7 @@ private suspend fun saveToMediaStore(
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, folder.path)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, path)
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val uri = resolver.insert(collection, values) ?: throw IOException("MediaStore didn't add $name")
@@ -90,18 +105,19 @@ private suspend fun saveToMediaStore(
         resolver.delete(uri, null, null)
         throw e
     }
+    return uri
 }
 
-/** Writes the file into the shared folder directly, then has the media scanner add it. */
+/** Writes the file into the shared folder at [path] directly, then has the media scanner add it. */
 @Suppress("DEPRECATION")
 private suspend fun saveToFolder(
     context: Context,
-    folder: SharedFolder,
+    path: String,
     name: String,
     mimeType: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
-) {
-    val directory = Environment.getExternalStoragePublicDirectory(folder.path)
+): Uri? {
+    val directory = Environment.getExternalStoragePublicDirectory(path)
     if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Can't create $directory")
     // Keeps an earlier file of the same name, as MediaStore does.
     val file = numberedNames(name).map { File(directory, it) }.first { !it.exists() }
@@ -114,7 +130,16 @@ private suspend fun saveToFolder(
         file.delete()
         throw e
     }
-    MediaScannerConnection.scanFile(context, arrayOf(file.path), arrayOf(mimeType), null)
+    return scan(context, file.path, mimeType)
+}
+
+/** Has the media scanner read the file at [path], and says where it is in MediaStore from then on. */
+internal suspend fun scan(context: Context, path: String, mimeType: String?): Uri? = withTimeoutOrNull(SCAN_TIMEOUT_MS) {
+    suspendCancellableCoroutine { continuation ->
+        MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeType)) { _, uri ->
+            if (continuation.isActive) continuation.resume(uri)
+        }
+    }
 }
 
 /** [name], then "[name] (2)" and so on, with the number before its ending. */

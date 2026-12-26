@@ -38,7 +38,7 @@ class SharedFilesTest {
     }
 
     private fun save(name: String, write: suspend (ParcelFileDescriptor) -> Unit) =
-        runBlocking { saveFile(context, SharedFolder.DOWNLOADS, name, mimeType(name), write) }
+        runBlocking { saveFile(context, SharedFolder.DOWNLOADS, name, mimeType(name), write = write) }
 
     private fun save(name: String, text: String) =
         save(name) { ParcelFileDescriptor.AutoCloseOutputStream(it.dup()).use { file -> file.write(text.toByteArray()) } }
@@ -65,6 +65,17 @@ class SharedFilesTest {
         assertEquals(setOf(5L, 10L), picked.mapTo(HashSet()) { it.size })
         assertTrue("$NAME.txt" in picked.map { it.name })
         assertEquals(2, picked.distinctBy { it.name }.size)
+    }
+
+    @Test
+    fun aFolderIsPutAmongTheDownloads() {
+        runBlocking { saveFile(context, SharedFolder.DOWNLOADS, "$NAME.mp3", "audio/mpeg", "$NAME/inner") {} }
+        val columns = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)
+        val folder = context.contentResolver.query(saved().values.single(), columns, null, null, null)!!.use { cursor ->
+            cursor.moveToFirst()
+            cursor.getString(0)
+        }
+        assertEquals("Download/$NAME/inner/", folder)
     }
 
     @Test

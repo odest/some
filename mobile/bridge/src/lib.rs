@@ -4,6 +4,7 @@
 //! Calls block until the answer is there, so Kotlin makes them on `Dispatchers.IO`.
 
 mod download;
+mod media;
 mod music;
 mod nearby;
 mod recognition;

@@ -1388,7 +1388,7 @@ internal fun SongRow(
     artShape: Shape,
     isCurrent: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     checked: Boolean = false,
 ) {

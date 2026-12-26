@@ -182,12 +182,12 @@ fn word(word: Div) -> Div {
 }
 
 #[cfg(windows)]
-fn frame_view(frame: crate::film::Picture, corner: f32) -> impl IntoElement {
+pub fn frame_view(frame: crate::film::Picture, corner: f32) -> impl IntoElement {
     surface(frame).size_full().rounded(rem(corner))
 }
 
 #[cfg(not(windows))]
-fn frame_view(_: crate::film::Picture, _: f32) -> impl IntoElement {
+pub fn frame_view(_: crate::film::Picture, _: f32) -> impl IntoElement {
     div()
 }
 

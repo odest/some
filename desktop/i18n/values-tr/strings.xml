@@ -31,7 +31,15 @@
 
     <!-- Sending files to the devices on the same network -->
     <string name="transfer_drop">Dosyaları buraya bırak</string>
-    <string name="transfer_no_folders">Klasörler gönderilemez.</string>
+    <string name="transfer_choose">Dosya seç</string>
+
+    <!-- The tools that make a new file of one of the user's songs or videos -->
+    <string name="media_drop">Şarkıyı ya da videoyu buraya bırak</string>
+    <string name="media_drop_video">Videoyu buraya bırak</string>
+    <string name="media_drop_song">Şarkıyı buraya bırak</string>
+    <string name="media_drop_cover">Resmi buraya bırak</string>
+    <string name="media_choose_other">Başka dosya seç</string>
+    <string name="media_put_away">Dosyayı kapat</string>
 
     <!-- What can be done with songs and videos -->
     <string name="podcast">Podcast</string>
@@ -58,7 +66,6 @@
     <string name="music_hide_queue">Sırayı gizle</string>
     <string name="track_unavailable">Bu şarkı çalınamıyor</string>
     <string name="track_play_failed">Çalınamadı. Bağlantını kontrol edip tekrar dene.</string>
-    <string name="player_position">Konum</string>
     <string name="player_go_live">Canlıya git</string>
     <string name="player_quality_auto_at">Otomatik (%1$s)</string>
     <string name="player_subtitles_error">Altyazı yüklenemedi</string>

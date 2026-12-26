@@ -26,6 +26,26 @@ pub fn file_name(name: &str) -> String {
     name
 }
 
+/// As [`file_name`] for a file in a folder, which is named with where it is in there. What this gives
+/// has `/` between the folders and can't lead out of where it is put either.
+pub fn file_path(name: &str) -> String {
+    let parts = name.split(['/', '\\']);
+    let parts = parts.filter(|part| !matches!(part.trim(), "" | "." | ".."));
+    let parts: Vec<String> = parts.map(file_name).collect();
+    match parts.is_empty() {
+        true => file_name(""),
+        false => parts.join("/"),
+    }
+}
+
+/// What a file with `text` is called: how its first line begins.
+pub fn text_file(text: &str) -> String {
+    const LETTERS: usize = 40;
+    let line = text.trim_start().lines().next().unwrap_or_default();
+    let begins: String = line.chars().take(LETTERS).collect();
+    file_name(&format!("{}.txt", begins.trim()))
+}
+
 /// `name` cut before its ending, which says what it is, if it is too long.
 fn shortened(name: &str) -> String {
     if name.len() <= LONGEST {
@@ -110,6 +130,30 @@ mod tests {
         assert_eq!(file_name(".nomedia"), "_.nomedia");
         #[cfg(windows)]
         assert_eq!(file_name("con.txt"), "_.txt");
+    }
+
+    #[test]
+    fn a_text_is_called_what_it_begins_with() {
+        assert_eq!(text_file("\n Milk, eggs\nand bread"), "Milk, eggs.txt");
+        assert_eq!(text_file(&"ø".repeat(90)), "ø".repeat(40) + ".txt");
+        assert_eq!(text_file("https://a/b"), "https___a_b.txt");
+    }
+
+    #[test]
+    fn a_folder_stays_where_it_is_put() {
+        assert_eq!(file_path("Folder/inner/a.txt"), "Folder/inner/a.txt");
+        assert_eq!(file_path("Folder\\inner\\a.txt"), "Folder/inner/a.txt");
+        assert_eq!(file_path("a.txt"), "a.txt");
+        for name in ["../../up", "/up", "./up", "..\\up", "//up/", " .. /up"] {
+            assert_eq!(file_path(name), "up", "{name}");
+        }
+        for name in ["", "/", "..", "../.."] {
+            assert_eq!(file_path(name), "untitled", "{name}");
+        }
+        assert_eq!(file_path("folder/.nomedia"), "folder/_.nomedia");
+        #[cfg(windows)]
+        assert_eq!(file_path("C:\\con\\up"), "C_/_/up");
+        assert_eq!(file_path("a\u{202e}/\u{202e}/b"), "a/untitled/b");
     }
 
     #[test]

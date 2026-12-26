@@ -16,7 +16,7 @@ mod sending;
 #[cfg(test)]
 mod tests;
 
-use std::{path::PathBuf, sync::Arc, time::SystemTime};
+use std::{net::Ipv4Addr, path::PathBuf, sync::Arc, time::SystemTime};
 
 use tokio::runtime::Runtime;
 
@@ -57,7 +57,7 @@ pub struct Device {
 /// A file that another device wants to send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offered {
-    /// What it will be called here
+    /// What it will be called here, with `/` between the folders it is in
     pub name: String,
     pub size: u64,
 }
@@ -77,6 +77,14 @@ impl Offer {
             .iter()
             .fold(0, |sum, file| sum.saturating_add(file.size))
     }
+}
+
+/// A text that another device has sent, until it is [closed](Nearby::close_text) here.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Text {
+    pub id: String,
+    pub from: Device,
+    pub text: String,
 }
 
 /// Why nothing moves anymore.
@@ -100,8 +108,6 @@ pub enum End {
     StoppedThere,
     /// There is no room left for it here.
     Full,
-    /// The other side sent a folder or a text, neither of which is received here. It was refused.
-    Unsupported,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,6 +118,80 @@ pub enum Stage {
     Ended(End),
 }
 
+/// Why a file didn't arrive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// It is gone from this device, or isn't as large as it was when it was offered.
+    Unread,
+    /// The other side couldn't take it.
+    Untaken,
+    /// It couldn't be saved here.
+    Unsaved,
+    /// Not all of it came, or something else than what was sent.
+    Damaged,
+    /// The transfer ended before it was there.
+    Left,
+}
+
+/// What has become of a file so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fate {
+    Waiting,
+    Moving,
+    Arrived,
+    Failed(Failure),
+    /// The other side only wants others.
+    Unwanted,
+}
+
+/// A file of a [`Transfer`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// With `/` between the folders it is in
+    pub name: Arc<str>,
+    pub size: u64,
+    pub moved: u64,
+    pub fate: Fate,
+}
+
+impl Part {
+    fn new(name: &str, size: u64) -> Self {
+        Self {
+            name: name.into(),
+            size,
+            moved: 0,
+            fate: Fate::Waiting,
+        }
+    }
+
+    /// How far it has come, from 0 to 1.
+    pub fn progress(&self) -> f32 {
+        match self.fate {
+            Fate::Arrived => 1.,
+            _ => share(self.moved, self.size),
+        }
+    }
+
+    /// Whether it is on its way or is going to be.
+    fn is_ahead(&self) -> bool {
+        matches!(self.fate, Fate::Waiting | Fate::Moving)
+    }
+
+    /// How much of the way is behind it. One that failed has nothing more ahead.
+    fn covered(&self) -> u64 {
+        match self.fate {
+            Fate::Unwanted => 0,
+            Fate::Waiting | Fate::Moving | Fate::Failed(Failure::Left) => self.moved,
+            Fate::Arrived | Fate::Failed(_) => self.size,
+        }
+    }
+}
+
+/// How much `done` is of `all`, from 0 to 1.
+fn share(done: u64, all: u64) -> f32 {
+    (done as f64 / all.max(1) as f64).min(1.) as f32
+}
+
 /// Files on their way to or from another device, or what became of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transfer {
@@ -120,37 +200,70 @@ pub struct Transfer {
     /// Whether they go there, rather than come from there
     pub sending: bool,
     pub stage: Stage,
-    /// The file that moves, or moved last
-    pub name: String,
-    /// How many files there are, and how many of them have arrived
-    pub files: usize,
-    pub arrived: usize,
-    /// How many didn't make it
-    pub failed: usize,
-    /// How large all of them are, and how much has moved
-    pub size: u64,
-    pub moved: u64,
+    /// In the order they were offered in, or by their names if they come from there
+    pub files: Vec<Part>,
     /// In bytes a second, or 0 while nobody knows
     pub speed: u64,
 }
 
 impl Transfer {
+    /// Those of the files that the other side wants, as far as that is known.
+    fn wanted(&self) -> impl Iterator<Item = &Part> {
+        let files = self.files.iter();
+        files.filter(|file| file.fate != Fate::Unwanted)
+    }
+
+    /// How many files there are to move.
+    pub fn count(&self) -> usize {
+        self.wanted().count()
+    }
+
+    pub fn arrived(&self) -> usize {
+        let files = self.files.iter();
+        files.filter(|file| file.fate == Fate::Arrived).count()
+    }
+
+    /// How many didn't make it.
+    pub fn failed(&self) -> usize {
+        let files = self.files.iter();
+        let failed = files.filter(|file| matches!(file.fate, Fate::Failed(_)));
+        failed.count()
+    }
+
+    /// How large all of them are together.
+    pub fn size(&self) -> u64 {
+        let files = self.wanted();
+        files.fold(0, |sum, file| sum.saturating_add(file.size))
+    }
+
+    /// How much of that has moved.
+    pub fn moved(&self) -> u64 {
+        self.files.iter().map(|file| file.moved).sum()
+    }
+
     /// How far it has come, from 0 to 1.
     pub fn progress(&self) -> f32 {
-        match self.size {
-            0 => self.arrived as f32 / self.files.max(1) as f32,
-            size => (self.moved as f64 / size as f64).min(1.) as f32,
+        match self.size() {
+            0 => share(self.arrived() as u64, self.count() as u64),
+            size => share(self.files.iter().map(Part::covered).sum(), size),
         }
     }
 
     /// The seconds until everything is there, if that can be told.
     pub fn seconds_left(&self) -> Option<u64> {
-        let left = self.size.saturating_sub(self.moved);
+        let ahead = self.files.iter().filter(|file| file.is_ahead());
+        let left: u64 = ahead.map(|file| file.size.saturating_sub(file.moved)).sum();
         (self.stage == Stage::Moving && self.speed > 0).then(|| left.div_ceil(self.speed))
     }
 
     pub fn has_ended(&self) -> bool {
         matches!(self.stage, Stage::Ended(_))
+    }
+
+    /// Whether the other side ever agreed to any of it.
+    pub fn has_begun(&self) -> bool {
+        let is_untouched = self.files.iter().all(|file| file.fate == Fate::Waiting);
+        self.stage == Stage::Moving || !is_untouched
     }
 }
 
@@ -161,22 +274,44 @@ pub struct State {
     pub visible: bool,
     /// Whether there is no network that other devices could be on
     pub offline: bool,
+    /// The addresses of this device, the one that others most likely reach first
+    pub addresses: Vec<Ipv4Addr>,
+    /// Where it is reached there, or 0 before it was ever visible
+    pub port: u16,
     /// The devices that can be sent to, those that were found first at the start
     pub devices: Vec<Device>,
     /// Whether they are looked for because of [`Nearby::refresh`]
     pub refreshing: bool,
     pub offer: Option<Arc<Offer>>,
+    /// The texts that came and weren't closed, the first one first
+    pub texts: Vec<Arc<Text>>,
     /// Those that go on, and those that have ended and weren't [forgotten](Nearby::forget)
     pub transfers: Vec<Transfer>,
 }
 
-/// A file to send.
-#[derive(Clone, Debug)]
+/// A file or a text to send.
+#[derive(Clone, Debug, Default)]
 pub struct Outgoing {
+    /// With `/` between the folders it is in, if it is sent as a part of one
     pub name: String,
     /// In bytes. Exactly as much is sent, or it fails.
     pub size: u64,
     pub modified: Option<SystemTime>,
+    /// All there is of a text, for which no file is asked. The other side shows one that comes
+    /// alone, and saves it as a file otherwise.
+    pub text: Option<String>,
+}
+
+impl Outgoing {
+    /// `text`, called what it begins with where it is saved as a file.
+    pub fn text(text: String) -> Self {
+        Self {
+            name: names::text_file(&text),
+            size: text.len() as u64,
+            modified: None,
+            text: Some(text),
+        }
+    }
 }
 
 /// This device among the others. It is on the network from [`Self::show`] to [`Self::hide`].
@@ -267,6 +402,13 @@ impl Nearby {
 
     pub fn refuse(&self, id: &str) {
         self.engine.refuse(id);
+    }
+
+    /// Leaves the text `id`, which was read, out of the state.
+    pub fn close_text(&self, id: &str) {
+        self.engine
+            .board
+            .change(|state| state.texts.retain(|text| text.id != id));
     }
 
     /// Stops the transfer `id` and tells the other side.

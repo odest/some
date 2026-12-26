@@ -159,7 +159,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         ));
     under_bar(
         page_bar(ui, texts::tab_settings(), None, None),
-        scroll_page(ui, "settings", FULL_WIDTH, 8., content),
+        scroll_page(ui, "settings", 8., content),
     )
 }
 
@@ -186,7 +186,6 @@ fn group(ui: &Ui, title: &'static str, entries: Vec<Entry>) -> Div {
     let beside = ui.content() >= BESIDE;
     div()
         .w_full()
-        .max_w(rem(FORM_MAX_WIDTH))
         .flex()
         .map(|group| {
             if beside {

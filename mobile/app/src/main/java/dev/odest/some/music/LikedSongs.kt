@@ -71,6 +71,11 @@ class LikedSongs(context: Context) {
         }
     }
 
+    /** Shows [song] as it is now, if it is liked. */
+    fun replace(song: LikedSong) {
+        scope.launch { update { current -> current.map { if (it.id == song.id) song else it } } }
+    }
+
     private suspend fun update(transform: (List<LikedSong>) -> List<LikedSong>) {
         store.edit { prefs -> prefs[KEY] = json.encodeToString(transform(decode(prefs))) }
     }

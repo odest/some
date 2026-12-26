@@ -16,7 +16,7 @@ use tokio::{
 };
 
 use super::{
-    End,
+    End, Failure, Fate,
     engine::{Engine, Moving},
     names,
 };
@@ -104,6 +104,8 @@ impl Drop for Receiving {
 pub struct Arriving {
     engine: Arc<Engine>,
     moving: Arc<Moving>,
+    /// Its place in the transfer
+    index: usize,
     /// What it can be called here
     name: String,
     size: u64,
@@ -117,7 +119,6 @@ struct Inner {
     target: Option<oneshot::Sender<FileUploadTarget>>,
     /// Tells the sender what became of it
     verdict: Option<oneshot::Sender<Result<(), String>>>,
-    written: u64,
     ended: bool,
 }
 
@@ -129,6 +130,16 @@ fn is_full(error: &io::Error) -> bool {
     )
 }
 
+/// Why a file that couldn't be written didn't arrive.
+fn failure(error: &io::Error) -> Failure {
+    match error.kind() {
+        ErrorKind::UnexpectedEof | ErrorKind::InvalidData | ErrorKind::ConnectionAborted => {
+            Failure::Damaged
+        }
+        _ => Failure::Unsaved,
+    }
+}
+
 impl Arriving {
     pub(super) fn new(
         engine: Arc<Engine>,
@@ -138,23 +149,28 @@ impl Arriving {
     ) -> Self {
         moving.busy.fetch_add(1, Ordering::Relaxed);
         Self {
+            index: moving.places.get(&file.id).copied().unwrap_or(usize::MAX),
             engine,
             moving,
-            name: names::file_name(&file.file_name),
+            name: names::file_path(&file.file_name),
             size: file.size,
             modified: file.metadata.and_then(|metadata| metadata.modified_time()),
             hash: file.sha256,
             inner: Mutex::new(Inner {
                 target: Some(target),
                 verdict: None,
-                written: 0,
                 ended: false,
             }),
         }
     }
 
-    /// What it can be called here. It has no folders in it, and there may be a file of that name
-    /// already.
+    /// Its place among the files of the transfer.
+    pub fn index(&self) -> usize {
+        self.index
+    }
+
+    /// What it can be called here, with `/` between the folders it is in, if it is a part of one.
+    /// There may be a file of that name already.
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -172,9 +188,9 @@ impl Arriving {
         let (sender, pieces) = mpsc::channel(16);
         let (verdict, result) = oneshot::channel();
         inner.verdict = Some(verdict);
-        self.engine.board.transfer(self.moving.id, |transfer| {
-            transfer.name.clone_from(&self.name);
-        });
+        self.engine
+            .board
+            .file(self.moving.id, self.index, |file| file.fate = Fate::Moving);
         let stream = FileUploadTarget::Stream {
             binary_tx: sender,
             result_rx: result,
@@ -183,12 +199,7 @@ impl Arriving {
             self.moving.cut.store(true, Ordering::Relaxed);
             return Err(ErrorKind::ConnectionAborted.into());
         }
-        let written = self.engine.runtime.block_on(self.pour(pieces, &file));
-        inner.written = written
-            .as_ref()
-            .copied()
-            .unwrap_or_else(|(written, _)| *written);
-        written.map_err(|(_, error)| error)?;
+        self.engine.runtime.block_on(self.pour(pieces, &file))?;
         if let Some(modified) = self.modified {
             // Not every place keeps it.
             _ = file.set_times(FileTimes::new().set_modified(modified));
@@ -196,12 +207,8 @@ impl Arriving {
         Ok(())
     }
 
-    /// Writes what comes as `pieces` into `file`, and says how much that was.
-    async fn pour(
-        &self,
-        mut pieces: mpsc::Receiver<Bytes>,
-        file: &File,
-    ) -> Result<u64, (u64, io::Error)> {
+    /// Writes what comes as `pieces` into `file`.
+    async fn pour(&self, mut pieces: mpsc::Receiver<Bytes>, file: &File) -> io::Result<()> {
         let mut file = BufWriter::with_capacity(PIECE, file);
         let mut hasher = self.hash.as_ref().map(|_| Sha256::new());
         let mut written = 0;
@@ -209,43 +216,44 @@ impl Arriving {
             let piece = tokio::select! {
                 biased;
                 () = self.moving.ended.cancelled() => {
-                    return Err((written, ErrorKind::Interrupted.into()));
+                    return Err(ErrorKind::Interrupted.into());
                 }
                 piece = timeout(STALLED, pieces.recv()) => piece,
             };
             let Ok(piece) = piece else {
                 self.engine.end(self.moving.id, End::Lost);
-                return Err((written, ErrorKind::TimedOut.into()));
+                return Err(ErrorKind::TimedOut.into());
             };
             let Some(piece) = piece else {
                 break;
             };
             if written + piece.len() as u64 > self.size {
                 let more = "it is larger than it was said to be";
-                return Err((written, io::Error::new(ErrorKind::InvalidData, more)));
+                return Err(io::Error::new(ErrorKind::InvalidData, more));
             }
             // This thread has nothing else to do, so it may wait for the disk.
-            file.write_all(&piece).map_err(|error| (written, error))?;
+            file.write_all(&piece)?;
             if let Some(hasher) = &mut hasher {
                 hasher.update(&piece);
             }
             written += piece.len() as u64;
-            self.engine.moved(&self.moving, piece.len() as u64);
+            let moving = &self.moving;
+            self.engine.moved(moving, self.index, piece.len() as u64);
         }
-        file.flush().map_err(|error| (written, error))?;
+        file.flush()?;
         if written < self.size {
             self.moving.cut.store(true, Ordering::Relaxed);
-            return Err((written, ErrorKind::UnexpectedEof.into()));
+            return Err(ErrorKind::UnexpectedEof.into());
         }
         if let (Some(hasher), Some(hash)) = (hasher, &self.hash) {
             let is = hasher.finalize();
             let is: String = is.iter().map(|byte| format!("{byte:02x}")).collect();
             if !is.eq_ignore_ascii_case(hash) {
                 let other = "it isn't what was sent";
-                return Err((written, io::Error::new(ErrorKind::InvalidData, other)));
+                return Err(io::Error::new(ErrorKind::InvalidData, other));
             }
         }
-        Ok(written)
+        Ok(())
     }
 
     /// Tells the other side whether the file is where it belongs now. Without room for it, there is
@@ -256,16 +264,13 @@ impl Arriving {
             return;
         }
         self.moving.busy.fetch_sub(1, Ordering::Relaxed);
-        let left = self.size.saturating_sub(inner.written);
         self.engine
             .board
-            .transfer(self.moving.id, |transfer| match &saved {
-                Ok(()) => transfer.arrived += 1,
-                Err(_) if transfer.has_ended() => {}
-                Err(_) => {
-                    transfer.failed += 1;
-                    transfer.moved += left;
-                }
+            .file(self.moving.id, self.index, |file| match &saved {
+                Ok(()) => file.fate = Fate::Arrived,
+                // Why the transfer ended is why this did.
+                Err(_) if !file.is_ahead() => {}
+                Err(error) => file.fate = Fate::Failed(failure(error)),
             });
         let full = saved.as_ref().is_err_and(is_full);
         if let Err(error) = &saved {

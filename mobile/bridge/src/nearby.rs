@@ -2,7 +2,7 @@ use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
-use some_core::nearby::{self, End, Stage};
+use some_core::nearby::{self, End, Failure, Fate, Stage};
 
 use crate::{CoreException, Result, download::opened};
 
@@ -42,6 +42,14 @@ pub struct NearbyOffer {
     pub size: i64,
 }
 
+/// A text that another device has sent, until it is closed.
+#[derive(uniffi::Record)]
+pub struct NearbyText {
+    pub id: String,
+    pub from: NearbyDevice,
+    pub text: String,
+}
+
 /// Where a transfer stands. All but the first two are how it can end.
 #[derive(uniffi::Enum)]
 pub enum TransferStage {
@@ -62,8 +70,36 @@ pub enum TransferStage {
     StoppedThere,
     /// There is no room left for it here.
     Full,
-    /// The other side sent a folder or a text, neither of which is received here.
-    Unsupported,
+}
+
+/// What has become of a file so far. All after the first three are why it didn't arrive.
+#[derive(uniffi::Enum)]
+pub enum FileFate {
+    Waiting,
+    Moving,
+    Arrived,
+    /// The other side only wants others.
+    Unwanted,
+    /// It is gone from this phone, or isn't as large as it was when it was offered.
+    Unread,
+    /// The other side couldn't take it.
+    Untaken,
+    /// It couldn't be saved here.
+    Unsaved,
+    /// Not all of it came, or something else than what was sent.
+    Damaged,
+    /// The transfer ended before it was there.
+    Left,
+}
+
+/// A file of a transfer. The size is in bytes.
+#[derive(uniffi::Record)]
+pub struct TransferFile {
+    pub name: String,
+    pub size: i64,
+    /// From 0 to 1
+    pub progress: f32,
+    pub fate: FileFate,
 }
 
 /// Files on their way to or from another device, or what became of them.
@@ -74,9 +110,11 @@ pub struct Transfer {
     /// Whether they go there, rather than come from there
     pub sending: bool,
     pub stage: TransferStage,
-    /// The file that moves, or moved last
-    pub name: String,
-    pub files: i32,
+    /// Whether the other side ever agreed to any of it
+    pub has_begun: bool,
+    pub files: Vec<TransferFile>,
+    /// How many of them there are to move
+    pub count: i32,
     pub arrived: i32,
     pub failed: i32,
     /// In bytes, of all of them
@@ -98,22 +136,31 @@ pub struct NearbyState {
     pub visible: bool,
     /// Whether there is no network that other devices could be on
     pub offline: bool,
+    /// The addresses of this phone, the one that others most likely reach first
+    pub addresses: Vec<String>,
+    /// Where it is reached there, or 0 before it was ever visible
+    pub port: i32,
     pub devices: Vec<NearbyDevice>,
     /// Whether they are looked for because of [`Nearby::refresh`]
     pub refreshing: bool,
     pub offer: Option<NearbyOffer>,
+    /// Those that weren't closed, the first one first
+    pub texts: Vec<NearbyText>,
     /// The newest first
     pub transfers: Vec<Transfer>,
 }
 
-/// A file to send.
+/// A file or a text to send.
 #[derive(uniffi::Record)]
 pub struct OutgoingFile {
+    /// With `/` between the folders it is in, if it is sent as a part of one
     pub name: String,
     /// In bytes. Exactly as much is sent, or it fails.
     pub size: i64,
     /// In milliseconds since 1970
     pub modified: Option<i64>,
+    /// All there is of a text, which is named and measured by itself
+    pub text: Option<String>,
 }
 
 /// More than Kotlin can count doesn't exist.
@@ -155,6 +202,32 @@ impl From<&nearby::Offer> for NearbyOffer {
     }
 }
 
+impl From<&nearby::Text> for NearbyText {
+    fn from(text: &nearby::Text) -> Self {
+        Self {
+            id: text.id.clone(),
+            from: text.from.clone().into(),
+            text: text.text.clone(),
+        }
+    }
+}
+
+impl From<OutgoingFile> for nearby::Outgoing {
+    fn from(file: OutgoingFile) -> Self {
+        if let Some(text) = file.text {
+            return Self::text(text);
+        }
+        let since = |at: i64| Some(Duration::from_millis(at.try_into().ok()?));
+        let modified = file.modified.and_then(since);
+        Self {
+            name: file.name,
+            size: file.size.max(0) as u64,
+            modified: modified.and_then(|since| UNIX_EPOCH.checked_add(since)),
+            text: None,
+        }
+    }
+}
+
 impl From<Stage> for TransferStage {
     fn from(stage: Stage) -> Self {
         match stage {
@@ -170,8 +243,36 @@ impl From<Stage> for TransferStage {
                 End::StoppedHere => Self::StoppedHere,
                 End::StoppedThere => Self::StoppedThere,
                 End::Full => Self::Full,
-                End::Unsupported => Self::Unsupported,
             },
+        }
+    }
+}
+
+impl From<Fate> for FileFate {
+    fn from(fate: Fate) -> Self {
+        match fate {
+            Fate::Waiting => Self::Waiting,
+            Fate::Moving => Self::Moving,
+            Fate::Arrived => Self::Arrived,
+            Fate::Unwanted => Self::Unwanted,
+            Fate::Failed(failure) => match failure {
+                Failure::Unread => Self::Unread,
+                Failure::Untaken => Self::Untaken,
+                Failure::Unsaved => Self::Unsaved,
+                Failure::Damaged => Self::Damaged,
+                Failure::Left => Self::Left,
+            },
+        }
+    }
+}
+
+impl From<&nearby::Part> for TransferFile {
+    fn from(file: &nearby::Part) -> Self {
+        Self {
+            name: file.name.to_string(),
+            size: long(file.size),
+            progress: file.progress(),
+            fate: file.fate.into(),
         }
     }
 }
@@ -182,16 +283,17 @@ impl From<nearby::Transfer> for Transfer {
             id: long(transfer.id),
             sending: transfer.sending,
             stage: transfer.stage.into(),
-            files: int(transfer.files),
-            arrived: int(transfer.arrived),
-            failed: int(transfer.failed),
-            size: long(transfer.size),
-            moved: long(transfer.moved),
+            has_begun: transfer.has_begun(),
+            files: transfer.files.iter().map(Into::into).collect(),
+            count: int(transfer.count()),
+            arrived: int(transfer.arrived()),
+            failed: int(transfer.failed()),
+            size: long(transfer.size()),
+            moved: long(transfer.moved()),
             progress: transfer.progress(),
             speed: long(transfer.speed),
             seconds_left: transfer.seconds_left().map(long),
             device: transfer.device.into(),
-            name: transfer.name,
         }
     }
 }
@@ -202,9 +304,12 @@ impl From<(u64, nearby::State)> for NearbyState {
             count: long(count),
             visible: state.visible,
             offline: state.offline,
+            addresses: state.addresses.iter().map(ToString::to_string).collect(),
+            port: state.port.into(),
             devices: state.devices.into_iter().map(Into::into).collect(),
             refreshing: state.refreshing,
             offer: state.offer.as_deref().map(Into::into),
+            texts: state.texts.iter().map(|text| (&**text).into()).collect(),
             transfers: state.transfers.into_iter().map(Into::into).collect(),
         }
     }
@@ -270,13 +375,7 @@ impl Nearby {
 
     /// Offers `files` to the device `id`, and null if it isn't there anymore.
     pub fn send(&self, id: &str, files: Vec<OutgoingFile>) -> Option<Arc<Sending>> {
-        let files = files.into_iter().map(|file| nearby::Outgoing {
-            name: file.name,
-            size: file.size.max(0) as u64,
-            modified: file
-                .modified
-                .and_then(|at| UNIX_EPOCH.checked_add(Duration::from_millis(at.try_into().ok()?))),
-        });
+        let files = files.into_iter().map(Into::into);
         let sending = self.0.send(id, files.collect())?;
         Some(Arc::new(Sending(sending)))
     }
@@ -288,6 +387,11 @@ impl Nearby {
 
     pub fn refuse(&self, id: &str) {
         self.0.refuse(id);
+    }
+
+    /// Leaves the text `id`, which was read, out of the state.
+    pub fn close_text(&self, id: &str) {
+        self.0.close_text(id);
     }
 
     /// Stops the transfer `id` and tells the other side. One that has ended stays as it is.
@@ -317,6 +421,13 @@ impl Sending {
         long(self.0.id())
     }
 
+    /// Offers the file at `index`, which didn't arrive, once more after the transfer has ended. That
+    /// goes on with it through what this gives, unless it can't.
+    pub fn again(&self, index: i32) -> Option<Arc<Self>> {
+        let sending = self.0.again(index as usize)?;
+        Some(Arc::new(Self(sending)))
+    }
+
     /// Waits for the other side to say which of the files it wants, by their places in what was
     /// offered. Each has to be [sent](Self::send) then.
     pub fn answer(&self) -> Vec<i32> {
@@ -324,7 +435,7 @@ impl Sending {
     }
 
     /// Sends the one at `index`, read from what is open as `descriptor`, and closes that. It is null
-    /// if the file can't be opened. Says whether there is any use in sending the next one.
+    /// for a text, and if the file can't be opened. Says whether there is any use in sending the next one.
     pub fn send(&self, index: i32, descriptor: Option<i32>) -> bool {
         let gone = || io::Error::from(io::ErrorKind::NotFound);
         let file = descriptor.ok_or_else(gone);
@@ -365,7 +476,12 @@ pub struct Arriving {
 
 #[uniffi::export]
 impl Arriving {
-    /// What it can be called here. It has no folders in it.
+    /// Its place in the files of the transfer.
+    pub fn index(&self) -> i32 {
+        int(self.arriving.index())
+    }
+
+    /// What it can be called here, with `/` between the folders it is in, if it is a part of one.
     pub fn name(&self) -> String {
         self.arriving.name().to_owned()
     }

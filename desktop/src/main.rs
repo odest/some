@@ -2,10 +2,12 @@
 
 mod actions;
 mod app;
+mod bench;
 #[cfg(feature = "capture")]
 mod capture;
 mod controls;
 mod deck;
+mod details;
 mod dimens;
 mod downloads;
 mod feeds;
@@ -40,6 +42,7 @@ mod zoom;
 
 use std::borrow::Cow;
 
+use gpui_base::LayoutDirection;
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::{components::title_bar_window_options, icons::Assets};
 use some_core::Store;
@@ -72,6 +75,8 @@ fn main() {
                 ])
                 .expect("the bundled fonts load");
             gpui_kit::init(cx);
+            // It follows Windows' language, but the pages are only laid out from left to right.
+            LayoutDirection::Ltr.set_global(cx);
             gpui_kit_material::init(cx);
 
             let window_size = size(px(1280.), px(840.));

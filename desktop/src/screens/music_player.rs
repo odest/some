@@ -100,7 +100,7 @@ pub fn mini(app: &SomeApp, ui: &Ui) -> Div {
                 .relative()
                 .block_mouse_except_scroll()
                 .w_full()
-                .max_w(rem(LIST_MAX_WIDTH))
+                .max_w(rem(FLOATING_MAX_WIDTH))
                 .h(rem(64.))
                 .p(rem(8.))
                 .gap(rem(12.))
@@ -889,7 +889,7 @@ fn queue(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         .child(
             column()
                 .w_full()
-                .max_w(rem(LIST_MAX_WIDTH))
+                .max_w(rem(FLOATING_MAX_WIDTH))
                 .h_full()
                 .rounded_t(rem(CONTAINER_CORNER))
                 .bg(translucent(

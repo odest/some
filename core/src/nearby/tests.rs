@@ -88,10 +88,15 @@ impl Test {
 
     /// Offers `files` to the only device there is, called what they are here.
     fn offer_all(&self, files: &[PathBuf]) -> Sending {
+        let name = |path: &Path| {
+            let name = path.strip_prefix(&self.folder).unwrap();
+            name.to_str().unwrap().replace('\\', "/")
+        };
         let outgoing = files.iter().map(|path| Outgoing {
-            name: path.file_name().unwrap().to_str().unwrap().into(),
+            name: name(path),
             size: path.metadata().unwrap().len(),
             modified: path.metadata().unwrap().modified().ok(),
+            text: None,
         });
         let device = self.nearby.state().1.devices.remove(0);
         self.nearby.send(&device.id, outgoing.collect()).unwrap()
@@ -119,6 +124,7 @@ impl Test {
 
     fn save(&self, arriving: &Arriving) -> io::Result<()> {
         let path = self.received(arriving.name());
+        fs::create_dir_all(path.parent().unwrap())?;
         let written = arriving.write(File::create_new(&path)?);
         if written.is_err() {
             fs::remove_file(&path)?;
@@ -206,8 +212,10 @@ fn files_arrive_as_they_were() {
     for test in [&one, &other] {
         let (end, transfer) = test.end();
         assert_eq!(end, End::Done);
-        assert_eq!((transfer.arrived, transfer.failed), (4, 0));
-        assert_eq!((transfer.moved, transfer.progress()), (20_070_001, 1.));
+        assert_eq!((transfer.arrived(), transfer.failed()), (4, 0));
+        assert_eq!((transfer.moved(), transfer.progress()), (20_070_001, 1.));
+        let whole = |file: &Part| file.fate == Fate::Arrived && file.moved == file.size;
+        assert!(transfer.files.iter().all(whole), "{transfer:?}");
         assert_eq!(transfer.sending, std::ptr::eq(test, &one));
         test.nearby.forget(transfer.id);
         assert!(test.nearby.state().1.transfers.is_empty());
@@ -234,7 +242,7 @@ fn many_files_arrive() {
         scope.spawn(|| one.send_all(&files));
         other.take_all();
     });
-    assert_eq!(other.end().1.arrived, 500);
+    assert_eq!(other.end().1.arrived(), 500);
     assert_eq!(other.all_received().len(), 500);
     assert_eq!(hash(&files[499]), hash(&other.received("499.txt")));
 }
@@ -288,6 +296,17 @@ fn stopped_midway(one: &Test, other: &Test, stop: impl FnOnce() + Send) -> (End,
     ];
     let ends = stopped_at(one, other, &files, stop);
     assert_eq!(other.all_received(), ["first"]);
+    for test in [one, other] {
+        let (_, transfer) = test.end();
+        let [first, large, last] = &transfer.files[..] else {
+            panic!("{transfer:?}");
+        };
+        assert_eq!(first.fate, Fate::Arrived);
+        // It can break off before the word comes that it was stopped.
+        let broken = [Failure::Left, Failure::Damaged].map(Fate::Failed);
+        assert!(broken.contains(&large.fate) && large.moved > 0, "{large:?}");
+        assert_eq!(last.fate, Fate::Failed(Failure::Left));
+    }
     ends
 }
 
@@ -303,7 +322,7 @@ fn stopped_at(
         scope.spawn(|| other.take_all());
         other.until(|state| {
             let transfer = state.transfers.first();
-            transfer.is_some_and(|transfer| transfer.moved > 1_000_000)
+            transfer.is_some_and(|transfer| transfer.moved() > 1_000_000)
         });
         stop();
     });
@@ -362,7 +381,7 @@ fn a_transfer_goes_on_when_its_device_is_hidden() {
             state
                 .transfers
                 .first()
-                .is_some_and(|transfer| transfer.moved > 0)
+                .is_some_and(|transfer| transfer.moved() > 0)
         });
         other.nearby.hide();
         one.nearby.hide();
@@ -472,11 +491,89 @@ fn a_file_that_cant_be_read_or_saved_is_left_out() {
         }
     });
     assert_eq!(other.all_received(), ["a"]);
-    for test in [&one, &other] {
+    let fates = |test: &Test| {
         let (end, transfer) = test.end();
-        assert_eq!((end, transfer.arrived, transfer.failed), (End::Done, 1, 3));
+        assert_eq!(end, End::Done);
+        assert_eq!((transfer.arrived(), transfer.failed()), (1, 3));
         assert_eq!(transfer.progress(), 1.);
-    }
+        let files = transfer.files.into_iter();
+        files
+            .map(|file| (file.name.to_string(), file.fate))
+            .collect::<Vec<_>>()
+    };
+    let known = |fates: [(&str, Fate); 4]| fates.map(|(name, fate)| (name.to_owned(), fate));
+    // Each side only knows what it did itself.
+    let (unread, damaged) = (
+        Fate::Failed(Failure::Unread),
+        Fate::Failed(Failure::Damaged),
+    );
+    let sent = [
+        ("a", Fate::Arrived),
+        ("gone", unread),
+        ("z", Fate::Failed(Failure::Untaken)),
+        ("shorter", unread),
+    ];
+    assert_eq!(fates(&one), known(sent));
+    let received = [
+        ("a", Fate::Arrived),
+        ("gone", damaged),
+        ("shorter", damaged),
+        ("z", Fate::Failed(Failure::Unsaved)),
+    ];
+    assert_eq!(fates(&other), known(received));
+}
+
+#[test]
+fn a_file_that_failed_is_sent_again() {
+    let (one, other) = Test::pair();
+    let files = [one.file("a", b"a"), one.file("b", b"bbb")];
+    let sending = one.offer_all(&files);
+    let send = |sending: &Sending| {
+        for index in sending.answer() {
+            sending.send(index, File::open(&files[index]));
+        }
+    };
+    thread::scope(|scope| {
+        scope.spawn(|| send(&sending));
+        let offer = other.offer();
+        let receiving = other.nearby.accept(&offer.id).unwrap();
+        while let Some(arriving) = receiving.next() {
+            match arriving.name() {
+                "b" => arriving.end(Err(io::Error::other("no"))),
+                _ => arriving.end(other.save(&arriving)),
+            }
+        }
+    });
+    let (_, transfer) = one.end();
+    assert_eq!((transfer.arrived(), transfer.failed()), (1, 1));
+    assert!(sending.again(0).is_none(), "it is there");
+
+    let refused = sending.again(1).unwrap();
+    assert!(sending.again(1).is_none(), "it is on its way");
+    let (_, state) = one.nearby.state();
+    assert_eq!(state.transfers.len(), 1);
+    let transfer = &state.transfers[0];
+    assert_eq!((transfer.id, transfer.stage), (sending.id(), Stage::Asking));
+    assert!(transfer.has_begun());
+    thread::scope(|scope| {
+        scope.spawn(|| send(&refused));
+        let offer = other.offer();
+        assert_eq!((offer.files.len(), &*offer.files[0].name), (1, "b"));
+        other.nearby.refuse(&offer.id);
+    });
+    let (end, transfer) = one.end();
+    assert_eq!((end, transfer.failed()), (End::Refused, 1));
+
+    let again = refused.again(1).unwrap();
+    drop((sending, refused));
+    thread::scope(|scope| {
+        scope.spawn(|| send(&again));
+        other.take_all();
+    });
+    let (end, transfer) = one.end();
+    assert_eq!((end, transfer.arrived()), (End::Done, 2));
+    assert_eq!((transfer.moved(), transfer.progress()), (4, 1.));
+    assert_eq!(other.all_received(), ["a", "b"]);
 }
 
 #[test]
@@ -499,42 +596,76 @@ fn nothing_more_comes_once_there_is_no_room() {
 }
 
 #[test]
-fn folders_and_texts_are_refused() {
-    use localsend::model::transfer::FileDto;
+fn a_folder_arrives_as_one() {
+    let (one, other) = Test::pair();
+    fs::create_dir_all(one.folder.join("Folder/inner")).unwrap();
+    let files = ["Folder/a.txt", "Folder/inner/a.txt", "alone.txt"];
+    let files = files.map(|name| one.file(name, name.as_bytes()));
+    thread::scope(|scope| {
+        scope.spawn(|| one.send_all(&files));
+        let offer = other.offer();
+        let names: Vec<&str> = offer.files.iter().map(|file| &*file.name).collect();
+        assert_eq!(names, ["alone.txt", "Folder/a.txt", "Folder/inner/a.txt"]);
+        other.take_all();
+    });
+    assert_eq!(other.end().1.arrived(), 3);
+    assert_eq!(other.all_received(), ["Folder", "alone.txt"]);
+    let inner = fs::read(other.received("Folder/inner/a.txt")).unwrap();
+    assert_eq!(inner, b"Folder/inner/a.txt");
+}
 
+#[test]
+fn a_text_alone_is_shown() {
     let (one, other) = Test::pair();
     let device = one.nearby.state().1.devices.remove(0);
-    for _ in 0..2 {
-        let names = ["file", "folder/file"];
-        let files = names.map(|name| Outgoing {
-            name: name.into(),
-            size: 1,
-            modified: None,
-        });
-        let sending = one.nearby.send(&device.id, files.to_vec()).unwrap();
-        assert!(sending.answer().is_empty());
-        assert_eq!(one.end().0, End::Refused);
-        let (_, state) = other.nearby.state();
-        assert!(state.offer.is_none());
-        assert_eq!(state.transfers.len(), 1);
-        assert_eq!(state.transfers[0].stage, Stage::Ended(End::Unsupported));
-        assert_eq!(state.transfers[0].device.name, "One");
-    }
-
-    let text = |preview: Option<&str>| {
-        let file = FileDto {
-            id: "1".into(),
-            file_name: "1.txt".into(),
-            size: 5,
-            file_type: "text/plain".into(),
-            sha256: None,
-            preview: preview.map(str::to_owned),
-            metadata: None,
-        };
-        engine::is_unsupported(&[("1".to_owned(), file)].into())
+    let send = |texts: &[&str]| {
+        let texts = texts.iter().map(|text| Outgoing::text((*text).into()));
+        one.nearby.send(&device.id, texts.collect()).unwrap()
     };
-    assert!(text(Some("hello")));
-    assert!(!text(None));
+    let long = "čřž 写真 🎵\n".repeat(10_000);
+    for text in ["first", &long] {
+        assert!(send(&[text]).answer().is_empty());
+        let (end, transfer) = one.end();
+        assert_eq!((end, transfer.arrived()), (End::Done, 1));
+        assert_eq!(transfer.progress(), 1.);
+    }
+    let (_, state) = other.nearby.state();
+    assert!(state.offer.is_none() && state.transfers.is_empty());
+    let texts: Vec<&str> = state.texts.iter().map(|text| &*text.text).collect();
+    assert_eq!(texts, ["first", &long]);
+    assert_eq!(state.texts[0].from.name, "One");
+    other.nearby.close_text(&state.texts[0].id);
+    assert_eq!(other.nearby.state().1.texts, state.texts[1..]);
+
+    // Among others it is a file.
+    let sending = send(&["one", "two"]);
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            for index in sending.answer() {
+                sending.send(index, Err(io::ErrorKind::NotFound.into()));
+            }
+        });
+        other.take_all();
+    });
+    assert_eq!(one.end().1.arrived(), 2);
+    assert_eq!(other.all_received(), ["one.txt", "two.txt"]);
+    assert_eq!(fs::read(other.received("two.txt")).unwrap(), b"two");
+}
+
+#[test]
+fn nobody_can_send_texts_without_end() {
+    let (one, other) = Test::pair();
+    let device = one.nearby.state().1.devices.remove(0);
+    let send = || {
+        let text = vec![Outgoing::text("again".into())];
+        one.nearby.send(&device.id, text).unwrap().answer();
+        one.end().0
+    };
+    while send() == End::Done {}
+    assert_eq!(one.end().0, End::Refused);
+    let texts = other.nearby.state().1.texts;
+    other.nearby.close_text(&texts[0].id);
+    assert_eq!(send(), End::Done);
 }
 
 #[test]
@@ -552,6 +683,7 @@ fn a_taken_port_is_left_to_who_has_it() {
     nearby.show().unwrap();
     let port = nearby.engine.runtime.block_on(nearby.engine.port());
     assert_ne!(port, ports[0]);
+    assert_eq!(nearby.state().1.port, port);
     drop(nearby);
     fs::remove_dir_all(&folder).unwrap();
 }

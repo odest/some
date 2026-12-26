@@ -59,7 +59,7 @@ pub fn page(app: &SomeApp, ui: &Ui, channel: &Channel) -> Div {
             Some(Tab::Videos | Tab::Live) | None => videos(ui, items),
             Some(_) => playlists(ui, items),
         }));
-    scroll_page(ui, "channel", FULL_WIDTH, 24., content)
+    scroll_page(ui, "channel", 24., content)
 }
 
 /// Who the channel is, as far as that is known before its `page` is there.

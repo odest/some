@@ -87,6 +87,10 @@ android {
             // The texts that the desktop app has too. The ones only this app has are in its own folder.
             res.directories += i18n
         }
+        named("androidTest") {
+            // The short films that the core is tested with
+            assets.directories += file("../../core/tests/data").path
+        }
     }
     splits {
         // One APK per ABI instead of a universal one.

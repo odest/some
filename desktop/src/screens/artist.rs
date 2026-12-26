@@ -43,7 +43,7 @@ pub fn page(app: &SomeApp, ui: &Ui, artist: &Artist) -> Div {
         .relative()
         .size_full()
         .child(backdrop(artist.picture.as_deref(), ui.width, ui.height))
-        .child(scroll_page(ui, "artist", FULL_WIDTH, 24., content))
+        .child(scroll_page(ui, "artist", 24., content))
 }
 
 /// Who the artist is, and what plays their songs and others like them.

@@ -24,6 +24,8 @@ pub const TRACKS: u64 = 8;
 pub const BEGAN: u64 = 9;
 pub const IDLE: u64 = 10;
 pub const CACHED: u64 = 11;
+pub const ASPECT: u64 = 12;
+pub const TURN: u64 = 13;
 
 /// How long a new size has to stay before frames are drawn in it, so that dragging the window's
 /// edge doesn't make new textures all the time.
@@ -84,6 +86,8 @@ impl Engine {
         mpv.watch_number(BEGAN, c"demuxer-start-time")?;
         mpv.watch_flag(IDLE, c"idle-active")?;
         mpv.watch_text(CACHED, c"demuxer-cache-state")?;
+        mpv.watch_number(ASPECT, c"video-out-params/aspect")?;
+        mpv.watch_number(TURN, c"video-out-params/rotate")?;
         let renderer = match screen {
             Some(screen) => {
                 let device = &screen.frames.device;

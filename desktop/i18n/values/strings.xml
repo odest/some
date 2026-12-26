@@ -35,7 +35,17 @@
 
     <!-- Sending files to the devices on the same network -->
     <string name="transfer_drop">Drop files here</string>
-    <string name="transfer_no_folders">Folders can\'t be sent.</string>
+    <string name="transfer_choose">Choose files</string>
+
+    <!-- The tools that make a new file of one of the user's songs or videos -->
+    <!-- These show while a file is dragged into the window -->
+    <string name="media_drop">Drop a song or a video here</string>
+    <string name="media_drop_video">Drop a video here</string>
+    <string name="media_drop_song">Drop a song here</string>
+    <!-- On a song's cover, while a picture is dragged into the window -->
+    <string name="media_drop_cover">Drop a picture here</string>
+    <string name="media_choose_other">Choose another file</string>
+    <string name="media_put_away">Close file</string>
 
     <!-- What can be done with songs and videos -->
     <!-- What a search result is, before its channel -->
@@ -66,8 +76,6 @@
     <string name="music_hide_queue">Hide queue</string>
     <string name="track_unavailable">This song can\'t be played</string>
     <string name="track_play_failed">Couldn\'t play it. Check your connection and try again.</string>
-    <!-- How far a song or video has played, for screen readers -->
-    <string name="player_position">Position</string>
     <!-- Goes on with what a live stream shows right now -->
     <string name="player_go_live">Go to live</string>
     <!-- %1$s is the quality the app has chosen, such as 1080p -->

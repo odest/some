@@ -5,7 +5,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{State, Transfer};
+use super::{Part, State, Transfer};
 
 /// How often what has moved is shown. More often only costs drawing.
 const PACE: Duration = Duration::from_millis(100);
@@ -33,6 +33,7 @@ pub struct Board {
 /// Measures how fast a transfer is.
 pub struct Meter {
     since: Instant,
+    /// How much has moved since then
     moved: u64,
 }
 
@@ -46,22 +47,19 @@ impl Default for Meter {
 }
 
 impl Meter {
-    /// Writes into `transfer` how fast it is by now.
-    fn measure(&mut self, transfer: &mut Transfer) {
+    /// Writes into `transfer`, of which `bytes` more have moved, how fast it is by now.
+    fn measure(&mut self, transfer: &mut Transfer, bytes: u64) {
+        self.moved += bytes;
         let took = self.since.elapsed();
         if took < MEASURED {
             return;
         }
-        let moved = transfer.moved.saturating_sub(self.moved);
-        let speed = moved as f64 / took.as_secs_f64();
+        let speed = self.moved as f64 / took.as_secs_f64();
         transfer.speed = match transfer.speed {
             0 => speed as u64,
             before => (before as f64 * (1. - NEWEST) + speed * NEWEST) as u64,
         };
-        *self = Self {
-            since: Instant::now(),
-            moved: transfer.moved,
-        };
+        *self = Self::default();
     }
 }
 
@@ -99,24 +97,34 @@ impl Board {
         answer
     }
 
-    /// Changes the transfer `id`, if there is one.
+    /// Changes the transfer `id`, if there is one. This isn't compared with what was there: a
+    /// transfer can have so many files that doing it for each of them would take longer than they do.
     pub fn transfer<T>(&self, id: u64, change: impl FnOnce(&mut Transfer) -> T) -> Option<T> {
-        self.change(|state| {
-            let mut transfers = state.transfers.iter_mut();
-            transfers.find(|transfer| transfer.id == id).map(change)
-        })
+        let mut inner = self.lock();
+        let mut transfers = inner.state.transfers.iter_mut();
+        let answer = change(transfers.find(|transfer| transfer.id == id)?);
+        inner.count += 1;
+        self.changed.notify_all();
+        Some(answer)
     }
 
-    /// Adds `bytes` to what has moved of the transfer `id`. It is shown at some later time if it
-    /// was only just shown how much that is.
-    pub fn moved(&self, id: u64, bytes: u64, meter: &mut Meter) {
+    /// Changes the file at `index` of the transfer `id`, if there is one.
+    pub fn file<T>(&self, id: u64, index: usize, change: impl FnOnce(&mut Part) -> T) -> Option<T> {
+        self.transfer(id, |transfer| transfer.files.get_mut(index).map(change))?
+    }
+
+    /// Adds `bytes` to what has moved of the file at `index` of the transfer `id`. It is shown at some
+    /// later time if it was only just shown how much that is.
+    pub fn moved(&self, id: u64, index: usize, bytes: u64, meter: &mut Meter) {
         let mut inner = self.lock();
         let mut transfers = inner.state.transfers.iter_mut();
         let Some(transfer) = transfers.find(|transfer| transfer.id == id) else {
             return;
         };
-        transfer.moved += bytes;
-        meter.measure(transfer);
+        if let Some(file) = transfer.files.get_mut(index) {
+            file.moved += bytes;
+        }
+        meter.measure(transfer, bytes);
         if inner.shown.is_none_or(|shown| shown.elapsed() >= PACE) {
             inner.shown = Some(Instant::now());
             inner.count += 1;

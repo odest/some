@@ -47,7 +47,7 @@ class NearbyTest {
         val received = File(folder, "received").apply { mkdirs() }
 
         val device = one.until { state -> state.devices.any { it.name == "Other" } }.devices.first { it.name == "Other" }
-        val sending = checkNotNull(one.send(device.id, files.map { OutgoingFile(it.name, it.length(), it.lastModified()) }))
+        val sending = checkNotNull(one.send(device.id, files.map { OutgoingFile(it.name, it.length(), it.lastModified(), null) }))
         val answering = thread {
             sending.answer().forEach { index ->
                 val file = ParcelFileDescriptor.open(files[index], ParcelFileDescriptor.MODE_READ_ONLY)
@@ -73,6 +73,19 @@ class NearbyTest {
             assertEquals(TransferStage.DONE, transfer.stage)
             assertEquals(2, transfer.arrived)
         }
+    }
+
+    @Test
+    fun aTextIsShownUntilItIsClosed() {
+        val device = one.until { state -> state.devices.any { it.name == "Other" } }.devices.first { it.name == "Other" }
+        val sending = checkNotNull(one.send(device.id, listOf(OutgoingFile("", 0, null, "Hello"))))
+        assertEquals(emptyList<Int>(), sending.answer())
+        assertEquals(TransferStage.DONE, one.state().transfers.single().stage)
+        val text = other.state().texts.single()
+        assertEquals("Hello", text.text)
+        assertEquals("One", text.from.name)
+        other.closeText(text.id)
+        assertTrue(other.state().texts.isEmpty())
     }
 
     @Test

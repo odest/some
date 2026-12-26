@@ -15,6 +15,10 @@ pub const DENSE_COVER: f32 = 40.;
 pub const ROW_LEADING_GAP: f32 = 16.;
 pub const DENSE_CORNER: f32 = 20.;
 
+/// The least that a card on the tools' pages is high: one that takes files, whether there are some in it
+/// or not, and one that only says how it is.
+pub const PANEL_HEIGHT: f32 = 240.;
+
 /// Cards and the ends of a segmented group.
 pub const CONTAINER_CORNER: f32 = 28.;
 /// Where the rows of a segmented group meet.
@@ -26,12 +30,9 @@ pub const CARD_COVER_CORNER: f32 = CONTAINER_CORNER - CARD_INSET;
 /// A cover on its own.
 pub const COVER_CORNER: f32 = 16.;
 
-/// The widest a page of rows gets on a phone's layout.
-pub const LIST_MAX_WIDTH: f32 = 640.;
-/// The widest a page of settings gets, with the groups' titles beside them.
-pub const FORM_MAX_WIDTH: f32 = 960.;
-/// For pages that use all the room there is.
-pub const FULL_WIDTH: f32 = 100_000.;
+/// The widest that what floats over a page gets: the bar of what plays, and the queue. The pages
+/// themselves have no limit.
+pub const FLOATING_MAX_WIDTH: f32 = 640.;
 pub const VIDEO_CARD_MIN: f32 = 256.;
 pub const COLLECTION_WIDTH: f32 = 152.;
 /// A video or a playlist of videos in a shelf.

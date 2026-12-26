@@ -55,6 +55,15 @@ impl Queue {
         }
     }
 
+    /// Puts what `newer` has for a song in its place.
+    pub fn correct(&mut self, newer: impl Fn(&Media) -> Option<Media>) {
+        for song in &mut self.songs {
+            if let Some(media) = newer(&song.media) {
+                song.media = media;
+            }
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.order.len()
     }

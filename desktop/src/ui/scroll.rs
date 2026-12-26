@@ -8,6 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use gpui_base::ScrollbarHandle;
 use gpui_kit::{prelude::*, *};
 
 /// Settles in about a quarter of a second without passing its target.
@@ -52,6 +53,30 @@ struct Drag {
     active: bool,
     /// The last movement, for the speed it is let go with.
     last: (Instant, f32),
+}
+
+/// For the scrollbar of a page, which starts under the page's round corner. That makes it shorter than the
+/// page, so it would take one that just fits for one that doesn't, and show with nothing to scroll.
+impl ScrollbarHandle for Scroller {
+    fn viewport_bounds(&self) -> Bounds<Pixels> {
+        self.handle.bounds()
+    }
+
+    fn offset(&self) -> Point<Pixels> {
+        self.handle.offset()
+    }
+
+    fn set_offset(&self, offset: Point<Pixels>) {
+        self.handle.set_offset(offset);
+    }
+
+    fn content_size(&self) -> Size<Pixels> {
+        if self.end() > 0. {
+            self.handle.content_size()
+        } else {
+            Size::default()
+        }
+    }
 }
 
 impl Scroller {

@@ -13,6 +13,7 @@ mod scroll;
 mod seek;
 mod selection;
 mod shelves;
+mod timeline;
 
 pub use crate::language::{TextFn, texts};
 pub use cards::*;
@@ -28,6 +29,7 @@ pub use scroll::*;
 pub use seek::*;
 pub use selection::*;
 pub use shelves::*;
+pub use timeline::*;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -92,6 +94,8 @@ pub struct Ui {
     pub has_mini: bool,
     /// Something modal lies over the page, so nothing on it answers the pointer.
     pub quiet: bool,
+    /// The files that are being dragged over the window
+    pub dragged: Option<Rc<ExternalPaths>>,
     /// The ID of the song that plays.
     pub playing: Option<SharedString>,
     /// The whole window's size.
@@ -120,6 +124,7 @@ impl Ui {
             wide: false,
             has_mini: false,
             quiet: false,
+            dragged: None,
             playing: None,
             window: Size::default(),
             selection: None,

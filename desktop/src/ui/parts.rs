@@ -226,9 +226,46 @@ pub fn dashed_outline(corner: f32) -> impl IntoElement {
     .inset_0()
 }
 
-/// A page that scrolls, its content between the page's margins and at most `max` dp wide. The
+/// What lies over a place that takes files while some are dragged into the window: dashed edges, and
+/// `label` in place of what is there. The place is relative and has the same `corner`.
+pub fn drop_here(label: &'static str, corner: f32) -> Div {
+    column()
+        .absolute()
+        .inset_0()
+        .items_center()
+        .justify_center()
+        .gap(rem(12.))
+        .p(rem(12.))
+        .rounded(rem(corner))
+        .border(rem(2.))
+        .border_dashed()
+        .border_color(color(ColorRole::PRIMARY))
+        .bg(translucent(ColorRole::PRIMARY, 0.08))
+        .child(glyph(icon("place_item"), 32., ColorRole::PRIMARY))
+        .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, label).text_center())
+}
+
+/// A card that takes files, as high on every page. While some are dragged into the window it only says
+/// `label`, as large as it was with its `content`.
+pub fn drop_card(ui: &Ui, label: &'static str, content: Div) -> Div {
+    let is_over = ui.dragged.is_some();
+    div()
+        .relative()
+        .w_full()
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .child(
+            content
+                .w_full()
+                .min_h(rem(PANEL_HEIGHT))
+                .when(is_over, |content| content.opacity(0.)),
+        )
+        .children(is_over.then(|| drop_here(label, CONTAINER_CORNER)))
+}
+
+/// A page that scrolls, its content as wide as there is room between the page's margins. The
 /// content is at least as high as the page, so that what grows in it can lie in the middle.
-pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, content: Div) -> Div {
+pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div) -> Div {
     let key = key.into();
     let scroller = ui.page_scroll(key.clone());
     // The end of the page can be scrolled out from under what floats over its foot.
@@ -252,11 +289,10 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                 .restrict_scroll_to_axis()
                 .track_scroll(&scroller.handle)
                 .child(
-                    column().w_full().min_h_full().items_center().child(
+                    column().w_full().min_h_full().child(
                         content
                             .flex_grow(1.)
                             .w_full()
-                            .max_w(rem(max + 2. * ui.inset()))
                             .px(rem(ui.inset()))
                             .pt(rem(top))
                             .pb(rem(foot)),
@@ -272,7 +308,7 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, max: f32, top: f32, co
                 .right_0()
                 .w(px(12.))
                 .child(
-                    gpui_base::Scrollbar::vertical(&scroller.handle)
+                    gpui_base::Scrollbar::vertical(&scroller)
                         .viewport_from_layout()
                         .id((ElementId::from(key), "bar")),
                 ),
@@ -370,7 +406,7 @@ pub fn detail_page(
             // The wheel over it scrolls the list too.
             .child(ui.scroll(key.clone()).wheel());
         let list = column().child(list(beside));
-        let list = scroll_page(beside, key, FULL_WIDTH, 24., list);
+        let list = scroll_page(beside, key, 24., list);
         return ground.child(
             div()
                 .relative()
@@ -390,7 +426,7 @@ pub fn detail_page(
         .child(words.items_center())
         .child(about.actions.draw(room).w(rem(room)));
     let content = column().gap(rem(24.)).child(head).child(list(ui));
-    ground.child(scroll_page(ui, key, FULL_WIDTH, 24., content))
+    ground.child(scroll_page(ui, key, 24., content))
 }
 
 /// The bar at the top of a page: its title, `middle` in its middle, and `end` at its end. The page
@@ -406,13 +442,14 @@ pub fn page_bar(
         .min_w_0();
     // On a phone's layout the navigation names the page already.
     let titled = ui.wide || middle.is_none();
+    // As much room on both sides keeps the middle there.
+    let sides = middle.is_some();
     row()
         .w_full()
         .h(rem(PAGE_BAR))
         .flex_shrink_0()
         .px(rem(ui.inset()))
         .gap(rem(16.))
-        // As much room on both sides keeps the middle there.
         .child(
             row()
                 .flex_1()
@@ -420,7 +457,12 @@ pub fn page_bar(
                 .when(titled, |side| side.child(title)),
         )
         .children(middle)
-        .child(row().flex_1().justify_end().children(end))
+        .child(
+            row()
+                .when(sides, |end| end.flex_1())
+                .justify_end()
+                .children(end),
+        )
 }
 
 /// `bar` over `page`, which fills the rest.

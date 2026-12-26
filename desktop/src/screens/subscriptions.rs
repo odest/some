@@ -85,10 +85,7 @@ pub fn page(app: &SomeApp, ui: &Ui, cx: &App) -> Div {
             channel_row(app, ui, &found, at, all(DENSE_CORNER))
         })
     });
-    under_bar(
-        bar,
-        scroll_page(ui, "subscriptions", FULL_WIDTH, 0., content),
-    )
+    under_bar(bar, scroll_page(ui, "subscriptions", 0., content))
 }
 
 fn channel_row(

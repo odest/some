@@ -95,7 +95,11 @@ import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
 import dev.odest.some.ui.settings.SettingsScreen
-import dev.odest.some.ui.tools.OfferDialog
+import dev.odest.some.media.MediaTool
+import dev.odest.some.ui.tools.Addressed
+import dev.odest.some.ui.tools.MediaToolScreen
+import dev.odest.some.ui.tools.SongDetailsScreen
+import dev.odest.some.ui.tools.SongRewrite
 import dev.odest.some.ui.tools.ToolsScreen
 import dev.odest.some.ui.tools.TransferNews
 import dev.odest.some.ui.tools.TransferScreen
@@ -510,6 +514,8 @@ private fun Tabs(
                     shortsViewModel.open(shorts, index)
                 },
                 onOpenLink = { link -> scope.launch { open(SharedMedia.Link(link)) } },
+                onPlayFile = { uri, isAudio -> scope.launch { open(SharedMedia.File(uri, isAudio)) } },
+                onRewriteSong = musicViewModel::rewriting,
                 onPlayVideos = { videos ->
                     videoViewModel.playAll(videos.map { VideoSource.YouTube(it.url, it.title, it.isLive, it.channelName) })
                     playerSheet.expand()
@@ -524,8 +530,8 @@ private fun Tabs(
         shortsSession?.let { session ->
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
-        // Asks wherever the app is, over whatever is open.
-        OfferDialog()
+        // Wherever the app is, over whatever is open.
+        Addressed()
         if (assistantOpen) {
             AssistantSheet(
                 onDismiss = {
@@ -701,6 +707,8 @@ private fun TabsScaffold(
     onPlayLiked: (List<LikedSong>, Int) -> Unit,
     onOpenShort: (List<YouTubeVideo>, Int) -> Unit,
     onOpenLink: (YouTubeLink) -> Unit,
+    onPlayFile: (uri: Uri, isAudio: Boolean) -> Unit,
+    onRewriteSong: SongRewrite,
     onPlayVideos: (List<YouTubeVideo>) -> Unit,
     onPlayKeptVideos: (List<KeptVideo>) -> Unit,
 ) {
@@ -708,11 +716,13 @@ private fun TabsScaffold(
     var playlistUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var subscriptionsOpen by rememberSaveable { mutableStateOf(false) }
     var transfersOpen by rememberSaveable { mutableStateOf(false) }
+    // The tool open over the Tools tab that makes something of a song or a video.
+    var mediaTool by rememberSaveable { mutableStateOf<MediaTool?>(null) }
     // The video list open over the tab, if any: one of the app's own or a playlist made in it.
     var videoListJson by rememberSaveable { mutableStateOf<String?>(null) }
     // What a tool asked the Search tab to search for, until it does.
     var searchRequest by remember { mutableStateOf<String?>(null) }
-    // The side of the Library that received files are on, until it shows.
+    // The side of the Library that a new file is on, until it shows.
     var librarySide by remember { mutableStateOf<SavedKind?>(null) }
     val videoListOpen = remember(videoListJson) { videoListJson?.let { Json.decodeFromString<VideoListRoute>(it) } }
     // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
@@ -728,6 +738,7 @@ private fun TabsScaffold(
             playlistUrl = null
             subscriptionsOpen = false
             transfersOpen = false
+            mediaTool = null
             videoListJson = null
         }
         shownMusicPages = musicRoutes.size
@@ -739,6 +750,7 @@ private fun TabsScaffold(
         playlistUrl = null
         subscriptionsOpen = false
         transfersOpen = tabEntry == AppEntry.TRANSFERS
+        mediaTool = null
         videoListJson = null
         // The Search tab opens its bar and the Tools tab the panel; the others are open by now.
         if (tabEntry == AppEntry.LIBRARY || tabEntry == AppEntry.TRANSFERS) onTabEntryOpened()
@@ -764,13 +776,14 @@ private fun TabsScaffold(
                     onClick = {
                         // A page open over the tab closes first; only the tab itself answers a second tap.
                         val onTab = musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null &&
-                            !subscriptionsOpen && !transfersOpen && videoListOpen == null
+                            !subscriptionsOpen && !transfersOpen && mediaTool == null && videoListOpen == null
                         if (selected && onTab) tabReselected.tryEmit(Unit)
                         onCloseMusicPages()
                         channelUrl = null
                         playlistUrl = null
                         subscriptionsOpen = false
                         transfersOpen = false
+                        mediaTool = null
                         videoListJson = null
                         onSelect(destination)
                     },
@@ -802,10 +815,10 @@ private fun TabsScaffold(
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
                 // Selection survives rotation, but not leaving the library for another tab or page.
                 val libraryVisible = current == Destination.LIBRARY && musicRoutes.isEmpty() &&
-                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen && !transfersOpen
+                    channelUrl == null && playlistUrl == null && videoListOpen == null && !subscriptionsOpen && !transfersOpen && mediaTool == null
                 val deviceSelection = rememberDeviceSelection(libraryVisible)
                 // Keep the shelf and its scroll position while the collection is open.
-                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !transfersOpen && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
+                Box(if (musicRoutes.isEmpty() && channelUrl == null && playlistUrl == null && !subscriptionsOpen && !transfersOpen && mediaTool == null && videoListOpen == null) Modifier else Modifier.graphicsLayer { alpha = 0f }
                     .semantics { hideFromAccessibility() }) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTabReselected provides tabReselected) {
                     TabContent(
@@ -836,6 +849,7 @@ private fun TabsScaffold(
                             onSelect(Destination.SEARCH)
                         },
                         onOpenTransfers = { transfersOpen = true },
+                        onOpenMediaTool = { mediaTool = it },
                         searchReselected = tabReselected,
                     )
                     }
@@ -910,8 +924,22 @@ private fun TabsScaffold(
                         TransferScreen(
                             bottomPadding = miniPlayerHeight,
                             onBack = { transfersOpen = false },
+                            onPlayFile = onPlayFile,
+                        )
+                    }
+                }
+                mediaTool?.let { tool ->
+                    // Kept under a channel opened from the player over it, too.
+                    Box(if (channelUrl == null && playlistUrl == null) Modifier else Modifier.graphicsLayer { alpha = 0f }.semantics { hideFromAccessibility() }) {
+                        if (tool == MediaTool.DETAILS) {
+                            SongDetailsScreen(bottomPadding = miniPlayerHeight, onBack = { mediaTool = null }, onRewrite = onRewriteSong)
+                        } else MediaToolScreen(
+                            tool = tool,
+                            bottomPadding = miniPlayerHeight,
+                            onBack = { mediaTool = null },
+                            onPlay = { onPlayFile(it.uri, it.isSong) },
                             onOpenLibrary = { side ->
-                                transfersOpen = false
+                                mediaTool = null
                                 librarySide = side
                                 onSelect(Destination.LIBRARY)
                             },
@@ -964,7 +992,7 @@ private fun TabsScaffold(
                     miniPlayer()
                 }
                 TransferNews(
-                    pageOpen = transfersOpen,
+                    toolOpen = transfersOpen,
                     onShow = onOpenTransfers,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerHeight),
                 )
@@ -1002,6 +1030,7 @@ private fun TabContent(
     onLibrarySideOpened: () -> Unit,
     onSearchFor: (String) -> Unit,
     onOpenTransfers: () -> Unit,
+    onOpenMediaTool: (MediaTool) -> Unit,
     searchReselected: Flow<Unit>,
 ) {
     // The scaffold around the tabs already keeps them clear of the status bar.
@@ -1062,6 +1091,7 @@ private fun TabContent(
             onPlayTrack = onPlayTrack,
             onSearch = onSearchFor,
             onOpenTransfers = onOpenTransfers,
+            onOpenMediaTool = onOpenMediaTool,
             entry = entry,
             onEntryOpened = onEntryOpened,
         )

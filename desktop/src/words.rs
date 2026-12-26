@@ -43,6 +43,12 @@ pub fn length(seconds: u64) -> String {
     }
 }
 
+/// `seconds` with their tenths, such as "1:02:03.4".
+pub fn exact(seconds: f64) -> String {
+    let tenths = (seconds * 10.).round() as u64;
+    format!("{}.{}", length(tenths / 10), tenths % 10)
+}
+
 /// `bytes` in the unit that fits, such as "124 MB".
 pub fn size(bytes: u64) -> String {
     let kilobytes = bytes as f64 / 1000.;

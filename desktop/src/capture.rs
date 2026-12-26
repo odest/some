@@ -8,19 +8,20 @@
 //! What it keeps goes to the folder `SOME_STORE`, if there is one, and `SOME_MEDIA` is a folder of
 //! music and videos to show as those of the computer. It plays too: `video.png,1280x840,dark,real+play:aqz-KE-bpKQ+wait:5000+seek:300+wait:3000,0`
 
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, rc::Rc, time::Duration};
 
 use gpui_kit::*;
 use some_core::{
     Saving, Store,
     music::{Artist, Collection, Song},
-    nearby::{End, Stage},
+    nearby::{self, End, Fate, Stage},
     youtube::{self, Channel, Playlist, Video},
 };
 
 use crate::{
     actions::Action,
     app::{Dialog, Kept, Page, Panel, Section, SomeApp, Tab},
+    bench::{Grip, Tool, Trouble},
     language::{self, Language, texts},
     media::{Items, Media},
     microphone::Failure,
@@ -30,7 +31,7 @@ use crate::{
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
-    transfers::Saved,
+    transfers::{Picked, Saved},
     ui::{Item, Select, Selection},
 };
 
@@ -251,6 +252,13 @@ fn rest(app: &mut SomeApp, state: Recognition) {
     app.recognizing = Some(Recognizing::resting(state));
 }
 
+/// Opens a transfer of made-up files in `stage`, from here if it is `sending`.
+fn show_transfer(app: &mut SomeApp, sending: bool, stage: Stage) {
+    let transfer = sample::a_transfer(0, sending, stage);
+    app.open(Page::Moving(transfer.id));
+    app.transfers.state.transfers.push(transfer);
+}
+
 fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<SomeApp>) {
     let select =
         |select, list, items: Items| Selection::start(&Item::new(list, 1, &items).of(select));
@@ -401,36 +409,65 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.tab = Tab::Tools;
             app.open(Page::Transfer);
             app.transfers.name = "Example computer".into();
-            app.transfers.state.visible = true;
+            let state = &mut app.transfers.state;
+            state.visible = true;
+            state.addresses = vec![[192, 0, 2, 20].into()];
+            state.port = 53317;
         }
-        "receive" => app.transfers.receives = true,
+        "picked-files" => app.open(Page::PickedFiles),
+        "add-files" => app.ask(Dialog::AddFiles),
+        "write-text" => app.write_text(None, window, cx),
+        "dragging" => {
+            let paths = ExternalPaths([PathBuf::from("Example.png")].into_iter().collect());
+            app.dragged = Some(Rc::new(paths));
+        }
+        "cut" => app.open_tool(Tool::Cut, cx),
+        "take-sound" => app.open_tool(Tool::Sound, cx),
+        "remove-sound" => app.open_tool(Tool::Silent, cx),
+        "song-details" => app.open_tool(Tool::Details, cx),
+        "remove-cover" => app.remove_cover(cx),
+        "discard" => app.ask(Dialog::DiscardDetails),
+        "play-preview" => app.toggle_preview(cx),
+        "make" => app.make(cx),
+        "stop-making" => app.stop_making(),
+        "damaged" => app.bench.trouble = Some(Trouble::Damaged),
         "nearby-failed" => app.transfers.failed = true,
         "offline" => app.transfers.state.offline = true,
         "refreshing" => app.transfers.state.refreshing = true,
-        "sending" => {
+        "asking" => show_transfer(app, true, Stage::Asking),
+        "sending" => show_transfer(app, true, Stage::Moving),
+        "receiving" => show_transfer(app, false, Stage::Moving),
+        "received" => {
+            let done = Stage::Ended(End::Done);
+            show_transfer(app, false, done);
+            let saved = Saved {
+                path: "C:/Example/file".into(),
+                section: None,
+            };
+            let id = sample::a_transfer(0, false, done).id;
+            app.transfers.save(id, 0, saved);
+        }
+        // Some of what was sent didn't arrive.
+        "partly-sent" => {
+            show_transfer(app, true, Stage::Ended(End::Done));
+            let files = &mut app.transfers.state.transfers[0].files;
+            files[1].fate = Fate::Failed(nearby::Failure::Untaken);
+            files[2].fate = Fate::Unwanted;
+        }
+        "transfer-details" => app.toggle(crate::screens::transfer::DETAILS),
+        "stop-transfer" => app.ask(Dialog::StopTransfer(0)),
+        "why-failed" => app.ask(Dialog::WhyFailed(nearby::Failure::Untaken)),
+        "open-received" => app.ask(Dialog::OpenReceived { id: 100, index: 0 }),
+        // Two that go on without being looked at.
+        "moving-along" => {
             let transfers = [Stage::Asking, Stage::Moving].into_iter().enumerate();
             let transfer = |(index, stage)| sample::a_transfer(index, true, stage);
-            app.transfers
-                .state
-                .transfers
-                .extend(transfers.map(transfer));
-        }
-        "receiving" => {
-            let transfer = sample::a_transfer(0, false, Stage::Moving);
-            app.transfers.state.transfers.push(transfer);
-        }
-        "received" => {
-            let transfer = sample::a_transfer(0, false, Stage::Ended(End::Done));
-            let saved = [Some(Section::Music), None].map(|section| Saved {
-                path: "C:/Example/file".into(),
-                section,
-            });
-            app.transfers.save(transfer.id, saved.to_vec());
-            app.transfers.state.transfers.push(transfer);
+            let state = &mut app.transfers.state;
+            state.transfers.extend(transfers.map(transfer));
         }
         "no-room" => app.transfers.room = Some(1_200_000),
         "receiving-elsewhere" => {
-            app.say_of_transfer(texts::transfer_receiving("Example phone"), true, cx);
+            app.say_of_transfer(texts::transfer_receiving("Example phone"), 100, cx);
         }
         "no-microphone" => rest(app, Recognition::Unheard(Failure::Missing)),
         "forbidden" => rest(app, Recognition::Unheard(Failure::Forbidden)),
@@ -445,19 +482,50 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 let offer = sample::an_offer(count.parse().expect("a number"));
                 app.transfers.state.offer = Some(offer);
             }
-            // How what was sent to the first devices ended.
-            Some(("ended", ends)) => {
-                for (index, end) in ends.split('.').enumerate() {
-                    let end = match end {
-                        "done" => End::Done,
-                        "refused" => End::Refused,
-                        "locked" => End::Locked,
-                        "unreachable" => End::Unreachable,
-                        _ => End::Lost,
-                    };
-                    let transfer = sample::a_transfer(index, true, Stage::Ended(end));
-                    app.transfers.state.transfers.push(transfer);
+            // One that was taken back.
+            Some(("offer-gone", count)) => {
+                let offer = sample::an_offer(count.parse().expect("a number"));
+                app.transfers.taken_back = Some(offer);
+            }
+            // A text to send, with _ for spaces.
+            Some(("text", text)) => app.add_files(vec![Picked::text(text.replace('_', " "))]),
+            // A text that came, the same.
+            Some(("message", text)) => {
+                let text = sample::a_text(&text.replace('_', " "));
+                app.transfers.state.texts.push(text);
+            }
+            // How what was sent ended.
+            Some(("ended", end)) => {
+                let end = match end {
+                    "done" => End::Done,
+                    "refused" => End::Refused,
+                    "busy" => End::Busy,
+                    "unreachable" => End::Unreachable,
+                    _ => End::Lost,
+                };
+                show_transfer(app, true, Stage::Ended(end));
+            }
+            // A file in the folder `SOME_MEDIA`, with _ for spaces, in the open tool.
+            Some(("open-media", file)) => {
+                let folder = media().into_iter().next().expect("SOME_MEDIA");
+                app.open_media(folder.join(file.replace('_', " ")), cx);
+            }
+            // The part that is kept, as 12.5/40.
+            Some(("part", part)) => {
+                let (from, until) = part.split_once('/').expect("two times");
+                for (grip, second) in [(Grip::End, until), (Grip::Start, from)] {
+                    app.seek_preview(number(second));
+                    app.cut_here(grip);
                 }
+            }
+            // Holds an end of the part, as if it was dragged.
+            Some(("hold", end)) => {
+                let grip = if end == "start" {
+                    Grip::Start
+                } else {
+                    Grip::End
+                };
+                app.grab(grip, 0.);
             }
             Some(("menu", menu)) => app.open_menu = Some(menu.to_owned().leak()),
             Some(("filter", filter)) => {

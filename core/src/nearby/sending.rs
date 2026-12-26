@@ -21,7 +21,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use uuid::Uuid;
 
 use super::{
-    Device, End, Outgoing, Stage, Transfer,
+    Device, End, Failure, Fate, Outgoing, Part, Stage, Transfer,
     engine::{Engine, Moving, Remote, pinned},
     names,
 };
@@ -41,7 +41,9 @@ pub struct Sending {
     engine: Arc<Engine>,
     moving: Arc<Moving>,
     device: Device,
-    files: Vec<Outgoing>,
+    files: Arc<[Outgoing]>,
+    /// The places of those the other side is asked about: all of them, or one that is sent again
+    asked: Vec<usize>,
     /// Where the other side was seen, what works best first
     channels: Vec<HttpChannel>,
     /// What the other side wants of each file it takes, by the file's place among [`Self::files`]
@@ -67,14 +69,10 @@ impl Engine {
             device: device.clone(),
             sending: true,
             stage: Stage::Asking,
-            name: files
-                .first()
-                .map_or_else(String::new, |file| file.name.clone()),
-            files: files.len(),
-            arrived: 0,
-            failed: 0,
-            size: files.iter().map(|file| file.size).sum(),
-            moved: 0,
+            files: files
+                .iter()
+                .map(|file| Part::new(&file.name, file.size))
+                .collect(),
             speed: 0,
         };
         self.begin(moving.clone(), transfer);
@@ -82,7 +80,8 @@ impl Engine {
             engine: self,
             moving,
             device,
-            files,
+            asked: (0..files.len()).collect(),
+            files: files.into(),
             channels,
             wanted: OnceLock::new(),
         })
@@ -103,7 +102,7 @@ type Answer = Result<(), ClientError>;
 /// What became of a file that was sent.
 enum Outcome {
     Arrived,
-    Failed,
+    Failed(Failure),
     /// Nothing more can be sent.
     Over(End),
 }
@@ -114,6 +113,37 @@ impl Sending {
         self.moving.id
     }
 
+    /// Offers the file at `index`, which didn't arrive, once more after the transfer has ended. That
+    /// goes on with it then, through what this gives in place of `self`. The other side is asked
+    /// again: what it had agreed to is over.
+    pub fn again(&self, index: usize) -> Option<Self> {
+        let is_free = self.engine.board.transfer(self.id(), |transfer| {
+            let has_ended = transfer.has_ended();
+            let file = transfer.files.get_mut(index)?;
+            if !has_ended || !matches!(file.fate, Fate::Failed(_)) {
+                return None;
+            }
+            file.fate = Fate::Waiting;
+            file.moved = 0;
+            transfer.stage = Stage::Asking;
+            Some(())
+        });
+        is_free??;
+        let moving = Moving::sending(self.id());
+        self.engine.go_on(moving.clone());
+        let found = self.engine.found(&self.device.id);
+        let found = self.engine.runtime.block_on(found);
+        Some(Self {
+            engine: self.engine.clone(),
+            moving,
+            device: self.device.clone(),
+            files: self.files.clone(),
+            asked: vec![index],
+            channels: found.map_or_else(|| self.channels.clone(), |(_, channels)| channels),
+            wanted: OnceLock::new(),
+        })
+    }
+
     /// Waits for the other side to say which of the files it wants, by their places in what was
     /// offered. Each has to be [sent](Self::send) then. There are none if it doesn't want them or
     /// can't be reached, which is what the transfer ends with.
@@ -122,19 +152,20 @@ impl Sending {
     }
 
     async fn ask(&self) -> Vec<usize> {
-        let ids: Vec<String> = self
-            .files
+        let ids: Vec<(usize, String)> = self
+            .asked
             .iter()
-            .map(|_| Uuid::new_v4().to_string())
+            .map(|index| (*index, Uuid::new_v4().to_string()))
             .collect();
-        let offered = ids.iter().zip(&self.files).map(|(id, file)| {
+        let offered = ids.iter().map(|(index, id)| {
+            let file = &self.files[*index];
             let file = FileDto {
                 id: id.clone(),
                 file_name: file.name.clone(),
                 size: file.size,
                 file_type: names::media_type(&file.name).to_owned(),
                 sha256: None,
-                preview: None,
+                preview: file.text.clone(),
                 metadata: file.modified.and_then(metadata),
             };
             (id.clone(), file)
@@ -162,7 +193,6 @@ impl Sending {
         });
         let wanted: HashMap<usize, Wanted> = ids
             .into_iter()
-            .enumerate()
             .filter_map(|(index, id)| {
                 let token = tokens.remove(&id)?;
                 Some((index, Wanted { id, token }))
@@ -170,18 +200,35 @@ impl Sending {
             .collect();
         let mut indices: Vec<usize> = wanted.keys().copied().collect();
         indices.sort_unstable();
-        let size = indices.iter().map(|index| self.files[*index].size).sum();
+        if indices.is_empty() {
+            let only = self.asked.first().filter(|_| self.asked.len() == 1);
+            let text = only.filter(|index| self.files[**index].text.is_some());
+            let end = match text {
+                // It has read it in the offer.
+                Some(index) => {
+                    self.engine.board.file(self.moving.id, *index, |file| {
+                        file.fate = Fate::Arrived;
+                        file.moved = file.size;
+                    });
+                    End::Done
+                }
+                None => End::Refused,
+            };
+            self.engine.end(self.moving.id, end);
+            return indices;
+        }
         self.engine.board.transfer(self.moving.id, |transfer| {
-            if !transfer.has_ended() {
-                transfer.stage = Stage::Moving;
-                transfer.files = indices.len();
-                transfer.size = size;
+            if transfer.has_ended() {
+                return;
+            }
+            transfer.stage = Stage::Moving;
+            for index in &self.asked {
+                if !wanted.contains_key(index) {
+                    transfer.files[*index].fate = Fate::Unwanted;
+                }
             }
         });
         _ = self.wanted.set(wanted);
-        if indices.is_empty() {
-            self.engine.end(self.moving.id, End::Refused);
-        }
         indices
     }
 
@@ -210,8 +257,11 @@ impl Sending {
             match answer {
                 Ok(answer) => {
                     self.engine.tried(id, channel, Ok(())).await;
-                    let answer = answer.response.ok_or(End::Refused)?;
-                    return Ok((channel.clone(), answer.session_id, answer.files));
+                    // Without one it wants no file.
+                    let (session, files) = answer
+                        .response
+                        .map_or_else(Default::default, |answer| (answer.session_id, answer.files));
+                    return Ok((channel.clone(), session, files));
                 }
                 Err(ClientError::Cancelled) => return Err(End::StoppedHere),
                 Err(ClientError::StatusCode(StatusCodeError { status, .. })) => {
@@ -232,7 +282,8 @@ impl Sending {
     }
 
     /// Sends the one at `index` of the files, read from `file`, and says whether there is any use
-    /// in sending the next one. If there is no such file anymore, the other side is told so.
+    /// in sending the next one. If there is no such file anymore, the other side is told so. A text
+    /// is sent whatever `file` is.
     pub fn send(&self, index: usize, file: io::Result<File>) -> bool {
         let wanted = self.wanted.get().and_then(|wanted| wanted.get(&index));
         let (Some(wanted), Some(remote)) = (wanted, self.moving.remote.get()) else {
@@ -242,33 +293,36 @@ impl Sending {
             return false;
         }
         let outgoing = &self.files[index];
-        let moved = self.engine.board.transfer(self.moving.id, |transfer| {
-            transfer.name.clone_from(&outgoing.name);
-            transfer.moved
-        });
+        let id = self.moving.id;
+        self.engine
+            .board
+            .file(id, index, |file| file.fate = Fate::Moving);
         self.moving.busy.fetch_add(1, Ordering::Relaxed);
         let outcome = self
             .engine
             .runtime
-            .block_on(self.upload(wanted, remote, outgoing, file));
+            .block_on(self.upload(index, wanted, remote, file));
         self.moving.busy.fetch_sub(1, Ordering::Relaxed);
 
-        let is_last = self.engine.board.transfer(self.moving.id, |transfer| {
+        let is_last = self.engine.board.transfer(id, |transfer| {
             if transfer.has_ended() {
                 return false;
             }
+            let file = &mut transfer.files[index];
             match outcome {
-                Outcome::Arrived => transfer.arrived += 1,
-                Outcome::Failed => transfer.failed += 1,
+                Outcome::Arrived => {
+                    file.fate = Fate::Arrived;
+                    file.moved = outgoing.size;
+                }
+                Outcome::Failed(failure) => file.fate = Fate::Failed(failure),
                 Outcome::Over(_) => return false,
             }
-            transfer.moved = moved.unwrap_or_default() + outgoing.size;
-            transfer.arrived + transfer.failed >= transfer.files
+            !transfer.files.iter().any(Part::is_ahead)
         });
         if let Outcome::Over(end) = outcome {
-            self.engine.end(self.moving.id, end);
+            self.engine.end(id, end);
         } else if is_last == Some(true) {
-            self.engine.end(self.moving.id, End::Done);
+            self.engine.end(id, End::Done);
         }
         !self.moving.ended.is_cancelled()
     }
@@ -294,19 +348,20 @@ impl Sending {
 
     async fn upload(
         &self,
+        index: usize,
         wanted: &Wanted,
         remote: &Remote,
-        outgoing: &Outgoing,
         file: io::Result<File>,
     ) -> Outcome {
-        let file = match file {
-            Ok(file) => file,
-            Err(error) => return self.leave_out(wanted, remote, &error).await,
+        let source: Box<dyn Read + Send> = match (&self.files[index].text, file) {
+            (Some(text), _) => Box::new(io::Cursor::new(text.clone())),
+            (None, Ok(file)) => Box::new(file),
+            (None, Err(error)) => return self.leave_out(wanted, remote, &error).await,
         };
         let (sender, pieces) = mpsc::channel(WAITING);
         let body = Body::wrap_stream(ReceiverStream::new(pieces));
         let mut request = self.put(wanted, remote, body);
-        let read = self.pour(file, outgoing.size, sender).await;
+        let read = self.pour(source, index, sender).await;
         let answer = match &read {
             Err(error) if error.kind() == ErrorKind::TimedOut => None,
             _ => timeout(PUT_AWAY, &mut request).await.ok(),
@@ -332,11 +387,11 @@ impl Sending {
                     return Outcome::Over(End::StoppedThere);
                 }
                 match self.engine.answers(remote).await {
-                    true => Outcome::Failed,
+                    true => Outcome::Failed(Failure::Untaken),
                     false => Outcome::Over(End::Lost),
                 }
             }
-            Err(_) => Outcome::Failed,
+            Err(_) => Outcome::Failed(Failure::Untaken),
         }
     }
 
@@ -346,21 +401,25 @@ impl Sending {
     async fn leave_out(&self, wanted: &Wanted, remote: &Remote, error: &io::Error) -> Outcome {
         log::warn!("a file couldn't be read: {error}");
         _ = timeout(STALLED, self.put(wanted, remote, Body::from(""))).await;
-        Outcome::Failed
+        Outcome::Failed(Failure::Unread)
     }
 
-    /// Reads `size` bytes of `file` into `pieces`, for as long as somebody takes them.
+    /// Reads `source`, which is the file at `index`, into `pieces`, for as long as somebody takes
+    /// them.
     async fn pour(
         &self,
-        file: File,
-        size: u64,
+        mut source: Box<dyn Read + Send>,
+        index: usize,
         pieces: mpsc::Sender<io::Result<Bytes>>,
     ) -> io::Result<()> {
-        let mut left = size;
+        let mut left = self.files[index].size;
         while left > 0 {
             let mut piece = Vec::with_capacity(PIECE);
             // This thread has nothing else to do, so it may wait for the disk.
-            let read = (&file).take(left.min(PIECE as u64)).read_to_end(&mut piece);
+            let read = source
+                .by_ref()
+                .take(left.min(PIECE as u64))
+                .read_to_end(&mut piece);
             let error = match read {
                 Ok(0) => ErrorKind::UnexpectedEof.into(),
                 Ok(_) => {
@@ -372,7 +431,7 @@ impl Sending {
                         Err(_) => return Err(ErrorKind::TimedOut.into()),
                     }
                     left -= length;
-                    self.engine.moved(&self.moving, length);
+                    self.engine.moved(&self.moving, index, length);
                     continue;
                 }
                 Err(error) => error,
@@ -387,7 +446,10 @@ impl Sending {
 
 impl Drop for Sending {
     fn drop(&mut self) {
-        // Whatever hasn't been sent isn't going to be.
-        self.engine.end(self.moving.id, End::StoppedHere);
+        // Whatever hasn't been sent isn't going to be. If this has ended, what goes on under its name
+        // is a file that is sent again.
+        if !self.moving.ended.is_cancelled() {
+            self.engine.end(self.moving.id, End::StoppedHere);
+        }
     }
 }

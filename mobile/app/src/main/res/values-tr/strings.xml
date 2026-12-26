@@ -80,6 +80,12 @@
     <string name="transfer_sending">%1$s cihazına dosya gönderiliyor</string>
     <string name="transfer_permission_title">Yakındaki cihazlar</string>
     <string name="transfer_permission">Ağındaki cihazları bulmak ve onlarla dosya alıp vermek için ağına erişim izni ver.</string>
+    <!-- The button that picks photos and videos to send, beside those for files and folders -->
+    <string name="transfer_media">Medya</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Dosyaların bazıları okunamıyor</string>
+    <!-- About a file that was received -->
+    <string name="transfer_open_failed">Bu dosyayı açabilecek bir uygulama yok</string>
+    <!-- Opens the library, where the new song or video is -->
+    <string name="media_in_library">Kitaplık\'ta göster</string>
 </resources>

@@ -77,6 +77,8 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   by the hash of its certificate.
 - **The devices are found again by themselves**: by multicast, by asking each address of the network, and
   whenever the network changes. A device that stops answering disappears from the list.
+- **The media tools are in the core too**, in `core/src/media/`: cutting songs and videos and editing tags
+  is the same work in both apps. [Media tools](media-tools.md) has the rest.
 - **The core has no version of its own**, since it is only released inside the apps. release-please
   looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
   `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that

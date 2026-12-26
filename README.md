@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: GPL-3.0" height="32"></a>
 </p>
 
-An Android and desktop media app that brings together some of the features of YouTube and YouTube Music clients and local music and video players, plus song recognition and file transfer between devices.
+An Android and desktop media app that brings together some of the features of YouTube and YouTube Music clients and local music and video players, plus many tools such as song recognition and file transfer between devices.
 
 <p align="center">
   <img src="assets/screenshots/banner.webp" alt="Some on a computer, showing the video home, and on a phone, playing a song">
@@ -38,7 +38,8 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume.
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library.
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
-- **File transfer:** send any file to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
+- **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
+- **Song and video tools:** cut out the part you want, save a video's sound as a song, remove the sound of a video, and correct a song's title, artist, album and cover.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
 - **Privacy:** no account, no sign-in, no ads. Subscriptions, search history and downloads stay on your device.
@@ -152,10 +153,20 @@ cargo test --workspace --exclude localsend   # run unit tests
     <td><img src="assets/screenshots/desktop/music-player.webp" alt="Music player with artwork, playback controls and the queue" width="380"></td>
   </tr>
   <tr>
-    <th colspan="2">File transfer</th>
+    <th>Tools</th>
+    <th>File transfer</th>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="assets/screenshots/desktop/file-transfer.webp" alt="File transfer with a place to drop files and the devices nearby" width="380"></td>
+    <td><img src="assets/screenshots/desktop/tools.webp" alt="Tools with cards for identifying music, transferring files and changing songs and videos" width="380"></td>
+    <td><img src="assets/screenshots/desktop/file-transfer-tool.webp" alt="File transfer with buttons for what to send and the devices nearby" width="380"></td>
+  </tr>
+  <tr>
+    <th>Cut</th>
+    <th>Edit song details</th>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/desktop/cut-tool.webp" alt="Cutting a video, with its preview, the start and end times and a timeline" width="380"></td>
+    <td><img src="assets/screenshots/desktop/edit-info-tool.webp" alt="Editing a song's cover, title, artist, album, year and track number" width="380"></td>
   </tr>
 </table>
 
@@ -164,7 +175,7 @@ cargo test --workspace --exclude localsend   # run unit tests
 <table align="center">
   <tr>
     <th>Video home</th>
-    <th>Video Playlist</th>
+    <th>Video playlist</th>
     <th>Search</th>
   </tr>
   <tr>
@@ -174,42 +185,31 @@ cargo test --workspace --exclude localsend   # run unit tests
   </tr>
   <tr>
     <th>Music home</th>
-    <th>Music Playlist</th>
     <th>Music player</th>
+    <th>Tools</th>
   </tr>
   <tr>
     <td><img src="assets/screenshots/mobile/home-music.webp" alt="Music home with playlists and song mixes" width="240"></td>
-    <td><img src="assets/screenshots/mobile/music-playlist.webp" alt="Music playlist with artwork and tracks" width="240"></td>
     <td><img src="assets/screenshots/mobile/music-player.webp" alt="Music player with artwork and playback controls" width="240"></td>
+    <td><img src="assets/screenshots/mobile/tools.webp" alt="Tools with cards for identifying music, transferring files and changing songs and videos" width="240"></td>
   </tr>
-</table>
-
-<table align="center">
   <tr>
-    <th>Channel</th>
     <th>File transfer</th>
+    <th>Cut</th>
+    <th>Edit song details</th>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/mobile/channel.webp" alt="Channel with videos and content tabs" width="240"></td>
-    <td><img src="assets/screenshots/mobile/file-transfer.webp" alt="File transfer with the files to send and the devices nearby" width="240"></td>
-  </tr>
-</table>
-
-<table align="center">
-  <tr>
-    <th>Music home on a foldable</th>
+    <td><img src="assets/screenshots/mobile/file-transfer-tool.webp" alt="File transfer with buttons for what to send and the devices nearby" width="240"></td>
+    <td><img src="assets/screenshots/mobile/cut-tool.webp" alt="Cutting a video, with its preview, a timeline and the start and end times" width="240"></td>
+    <td><img src="assets/screenshots/mobile/edit-info-tool.webp" alt="Editing a song's cover, title, artist and album" width="240"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/mobile/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" height="460"></td>
-  </tr>
-</table>
-
-<table align="center">
-  <tr>
-    <th>Video player</th>
+    <th>On a foldable</th>
+    <th colspan="2">Video player</th>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/mobile/video-player.webp" alt="Landscape video player with playback and quality controls" width="760"></td>
+    <td><img src="assets/screenshots/mobile/home-music-fold.webp" alt="Music home on an unfolded device with a navigation rail" width="240"></td>
+    <td colspan="2" align="center"><img src="assets/screenshots/mobile/video-player.webp" alt="Landscape video player with playback and quality controls" width="485"></td>
   </tr>
 </table>
 

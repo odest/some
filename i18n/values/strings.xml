@@ -24,6 +24,9 @@
     <string name="create">Create</string>
     <string name="remove">Remove</string>
     <string name="delete">Delete</string>
+    <!-- A verb: ends something that is under way -->
+    <string name="stop">Stop</string>
+    <string name="storage_full">There isn\'t enough space on this device</string>
     <string name="share">Share</string>
     <string name="select">Select</string>
     <string name="select_all">Select all</string>
@@ -132,25 +135,47 @@
     <string name="open_settings">Open settings</string>
 
     <!-- Sending files to the devices on the same network, and receiving theirs -->
-    <string name="transfer_title">File transfer</string>
+    <string name="transfer_title">Transfer</string>
     <string name="transfer_summary">Send files to devices nearby and receive theirs.</string>
-    <!-- The two sides of the page -->
-    <string name="transfer_send">Send</string>
-    <string name="transfer_receive">Receive</string>
-    <string name="transfer_files">Files to send</string>
-    <string name="transfer_choose">Choose files</string>
-    <!-- Adds files to those that were chosen -->
-    <string name="transfer_add">Add files</string>
+    <!-- Over what was picked to be sent, and the buttons that pick it -->
+    <string name="transfer_picked">Selected</string>
+    <!-- What can be picked: files, a folder with all that is in it, or a text that is written then -->
+    <string name="transfer_file">File</string>
+    <string name="transfer_folder">Folder</string>
+    <string name="transfer_message">Text</string>
+    <!-- Picks what was copied last -->
+    <string name="transfer_paste">Paste</string>
+    <!-- Opens the list of what was picked, or a text that was written -->
+    <string name="transfer_edit">Edit</string>
+    <!-- Picks more -->
+    <string name="transfer_add">Add</string>
+    <string name="transfer_add_title">Add to selection</string>
+    <string name="transfer_add_message">What do you want to add?</string>
+    <string name="transfer_remove_all">Remove all</string>
+    <string name="transfer_write_title">Write a message</string>
+    <!-- The name of the field it is written in -->
+    <string name="transfer_write_label">Message</string>
+    <!-- Takes the text that was written -->
+    <string name="transfer_write_done">Confirm</string>
+    <!-- What a picture is called that was copied, as a file name without its ending -->
+    <string name="transfer_copied_picture">Pasted image</string>
+    <!-- The folder that was picked is empty -->
+    <string name="transfer_no_files">There are no files in it</string>
+    <!-- Nothing can be pasted -->
+    <string name="transfer_nothing_copied">Nothing to paste</string>
+    <!-- Shows what others see this device as, and where they reach it, as in the lines below -->
+    <string name="transfer_about">This device</string>
+    <string name="transfer_name">Device name</string>
+    <string name="transfer_address" translatable="false">IP</string>
+    <string name="transfer_port" translatable="false">Port</string>
     <string name="transfer_devices">Nearby devices</string>
+    <!-- Looks for them once more -->
+    <string name="transfer_search">Look for devices</string>
     <string name="transfer_searching">Looking for devices…</string>
     <string name="transfer_searching_message">Open Some or LocalSend on the other device, on the same network.</string>
     <string name="transfer_offline">No network</string>
     <string name="transfer_offline_message">Connect to the network that the other device is on.</string>
     <string name="transfer_failed">Other devices can\'t see this one</string>
-    <!-- Other devices can send files to this one -->
-    <string name="transfer_ready">Ready to receive</string>
-    <!-- %1$s is the name of this device -->
-    <string name="transfer_ready_message">Others see this device as “%1$s” while Some is open. You\'re asked before anything is saved.</string>
     <!-- The other side is asked whether it wants the files -->
     <string name="transfer_waiting">Waiting for an answer…</string>
     <!-- How many of the files have arrived -->
@@ -175,17 +200,13 @@
     <string name="transfer_lost">The connection was lost</string>
     <string name="transfer_stopped">Stopped</string>
     <string name="transfer_stopped_there">Stopped on the other device</string>
-    <string name="transfer_full">There isn\'t enough space on this device</string>
-    <!-- What the other device wanted to send -->
-    <string name="transfer_unsupported">Folders and texts can\'t be received</string>
-    <!-- A verb, on a button -->
-    <string name="transfer_stop">Stop</string>
-    <!-- %2$s is the device that asks -->
+    <!-- Under the name of the device that asks -->
     <plurals name="transfer_offer">
-        <item quantity="one">%2$s wants to send %1$d file</item>
-        <item quantity="other">%2$s wants to send %1$d files</item>
+        <item quantity="one">wants to send you %1$d file</item>
+        <item quantity="other">wants to send you %1$d files</item>
     </plurals>
-    <string name="transfer_offer_message">Music and videos go to the library, other files to Downloads.</string>
+    <!-- The same, once the device has taken it back -->
+    <string name="transfer_offer_gone">The sender canceled the request.</string>
     <string name="transfer_offer_full">There isn\'t enough space: %1$s is needed, %2$s is free.</string>
     <string name="transfer_accept">Accept</string>
     <string name="transfer_decline">Decline</string>
@@ -193,10 +214,129 @@
     <string name="transfer_receiving">Receiving files from %1$s</string>
     <!-- Opens the page of the transfers -->
     <string name="transfer_show">Show</string>
-    <!-- Opens the library, where the files are that were received -->
-    <string name="transfer_in_library">Show in Library</string>
-    <!-- Opens the folder where the files are that were received -->
-    <string name="transfer_in_downloads">Show in Downloads</string>
+
+    <!-- Under the name of the device it comes from, and over the text itself -->
+    <string name="transfer_text">sent you a message:</string>
+    <string name="transfer_link">sent you a link:</string>
+    <string name="transfer_copy">Copy</string>
+    <string name="transfer_copied">Copied to the clipboard</string>
+    <!-- Opens what came: the link in the browser, or a file -->
+    <string name="transfer_open">Open</string>
+
+    <!-- A transfer has a page of its own. This is over the two devices while the other one is asked -->
+    <string name="transfer_asking_title">Send files</string>
+    <string name="transfer_asking_declined">The recipient declined the request.</string>
+    <string name="transfer_asking_busy">The recipient is busy with another request.</string>
+    <!-- Over the files on their way, from this device and to it -->
+    <string name="transfer_sending_title">Sending files</string>
+    <string name="transfer_receiving_title">Receiving files</string>
+    <!-- How far all of the files have come. %1$s is a length of time, such as 2:05 -->
+    <string name="transfer_total">Total progress</string>
+    <string name="transfer_total_left">Total progress (%1$s)</string>
+    <!-- The transfer is over -->
+    <string name="transfer_finished">Finished</string>
+    <string name="transfer_finished_errors">Finished with errors</string>
+    <!-- Shows and hides the lines below -->
+    <string name="transfer_details">Advanced</string>
+    <string name="transfer_details_hide">Hide</string>
+    <string name="transfer_device">Device</string>
+    <string name="transfer_files">Files</string>
+    <string name="transfer_size">Size</string>
+    <string name="transfer_speed">Speed</string>
+    <!-- %1$s is a size, such as 12 MB -->
+    <string name="transfer_speed_value">%1$s/s</string>
+    <!-- Closes the page of a transfer that is over -->
+    <string name="transfer_done">Done</string>
+    <!-- Of a file: its turn is yet to come, or the other side didn't want it -->
+    <string name="transfer_queued">Queued</string>
+    <string name="transfer_skipped">Skipped</string>
+    <!-- Of a file that didn't arrive, and what opens the reason, which is one of the texts below -->
+    <string name="transfer_error">Error</string>
+    <string name="transfer_error_details">What went wrong</string>
+    <string name="transfer_error_unread">The file is gone, or it has changed since it was selected.</string>
+    <string name="transfer_error_untaken">The other device couldn\'t take the file.</string>
+    <string name="transfer_error_unsaved">The file couldn\'t be saved on this device.</string>
+    <string name="transfer_error_damaged">The file came incomplete or damaged.</string>
+    <string name="transfer_error_left">The transfer ended before the file was there.</string>
+    <!-- Asks before a transfer that goes on is stopped -->
+    <string name="transfer_stop_title">Cancel file transfer</string>
+    <string name="transfer_stop_message">Are you sure you want to cancel the transfer?</string>
+    <!-- Lets the transfer go on -->
+    <string name="transfer_stop_continue">Continue</string>
+    <string name="transfer_stop">Cancel transfer</string>
+    <!-- Asks what to do with a file that came -->
+    <string name="transfer_open_title">Open file</string>
+    <string name="transfer_open_message">Do you want to open the received file?</string>
+
+    <!-- The tools that make a new file of one of the user's songs or videos -->
+    <!-- Verbs: keeps a part of a song or a video -->
+    <string name="media_cut">Cut</string>
+    <string name="media_cut_summary">Keep only the part you want of a song or a video.</string>
+    <!-- What the new file is called. %1$s is the name of the original. -->
+    <string name="media_cut_name">%1$s (cut)</string>
+    <!-- Makes a song of the sound of a video -->
+    <string name="media_sound">Take sound from video</string>
+    <string name="media_sound_summary">Save the sound of a video as a song.</string>
+    <!-- Over the sounds of a video that has several, such as in different languages -->
+    <string name="media_which_sound">Which sound?</string>
+    <string name="media_save_sound">Save sound</string>
+    <!-- Makes a video silent -->
+    <string name="media_silent">Remove sound</string>
+    <string name="media_silent_summary">Save a copy of a video without its sound.</string>
+    <!-- What the new file is called. %1$s is the name of the original. -->
+    <string name="media_silent_name">%1$s (silent)</string>
+    <!-- What a song says about itself, which can be corrected -->
+    <string name="media_details">Edit song details</string>
+    <string name="media_details_summary">Correct the title, artist, album, and cover of a song.</string>
+    <string name="media_details_title">Title</string>
+    <string name="media_details_album">Album</string>
+    <!-- Whose album it is, which can be someone else than the artist of the song -->
+    <string name="media_details_album_artist">Album artist</string>
+    <string name="media_details_year">Year</string>
+    <!-- The number of the song on its album -->
+    <string name="media_details_track">Track number</string>
+    <string name="media_cover_choose">Choose cover</string>
+    <string name="media_cover_save">Save cover</string>
+    <string name="media_cover_saved">Cover saved</string>
+    <string name="media_cover_remove">Remove cover</string>
+    <string name="media_cover_failed">Couldn\'t read the picture</string>
+    <!-- On a button: writes the corrected details into the file -->
+    <string name="media_details_save">Save</string>
+    <string name="media_details_saved">Song details saved</string>
+    <!-- Asked before another song is opened, while the corrected details of one aren't saved -->
+    <string name="media_discard_title">Discard changes?</string>
+    <!-- %1$s: the name of the file -->
+    <string name="media_discard_message">Your changes to %1$s aren\'t saved.</string>
+    <string name="media_discard">Discard</string>
+    <string name="media_choose">Choose file</string>
+    <!-- The kinds of files that can be opened -->
+    <string name="media_kinds" translatable="false">MP4, MOV, MKV, WebM, MP3, M4A, Opus, FLAC, WAV</string>
+    <string name="media_video_kinds" translatable="false">MP4, MOV, MKV, WebM</string>
+    <string name="media_song_kinds" translatable="false">MP3, M4A, Opus, OGG, FLAC, WAV, AAC, AIFF</string>
+    <string name="media_unsupported">This kind of file isn\'t supported</string>
+    <string name="media_damaged">This file is damaged</string>
+    <string name="media_closed">Couldn\'t open the file</string>
+    <!-- Where only videos can be opened -->
+    <string name="media_no_video">This is a song. Choose a video.</string>
+    <string name="media_no_sound">This video has no sound</string>
+    <!-- Where the part that is kept starts and ends -->
+    <string name="media_start">Start</string>
+    <string name="media_end">End</string>
+    <!-- On buttons: the part starts, or ends, at what is shown right now -->
+    <string name="media_start_here">Start here</string>
+    <string name="media_end_here">End here</string>
+    <!-- Move the start, or the end, a little -->
+    <string name="media_start_earlier">Start earlier</string>
+    <string name="media_start_later">Start later</string>
+    <string name="media_end_earlier">End earlier</string>
+    <string name="media_end_later">End later</string>
+    <!-- Saves what was made as a new file, and leaves the original as it is -->
+    <string name="media_save_copy">Save copy</string>
+    <string name="media_saving">Saving…</string>
+    <!-- %1$s is the name of the new file. It comes last, since a long one is cut off at its end. -->
+    <string name="media_saved_as">Saved as %1$s</string>
+    <string name="media_save_failed">Couldn\'t save the file</string>
+    <string name="media_show_in_folder">Show in folder</string>
 
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Subscribe</string>
@@ -324,6 +464,8 @@
     <!-- The video player -->
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>
+    <!-- How far a song or video has played, for screen readers -->
+    <string name="player_position">Position</string>
     <string name="player_seek_back">Back 10 seconds</string>
     <string name="player_seek_forward">Forward 10 seconds</string>
     <!-- The video fills the screen and loses its edges -->

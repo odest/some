@@ -7,7 +7,7 @@ use std::{
 };
 
 use gpui_base::{
-    input::{InputEvent, InputState},
+    input::{InputEvent, InputState, TextareaState},
     slider::SliderState,
 };
 use gpui_kit::{prelude::*, *};
@@ -17,10 +17,12 @@ use gpui_kit_material::{
 };
 use some_core::{
     music::{Artist, Collection},
+    nearby,
     youtube::{self, Channel, Playlist, Video},
 };
 
 use crate::{
+    bench::{Bench, Grip, Tool},
     controls::Controls,
     deck::{self, Deck},
     dimens::*,
@@ -97,8 +99,14 @@ pub enum Page {
     /// Everything saved to the library.
     Saved,
     Kept(Kept),
-    /// Sending files to devices nearby, and receiving theirs.
+    /// Sending files to devices nearby.
     Transfer,
+    /// What was picked to be sent.
+    PickedFiles,
+    /// The transfer with this ID, from here or to here.
+    Moving(u64),
+    /// Making a new file of a song or a video.
+    Bench(Tool),
 }
 
 impl Page {
@@ -114,6 +122,9 @@ impl Page {
             Self::Saved => texts::library_saved(),
             Self::Kept(_) => "",
             Self::Transfer => texts::transfer_title(),
+            Self::PickedFiles => texts::transfer_picked(),
+            Self::Moving(_) => texts::transfer_title(),
+            Self::Bench(tool) => tool.name(),
         }
     }
 }
@@ -127,6 +138,8 @@ impl PartialEq for Page {
             (Self::Artist(a), Self::Artist(b)) => a.id == b.id,
             (Self::VideoPlaylist(a), Self::VideoPlaylist(b)) => a.id == b.id,
             (Self::Kept(a), Self::Kept(b)) => a == b,
+            (Self::Moving(a), Self::Moving(b)) => a == b,
+            (Self::Bench(a), Self::Bench(b)) => a == b,
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
     }
@@ -221,7 +234,22 @@ pub enum Dialog {
     Unsubscribe,
     RemoveSubscriptions,
     ClearHistory,
+    /// Corrects another song though something of the open one isn't saved
+    DiscardDetails,
     Recognition,
+    /// Picks something to send
+    AddFiles,
+    /// Writes a text to send, or changes the one at this place among what is picked
+    WriteText(Option<usize>),
+    /// Asks whether the transfer with this ID is to be stopped
+    StopTransfer(u64),
+    /// Says why a file didn't arrive
+    WhyFailed(nearby::Failure),
+    /// Opens the file at the place `index` that came with the transfer `id`
+    OpenReceived {
+        id: u64,
+        index: usize,
+    },
 }
 
 /// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.
@@ -292,6 +320,7 @@ pub struct SomeApp {
     pub device: Device,
     pub downloads: Downloads,
     pub transfers: Transfers,
+    pub bench: Bench,
     /// While it shows that the page is refreshed
     pub refreshing: Option<Task<()>>,
     pub tab: Tab,
@@ -349,6 +378,8 @@ pub struct SomeApp {
     pub full_screen: bool,
     /// Whether the pointer is hidden, as it is over a video that nothing else lies on.
     pointer_hidden: bool,
+    /// The files that are being dragged over the window
+    pub dragged: Option<Rc<ExternalPaths>>,
     /// The window's width when it was last drawn.
     width: f32,
     pub panel: Option<Panel>,
@@ -358,8 +389,8 @@ pub struct SomeApp {
     pub subject: Items,
     /// The song that is listened to, while that dialog is open.
     pub recognizing: Option<Recognizing>,
-    /// Whether the dialog that just opened is typed in.
-    naming: bool,
+    /// The field in the dialog that just opened, if it is typed in.
+    typing: Option<FocusHandle>,
     /// The user closed the rail where the window's width would have it open.
     rail_closed: bool,
     /// The user opened the rail where the window's width would have it closed. It lasts until the
@@ -381,7 +412,7 @@ pub struct SomeApp {
     message_timer: Option<Task<()>>,
     /// The side of the transfers that a button on the message leads to: whether it is the one that
     /// receives.
-    message_leads: Option<bool>,
+    message_leads: Option<u64>,
     /// The search whose results show.
     pub query: Option<SharedString>,
     /// The past searches, the last one first.
@@ -394,6 +425,8 @@ pub struct SomeApp {
     pub search: Entity<InputState>,
     pub channel_search: Entity<InputState>,
     pub name_input: Entity<InputState>,
+    /// A text that is written to be sent
+    pub text_input: Entity<TextareaState>,
     pub music_position: Entity<SliderState>,
     pub video_position: Entity<SliderState>,
     /// Has the keyboard while nothing else does.
@@ -414,6 +447,8 @@ impl SomeApp {
             // What is typed decides what can be pressed beside it.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
         }
+        let text_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(5, 12));
+        cx.observe(&text_input, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(
             &search,
             window,
@@ -462,6 +497,7 @@ impl SomeApp {
             device: Device::default(),
             downloads: Downloads::default(),
             transfers: Transfers::default(),
+            bench: Bench::new(window, cx),
             views: Views::new(&services.store),
             services,
             feeds: Feeds::default(),
@@ -497,6 +533,7 @@ impl SomeApp {
             full: false,
             full_screen: false,
             pointer_hidden: false,
+            dragged: None,
             width: design_width(window),
             panel: None,
             selection: None,
@@ -505,7 +542,7 @@ impl SomeApp {
             dialog: None,
             recognizing: None,
             subject: Items::default(),
-            naming: false,
+            typing: None,
             rail_closed: false,
             rail_opened: false,
             chapters_closed: false,
@@ -520,6 +557,7 @@ impl SomeApp {
             search,
             channel_search,
             name_input,
+            text_input,
             music_position: deck::seek_slider(cx),
             video_position: film::seek_slider(cx),
             focus,
@@ -567,6 +605,11 @@ impl SomeApp {
     /// Which page is shown.
     fn spot(&self) -> Spot {
         Spot::new(self.tab, self.shortcut, self.pages.len())
+    }
+
+    /// Whether `page` is open, in any tab.
+    pub fn has_page(&self, page: &Page) -> bool {
+        self.pages.contains(page) || self.left.values().any(|pages| pages.contains(page))
     }
 
     /// Closes the pages that don't pass `keep`, in every tab.
@@ -652,7 +695,7 @@ impl SomeApp {
     /// Closes what is on top, as Escape and the mouse's back button do. Menus and dialogs close
     /// themselves.
     pub fn step_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.transfers.state.offer.is_some() {
+        if self.is_addressed() {
             // It wants an answer rather than to be left.
         } else if self.open_menu.is_some() {
             self.open_menu = None;
@@ -670,7 +713,7 @@ impl SomeApp {
             self.close_player();
         } else if self.selection.is_some() {
             self.selection = None;
-        } else {
+        } else if !self.leave_transfer() {
             self.back();
         }
         cx.notify();
@@ -939,7 +982,10 @@ impl SomeApp {
             "f" if held.secondary(cx) => self.focus_search(window, cx),
             "f5" => self.refresh(cx),
             "r" if held.secondary(cx) => self.refresh(cx),
-            "o" if held.secondary(cx) && self.shows_transfers() => self.pick_files(None, cx),
+            "o" if held.secondary(cx) && self.picks_files() => self.pick_files(false, cx),
+            "v" if held.secondary(cx) && self.picks_files() => self.paste(cx),
+            "o" if held.secondary(cx) && self.shows_bench() => self.pick_media(cx),
+            "s" if held.secondary(cx) && self.shows_bench() => self.make(cx),
             "a" if held.secondary(cx) => {
                 if let Some(selection) = &mut self.selection {
                     selection.pick_all();
@@ -947,6 +993,13 @@ impl SomeApp {
             }
             _ if held.modified() || !self.focus.is_focused(window) => return,
             "/" => self.focus_search(window, cx),
+            "space" if self.cuts() => self.toggle_preview(cx),
+            "i" if self.cuts() => self.cut_here(Grip::Start),
+            "o" if self.cuts() => self.cut_here(Grip::End),
+            "left" if self.cuts() => self.step_preview(-1.),
+            "right" if self.cuts() => self.step_preview(1.),
+            "home" if self.cuts() => self.go_to_grip(Grip::Start),
+            "end" if self.cuts() => self.go_to_grip(Grip::End),
             "space" => self.toggle_play(cx),
             "down" | "pagedown" if shorts => self.turn_short(1, cx),
             "up" | "pageup" if shorts => self.turn_short(-1, cx),
@@ -1007,7 +1060,12 @@ impl SomeApp {
         self.name_input
             .update(cx, |input, cx| input.set_value(name, window, cx));
         self.ask_about(dialog, items);
-        self.naming = true;
+        self.type_in(self.name_input.focus_handle(cx));
+    }
+
+    /// Gives the keyboard to `field` once the dialog it is in is open.
+    pub fn type_in(&mut self, field: FocusHandle) {
+        self.typing = Some(field);
     }
 
     /// What is typed as a name, unless it is blank.
@@ -1046,16 +1104,20 @@ impl SomeApp {
         }));
     }
 
-    /// As [`Self::say`], with a button that opens the side of the transfers that `receives`, or the one
-    /// that sends.
+    /// As [`Self::say`], with a button that opens the transfer `id`.
     pub fn say_of_transfer(
         &mut self,
         message: impl Into<SharedString>,
-        receives: bool,
+        id: u64,
         cx: &mut Context<Self>,
     ) {
         self.say(message, cx);
-        self.message_leads = Some(receives);
+        self.message_leads = Some(id);
+    }
+
+    /// Whether the message that shows has a button that opens the transfer `id`.
+    pub fn message_leads_to(&self, id: u64) -> bool {
+        self.message.is_some() && self.message_leads == Some(id)
     }
 
     #[cfg(feature = "capture")]
@@ -1153,7 +1215,10 @@ impl SomeApp {
             Some(Page::Playlists) => screens::library::all_playlists(self, ui),
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
-            Some(Page::Transfer) => screens::transfer::page(self, ui, window, cx),
+            Some(Page::Transfer) => screens::transfer::page(self, ui),
+            Some(Page::PickedFiles) => screens::transfer::picked(self, ui),
+            Some(Page::Moving(id)) => screens::transfer::moving(self, ui, *id),
+            Some(Page::Bench(_)) => screens::bench::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
                     let switcher = section_switcher(ui, self.section, window, cx);
@@ -1390,9 +1455,11 @@ impl Render for SomeApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         theme::apply(self.settings.theme, window, cx);
         self.follow_device(window, cx);
+        self.follow_bench(window, cx);
 
         let width = design_width(window);
-        let height = f32::from(window.viewport_size().height);
+        // In dp too, which are larger where Windows makes text larger.
+        let height = window.viewport_size().height / rem(1.).to_pixels(window.rem_size());
         self.width = width;
         self.fit_queue();
         if !self.shows_video() {
@@ -1434,6 +1501,11 @@ impl Render for SomeApp {
             self.recognizing = None;
         }
 
+        if !matches!(self.dialog, Some(Dialog::AddFiles | Dialog::WriteText(_))) {
+            // Nothing is picked for it any more.
+            self.transfers.waiting = None;
+        }
+
         let mut ui = self.ui.sized(width, height);
         ui.wide = wide;
         ui.has_mini = !wide && self.player.is_some();
@@ -1441,8 +1513,13 @@ impl Render for SomeApp {
         // The queue of a narrower window lies over the page.
         let pointer = window.mouse_position().x / window.viewport_size().width * width;
         let under_queue = queue && !docked && pointer > width - SIDE_PANE - PANE_GAP - FLOATING_GAP;
-        let offered = self.transfers.state.offer.is_some();
-        ui.quiet = self.dialog.is_some() || offered || menu || self.searching || under_queue;
+        let asked = self.dialog.is_some() || self.is_addressed();
+        ui.quiet = asked || menu || self.searching || under_queue;
+        if !cx.has_active_drag() && !cfg!(feature = "capture") {
+            // They were dropped, or taken out of the window again.
+            self.dragged = None;
+        }
+        ui.dragged = self.dragged.clone();
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1575,8 +1652,7 @@ impl Render for SomeApp {
         )
         .absolute();
 
-        if std::mem::take(&mut self.naming) {
-            let field = self.name_input.read(cx).focus_handle(cx);
+        if let Some(field) = self.typing.take() {
             // After the dialog, which takes the keyboard as it opens.
             window.defer(cx, move |window, cx| {
                 window.defer(cx, move |window, cx| window.focus(&field, cx));
@@ -1590,6 +1666,22 @@ impl Render for SomeApp {
             .on_key_down(cx.listener(|app, event: &KeyDownEvent, window, cx| {
                 app.press_key(&event.keystroke, window, cx);
             }))
+            .on_drag_move(
+                cx.listener(|app, dragged: &DragMoveEvent<ExternalPaths>, window, cx| {
+                    if app.dragged.is_none() {
+                        app.dragged = Some(Rc::new(dragged.drag(cx).clone()));
+                        cx.notify();
+                    }
+                    // Nothing is under the pointer for GPUI after a key was pressed, until the mouse moves.
+                    // Files that are dragged over the window don't count as that by themselves.
+                    if window.last_input_was_keyboard() {
+                        let moved = dragged.event.clone();
+                        window.defer(cx, move |window, cx| {
+                            window.dispatch_event(PlatformInput::MouseMove(moved), cx);
+                        });
+                    }
+                }),
+            )
             .bg(color(WINDOW))
             .text_color(color(ColorRole::ON_SURFACE))
             .child(mouse_back)
@@ -1620,7 +1712,7 @@ impl Render for SomeApp {
             .child(screens::video_player::panel(self, &ui))
             .child(screens::dialogs::dialog(self, &ui, cx))
             // Over all of it, as somebody waits for the answer.
-            .child(screens::transfer::offer(self, &ui))
+            .child(screens::transfer::addressed(self, &ui))
             // A press outside an open menu closes it, and shouldn't open what lies there too.
             .when(menu, |root| {
                 root.child(div().absolute().inset_0().occlude())
@@ -1633,10 +1725,10 @@ impl Render for SomeApp {
                 let bottom = if wide { foot + 16. } else { MINI_PLAYER_AREA };
                 let snackbar = Snackbar::new("message", message);
                 let snackbar = match self.message_leads {
-                    Some(receives) => {
+                    Some(id) => {
                         let open = ui.act(move |app, _, cx| {
+                            app.open_transfer(id, cx);
                             app.message = None;
-                            app.open_transfers(receives, cx);
                         });
                         snackbar.action(texts::transfer_show(), open)
                     }
@@ -2999,6 +3091,23 @@ mod tests {
             cx.run_until_parked();
         }
         assert_eq!(offset(cx), -198.);
+    }
+
+    #[gpui_kit::test]
+    fn a_page_that_fits_has_no_scrollbar(cx: &mut TestAppContext) {
+        use gpui_base::ScrollbarHandle;
+        let (app, cx) = open(cx);
+        let length = |key: &'static str, cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| app.ui.scroll(key).content_size().height)
+        };
+        assert!(length("home-video", cx) > px(840.));
+        app.update(cx, |app, cx| {
+            app.open(Page::Transfer);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        // The bar is shorter than the page, so even what fills the page exactly would be too long.
+        assert_eq!(length("transfer", cx), px(0.));
     }
 
     #[gpui_kit::test]

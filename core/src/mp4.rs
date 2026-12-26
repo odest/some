@@ -1,9 +1,7 @@
 //! Writes MP4 files of pictures in H.264 and sound in AAC, without touching either. The layout is
 //! that of ISO/IEC 14496-12, -14 and -15.
 
-use std::io::{Seek, SeekFrom, Write};
-
-use crate::Result;
+use std::io::{Result, Seek, SeekFrom, Write};
 
 /// How many units of a second the times of pictures are in, as in MPEG-TS
 pub(crate) const PICTURE_UNITS: u32 = 90_000;
@@ -26,7 +24,7 @@ pub(crate) enum Format {
     },
     Aac {
         /// The AudioSpecificConfig
-        config: [u8; 2],
+        config: Vec<u8>,
         rate: u32,
         channels: u16,
     },
@@ -68,7 +66,7 @@ pub(crate) struct Mp4<W> {
 }
 
 /// A box with `parts` in it.
-fn boxed(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
+pub(crate) fn boxed(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
     let size = HEADER as usize + parts.iter().map(|part| part.len()).sum::<usize>();
     let mut bytes = Vec::with_capacity(size);
     bytes.extend((size as u32).to_be_bytes());
@@ -78,7 +76,7 @@ fn boxed(kind: &[u8; 4], parts: &[&[u8]]) -> Vec<u8> {
 }
 
 /// A box that starts with its version and flags.
-fn full(kind: &[u8; 4], version: u8, flags: u32, parts: &[&[u8]]) -> Vec<u8> {
+pub(crate) fn full(kind: &[u8; 4], version: u8, flags: u32, parts: &[&[u8]]) -> Vec<u8> {
     let start = (u32::from(version) << 24 | flags).to_be_bytes();
     let parts: Vec<&[u8]> = [&start[..]]
         .into_iter()
@@ -88,7 +86,7 @@ fn full(kind: &[u8; 4], version: u8, flags: u32, parts: &[&[u8]]) -> Vec<u8> {
 }
 
 /// A box with a list of numbers, which is preceded by how many entries of `each` numbers it has.
-fn table(kind: &[u8; 4], each: usize, numbers: &[u32]) -> Vec<u8> {
+pub(crate) fn table(kind: &[u8; 4], each: usize, numbers: &[u32]) -> Vec<u8> {
     let count = (numbers.len() / each) as u32;
     let bytes: Vec<u8> = numbers
         .iter()
@@ -478,7 +476,7 @@ mod tests {
             pps: vec![0x68, 1],
         };
         let sound = Format::Aac {
-            config: [0x12, 0x10],
+            config: vec![0x12, 0x10],
             rate: 44_100,
             channels: 2,
         };

@@ -274,7 +274,7 @@ fn frame(bytes: &[u8]) -> Result<(Format, &[u8], &[u8])> {
     // Two more bytes check the rest if this bit isn't set.
     let start = if header[1] & 1 == 1 { 7 } else { 9 };
     let format = Format::Aac {
-        config: [kind << 3 | rate >> 1, rate << 7 | channels << 3],
+        config: vec![kind << 3 | rate >> 1, rate << 7 | channels << 3],
         rate: *RATES.get(usize::from(rate)).ok_or_else(broken)?,
         channels: u16::from(channels),
     };
@@ -361,7 +361,7 @@ mod tests {
         assert_eq!(
             sound.format,
             Some(Format::Aac {
-                config: [0x12, 0x10],
+                config: vec![0x12, 0x10],
                 rate: 44_100,
                 channels: 2
             })

@@ -110,6 +110,11 @@ the end of its section.
   never lies over the page: opened in a narrower window it takes room from the page, and closes with the
   next change of its size class. The queue closes when the window gets too narrow to have it beside the
   page, and comes back with the room. It can still be opened over the page there by its button.
+- **Every page fills the window's width**, also settings and forms, which Material, Windows, and GNOME would
+  rather keep to about 1000 pixels. With all pages alike, titles and content stay in place from one to the
+  next. In a maximized window at 1536 dp a setting's row is about 1000 dp wide, as Windows' own. At 2560 dp it
+  is twice that, with its name far from its switch: if that turns out to be a nuisance, a limit for such
+  windows alone is the way.
 - **A page about one thing has its cover, words, and buttons at its side, or centred over its list** as on
   the phone. All of its buttons are together. Play all has a row of its own where its label, which is
   longer in Turkish, would leave the others no room.
@@ -122,6 +127,9 @@ the end of its section.
   and closes them, and over the video in a narrower window and on the full screen.
 - **A button that is only an icon has its name in a tooltip.** One with a label has none, which would only
   say it again.
+- **The interface is laid out from left to right in every language.** GPUI Kit follows Windows' language, and in
+  Arabic or Hebrew put every text at the right while icons and pages stayed. `main.rs` holds it until the pages
+  can be mirrored too.
 
 ## Files on the computer
 
@@ -177,6 +185,21 @@ the end of its section.
 - **The taskbar's button flashes when files are offered** while another window is in front. A notification of
   Windows would need the app to be registered for them.
 - **Escape declines what is offered**, as the dialog's own cancel. Enter accepts nothing by itself.
+
+## Media tools
+
+What the tools do and how their pages work is in [Media tools](../../docs/media-tools.md#on-the-screen). Here is
+what only concerns Windows.
+
+- **Frames for the timeline come from mpv**, one player that jumps through the file and draws small pictures,
+  so there is no second decoder. How loud a song is comes from it, too, played as fast as it can be.
+- **On the pages of the first three tools single keys belong to the file**: Space plays, the arrows go a second
+  on or back, and I and O start and end the part, as in many editors. They do nothing while something is typed.
+- **In a low window the timeline is beside the pane with the fields** rather than under it, so that the video,
+  the timeline, and Save are seen at once.
+- **A corrected song takes the old one's place with `ReplaceFileW`.** The file keeps its age, by which the library
+  is sorted, and its permissions. mpv reads on from the old one, which Windows deletes once it is let go of.
+- **Save is always there, and only pressed once something was changed**, so the page never jumps.
 
 ## Microphone
 
