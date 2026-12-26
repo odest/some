@@ -12,7 +12,7 @@ use std::{
 use gpui_kit::*;
 use some_core::{
     Saving,
-    nearby::{Arriving, Device, End, Outgoing, Receiving, Sending, Stage, State, Transfer},
+    nearby::{Arriving, Device, End, Offer, Outgoing, Receiving, Sending, Stage, State, Transfer},
     place_file,
 };
 
@@ -151,6 +151,8 @@ pub struct Transfers {
     sent: HashMap<u64, Sent>,
     /// Whether this computer couldn't be put on the network
     pub failed: bool,
+    /// What was offered last, if that was taken back before the user answered
+    pub taken_back: Option<Arc<Offer>>,
     /// How much room there is for what is offered, in bytes
     pub room: Option<u64>,
     saved: AllSaved,
@@ -549,6 +551,12 @@ impl SomeApp {
         let ended: Vec<Transfer> = state.transfers.iter().filter(ended_now).cloned().collect();
         let is_new = |id: &str| before.offer.as_ref().is_none_or(|offer| offer.id != id);
         let offer = state.offer.clone().filter(|offer| is_new(&offer.id));
+        if state.offer.is_some() {
+            self.transfers.taken_back = None;
+        } else if before.offer.is_some() {
+            // An answer of the user's takes it away at once.
+            self.transfers.taken_back = before.offer.clone();
+        }
         if offer.is_some() || state.texts.len() > before.texts.len() {
             let window = self.window;
             cx.defer(move |cx| {
@@ -863,7 +871,10 @@ impl SomeApp {
 
     /// Whether somebody else has asked or told something that lies over the page.
     pub fn is_addressed(&self) -> bool {
-        self.transfers.state.offer.is_some() || !self.transfers.state.texts.is_empty()
+        let Transfers {
+            state, taken_back, ..
+        } = &self.transfers;
+        state.offer.is_some() || taken_back.is_some() || !state.texts.is_empty()
     }
 
     /// Closes the text that shows, which came from another device. The next one shows then.
@@ -1235,10 +1246,21 @@ mod tests {
         app.update(cx, |app, cx| {
             assert!(app.transfers.state.offer.is_none());
             assert_eq!(app.pages, [Page::Saved], "Escape closes nothing else");
-            // It was taken back meanwhile.
+            assert!(!app.is_addressed());
+
+            app.nearby_is(offered.clone(), cx);
             app.nearby_is(State::default(), cx);
+            assert!(app.is_addressed(), "it says that it was taken back");
             app.accept_offer(cx);
-            assert!(app.message.is_none());
+            assert!(app.message.is_none(), "there is nothing to accept");
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        app.read_with(cx, |app, _| {
+            assert!(!app.is_addressed());
+            assert_eq!(app.pages, [Page::Saved]);
         });
     }
 

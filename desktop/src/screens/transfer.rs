@@ -2,7 +2,7 @@ use std::path::Path;
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::nearby::{Device, End, Failure, Fate, Kind, Offered, Stage, Text, Transfer};
+use some_core::nearby::{Device, End, Failure, Fate, Kind, Offer, Stage, Text, Transfer};
 
 use crate::{
     app::{Dialog, Page, SomeApp},
@@ -287,10 +287,6 @@ fn summary(count: usize, size: u64) -> String {
         texts::file_count(count as u64),
         words::size(size)
     )
-}
-
-fn file_row(id: impl Into<ElementId>, name: &str, size: u64) -> Row {
-    icon_row(id, symbol_of(name), name.to_owned()).details(words::size(size))
 }
 
 /// The symbol of a file with this `name`.
@@ -745,10 +741,47 @@ fn is_link(text: &str) -> bool {
 /// What other devices ask or say, whatever page is open.
 pub fn addressed(app: &SomeApp, ui: &Ui) -> MaterialDialog {
     let state = &app.transfers.state;
-    match state.texts.first().filter(|_| state.offer.is_none()) {
-        Some(text) => message(text, ui),
-        None => offer(app, ui),
+    if let Some(asked) = &state.offer {
+        return offer(app, asked, ui);
     }
+    if let Some(gone) = &app.transfers.taken_back {
+        return taken_back(&gone.from, ui);
+    }
+    match state.texts.first() {
+        Some(text) => message(text, ui),
+        None => MaterialDialog::new("offer").modal(false),
+    }
+}
+
+/// A dialog about `device`, whose name takes the place of a headline over `content`. It doesn't go away
+/// with a press that was meant for what lay there a moment ago.
+fn from_device(
+    id: &'static str,
+    device: &Device,
+    content: Div,
+    close: impl Fn(&mut Window, &mut App) + 'static,
+) -> MaterialDialog {
+    let content = content
+        .w_full()
+        // The room of a headline, which it has none of.
+        .mt(rem(-16.))
+        .px(rem(24.));
+    MaterialDialog::new(id)
+        .modal(true)
+        .dismiss_on_scrim(false)
+        .on_dismiss(close)
+        .width(400.)
+        .label(device.name.clone())
+        .content(content)
+}
+
+/// Who a dialog is from, and what it says.
+fn says(device: &Device, said: impl Into<SharedString>) -> Div {
+    column().gap(rem(16.)).child(sender(device)).child(text(
+        TypeRole::BodyLarge,
+        ColorRole::ON_SURFACE,
+        said,
+    ))
 }
 
 /// A text that another device has sent.
@@ -767,15 +800,7 @@ fn message(message: &Text, ui: &Ui) -> MaterialDialog {
         .p(rem(16.))
         .rounded(rem(COVER_CORNER))
         .bg(color(ColorRole::SURFACE_CONTAINER_HIGHEST));
-    let content = column()
-        .w_full()
-        // The room of a headline, which it has none of.
-        .mt(rem(-16.))
-        .px(rem(24.))
-        .gap(rem(16.))
-        .child(sender(&message.from))
-        .child(text(TypeRole::BodyLarge, ColorRole::ON_SURFACE, title))
-        .child(words);
+    let content = says(&message.from, title).child(words);
     let (copied, opened) = (message.text.clone(), said.to_owned());
     let copy = match link {
         true => ButtonVariant::Tonal,
@@ -796,19 +821,15 @@ fn message(message: &Text, ui: &Ui) -> MaterialDialog {
                 app.close_text();
             }))
     });
-    let dialog = MaterialDialog::new("message")
-        .modal(true)
-        .dismiss_on_scrim(false)
-        .on_dismiss(move |window, cx| close(&(), window, cx))
-        .width(400.)
-        .label(message.from.name.clone())
-        .content(content)
-        .action(
-            material_button("close-message", ButtonVariant::Text)
-                .child(texts::close())
-                .on_click(ui.act(|app, _, _| app.close_text())),
-        )
-        .action(copy);
+    let dialog = from_device("message", &message.from, content, move |window, cx| {
+        close(&(), window, cx)
+    })
+    .action(
+        material_button("close-message", ButtonVariant::Text)
+            .child(texts::close())
+            .on_click(ui.act(|app, _, _| app.close_text())),
+    )
+    .action(copy);
     match open {
         Some(open) => dialog.action(open),
         None => dialog,
@@ -816,60 +837,42 @@ fn message(message: &Text, ui: &Ui) -> MaterialDialog {
 }
 
 /// Asks whether the user wants what another device offers.
-fn offer(app: &SomeApp, ui: &Ui) -> MaterialDialog {
-    /// The files that are named. The others are only counted.
-    const NAMED: usize = 50;
+fn offer(app: &SomeApp, offer: &Offer, ui: &Ui) -> MaterialDialog {
     let refuse = ui.on(|app, _: &(), _, _| app.refuse_offer());
-    let dialog = MaterialDialog::new("offer")
-        .modal(app.transfers.state.offer.is_some())
-        // A press that was meant for what lay there a moment ago mustn't decide.
-        .dismiss_on_scrim(false)
-        .on_dismiss(move |window, cx| refuse(&(), window, cx));
-    let Some(offer) = &app.transfers.state.offer else {
-        return dialog;
-    };
-    let (count, size) = (offer.files.len(), offer.size());
+    let size = offer.size();
     let room = app.transfers.room.filter(|room| *room < size);
-    let message = match room {
-        Some(room) => texts::transfer_offer_full(words::size(size), words::size(room)),
-        None => texts::transfer_offer_message().into(),
-    };
-    let ink = match room {
-        Some(_) => ColorRole::ERROR,
-        None => ColorRole::ON_SURFACE_VARIANT,
-    };
-    let named = &offer.files[..count.min(NAMED)];
-    let files = segments(named.len(), |index, corners| {
-        let Offered { name, size } = &named[index];
-        file_row(("offered", index), name, *size)
-            .corners(corners)
-            .still()
+    let trouble = room.map(|room| {
+        let said = texts::transfer_offer_full(words::size(size), words::size(room));
+        text(TypeRole::BodyMedium, ColorRole::ERROR, said)
     });
-    let content = column()
-        .w_full()
-        .px(rem(24.))
-        .gap(rem(16.))
-        .child(text(TypeRole::BodyMedium, ink, message))
-        .child(files)
-        .children((count > NAMED).then(|| {
-            let others = format!("+{}", texts::file_count((count - NAMED) as u64));
-            text(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, others)
-        }));
-    dialog
-        .width(440.)
-        .icon(icon(symbol(offer.from.kind)))
-        .headline(texts::transfer_offer(count as u64, &offer.from.name))
-        .subtitle(words::size(size))
-        .content(content)
-        .action(
-            material_button("refuse-offer", ButtonVariant::Text)
-                .child(texts::transfer_decline())
-                .on_click(ui.act(|app, _, _| app.refuse_offer())),
-        )
-        .action(
-            material_button("accept-offer", ButtonVariant::Filled)
-                .child(texts::transfer_accept())
-                .disabled(room.is_some())
-                .on_click(ui.act(|app, _, cx| app.accept_offer(cx))),
-        )
+    let count = offer.files.len() as u64;
+    let content = says(&offer.from, texts::transfer_offer(count)).children(trouble);
+    from_device("offer", &offer.from, content, move |window, cx| {
+        refuse(&(), window, cx)
+    })
+    .action(
+        material_button("refuse-offer", ButtonVariant::Text)
+            .child(texts::transfer_decline())
+            .on_click(ui.act(|app, _, _| app.refuse_offer())),
+    )
+    .action(
+        material_button("accept-offer", ButtonVariant::Filled)
+            .child(texts::transfer_accept())
+            .disabled(room.is_some())
+            .on_click(ui.act(|app, _, cx| app.accept_offer(cx))),
+    )
+}
+
+/// Says that `device` doesn't offer anything any more.
+fn taken_back(device: &Device, ui: &Ui) -> MaterialDialog {
+    let close = ui.on(|app, _: &(), _, _| app.transfers.taken_back = None);
+    let content = says(device, texts::transfer_offer_gone());
+    from_device("offer-gone", device, content, move |window, cx| {
+        close(&(), window, cx)
+    })
+    .action(
+        material_button("close-offer", ButtonVariant::Tonal)
+            .child(texts::close())
+            .on_click(ui.act(|app, _, _| app.transfers.taken_back = None)),
+    )
 }

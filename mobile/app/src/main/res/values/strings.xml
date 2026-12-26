@@ -98,4 +98,10 @@
     <string name="transfer_in_library">Show in Library</string>
     <!-- Opens the folder where the files are that were received -->
     <string name="transfer_in_downloads">Show in Downloads</string>
+    <!-- %2$s is the device that asks -->
+    <plurals name="transfer_offer_title">
+        <item quantity="one">%2$s wants to send %1$d file</item>
+        <item quantity="other">%2$s wants to send %1$d files</item>
+    </plurals>
+    <string name="transfer_offer_message">Music and videos go to the library, other files to Downloads.</string>
 </resources>

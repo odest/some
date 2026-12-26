@@ -479,6 +479,11 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 let offer = sample::an_offer(count.parse().expect("a number"));
                 app.transfers.state.offer = Some(offer);
             }
+            // One that was taken back.
+            Some(("offer-gone", count)) => {
+                let offer = sample::an_offer(count.parse().expect("a number"));
+                app.transfers.taken_back = Some(offer);
+            }
             // A text to send, with _ for spaces.
             Some(("text", text)) => app.add_files(vec![Picked::text(text.replace('_', " "))]),
             // A text that came, the same.

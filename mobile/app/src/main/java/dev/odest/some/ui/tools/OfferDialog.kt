@@ -69,7 +69,7 @@ private fun OfferDialog(offer: NearbyOffer) {
         // A tap that was meant for what was there a moment ago mustn't decide.
         properties = DialogProperties(dismissOnClickOutside = false),
         icon = { Icon(offer.from.kind.icon, contentDescription = null) },
-        title = { Text(pluralStringResource(R.plurals.transfer_offer, offer.files.size, offer.files.size, offer.from.name)) },
+        title = { Text(pluralStringResource(R.plurals.transfer_offer_title, offer.files.size, offer.files.size, offer.from.name)) },
         text = {
             // All of it scrolls, as a phone on its side has room for little of it.
             LazyColumn(verticalArrangement = Arrangement.spacedBy(SegmentGap)) {

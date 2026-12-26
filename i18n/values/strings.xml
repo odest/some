@@ -196,12 +196,13 @@
     <string name="transfer_lost">The connection was lost</string>
     <string name="transfer_stopped">Stopped</string>
     <string name="transfer_stopped_there">Stopped on the other device</string>
-    <!-- %2$s is the device that asks -->
+    <!-- Under the name of the device that asks -->
     <plurals name="transfer_offer">
-        <item quantity="one">%2$s wants to send %1$d file</item>
-        <item quantity="other">%2$s wants to send %1$d files</item>
+        <item quantity="one">wants to send you %1$d file</item>
+        <item quantity="other">wants to send you %1$d files</item>
     </plurals>
-    <string name="transfer_offer_message">Music and videos go to the library, other files to Downloads.</string>
+    <!-- The same, once the device has taken it back -->
+    <string name="transfer_offer_gone">The sender canceled the request.</string>
     <string name="transfer_offer_full">There isn\'t enough space: %1$s is needed, %2$s is free.</string>
     <string name="transfer_accept">Accept</string>
     <string name="transfer_decline">Decline</string>
