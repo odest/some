@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.5.0](https://github.com/opensome/some/compare/desktop-v0.4.0...desktop-v0.5.0) (2026-12-26)
+
+
+### Features
+
+* choose the quality of downloaded videos ([f043115](https://github.com/opensome/some/commit/f043115243a23ba466a447323473a87b9321d785))
+* **core:** find the newest release of each app ([764f3e0](https://github.com/opensome/some/commit/764f3e0830d4a144e95c29fb29611be7f0c79c99))
+* **core:** keep the library the same on paired devices ([6ee49d2](https://github.com/opensome/some/commit/6ee49d2383bed578809f30653301695719cc6ca3))
+* **core:** keep the user's library in one SQLite database ([08782ff](https://github.com/opensome/some/commit/08782ffcb5d2e1b575ca95d52b647fa0fb30ec86))
+* **core:** save videos in any quality up to 4K ([9a04c71](https://github.com/opensome/some/commit/9a04c71b7d3c2f8b2114e243f08f4366d6d41e69))
+* **desktop:** choose the quality of downloaded videos ([59b8b1e](https://github.com/opensome/some/commit/59b8b1e017d76c24f8d7dd403db64f3ce3aeac42))
+* **desktop:** sync the library with paired devices ([a09690e](https://github.com/opensome/some/commit/a09690e256d497a970acc0144bc8ff210d3b08c4))
+* **desktop:** tell of new versions and add About to settings ([0ba2190](https://github.com/opensome/some/commit/0ba219098738ebe58f8436223519d66698aca9ca))
+* **desktop:** write what goes wrong to a log file ([da9fcc6](https://github.com/opensome/some/commit/da9fcc681470fec75a5c149daa28568b31bb2345))
+* **mobile:** choose the quality of downloaded videos ([2fff55d](https://github.com/opensome/some/commit/2fff55d342abadc0ac3b6a28aa652464ee455bb1))
+* sync the library between devices and tell of new versions ([9f65146](https://github.com/opensome/some/commit/9f651466ae508eef127116565e1fa00431377d22))
+
+
+### Bug Fixes
+
+* **core:** tell YouTube's bot check apart from videos that can't be played ([ae8b699](https://github.com/opensome/some/commit/ae8b699b18a650f9f26ca32a0a2189d4042cc184))
+* **desktop:** wait instead of skipping songs when YouTube takes the app for a bot ([e800e92](https://github.com/opensome/some/commit/e800e9215ac35a0c918e435dc0d58fcceee9e235))
+
+
+### Refactoring
+
+* **desktop:** keep the library in the shared database ([a5e9a52](https://github.com/opensome/some/commit/a5e9a522492969193c0b140ebc8c22902e1b4fc1))
+* **mobile:** keep the library in the shared database ([a33f6da](https://github.com/opensome/some/commit/a33f6da0e68439bee2b7a50ea1c2a873c5249ba0))
+
 ## [0.4.0](https://github.com/opensome/some/compare/desktop-v0.3.0...desktop-v0.4.0) (2026-12-26)
 
 
