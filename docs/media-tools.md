@@ -92,7 +92,8 @@ what is in them, not by their names.
 - **Each tool has a card and a page of its own**, though three of them share the code. "Remove sound" says
   what it does; an editor with everything in it would have to be understood first.
 - **A file is chosen on the tool's page**: dropped there on the desktop, picked in the system's dialog, or
-  taken from the list of what is on the device, which only has what the tool can do something with.
+  taken from the list of what is on the device, which only has what the tool can do something with. The card
+  for the first two looks like the one for what a transfer sends.
 - **What was begun stays** when the page is left: a part that was chosen, or a file that is being written.
   Another tool, or the same one after it has saved, starts anew, and so does one whose file was only opened.
   Corrections to a song also wait while other tools are used, and another song asks before they go.
