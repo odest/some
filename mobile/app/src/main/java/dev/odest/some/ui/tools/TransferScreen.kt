@@ -4,13 +4,11 @@ import android.app.DownloadManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.text.format.Formatter
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -18,12 +16,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -35,15 +31,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Smartphone
@@ -62,7 +55,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -71,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -78,11 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -96,7 +85,7 @@ import dev.odest.some.core.Transfer
 import dev.odest.some.core.TransferStage
 import dev.odest.some.download.Downloads
 import dev.odest.some.download.SharedFolder
-import dev.odest.some.transfer.PickedFile
+import dev.odest.some.transfer.PickedText
 import dev.odest.some.transfer.Transfers
 import dev.odest.some.transfer.deviceName
 import dev.odest.some.transfer.hasEnded
@@ -105,15 +94,10 @@ import dev.odest.some.transfer.missedText
 import dev.odest.some.transfer.statusText
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.GroupGap
-import dev.odest.some.ui.components.HeaderHeight
-import dev.odest.some.ui.components.IconButtonEdgeInset
-import dev.odest.some.ui.components.IconRowHorizontalPadding
-import dev.odest.some.ui.components.IconRowVerticalPadding
 import dev.odest.some.ui.components.ItemGap
 import dev.odest.some.ui.components.ListMaxWidth
 import dev.odest.some.ui.components.PagerSection
 import dev.odest.some.ui.components.PermissionRequest
-import dev.odest.some.ui.components.RowLeadingGap
 import dev.odest.some.ui.components.SectionPager
 import dev.odest.some.ui.components.SectionSwitcherAreaHeight
 import dev.odest.some.ui.components.SegmentGap
@@ -127,9 +111,6 @@ private enum class TransferSide(override val label: Int, override val icon: Imag
     SEND(R.string.transfer_send, Icons.Outlined.Upload),
     RECEIVE(R.string.transfer_receive, Icons.Outlined.Download),
 }
-
-/** How many of the picked files are shown before the rest is asked for, so the devices stay in view. */
-private const val FEW_FILES = 3
 
 private val SearchingSize = 72.dp
 private val ProgressTop = 8.dp
@@ -150,7 +131,6 @@ internal fun TransferScreen(
     onOpenLibrary: (SavedKind) -> Unit,
     viewModel: TransferViewModel = viewModel(),
 ) {
-    BackHandler(onBack = onBack)
     val context = LocalContext.current
     var allowed by remember { mutableStateOf(Transfers.mayUseNetwork(context)) }
     // Opening the tool is asking for it, so access is asked for right away.
@@ -178,28 +158,31 @@ internal fun TransferScreen(
         }
     }
     LaunchedEffect(viewModel) {
-        viewModel.unreadable.collect { Toast.makeText(context, R.string.transfer_unreadable, Toast.LENGTH_SHORT).show() }
+        viewModel.troubles.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
     LaunchedEffect(Unit) {
         Transfers.missed.collect { Toast.makeText(context, missedText(context, it), Toast.LENGTH_SHORT).show() }
     }
 
+    val picked by viewModel.picked.collectAsStateWithLifecycle()
+    // Whether what is picked is being looked through, on a page of its own.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var writing by rememberSaveable { mutableStateOf(false) }
+    // The id of the text that is written anew, or null for another one.
+    var rewritten by rememberSaveable { mutableStateOf<Long?>(null) }
+    // Without anything picked there is nothing to look through.
+    LaunchedEffect(picked.isEmpty()) { if (picked.isEmpty()) editing = false }
+    val choose = rememberPicker(viewModel, onWrite = {
+        rewritten = null
+        writing = true
+    })
+    val back = { if (editing) editing = false else onBack() }
+    BackHandler(onBack = back)
+    val places = rememberSaveableStateHolder()
+
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = IconButtonEdgeInset, top = EdgePadding, end = EdgePadding).height(HeaderHeight),
-        ) {
-            IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
-            }
-            Text(
-                text = stringResource(R.string.transfer_title),
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = ItemGap).semantics { heading() },
-            )
-        }
+        ToolHeader(stringResource(if (editing) R.string.transfer_picked else R.string.transfer_title), back)
         val needed = Transfers.networkPermission
         if (needed != null && !allowed) {
             PermissionRequest(
@@ -210,14 +193,86 @@ internal fun TransferScreen(
                 onGranted = { allowed = true },
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = GroupGap),
             )
+        } else if (editing) {
+            PickedList(
+                picked = picked,
+                bottomPadding = bottomPadding,
+                onEdit = {
+                    rewritten = it.id
+                    writing = true
+                },
+                onRemove = viewModel::remove,
+                onClear = viewModel::clear,
+            )
         } else {
-            Sides(bottomPadding, onOpenLibrary, viewModel)
+            places.SaveableStateProvider("sides") {
+                Sides(
+                    bottomPadding = bottomPadding,
+                    onOpenLibrary = onOpenLibrary,
+                    viewModel = viewModel,
+                    onPick = { device ->
+                        viewModel.waiting = device
+                        adding = true
+                    },
+                    selection = { Selection(viewModel, choose, onEdit = { editing = true }, onAdd = { adding = true }) },
+                )
+            }
         }
+    }
+
+    if (adding) {
+        AddSheet(
+            onChoose = {
+                adding = false
+                choose(it)
+            },
+            onDismiss = {
+                adding = false
+                viewModel.waiting = null
+            },
+        )
+    }
+    if (writing) {
+        val before = picked.firstOrNull { it.id == rewritten } as? PickedText
+        WriteDialog(
+            before = before,
+            onDone = {
+                writing = false
+                viewModel.write(it, before)
+            },
+            onDismiss = {
+                writing = false
+                viewModel.waiting = null
+            },
+        )
     }
 }
 
+/** What is picked, under its title. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun Sides(bottomPadding: Dp, onOpenLibrary: (SavedKind) -> Unit, viewModel: TransferViewModel) {
+private fun Selection(viewModel: TransferViewModel, onChoose: (Source) -> Unit, onEdit: () -> Unit, onAdd: () -> Unit) {
+    val picked by viewModel.picked.collectAsStateWithLifecycle()
+    val reading by viewModel.reading.collectAsStateWithLifecycle()
+    GroupHeader(stringResource(R.string.transfer_picked)) {
+        if (reading > 0) LoadingIndicator(Modifier.padding(horizontal = ItemGap).size(IconButtonDefaults.mediumIconSize))
+        if (picked.isNotEmpty()) {
+            IconButton(onClick = viewModel::clear, shapes = IconButtonDefaults.shapes()) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
+            }
+        }
+    }
+    SelectionCard(picked, onChoose, onEdit, onAdd)
+}
+
+@Composable
+private fun Sides(
+    bottomPadding: Dp,
+    onOpenLibrary: (SavedKind) -> Unit,
+    viewModel: TransferViewModel,
+    onPick: (NearbyDevice) -> Unit,
+    selection: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val state by Transfers.state.collectAsStateWithLifecycle()
     val failed by Transfers.failed.collectAsStateWithLifecycle()
@@ -267,7 +322,7 @@ private fun Sides(bottomPadding: Dp, onOpenLibrary: (SavedKind) -> Unit, viewMod
             modifier = Modifier.fillMaxSize(),
         ) {
             when (side) {
-                TransferSide.SEND -> send(state, trouble, viewModel)
+                TransferSide.SEND -> send(state, trouble, viewModel, selection, onPick)
                 TransferSide.RECEIVE -> receive(state, trouble, onOpenLibrary)
             }
         }
@@ -285,8 +340,14 @@ private object Shapes {
 
 private val RowWidth = Modifier.widthIn(max = ListMaxWidth)
 
-private fun LazyListScope.send(state: NearbyState, trouble: (@Composable () -> Unit)?, viewModel: TransferViewModel) {
-    item(key = "files") { FilesToSend(viewModel) }
+private fun LazyListScope.send(
+    state: NearbyState,
+    trouble: (@Composable () -> Unit)?,
+    viewModel: TransferViewModel,
+    selection: @Composable () -> Unit,
+    onPick: (NearbyDevice) -> Unit,
+) {
+    item(key = "selection") { Column(RowWidth) { selection() } }
     item(key = "devices") {
         Spacer(Modifier.height(GroupGap - SegmentGap * 2))
         GroupHeader(stringResource(R.string.transfer_devices)) { RefreshButton(state) }
@@ -303,6 +364,7 @@ private fun LazyListScope.send(state: NearbyState, trouble: (@Composable () -> U
                 last = sent.firstOrNull { it.device.id == device.id },
                 shape = segmentedShape(index, devices.size),
                 viewModel = viewModel,
+                onPick = onPick,
                 modifier = RowWidth.animateItem(),
             )
         }
@@ -322,20 +384,6 @@ private fun LazyListScope.receive(state: NearbyState, trouble: (@Composable () -
     }
 }
 
-@Composable
-private fun GroupHeader(title: String, buttons: (@Composable () -> Unit)? = null) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = RowWidth.fillMaxWidth().heightIn(min = HeaderHeight)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { heading() },
-        )
-        buttons?.invoke()
-    }
-}
-
 /** Looks for devices anew, and shows how long that takes. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -350,94 +398,6 @@ private fun RefreshButton(state: NearbyState) {
         } else {
             Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.refresh))
         }
-    }
-}
-
-/** The files that will be sent, or the button that picks them. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun FilesToSend(viewModel: TransferViewModel) {
-    val context = LocalContext.current
-    val files by viewModel.files.collectAsStateWithLifecycle()
-    val reading by viewModel.reading.collectAsStateWithLifecycle()
-    var showAll by rememberSaveable { mutableStateOf(false) }
-    val pick = rememberPicker(viewModel)
-    Column(RowWidth, verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
-        if (files.isEmpty()) {
-            GroupHeader(stringResource(R.string.transfer_picked))
-            TransferPanel(
-                title = null,
-                message = null,
-                action = {
-                    Button(onClick = { pick(null) }, enabled = !reading) {
-                        if (reading) {
-                            LoadingIndicator(Modifier.size(ButtonDefaults.IconSize))
-                        } else {
-                            Icon(Icons.Outlined.Add, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
-                        }
-                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.transfer_choose))
-                    }
-                },
-            ) { PanelSign(Icons.Outlined.Upload, Shapes.pick, small = true) }
-            return@Column
-        }
-        val size = Formatter.formatShortFileSize(context, files.sumOf { it.size })
-        GroupHeader(pluralStringResource(R.plurals.file_count, files.size, files.size) + " · " + size) {
-            IconButton(onClick = { pick(null) }, enabled = !reading, shapes = IconButtonDefaults.shapes()) {
-                if (reading) {
-                    LoadingIndicator(Modifier.size(IconButtonDefaults.mediumIconSize))
-                } else {
-                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.transfer_add))
-                }
-            }
-            IconButton(onClick = viewModel::clear, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear))
-            }
-        }
-        val isShort = files.size > FEW_FILES + 1 && !showAll
-        val shown = if (isShort) files.take(FEW_FILES) else files
-        val count = if (isShort) FEW_FILES + 1 else files.size
-        shown.forEachIndexed { index, file -> PickedRow(file, segmentedShape(index, count)) { viewModel.remove(file) } }
-        if (isShort) ShowAllRow(segmentedShape(count - 1, count)) { showAll = true }
-    }
-}
-
-@Composable
-private fun PickedRow(file: PickedFile, shape: Shape, onRemove: () -> Unit) {
-    FileRow(file.name, Formatter.formatShortFileSize(LocalContext.current, file.size), shape) {
-        FilledTonalIconButton(onClick = onRemove, shapes = IconButtonDefaults.shapes()) {
-            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove))
-        }
-    }
-}
-
-@Composable
-private fun ShowAllRow(shape: Shape, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(RowLeadingGap),
-            modifier = Modifier.padding(horizontal = IconRowHorizontalPadding, vertical = IconRowVerticalPadding).heightIn(min = 24.dp),
-        ) {
-            Icon(Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.show_all), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-/** Opens the system's screen for picking files, for a device if one was tapped. */
-@Composable
-private fun rememberPicker(viewModel: TransferViewModel): (NearbyDevice?) -> Unit {
-    val launcher = rememberLauncherForActivityResult(OpenMultipleDocuments()) { uris ->
-        Transfers.picking(false)
-        viewModel.add(uris)
-    }
-    return { device ->
-        viewModel.device = device
-        // Leaving for it isn't leaving the app.
-        Transfers.picking(true)
-        launcher.launch(arrayOf("*/*"))
     }
 }
 
@@ -464,9 +424,15 @@ private fun rememberNotified(): (() -> Unit) -> Unit {
 
 /** A device to send to, which also says how that goes. */
 @Composable
-private fun SendRow(device: NearbyDevice, last: Transfer?, shape: Shape, viewModel: TransferViewModel, modifier: Modifier) {
+private fun SendRow(
+    device: NearbyDevice,
+    last: Transfer?,
+    shape: Shape,
+    viewModel: TransferViewModel,
+    onPick: (NearbyDevice) -> Unit,
+    modifier: Modifier,
+) {
     val context = LocalContext.current
-    val pick = rememberPicker(viewModel)
     val notified = rememberNotified()
     val moving = last?.takeIf { !it.hasEnded }
     DeviceRow(
@@ -477,7 +443,7 @@ private fun SendRow(device: NearbyDevice, last: Transfer?, shape: Shape, viewMod
         onClick = if (moving != null) {
             null
         } else {
-            { if (viewModel.files.value.isEmpty()) pick(device) else notified { viewModel.send(device) } }
+            { if (viewModel.picked.value.isEmpty()) onPick(device) else notified { viewModel.send(device) } }
         },
         modifier = modifier,
         below = moving?.let { { Progress(it) } },

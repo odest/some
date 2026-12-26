@@ -1,13 +1,22 @@
 package dev.odest.some.ui.tools
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ContentResolver
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.odest.some.R
 import dev.odest.some.core.NearbyDevice
+import dev.odest.some.transfer.Found
+import dev.odest.some.transfer.Picked
 import dev.odest.some.transfer.PickedFile
+import dev.odest.some.transfer.PickedText
 import dev.odest.some.transfer.Transfers
-import dev.odest.some.transfer.pickedFile
+import dev.odest.some.transfer.filesIn
+import dev.odest.some.transfer.pasted
+import dev.odest.some.transfer.pickedFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -19,48 +28,76 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The files picked to be sent, which stay while the app is open, for another device to get them too. */
+/** What is picked to be sent, which stays while the app is open, for another device to get it too. */
 internal class TransferViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _files = MutableStateFlow<List<PickedFile>>(emptyList())
-    val files: StateFlow<List<PickedFile>> = _files.asStateFlow()
+    private val _picked = MutableStateFlow<List<Picked>>(emptyList())
+    val picked: StateFlow<List<Picked>> = _picked.asStateFlow()
 
-    private val _reading = MutableStateFlow(false)
+    private val _reading = MutableStateFlow(0)
 
-    /** Whether it is still being found out how large what was picked is. */
-    val reading: StateFlow<Boolean> = _reading.asStateFlow()
+    /** How often it is still being found out what is in what was picked. */
+    val reading: StateFlow<Int> = _reading.asStateFlow()
 
-    private val _unreadable = Channel<Unit>(Channel.CONFLATED)
+    private val _troubles = Channel<Int>(Channel.CONFLATED)
 
-    /** Tells that something that was picked can't be sent. */
-    val unreadable: Flow<Unit> = _unreadable.receiveAsFlow()
+    /** Why something isn't picked, as texts. */
+    val troubles: Flow<Int> = _troubles.receiveAsFlow()
 
-    /** The device that the files being picked are for, if it was chosen before them. */
-    var device: NearbyDevice? = null
+    /** The device that was tapped without anything picked. What is picked next goes there right away. */
+    var waiting: NearbyDevice? = null
 
-    /** Adds the files at [uris], each once, and sends them all if a [device] waits for them. */
-    fun add(uris: List<Uri>) {
-        val waiting = device
-        device = null
-        if (uris.isEmpty()) return
+    fun addFiles(uris: List<Uri>) = add(uris.isNotEmpty(), R.string.transfer_no_files) { pickedFiles(uris) }
+
+    /** Adds all that is in the folder [tree]. */
+    fun addFolder(tree: Uri?) = add(tree != null, R.string.transfer_no_files) { filesIn(checkNotNull(tree)) }
+
+    /** Adds what was copied last. */
+    fun paste(clip: ClipData?) = add(isPicked = true, R.string.transfer_nothing_copied) {
+        clip?.let { getApplication<Application>().pasted(it) } ?: Found(emptyList())
+    }
+
+    /**
+     * Adds what [find] gives, each file once, or says that there is [nothing].
+     *
+     * @param isPicked False if the user went back without picking anything.
+     */
+    private fun add(isPicked: Boolean, @StringRes nothing: Int, find: ContentResolver.() -> Found) {
+        val device = waiting
+        waiting = null
+        if (!isPicked) return
         viewModelScope.launch {
-            _reading.value = true
-            val resolver = getApplication<Application>().contentResolver
-            val known = files.value.mapTo(HashSet()) { it.uri }
-            val new = uris.distinct().filterNot { it in known }
-            val read = withContext(Dispatchers.IO) { new.mapNotNull(resolver::pickedFile) }
-            if (read.size < new.size) _unreadable.trySend(Unit)
-            _files.update { it + read }
-            _reading.value = false
-            waiting?.let(::send)
+            _reading.update { it + 1 }
+            val found = withContext(Dispatchers.IO) { getApplication<Application>().contentResolver.find() }
+            _reading.update { it - 1 }
+            when {
+                found.misses -> _troubles.trySend(R.string.transfer_unreadable)
+                found.picked.isEmpty() -> _troubles.trySend(nothing)
+            }
+            if (found.picked.isEmpty()) return@launch
+            _picked.update { picked ->
+                val known = picked.mapNotNullTo(HashSet()) { (it as? PickedFile)?.uri }
+                picked + found.picked.filter { it !is PickedFile || known.add(it.uri) }
+            }
+            device?.let(::send)
         }
     }
 
-    fun remove(file: PickedFile) = _files.update { it - file }
+    /** Adds [text], or puts it in the place of [before]. */
+    fun write(text: String, before: PickedText?) {
+        val written = PickedText(text)
+        _picked.update { picked ->
+            if (picked.any { it == before }) picked.map { if (it == before) written else it } else picked + written
+        }
+        waiting?.let(::send)
+        waiting = null
+    }
 
-    fun clear() = _files.update { emptyList() }
+    fun remove(picked: Picked) = _picked.update { it - picked }
+
+    fun clear() = _picked.update { emptyList() }
 
     fun send(device: NearbyDevice) {
-        if (files.value.isNotEmpty()) Transfers.send(getApplication(), device, files.value)
+        if (picked.value.isNotEmpty()) Transfers.send(getApplication(), device, picked.value)
     }
 }

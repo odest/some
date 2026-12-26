@@ -31,6 +31,7 @@
 
     <!-- Sending files to the devices on the same network -->
     <string name="transfer_drop">Dosyaları buraya bırak</string>
+    <string name="transfer_choose">Dosya seç</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <string name="media_drop">Şarkıyı ya da videoyu buraya bırak</string>

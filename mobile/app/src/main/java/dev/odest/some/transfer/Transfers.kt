@@ -219,7 +219,7 @@ internal object Transfers {
     }
 
     /** Offers [files] to [device] and sends those that it wants, one after the other. */
-    fun send(context: Context, device: NearbyDevice, files: List<PickedFile>) {
+    fun send(context: Context, device: NearbyDevice, files: List<Picked>) {
         val app = context.applicationContext
         val nearby = nearby ?: return
         val last = state.value.transfers.firstOrNull { it.sending && it.device.id == device.id }
@@ -228,7 +228,7 @@ internal object Transfers {
         receives.value = false
         scope.launch {
             last?.let { nearby.forget(it.id) }
-            val sending = nearby.send(device.id, files.map { OutgoingFile(it.name, it.size, it.modified, null) })
+            val sending = nearby.send(device.id, files.map(::outgoing))
             if (sending != null) publish(app, nearby.state())
             beginning.remove(device.id)
             if (sending == null) {
@@ -244,9 +244,14 @@ internal object Transfers {
         }
     }
 
-    /** What [file] is read from, or null if it is gone. */
-    private fun Context.descriptor(file: PickedFile): Int? = try {
-        contentResolver.openFileDescriptor(file.uri, "r")?.detachFd()
+    private fun outgoing(picked: Picked) = when (picked) {
+        is PickedFile -> OutgoingFile(picked.name, picked.size, picked.modified, null)
+        is PickedText -> OutgoingFile("", 0, null, picked.text)
+    }
+
+    /** What [file] is read from, or null if it is gone, or a text, which nobody asks for by itself. */
+    private fun Context.descriptor(file: Picked): Int? = try {
+        (file as? PickedFile)?.let { contentResolver.openFileDescriptor(it.uri, "r")?.detachFd() }
     } catch (e: Exception) {
         // Whatever the app that has it threw
         Log.w("Some", "A file can't be sent", e)

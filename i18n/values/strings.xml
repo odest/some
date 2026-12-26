@@ -137,7 +137,6 @@
     <!-- Sending files to the devices on the same network, and receiving theirs -->
     <string name="transfer_title">Transfer</string>
     <string name="transfer_summary">Send files to devices nearby and receive theirs.</string>
-    <string name="transfer_choose">Choose files</string>
     <!-- Over what was picked to be sent, and the buttons that pick it -->
     <string name="transfer_picked">Selected</string>
     <!-- What can be picked: files, a folder with all that is in it, or a text that is written then -->

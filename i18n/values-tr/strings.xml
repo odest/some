@@ -119,7 +119,6 @@
     <!-- Sending files to the devices on the same network, and receiving theirs -->
     <string name="transfer_title">Transfer</string>
     <string name="transfer_summary">Yakındaki cihazlara dosya gönder, onlardan dosya al.</string>
-    <string name="transfer_choose">Dosya seç</string>
     <string name="transfer_picked">Seçilenler</string>
     <string name="transfer_file">Dosya</string>
     <string name="transfer_folder">Klasör</string>

@@ -85,6 +85,8 @@
     <string name="transfer_sending">Sending files to %1$s</string>
     <string name="transfer_permission_title">Devices nearby</string>
     <string name="transfer_permission">Allow access to your network to find the devices on it and exchange files with them.</string>
+    <!-- The button that picks photos and videos to send, beside those for files and folders -->
+    <string name="transfer_media">Media</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Not all of the files can be read</string>
     <!-- The two sides of the page -->
