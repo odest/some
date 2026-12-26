@@ -307,7 +307,7 @@ pub fn scroll_page(ui: &Ui, key: impl Into<SharedString>, top: f32, content: Div
                 .right_0()
                 .w(px(12.))
                 .child(
-                    gpui_base::Scrollbar::vertical(&scroller.handle)
+                    gpui_base::Scrollbar::vertical(&scroller)
                         .viewport_from_layout()
                         .id((ElementId::from(key), "bar")),
                 ),

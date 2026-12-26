@@ -3094,6 +3094,23 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_page_that_fits_has_no_scrollbar(cx: &mut TestAppContext) {
+        use gpui_base::ScrollbarHandle;
+        let (app, cx) = open(cx);
+        let length = |key: &'static str, cx: &mut VisualTestContext| {
+            app.read_with(cx, |app, _| app.ui.scroll(key).content_size().height)
+        };
+        assert!(length("home-video", cx) > px(840.));
+        app.update(cx, |app, cx| {
+            app.open(Page::Transfer);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        // The bar is shorter than the page, so even what fills the page exactly would be too long.
+        assert_eq!(length("transfer", cx), px(0.));
+    }
+
+    #[gpui_kit::test]
     fn a_tab_is_come_back_to_as_it_was_left(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let over = point(px(700.), px(500.));
