@@ -32,10 +32,15 @@ pub fn rail(
             } else {
                 icon(symbol)
             };
-            let symbol = |ink| glyph(symbol, 24., ink).into_any_element();
+            let symbol = |ink| {
+                Badge::small((ElementId::from(key), "news"))
+                    .visible(tab == Tab::Settings && ui.has_update)
+                    .anchor(glyph(symbol, 24., ink))
+                    .into_any_element()
+            };
             wide_item(key, label(), symbol, selected, press).into_any_element()
         } else {
-            NavigationItem::new(key, nav_item(tab))
+            NavigationItem::new(key, nav_item(ui, tab))
                 .selected(selected)
                 .on_click(press)
                 .into_any_element()
@@ -158,11 +163,16 @@ fn wide_item(
 }
 
 /// `tab` as the library's navigation components take it.
-pub fn nav_item(tab: Tab) -> NavItem {
+pub fn nav_item(ui: &Ui, tab: Tab) -> NavItem {
     let (_, key, label, symbol) = Tab::ALL
         .into_iter()
         .find(|(item, ..)| *item == tab)
         .expect("every tab is listed");
     let symbol = gpui_kit_material::icons::Symbol::named(symbol).expect("a Material Symbol");
-    NavItem::new(key, label(), NavIcon::symbol(symbol))
+    let item = NavItem::new(key, label(), NavIcon::symbol(symbol));
+    if tab == Tab::Settings && ui.has_update {
+        item.badge(NavBadge::Small)
+    } else {
+        item
+    }
 }

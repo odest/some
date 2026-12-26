@@ -13,6 +13,7 @@ use some_core::{
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
     nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
+    releases::Release,
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
@@ -384,6 +385,18 @@ impl Source for Samples {
 
     fn picture(&self, _: &str) -> some_core::Result<Option<String>> {
         Ok(some_picture())
+    }
+
+    fn update(&self) -> some_core::Result<Option<Release>> {
+        Ok(None)
+    }
+}
+
+/// A made-up version newer than any other.
+pub fn an_update() -> Release {
+    Release {
+        version: "99.0.0".into(),
+        page: "https://example.com".into(),
     }
 }
 

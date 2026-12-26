@@ -36,6 +36,7 @@ mod theme;
 mod tracks;
 mod transfers;
 mod ui;
+mod updates;
 mod views;
 mod words;
 mod zoom;

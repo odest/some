@@ -41,6 +41,7 @@ use crate::{
     system, theme,
     transfers::Transfers,
     ui::*,
+    updates::Updates,
     views::Views,
     zoom::Zoom,
 };
@@ -250,6 +251,17 @@ pub enum Dialog {
         id: u64,
         index: usize,
     },
+    /// Says how a problem with the app is reported
+    Report,
+}
+
+/// Where the button on a message leads.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Lead {
+    /// To the transfer with this ID
+    Transfer(u64),
+    /// To the page of a new version, at this address
+    Page(String),
 }
 
 /// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.
@@ -399,6 +411,7 @@ pub struct SomeApp {
     /// The user closed the chapters beside the video.
     pub chapters_closed: bool,
     pub settings: Settings,
+    pub updates: Updates,
     /// The lists picked on the pages of channels, by the channels' IDs. Others show their first.
     pub channel_tabs: HashMap<String, youtube::Tab>,
     /// The picked item of each group of chips, tabs, or choices.
@@ -410,9 +423,7 @@ pub struct SomeApp {
     pub open_menu: Option<&'static str>,
     pub message: Option<SharedString>,
     message_timer: Option<Task<()>>,
-    /// The side of the transfers that a button on the message leads to: whether it is the one that
-    /// receives.
-    message_leads: Option<u64>,
+    message_leads: Option<Lead>,
     /// The search whose results show.
     pub query: Option<SharedString>,
     /// The past searches, the last one first.
@@ -487,6 +498,7 @@ impl SomeApp {
         let adapter = window.gpu_specs().filter(|_| services.plays);
         let adapter = adapter.map(|specs| specs.device_name);
         let settings = Settings::new(&services.store);
+        let updates = Updates::new(&services.store);
         let plays = services.plays;
         let mut app = Self {
             searches: services.store.read(SEARCHES),
@@ -547,6 +559,7 @@ impl SomeApp {
             rail_opened: false,
             chapters_closed: false,
             settings,
+            updates,
             channel_tabs: HashMap::new(),
             picks: HashMap::new(),
             switches: HashSet::new(),
@@ -567,6 +580,7 @@ impl SomeApp {
             app.use_controls(window, cx);
         }
         app.rejoin_nearby(cx);
+        app.look_for_updates(cx);
         app
     }
 
@@ -1093,10 +1107,21 @@ impl SomeApp {
 
     /// Shows `message` at the bottom for a moment.
     pub fn say(&mut self, message: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.say_for(Duration::from_secs(4), message, None, cx);
+    }
+
+    /// Shows `message` for this long, with a button if it leads somewhere.
+    pub fn say_for(
+        &mut self,
+        long: Duration,
+        message: impl Into<SharedString>,
+        leads: Option<Lead>,
+        cx: &mut Context<Self>,
+    ) {
         self.message = Some(message.into());
-        self.message_leads = None;
+        self.message_leads = leads;
         self.message_timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(4)).await;
+            cx.background_executor().timer(long).await;
             let _ = this.update(cx, |app, cx| {
                 app.message = None;
                 cx.notify();
@@ -1111,13 +1136,13 @@ impl SomeApp {
         id: u64,
         cx: &mut Context<Self>,
     ) {
-        self.say(message, cx);
-        self.message_leads = Some(id);
+        let leads = Some(Lead::Transfer(id));
+        self.say_for(Duration::from_secs(4), message, leads, cx);
     }
 
     /// Whether the message that shows has a button that opens the transfer `id`.
     pub fn message_leads_to(&self, id: u64) -> bool {
-        self.message.is_some() && self.message_leads == Some(id)
+        self.message.is_some() && self.message_leads == Some(Lead::Transfer(id))
     }
 
     #[cfg(feature = "capture")]
@@ -1520,6 +1545,7 @@ impl Render for SomeApp {
             self.dragged = None;
         }
         ui.dragged = self.dragged.clone();
+        ui.has_update = self.news().is_some();
         ui.playing = self.playing_song().map(|id| id.to_owned().into());
         ui.selection = self.selection.clone().map(Rc::new);
         ui.library = self.library.clone();
@@ -1695,8 +1721,8 @@ impl Render for SomeApp {
                     .when(!wide, |body| {
                         body.child(
                             NavigationBar::new("bar", texts::navigation())
-                                .items(Tab::ALL.map(|(tab, ..)| nav_item(tab)))
-                                .selected(nav_item(self.tab).value().clone())
+                                .items(Tab::ALL.map(|(tab, ..)| nav_item(&ui, tab)))
+                                .selected(nav_item(&ui, self.tab).value().clone())
                                 .on_change(ui.on(|app, key: &SharedString, window, cx| {
                                     if let Some((tab, ..)) = Tab::ALL
                                         .into_iter()
@@ -1724,13 +1750,20 @@ impl Render for SomeApp {
                 };
                 let bottom = if wide { foot + 16. } else { MINI_PLAYER_AREA };
                 let snackbar = Snackbar::new("message", message);
-                let snackbar = match self.message_leads {
-                    Some(id) => {
+                let snackbar = match self.message_leads.clone() {
+                    Some(Lead::Transfer(id)) => {
                         let open = ui.act(move |app, _, cx| {
                             app.open_transfer(id, cx);
                             app.message = None;
                         });
                         snackbar.action(texts::transfer_show(), open)
+                    }
+                    Some(Lead::Page(address)) => {
+                        let open = ui.act(move |app, _, cx| {
+                            cx.open_url(&address);
+                            app.message = None;
+                        });
+                        snackbar.action(texts::update_open(), open)
                     }
                     None => snackbar,
                 };
@@ -1753,6 +1786,7 @@ mod tests {
     use crate::microphone::Failure;
     use crate::recognition::{Match, Recognition};
     use crate::sample;
+    use crate::updates;
     use crate::views::{Order, Sort};
     use core::prelude::v1::test;
     use some_core::music::{Link, Watch};
@@ -1828,6 +1862,56 @@ mod tests {
             assert_eq!(app.playing_song(), Some(sample::REFUSED));
             assert!(!app.playing);
             assert_eq!(app.message.as_deref(), Some(texts::track_refused()));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_new_version_is_told_of_once(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let hear = |pressed, cx: &mut VisualTestContext| {
+            app.update(cx, |app, cx| {
+                app.message = None;
+                app.hear(Ok(Some(sample::an_update())), pressed, cx);
+            });
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.message.is_some())
+        };
+        // Not over what is watched, but after it.
+        app.update(cx, |app, _| app.player_open = true);
+        assert!(!hear(false, cx));
+        app.update(cx, |app, _| app.player_open = false);
+        assert!(hear(false, cx));
+        assert!(!hear(false, cx));
+
+        app.update(cx, |app, cx| {
+            app.tab = Tab::Settings;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("update").is_some());
+        // Closing its card leaves it at the version.
+        app.update(cx, |app, cx| {
+            app.close_news();
+            assert!(app.news().is_none() && app.updates.found().is_some());
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("update").is_none());
+        assert!(!hear(true, cx));
+        app.read_with(cx, |app, _| assert!(app.news().is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn who_wants_no_news_only_hears_when_asking(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.set_updates(false, cx);
+            app.hear(Err(some_core::Error::Status(403)), true, cx);
+            assert_eq!(app.updates.look, updates::Look::Failed);
+            app.hear(Ok(Some(sample::an_update())), true, cx);
+            assert_eq!(app.updates.look, updates::Look::Done);
+            assert!(app.updates.found().is_some());
+            assert!(app.news().is_none() && app.message.is_none());
         });
     }
 

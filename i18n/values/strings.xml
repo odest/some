@@ -541,4 +541,26 @@
     </plurals>
     <string name="settings_clear_search_history_title">Clear search history?</string>
     <string name="settings_clear_search_history_message">Your past searches are removed from this device.</string>
+
+    <!-- About the app and its newest version -->
+    <string name="settings_section_about">About</string>
+    <!-- %1$s is a version, such as 1.2.3 -->
+    <string name="about_version" translatable="false">Some %1$s</string>
+    <string name="about_github" translatable="false">GitHub</string>
+    <string name="about_website">Website</string>
+    <string name="about_report">Report a problem</string>
+    <string name="settings_update_news">Announce new versions</string>
+    <string name="settings_update_news_summary">Looks on GitHub once a day</string>
+    <!-- %1$s is a version, such as 1.2.3 -->
+    <string name="update_title">Some %1$s is out</string>
+    <!-- Opens the page of the new version in the browser -->
+    <string name="update_open">Open on GitHub</string>
+    <!-- Looks whether there is a new version -->
+    <string name="update_check">Check</string>
+    <string name="update_checking">Checking…</string>
+    <!-- There is no newer version -->
+    <string name="update_none">Up to date</string>
+    <!-- %1$s is a version, such as 1.2.3 -->
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_failed">Couldn\'t check. Try again.</string>
 </resources>

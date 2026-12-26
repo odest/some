@@ -1,5 +1,6 @@
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
+use some_core::releases::Release;
 
 use crate::{
     app::{Dialog, SomeApp},
@@ -8,6 +9,7 @@ use crate::{
     subscriptions::Import,
     theme::Mode,
     ui::*,
+    updates::{self, Look},
     words,
 };
 
@@ -38,6 +40,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let has_channels = !list.is_empty() && !importing;
     let content = column()
         .gap(rem(GROUP_GAP))
+        .children(app.news().map(|news| news_card(ui, news)))
         .child(group(
             texts::settings_section_appearance(),
             vec![
@@ -156,7 +159,8 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                 .enabled(!app.searches.is_empty()),
                 Box::new(ask(Dialog::ClearHistory)),
             )],
-        ));
+        ))
+        .child(group(texts::settings_section_about(), about(app, ui)));
     under_bar(
         page_bar(ui, texts::tab_settings(), None, None),
         scroll_page(ui, "settings", 8., content),
@@ -170,6 +174,8 @@ type OnClick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 enum Entry {
     Opens(Box<Row>, OnClick),
+    /// Only what is on it can be pressed.
+    Still(Box<Row>),
     /// The choice of a theme, across the width of its row.
     Theme(AnyElement),
 }
@@ -199,6 +205,7 @@ fn group(ui: &Ui, title: &'static str, entries: Vec<Entry>) -> Div {
                 let corners = segment(index, count);
                 match entry {
                     Entry::Opens(row, on_click) => row.corners(corners).on_click(on_click),
+                    Entry::Still(row) => row.corners(corners).still(),
                     Entry::Theme(themes) => theme_row(ui, themes, corners),
                 }
             }),
@@ -240,6 +247,83 @@ fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
                 .when(inline, |themes| themes.w(rem(300.)))
                 .child(themes),
         )
+}
+
+/// Tells of a new version, until the user closes it.
+fn news_card(ui: &Ui, news: &Release) -> Div {
+    let page = news.page.clone();
+    icon_row("update", "new_releases", texts::update_title(&news.version))
+        .selected(true)
+        .details(texts::update_open())
+        .trailing(
+            // On a container of its own colour a tonal one wouldn't be seen.
+            IconButton::new("close-update", icon("close"), texts::close())
+                .on_click(ui.act(|app, _, _| app.close_news())),
+        )
+        .on_click(move |_, _, cx| cx.open_url(&page))
+}
+
+/// The version, whether there is a newer one, and where to find out more.
+fn about(app: &SomeApp, ui: &Ui) -> Vec<Entry> {
+    let (updates, asking) = (&app.updates, app.updates.look == Look::Asking);
+    let version = icon_row("version", "info", texts::about_version(updates::VERSION));
+    let version = match (updates.look, updates.found()) {
+        (Look::Asking, _) => version.details(texts::update_checking()),
+        (Look::Failed, _) => version.details(texts::update_failed()).failed(true),
+        (_, Some(found)) => version.details(texts::update_available(&found.version)),
+        (_, None) if updates.is_fresh() => version.details(texts::update_none()),
+        _ => version,
+    };
+    let button = material_button("check-version", ButtonVariant::Tonal).disabled(asking);
+    let button = match updates.found() {
+        Some(found) if !asking => {
+            let page = found.page.clone();
+            button
+                .child(texts::update_open())
+                .on_click(move |_, _, cx| cx.open_url(&page))
+        }
+        _ => button
+            .child(texts::update_check())
+            .on_click(ui.act(|app, _, cx| app.look(true, cx))),
+    };
+    let leads_out = || glyph(icon("open_in_new"), 20., ColorRole::ON_SURFACE_VARIANT);
+    let link = |key, symbol, title: &'static str, address: &'static str| {
+        Entry::opens(
+            icon_row(key, symbol, title).ending(leads_out()),
+            Box::new(move |_, _, cx| cx.open_url(address)),
+        )
+    };
+    let on = app.settings.updates;
+    vec![
+        Entry::Still(Box::new(version.trailing(button))),
+        Entry::opens(
+            icon_row(
+                "announce-updates",
+                "notifications",
+                texts::settings_update_news(),
+            )
+            .details(texts::settings_update_news_summary())
+            .trailing(
+                MaterialSwitch::new("updates", texts::settings_update_news())
+                    .show_label(false)
+                    .checked(on)
+                    .icons(SwitchIcons::Selected)
+                    .on_change(ui.on(|app, on: &bool, _, cx| app.set_updates(*on, cx))),
+            ),
+            Box::new(ui.act(|app, _, cx| app.set_updates(!app.settings.updates, cx))),
+        ),
+        link("github", "code", texts::about_github(), updates::GITHUB),
+        link(
+            "website",
+            "public",
+            texts::about_website(),
+            updates::WEBSITE,
+        ),
+        Entry::opens(
+            icon_row("report", "bug_report", texts::about_report()).ending(leads_out()),
+            Box::new(ui.act(|app, _, _| app.ask(Dialog::Report))),
+        ),
+    ]
 }
 
 fn skip_switch(app: &SomeApp, ui: &Ui) -> impl IntoElement {

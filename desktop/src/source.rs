@@ -15,6 +15,7 @@ use some_core::{
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
     nearby::{Kind, Me, Nearby},
     recognition::{Listening, Recognized, Shazam},
+    releases::{self, Release},
     sponsorblock::{Skip, SponsorBlock},
     youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
 };
@@ -22,7 +23,7 @@ use some_core::{
 use crate::{
     language,
     media::{Items, Media},
-    microphone, shell, system, words,
+    microphone, shell, system, updates, words,
 };
 
 /// What a list asks for.
@@ -172,6 +173,9 @@ pub trait Source: Send + Sync {
 
     /// The address of the picture of the channel `id`, if it has one.
     fn picture(&self, id: &str) -> Result<Option<String>>;
+
+    /// The newest version of the app, if this one is older.
+    fn update(&self) -> Result<Option<Release>>;
 }
 
 /// What the app works with outside itself.
@@ -474,6 +478,10 @@ impl Source for Online {
 
     fn picture(&self, id: &str) -> Result<Option<String>> {
         Ok(self.youtube.channel(id, None)?.channel.avatar)
+    }
+
+    fn update(&self) -> Result<Option<Release>> {
+        releases::newer(&self.http, releases::App::Desktop, updates::VERSION)
     }
 }
 

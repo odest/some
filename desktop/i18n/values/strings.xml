@@ -88,4 +88,7 @@
 
     <!-- Settings -->
     <string name="settings_video_quality_summary">Auto adapts to your connection</string>
+    <string name="about_report_message">This opens a new report on GitHub. The log file isn\'t sent by itself: add it to the report if it helps.</string>
+    <!-- Shows the file in its folder -->
+    <string name="about_show_log">Show log file</string>
 </resources>

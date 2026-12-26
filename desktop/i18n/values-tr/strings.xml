@@ -75,4 +75,7 @@
 
     <!-- Settings -->
     <string name="settings_video_quality_summary">Otomatik, bağlantına göre ayarlanır</string>
+    <string name="about_report_message">GitHub\'da yeni bir bildirim açılır. Log dosyası kendiliğinden gönderilmez; işe yarayacaksa bildirime sen ekle.</string>
+    <!-- Shows the file in its folder -->
+    <string name="about_show_log">Log dosyasını göster</string>
 </resources>

@@ -96,6 +96,8 @@ pub struct Ui {
     pub quiet: bool,
     /// The files that are being dragged over the window
     pub dragged: Option<Rc<ExternalPaths>>,
+    /// Whether Settings tells of a new version of the app
+    pub has_update: bool,
     /// The ID of the song that plays.
     pub playing: Option<SharedString>,
     /// The whole window's size.
@@ -125,6 +127,7 @@ impl Ui {
             has_mini: false,
             quiet: false,
             dragged: None,
+            has_update: false,
             playing: None,
             window: Size::default(),
             selection: None,

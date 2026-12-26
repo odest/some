@@ -433,4 +433,18 @@
     </plurals>
     <string name="settings_clear_search_history_title">Arama geçmişi temizlensin mi?</string>
     <string name="settings_clear_search_history_message">Geçmiş aramaların bu cihazdan kaldırılır.</string>
+
+    <!-- About the app and its newest version -->
+    <string name="settings_section_about">Hakkında</string>
+    <string name="about_website">Web sitesi</string>
+    <string name="about_report">Hata bildir</string>
+    <string name="settings_update_news">Yeni sürümü haber ver</string>
+    <string name="settings_update_news_summary">Günde bir kez GitHub\'a bakılır</string>
+    <string name="update_title">Some %1$s çıktı</string>
+    <string name="update_open">GitHub\'da aç</string>
+    <string name="update_check">Kontrol et</string>
+    <string name="update_checking">Kontrol ediliyor…</string>
+    <string name="update_none">Güncel</string>
+    <string name="update_available">%1$s sürümü var</string>
+    <string name="update_failed">Kontrol edilemedi. Tekrar dene.</string>
 </resources>

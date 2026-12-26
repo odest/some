@@ -7,10 +7,12 @@ use some_core::{Saving, recognition::Recognized};
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
+    logging,
     media::{Items, Media},
     microphone::Failure,
     recognition::{Match, Recognition, words as words_of},
     ui::*,
+    updates,
 };
 
 /// The open dialog, if one is.
@@ -191,6 +193,29 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                 .action(open)
                 .action(show)
                 .action(button("close-dialog", texts::close()))
+        }
+        Some(Dialog::Report) => {
+            let show = material_button("show-log", ButtonVariant::Text)
+                .child(texts::about_show_log())
+                .on_click(ui.act(|app, _, cx| {
+                    app.dialog = None;
+                    if let Some(log) = logging::file() {
+                        cx.reveal_path(&log);
+                    }
+                }));
+            let open = material_button("open-reports", ButtonVariant::Text)
+                .child(texts::update_open())
+                .on_click(ui.act(|app, _, cx| {
+                    app.dialog = None;
+                    cx.open_url(updates::REPORTS);
+                }));
+            base.width(480.)
+                .icon(icon("bug_report"))
+                .headline(texts::about_report())
+                .supporting_text(texts::about_report_message())
+                .action(button("cancel", texts::cancel()))
+                .action(show)
+                .action(open)
         }
         Some(Dialog::Recognition) => base.label(texts::recognition_button()).content(body(
             app.recognition()

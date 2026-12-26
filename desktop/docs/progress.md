@@ -40,6 +40,9 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - Settings: the theme, the language, and the quality videos start in, which are kept. The app speaks
   English and Turkish. Tried by picking 480p and English, opening the app again, and playing a real
   video, and by looking at every page in Turkish at both window sizes.
+- News of a new version, once a day and when asked for, and About in Settings, with the version, the links,
+  and the way to report a problem, which shows the log file. Tried with the releases on GitHub, and with
+  a made-up version for the message, the card, and the dot.
 - Music and videos on the computer, from the Music, Videos, and Downloads folders: songs, albums,
   artists, folders, and videos with their covers, orders, and layouts, playing them, and deleting files.
   Tried with files of 13 formats at their start, middle, and end, a broken one, and by deleting files
