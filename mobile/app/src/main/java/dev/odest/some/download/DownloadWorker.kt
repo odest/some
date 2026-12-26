@@ -17,6 +17,7 @@ import androidx.work.workDataOf
 import dev.odest.some.R
 import dev.odest.some.core.CoreException
 import dev.odest.some.core.Saving
+import dev.odest.some.settings.DEFAULT_DOWNLOAD_QUALITY
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
@@ -40,6 +41,9 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
     private val key = requireNotNull(inputData.getString(KEY_KEY))
     private val videoId = requireNotNull(inputData.getString(KEY_VIDEO_ID))
 
+    /** How many lines a video's picture has at most. */
+    private val lines = inputData.getInt(KEY_LINES, DEFAULT_DOWNLOAD_QUALITY)
+
     /** The download's files in progress, kept apart from the cache, which the system may clear meanwhile. */
     private val downloadsFolder = File(context.filesDir, "downloads")
     private val partsPrefix = key.replace(':', '_')
@@ -57,7 +61,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         try {
             when (inputData.getString(KEY_KIND)) {
                 KIND_SONG -> downloadSong()
-                KIND_SONG_VIDEO -> downloadVideo(YouTubeMusic.musicVideoId(videoId) ?: throw NoVideoException())
+                KIND_SONG_VIDEO -> downloadVideo(videoOfSong(videoId))
                 else -> downloadVideo(videoId)
             }
             deleteParts()
@@ -112,7 +116,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         retitle(name)
 
         val audio = File(downloadsFolder, "$partsPrefix.m4a")
-        startDownload(videoId, Saving.SOUND).use { download ->
+        startDownload(videoId, Saving.Sound).use { download ->
             download.fetchInto(partsFolder) { fraction.value = it }
             fraction.value = null
             val mode = ParcelFileDescriptor.MODE_READ_WRITE or
@@ -163,7 +167,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
     }
 
     /** Downloads the video with [id], which a song's download may have looked up in place of its own. */
-    private suspend fun downloadVideo(id: String) = startDownload(id, Saving.VIDEO).use { download ->
+    private suspend fun downloadVideo(id: String) = startDownload(id, Saving.Video(lines)).use { download ->
         val title = download.title()
         retitle(title)
         download.fetchInto(partsFolder) { fraction.value = it }
@@ -245,9 +249,6 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
 
     private class TrackNotFoundException(cause: Throwable) : IOException(cause)
 
-    /** A song that is only audio with a still cover, asked to be downloaded as a video. */
-    private class NoVideoException : Exception()
-
     companion object {
         private const val TAG = "DownloadWorker"
 
@@ -258,6 +259,7 @@ internal class DownloadWorker(context: Context, params: WorkerParameters) : Coro
         const val KEY_ARTISTS = "artists"
         const val KEY_ALBUM = "album"
         const val KEY_COVER_URL = "coverUrl"
+        const val KEY_LINES = "lines"
         const val KEY_PROGRESS = "progress"
 
         const val KIND_SONG = "song"

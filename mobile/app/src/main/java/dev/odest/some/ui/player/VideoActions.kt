@@ -10,10 +10,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.VideoToDownload
 import dev.odest.some.player.KeptVideo
 import dev.odest.some.player.PlayerAction
 import dev.odest.some.player.canWatchLater
 import dev.odest.some.share.parseYouTubeLink
+import dev.odest.some.ui.components.DownloadQualityPanel
+import dev.odest.some.ui.components.LocalVideoDownloader
 import dev.odest.some.ui.components.ToggleState
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberVideoLike
@@ -32,14 +35,31 @@ import dev.odest.some.ui.library.VideoPlaylistPanel
 internal fun rememberVideoActions(url: String, title: String?, isLive: Boolean, kept: KeptVideo?): List<PlayerAction> {
     val context = LocalContext.current
     val requestDownload = rememberDownloadRequest(onFinished = {})
+    // Asked for in the options' place, as the player's other choices are.
+    val asksQuality = LocalVideoDownloader.current.asks
     val videoId = parseYouTubeLink(url)?.videoId?.takeIf { !isLive }
     return listOfNotNull(
         rememberLikeAction(kept),
         rememberWatchLaterAction(kept),
         kept?.takeIf { !isLive }?.let(::playlistAction),
         videoId?.let { id ->
-            PlayerAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
-                requestDownload { Downloads.downloadVideo(context, id, title) }
+            val video = VideoToDownload(id, title)
+            PlayerAction(
+                icon = Icons.Outlined.SmartDisplay,
+                label = R.string.track_download_video,
+                panel = if (asksQuality) {
+                    { close ->
+                        DownloadQualityPanel(
+                            video = video,
+                            onDownload = { lines -> requestDownload { Downloads.downloadVideo(context, video, lines) } },
+                            close = close,
+                        )
+                    }
+                } else {
+                    null
+                },
+            ) {
+                requestDownload { Downloads.downloadVideo(context, video) }
             }
         },
         videoId?.let { id ->

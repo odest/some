@@ -22,11 +22,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.VideoToDownload
+import dev.odest.some.download.toVideoToDownload
 import dev.odest.some.music.LikedSongs
 import dev.odest.some.music.toLikedSong
 import dev.odest.some.player.LikedVideos
 import dev.odest.some.player.WatchLater
 import dev.odest.some.player.toKeptVideo
+import dev.odest.some.ui.components.LocalVideoDownloader
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.videoId
 import dev.odest.some.ui.music.MusicViewModel
@@ -60,6 +63,8 @@ internal fun TrackSelectionToolbar(
     val liked by likedStore.items.collectAsStateWithLifecycle(initialValue = null)
     val allLiked = liked?.mapTo(HashSet()) { it.id }?.containsAll(likable.map { it.id }) == true
     val requestDownload = rememberDownloadRequest(onFinished = selection::clear)
+    val downloader = LocalVideoDownloader.current
+    val requestVideos = rememberDownloadRequest(onFinished = {})
 
     var adding by remember { mutableStateOf(false) }
     var added by remember { mutableStateOf(false) }
@@ -87,9 +92,9 @@ internal fun TrackSelectionToolbar(
                 added = false
                 adding = true
             },
-            // Ends the selection once the permissions it asks for are answered.
+            // Ends the selection once the downloads have started.
             LibraryAction(Icons.Outlined.SmartDisplay, R.string.track_download_video, opensPanel = true) {
-                requestDownload { selected.forEach { Downloads.downloadSongVideo(context, it.videoId) } }
+                requestVideos { downloader.download(selected.map { it.toVideoToDownload() }, onStarted = selection::clear) }
             },
             LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareLinks(selected.map { "https://music.youtube.com/watch?v=${it.videoId}" })
@@ -140,8 +145,10 @@ internal fun YouTubeVideoSelectionToolbar(
     val kept = remember(selected) { selected.map { it.toKeptVideo() } }
     val keptIds = remember(kept) { kept.mapTo(HashSet()) { it.id } }
     val anyLive = selected.any { it.isLive }
-    // What can be downloaded: the videos that aren't live, by their IDs.
-    val downloadable = remember(selected) { selected.filter { !it.isLive }.mapNotNull { video -> video.videoId?.let { it to video.title } } }
+    // What can be downloaded: the videos that aren't live.
+    val downloadable = remember(selected) { selected.filter { !it.isLive }.mapNotNull { video ->
+        video.videoId?.let { VideoToDownload(it, video.title, video.channelName, video.thumbnailUrl) }
+    } }
     val likedStore = remember(context) { LikedVideos(context) }
     val liked by likedStore.items.collectAsStateWithLifecycle(initialValue = null)
     val allLiked = liked?.mapTo(HashSet()) { it.id }?.containsAll(keptIds) == true
@@ -149,6 +156,8 @@ internal fun YouTubeVideoSelectionToolbar(
     val watchLater by watchLaterStore.items.collectAsStateWithLifecycle(initialValue = null)
     val allSaved = watchLater?.mapTo(HashSet()) { it.id }?.containsAll(keptIds) == true
     val requestDownload = rememberDownloadRequest(onFinished = selection::clear)
+    val downloader = LocalVideoDownloader.current
+    val requestVideos = rememberDownloadRequest(onFinished = {})
 
     var adding by remember { mutableStateOf(false) }
     var added by remember { mutableStateOf(false) }
@@ -176,14 +185,14 @@ internal fun YouTubeVideoSelectionToolbar(
             },
             // Ends the selection once the permissions it asks for are answered.
             if (downloadable.isEmpty()) null else LibraryAction(Icons.Outlined.MusicNote, R.string.track_download_music, opensPanel = true) {
-                requestDownload { downloadable.forEach { (id, _) -> Downloads.downloadSong(context, id) } }
+                requestDownload { downloadable.forEach { Downloads.downloadSong(context, it.videoId) } }
             },
             LibraryAction(Icons.Outlined.Share, R.string.share) {
                 context.shareLinks(selected.map { it.url })
             },
         ),
         primary = LibraryAction(Icons.Outlined.Download, R.string.track_download_video, opensPanel = true) {
-            requestDownload { downloadable.forEach { (id, title) -> Downloads.downloadVideo(context, id, title) } }
+            requestVideos { downloader.download(downloadable, onStarted = selection::clear) }
         },
         primaryEnabled = downloadable.isNotEmpty(),
         partial = partial,

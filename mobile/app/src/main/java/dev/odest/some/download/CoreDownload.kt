@@ -23,8 +23,8 @@ private const val PROGRESS_INTERVAL_MS = 200L
 internal class LiveStreamDownloadException(videoId: String) : IOException("$videoId is live")
 
 /**
- * The video with [videoId], ready to be downloaded as [saving] asks: only its sound, or in up to
- * 1080p H.264 with AAC sound, which every player opens. The caller closes it.
+ * The video with [videoId], ready to be downloaded as [saving] asks: only its sound, or the video
+ * with it, in H.264 up to 1080p, which every player opens, and in VP9 above. The caller closes it.
  *
  * @throws LiveStreamDownloadException for live streams, which have no file to download.
  */

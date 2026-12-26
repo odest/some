@@ -62,14 +62,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import coil3.ImageLoader
-import coil3.compose.setSingletonImageLoaderFactory
 import dev.odest.some.R
 import dev.odest.some.library.LocalSong
 import dev.odest.some.youtube.MusicCollection
 import dev.odest.some.youtube.MusicTrack
 import dev.odest.some.youtube.SavedKind
-import dev.odest.some.library.MediaThumbnailFetcher
 import dev.odest.some.settings.AppSettings
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -82,6 +79,7 @@ import kotlinx.coroutines.flow.map
 import dev.odest.some.ui.components.MiniPlayerToolbar
 import dev.odest.some.ui.components.EmptyState
 import dev.odest.some.ui.components.LocalTabReselected
+import dev.odest.some.ui.components.SetUpImages
 import dev.odest.some.ui.home.HomeScreen
 import dev.odest.some.ui.home.CollectionScreen
 import dev.odest.some.ui.home.ArtistScreen
@@ -188,15 +186,7 @@ fun SomeApp(
     appEntry: AppEntry?,
     onAppEntryOpened: () -> Unit,
 ) {
-    // Adds MediaStore thumbnails to Coil's default loader, which already loads network images.
-    setSingletonImageLoaderFactory { context ->
-        ImageLoader.Builder(context)
-            .components {
-                add(MediaThumbnailFetcher.Factory())
-                add(MediaThumbnailFetcher.Key())
-            }
-            .build()
-    }
+    SetUpImages()
 
     val backStack = rememberNavBackStack(TabsRoute)
 

@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.VideoToDownload
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import dev.odest.some.player.canWatchLater
@@ -87,6 +88,7 @@ fun VideoMenu(
     val close = {
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
+    val videos = LocalVideoDownloader.current
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
 
     val kept = remember(video) { video.toKeptVideo() }
@@ -136,7 +138,7 @@ fun VideoMenu(
         },
         if (videoId != null) {
             VideoAction(Icons.Outlined.SmartDisplay, R.string.track_download_video) {
-                download { id -> Downloads.downloadVideo(context, id, video.title) }
+                download { id -> videos.download(VideoToDownload(id, video.title, video.channelName, video.thumbnailUrl)) }
             }
         } else {
             null

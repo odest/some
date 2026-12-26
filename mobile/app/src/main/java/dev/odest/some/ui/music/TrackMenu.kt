@@ -55,8 +55,10 @@ import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.toVideoToDownload
 import dev.odest.some.ui.components.coverSeed
 import dev.odest.some.ui.components.coverShape
+import dev.odest.some.ui.components.LocalVideoDownloader
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberPanelSheetState
 import dev.odest.some.youtube.MusicTrack
@@ -103,6 +105,7 @@ fun TrackMenu(
         action()
         close()
     }
+    val videos = LocalVideoDownloader.current
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
     val openArtist = LocalOpenArtist.current
     val liked = remember(track) { track.toLikedSong() }
@@ -141,7 +144,7 @@ fun TrackMenu(
         // The song itself if it is a video, or its music video; a song that is only audio has
         // none, which the download says once it has looked.
         MenuAction(Icons.Outlined.SmartDisplay, stringResource(R.string.track_download_video)) {
-            requestDownload { Downloads.downloadSongVideo(context, track.videoId) }
+            requestDownload { videos.download(track.toVideoToDownload()) }
         },
     ) + track.artistLinks.map { link ->
         MenuAction(Icons.Outlined.Person, stringResource(R.string.artist_open_named, link.name)) {

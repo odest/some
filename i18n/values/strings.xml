@@ -438,6 +438,7 @@
     <string name="collection_unsave">Remove from saved</string>
 
     <!-- Downloads -->
+    <string name="download">Download</string>
     <string name="track_download_music">Download as music</string>
     <string name="track_download_video">Download as video</string>
     <string name="download_notification_progress">Downloading</string>

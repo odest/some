@@ -13,8 +13,19 @@ use crate::{Core, Result};
 pub enum Saving {
     /// Its sound alone, as M4A
     Sound,
-    /// The video in up to 1080p with its sound, as MP4
-    Video,
+    /// The video with its sound, as MP4, in the best quality whose picture has at most this many
+    /// lines
+    Video { lines: i32 },
+}
+
+/// A quality a video can be saved in.
+#[derive(uniffi::Record)]
+pub struct SavedQuality {
+    pub lines: i32,
+    /// Such as "1080p60"
+    pub name: String,
+    /// How many bytes the file will have, if YouTube says so
+    pub size: Option<i64>,
 }
 
 /// A video or a song on its way to a file. Its parts are fetched into a folder, and once all are
@@ -33,13 +44,18 @@ pub struct Download {
 impl Core {
     /// The video or song `id`, ready to be fetched.
     pub fn download(&self, id: &str, saving: Saving) -> Result<Arc<Download>> {
+        let mut stream = self.youtube.stream(id)?;
+        let saving = match saving {
+            Saving::Sound => CoreSaving::Sound,
+            Saving::Video { lines } => {
+                stream.tracks.save_at_most(lines.unsigned_abs());
+                CoreSaving::Video
+            }
+        };
         Ok(Arc::new(Download {
             youtube: self.youtube.clone(),
-            stream: self.youtube.stream(id)?,
-            saving: match saving {
-                Saving::Sound => CoreSaving::Sound,
-                Saving::Video => CoreSaving::Video,
-            },
+            stream,
+            saving,
             stop: AtomicBool::new(false),
             fraction: AtomicU32::new(0),
         }))
@@ -55,6 +71,17 @@ impl Download {
     /// Whether it is live, which can't be saved.
     pub fn live(&self) -> bool {
         self.stream.live
+    }
+
+    /// What the video can be saved in, the best first.
+    pub fn qualities(&self) -> Vec<SavedQuality> {
+        let tracks = &self.stream.tracks;
+        let qualities = tracks.to_save.iter().map(|quality| SavedQuality {
+            lines: quality.lines() as i32,
+            name: quality.name(),
+            size: tracks.size(quality).map(|size| size as i64),
+        });
+        qualities.collect()
     }
 
     /// Fetches what `folder` doesn't have of it yet, so one that was cut short goes on.

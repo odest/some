@@ -9,18 +9,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.odest.some.settings.AppSettings
-import dev.odest.some.settings.ThemeMode
 import dev.odest.some.share.SharedMedia
 import dev.odest.some.share.mediaToPlay
 import dev.odest.some.ui.SomeApp
+import dev.odest.some.ui.components.VideoDownloaderHost
 import dev.odest.some.ui.theme.SomeTheme
+import dev.odest.some.ui.theme.isDark
 import androidx.lifecycle.lifecycleScope
 import androidx.glance.appwidget.updateAll
 import dev.odest.some.widget.NowPlayingWidget
@@ -63,11 +63,7 @@ class MainActivity : ComponentActivity() {
             // Nothing is drawn until the theme is read, so the app doesn't flash the other one.
             val themeMode by settings.themeMode.collectAsStateWithLifecycle(initialValue = null)
             val mode = themeMode ?: return@setContent
-            val darkTheme = when (mode) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-            }
+            val darkTheme = mode.isDark()
             // The system bars' icons follow the app's theme, not the system's.
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
@@ -77,12 +73,14 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             SomeTheme(darkTheme = darkTheme) {
-                SomeApp(
-                    mediaToPlay = mediaToPlay,
-                    onMediaPlayed = { mediaToPlay = null },
-                    appEntry = appEntry,
-                    onAppEntryOpened = { appEntry = null },
-                )
+                VideoDownloaderHost {
+                    SomeApp(
+                        mediaToPlay = mediaToPlay,
+                        onMediaPlayed = { mediaToPlay = null },
+                        appEntry = appEntry,
+                        onAppEntryOpened = { appEntry = null },
+                    )
+                }
             }
         }
     }

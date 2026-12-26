@@ -348,6 +348,7 @@
     <string name="collection_unsave">Kaydedilenlerden kaldır</string>
 
     <!-- Downloads -->
+    <string name="download">İndir</string>
     <string name="track_download_music">Müzik olarak indir</string>
     <string name="track_download_video">Video olarak indir</string>
     <string name="download_notification_progress">İndiriliyor</string>

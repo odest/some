@@ -10,14 +10,17 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dev.odest.some.settings.AppSettings
 import dev.odest.some.youtube.MusicTrack
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 /**
@@ -73,29 +76,25 @@ object Downloads {
         workDataOf(DownloadWorker.KEY_KIND to DownloadWorker.KIND_SONG, DownloadWorker.KEY_VIDEO_ID to videoId),
     )
 
-    /** Downloads the video with [videoId] in up to 1080p. [title] names it until its page is read. */
-    fun downloadVideo(context: Context, videoId: String, title: String? = null) = enqueue(
-        context,
-        videoKey(videoId),
-        workDataOf(
-            DownloadWorker.KEY_KIND to DownloadWorker.KIND_VIDEO,
-            DownloadWorker.KEY_VIDEO_ID to videoId,
-            DownloadWorker.KEY_TITLE to title,
-        ),
-    )
-
     /**
-     * Downloads the video of the YouTube Music song with [videoId]: the song itself if it is a
-     * video, or its music video. A song that is only audio fails with a note saying it has none.
+     * Downloads [video] in its best quality whose picture has at most [lines], or as many as
+     * Settings says. A song that is only audio fails with a note saying it has no video.
      */
-    fun downloadSongVideo(context: Context, videoId: String) = enqueue(
-        context,
-        videoKey(videoId),
-        workDataOf(
-            DownloadWorker.KEY_KIND to DownloadWorker.KIND_SONG_VIDEO,
-            DownloadWorker.KEY_VIDEO_ID to videoId,
-        ),
-    )
+    fun downloadVideo(context: Context, video: VideoToDownload, lines: Int? = null) {
+        val app = context.applicationContext
+        scope.launch {
+            enqueue(
+                app,
+                videoKey(video.videoId),
+                workDataOf(
+                    DownloadWorker.KEY_KIND to if (video.isSong) DownloadWorker.KIND_SONG_VIDEO else DownloadWorker.KIND_VIDEO,
+                    DownloadWorker.KEY_VIDEO_ID to video.videoId,
+                    DownloadWorker.KEY_TITLE to video.title,
+                    DownloadWorker.KEY_LINES to (lines ?: AppSettings(app).downloadQuality.first()),
+                ),
+            )
+        }
+    }
 
     /**
      * The downloads waiting or running now, by key, with how far each has come, from 0 to 1. A

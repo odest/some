@@ -35,7 +35,7 @@ class VideoDownloadTest {
     @Test
     fun downloadsAvcVideoWithAacAudioAndResumes() = runBlocking {
         // "Me at the zoo": short, so it downloads quickly.
-        startDownload("jNQXAC9IVRw", Saving.VIDEO).use { download ->
+        startDownload("jNQXAC9IVRw", Saving.Video(1080)).use { download ->
             var reported = 0f
             download.fetchInto(parts) { reported = it }
             assertEquals(1f, reported, 0.001f)
@@ -59,7 +59,7 @@ class VideoDownloadTest {
     @Test
     fun endsSoonWhenCancelled() = runBlocking {
         // Ten minutes long, so it can't be done before it is cancelled.
-        startDownload("aqz-KE-bpKQ", Saving.VIDEO).use { download ->
+        startDownload("aqz-KE-bpKQ", Saving.Video(1080)).use { download ->
             val started = CompletableDeferred<Unit>()
             val fetching = launch(Dispatchers.Default) {
                 download.fetchInto(parts) { if (it > 0) started.complete(Unit) }
@@ -71,6 +71,24 @@ class VideoDownloadTest {
             // What is asked for right then is waited for, which can take seconds; the rest isn't.
             assertTrue("It went on for $seconds s", seconds < 10)
             assertTrue(download.fraction() < 0.5f)
+        }
+    }
+
+    @Test
+    fun savesTheQualityThatIsPicked() = runBlocking {
+        // Twelve seconds long, and in up to 2160p.
+        val video = VideoToDownload("w6uX9jamcwQ", title = null)
+        val choices = downloadChoices(video, most = 1080)
+        assertEquals(listOf(2160, 1440, 1080, 720, 480, 360, 240, 144), choices.qualities.map { it.lines })
+        assertEquals(1080, choices.preselected.lines)
+        startDownload(video.videoId, Saving.Video(144)).use { download ->
+            download.fetchInto(parts)
+            val file = download.written("small.mp4")
+            val picture = file.formats().first { it.getString(MediaFormat.KEY_MIME) == "video/avc" }
+            assertEquals(256, picture.getInteger(MediaFormat.KEY_WIDTH))
+            // What was offered is what is saved, but for the headers.
+            val offered = checkNotNull(choices.qualities.last().size)
+            assertEquals(offered.toDouble(), file.length().toDouble(), offered * 0.05)
         }
     }
 

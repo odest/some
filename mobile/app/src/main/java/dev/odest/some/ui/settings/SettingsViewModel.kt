@@ -59,6 +59,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     /** The quality videos start in, or null until it is read. */
     val videoQuality: StateFlow<DefaultVideoQuality?> = settings.videoQuality.stateInScope()
 
+    /** Whether a video's quality is asked for before it is downloaded, or null until it is read. */
+    val asksDownloadQuality: StateFlow<Boolean?> = settings.asksDownloadQuality.stateInScope()
+
+    /** How many lines a downloaded video has at most, or null until it is read. */
+    val downloadQuality: StateFlow<Int?> = settings.downloadQuality.stateInScope()
+
     /** Whether videos skip what SponsorBlock marks, or null until it is read. */
     val skipSponsors: StateFlow<Boolean?> = settings.skipSponsors.stateInScope()
 
@@ -93,6 +99,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    fun setAsksDownloadQuality(ask: Boolean) {
+        viewModelScope.launch { settings.setAsksDownloadQuality(ask) }
+    }
+
+    fun setDownloadQuality(lines: Int) {
+        viewModelScope.launch { settings.setDownloadQuality(lines) }
     }
 
     fun setVideoQuality(quality: DefaultVideoQuality) {
