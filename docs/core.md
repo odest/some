@@ -7,8 +7,8 @@ it stands. Read this first after a break.
 ## Structure
 
 ```
-core/             some-core: YouTube, YouTube Music, song recognition, file transfer, and the library, in
-                  Rust, for both apps
+core/             some-core: YouTube, YouTube Music, song recognition, file transfer, the library, and
+                  keeping it the same on several devices, in Rust, for both apps
 core/localsend/   LocalSend's core, unchanged, which only core/src/nearby/ uses
 desktop/          uses it as a Rust dependency
 mobile/bridge/    some-bridge: what Kotlin sees of it, through UniFFI
@@ -94,6 +94,20 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   What is taken out and added again comes last.
 - **A database that can't be read is put aside** as `library.unreadable.db` and a new one begun. One of a
   newer version isn't touched: what is changed then is gone once the app is closed.
+- **Paired devices are kept the same without a server** (`core/src/sync.rs`), while Some is open on both
+  and they are on the same network. Each one asks the other what has changed after the last thing it
+  knows of, when they meet and after every change.
+- **The last change of an entry counts**, and the first time both get everything. What was taken out is
+  remembered until every paired device knows of it. Files are left out, as the other device hasn't got them.
+- **Devices say it over file transfer's connection**, as the preview of a file of a kind that only Some
+  knows (`core/src/nearby/words.rs`): encrypted, and each side is known by its certificate. LocalSend's
+  core stays as it is, and there is no second port for a firewall to ask about. Some says after its
+  model that it is Some, so LocalSend is never told any of this.
+- **Two devices are paired by a code that both show.** It is made of both certificates and of a number
+  from each side, the first of which is settled before the second is known, so nobody in between can have
+  both show the same (`core/src/sync/pairing.rs`).
+- **A library that comes to another device isn't paired there**, as from a backup: the others know the
+  device by its certificate, which stays where it was.
 - **What belongs to one device stays out of it**, in the apps: settings, past searches, how lists are shown,
   and the speed of the connection.
 - **The core has no version of its own**, since it is only released inside the apps. release-please

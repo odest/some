@@ -63,6 +63,7 @@ pub fn devices(count: usize) -> Vec<Device> {
         name: name.into(),
         model: model.map(str::to_owned),
         kind,
+        runs_some: model.is_some(),
     };
     devices.map(device).collect()
 }

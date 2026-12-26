@@ -25,6 +25,7 @@ mod segments;
 pub mod sponsorblock;
 mod store;
 mod subscriptions;
+pub mod sync;
 mod tags;
 pub mod youtube;
 

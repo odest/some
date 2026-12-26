@@ -483,6 +483,7 @@ fn asking(app: &SomeApp, ui: &Ui, transfer: &Transfer) -> Div {
         name: app.transfers.name.to_string(),
         model: Some("Windows".into()),
         kind: Kind::Computer,
+        runs_some: true,
     };
     let arrow = glyph(icon("arrow_downward"), 24., ColorRole::ON_SURFACE_VARIANT);
     let arrow = row().w_full().h(rem(56.)).justify_center().child(arrow);

@@ -52,6 +52,7 @@ use super::{
     identity::Identity,
     names,
     networks::Networks,
+    words::{self, Listener},
 };
 
 /// Where others reach this device: where LocalSend is looked for, one of those after it if that is
@@ -74,6 +75,18 @@ const GRACE: Duration = Duration::from_secs(1);
 const EVERY: Duration = Duration::from_secs(5);
 /// How long the server stays for the answers it still has to give
 const LAST_WORDS: Duration = Duration::from_secs(2);
+
+/// How a device that runs Some says so, after its model. LocalSend shows that.
+const SOME: &str = " · Some";
+
+/// Who looks at the devices nearby.
+#[derive(Clone, Copy, Default)]
+pub struct Looks {
+    /// The user
+    pub user: bool,
+    /// What looks for other devices that run Some
+    pub seeks: bool,
+}
 
 /// Something that starts itself again, whose kind the compiler couldn't work out by itself.
 type Again = Pin<Box<dyn Future<Output = ()> + Send>>;
@@ -162,7 +175,8 @@ pub struct Engine {
     pub me: Me,
     ports: &'static [u16],
     pub board: Board,
-    pub looking: watch::Sender<bool>,
+    pub looking: watch::Sender<Looks>,
+    pub listener: OnceLock<Arc<dyn Listener>>,
     identity: OnceLock<Identity>,
     presence: tokio::sync::Mutex<Presence>,
     asked: Mutex<Option<Asked>>,
@@ -187,7 +201,9 @@ fn kind(device_type: Option<&DeviceType>) -> Kind {
 
 /// A device as it is shown.
 fn device(id: &str, name: &str, model: Option<&str>, device_type: Option<&DeviceType>) -> Device {
-    let model = model.and_then(names::said);
+    let without = model.and_then(|model| model.strip_suffix(SOME));
+    let runs_some = without.is_some();
+    let model = without.or(model).and_then(names::said);
     Device {
         id: id.to_owned(),
         name: names::said(name)
@@ -195,6 +211,7 @@ fn device(id: &str, name: &str, model: Option<&str>, device_type: Option<&Device
             .unwrap_or_else(|| "LocalSend".to_owned()),
         model,
         kind: kind(device_type),
+        runs_some,
     }
 }
 
@@ -222,7 +239,8 @@ impl Engine {
             me,
             ports,
             board: Board::default(),
-            looking: watch::Sender::new(false),
+            looking: watch::Sender::default(),
+            listener: OnceLock::new(),
             identity: OnceLock::new(),
             presence: tokio::sync::Mutex::default(),
             asked: Mutex::default(),
@@ -250,7 +268,7 @@ impl Engine {
         RegisterDtoV2 {
             alias: self.me.name.clone(),
             version: PROTOCOL_VERSION_V2.to_owned(),
-            device_model: Some(self.me.model.clone()),
+            device_model: Some(format!("{}{SOME}", self.me.model)),
             device_type: Some(self.device_type()),
             fingerprint: self.id().to_owned(),
             port,
@@ -448,6 +466,9 @@ impl Engine {
                 }
             }
         });
+        if let Some(listener) = self.listener.get() {
+            listener.shown();
+        }
         finder
     }
 
@@ -461,10 +482,8 @@ impl Engine {
             _ = stop.send(());
         }
         finder.discovery.wait_stopped().await;
-        self.board.change(|state| {
-            state.devices.clear();
-            state.refreshing = false;
-        });
+        self.board.change(|state| state.refreshing = false);
+        self.show_devices(Vec::new());
     }
 
     /// Starts the search again, on the networks there are now, unless `old` isn't what searches
@@ -525,6 +544,21 @@ impl Engine {
                 device(&about.fingerprint, &about.alias, model, device_type)
             })
             .collect();
+        self.show_devices(devices);
+    }
+
+    /// Shows those that can be sent to as they are by now.
+    pub async fn list_anew(&self) {
+        let finder = self.presence.lock().await.finder.clone();
+        if let Some(finder) = finder {
+            self.list(&finder);
+        }
+    }
+
+    fn show_devices(&self, devices: Vec<Device>) {
+        if let Some(listener) = self.listener.get() {
+            listener.found(&devices);
+        }
         self.board.change(|state| state.devices = devices);
     }
 
@@ -548,6 +582,7 @@ impl Engine {
         let mut everywhere = false;
         loop {
             let looks = *looking.borrow_and_update();
+            let looks = looks.user || looks.seeks;
             let mut again = false;
             if everywhere || looks {
                 again = self.look_around(&finder, &mut missed, everywhere).await;
@@ -738,6 +773,12 @@ impl Engine {
                         _ = decision_tx.send(PrepareUploadDecisionV2::Decline);
                         continue;
                     };
+                    if files.values().any(|file| words::word_of(file).is_some())
+                        && info.fingerprint == id
+                    {
+                        // It is to be answered, also if it wasn't found here yet.
+                        self.known(ip, &info).await;
+                    }
                     let remote = Remote {
                         session: session_id,
                         id,
@@ -810,6 +851,13 @@ impl Engine {
         moving.values().find(is_it).cloned()
     }
 
+    /// Notes where a device is that has a word for this one, unless that is known.
+    async fn known(&self, ip: PeerIp, info: &RegisterDtoV2) {
+        if self.found(&info.fingerprint).await.is_none() {
+            self.registered(ip, info.clone()).await;
+        }
+    }
+
     /// Another device says that it is there.
     async fn registered(&self, ip: PeerIp, info: RegisterDtoV2) {
         if info.fingerprint == self.id() {
@@ -865,6 +913,15 @@ impl Engine {
         }
         let model = info.device_model.as_deref();
         let from = device(&remote.id, &info.alias, model, info.device_type.as_ref());
+        if let Some(word) = files.values().find_map(words::word_of) {
+            let listener = self.listener.get();
+            let is_heard = listener.is_some_and(|listener| listener.heard(from, word.clone()));
+            _ = answer.send(match is_heard {
+                true => PrepareUploadDecisionV2::Accept(HashSet::new()),
+                false => PrepareUploadDecisionV2::Decline,
+            });
+            return;
+        }
         if let Some(text) = text_of(&files) {
             let text = Text {
                 id: remote.session,

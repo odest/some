@@ -5,11 +5,13 @@
 //! Every entry says when it was last changed: of two that differ, the later one counts. Calls wait for
 //! the disk.
 
+mod merge;
+
 use std::{
     borrow::Cow,
     fs, io,
     path::Path,
-    sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -20,6 +22,9 @@ pub use uuid::Uuid;
 use crate::Subscription;
 use crate::music::{Collection, Song};
 use crate::youtube::{Playlist, Video};
+
+pub(crate) use merge::Page;
+pub use merge::Paired;
 
 /// How many places videos were left at are kept. Those left longest ago go first.
 const MOST_LEFT: usize = 200;
@@ -51,6 +56,7 @@ const TABLES: &str = "
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         kind TEXT NOT NULL,
+        since INTEGER NOT NULL,
         -- When everything was last the same, in milliseconds since 1970
         synced INTEGER,
         -- Which database it had then, and up to which number of that this one has everything
@@ -222,6 +228,8 @@ struct Inner {
     db: Mutex<Connection>,
     counted: Mutex<Counted>,
     changed: Condvar,
+    /// Is called after each change
+    listener: OnceLock<Box<dyn Fn(Changes) + Send + Sync>>,
 }
 
 /// What the user keeps on this device. Copies are the same library.
@@ -270,6 +278,11 @@ fn is_unreadable(error: &rusqlite::Error) -> bool {
         code,
         Some(ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
     )
+}
+
+fn get<T: rusqlite::types::FromSql>(db: &Connection, name: &str) -> Answer<Option<T>> {
+    let value = "SELECT value FROM about WHERE name = ?";
+    db.query_row(value, [name], |row| row.get(0)).optional()
 }
 
 fn set(db: &Connection, name: &str, value: &dyn rusqlite::ToSql) -> Answer<()> {
@@ -421,6 +434,7 @@ impl Library {
             db: Mutex::new(db),
             counted: Mutex::default(),
             changed: Condvar::new(),
+            listener: OnceLock::new(),
         }))
     }
 
@@ -441,8 +455,15 @@ impl Library {
 
     /// Lets who waits know of a change that `count` counts.
     fn tell(&self, count: impl FnOnce(&mut Changes)) {
-        count(&mut lock(&self.0.counted).changes);
+        let changes = {
+            let mut counted = lock(&self.0.counted);
+            count(&mut counted.changes);
+            counted.changes
+        };
         self.0.changed.notify_all();
+        if let Some(listener) = self.0.listener.get() {
+            listener(changes);
+        }
     }
 
     /// Changes the lists, and tells of it if `work` says that something is different.
@@ -450,6 +471,11 @@ impl Library {
         if self.with(work) {
             self.tell(|changes| changes.here += 1);
         }
+    }
+
+    /// Has `listener` called after each change, on the thread that made it. There is only one.
+    pub(crate) fn listen(&self, listener: impl Fn(Changes) + Send + Sync + 'static) {
+        _ = self.0.listener.set(Box::new(listener));
     }
 
     pub fn changes(&self) -> Changes {
@@ -604,13 +630,13 @@ fn forget_oldest(db: &Connection) -> Answer<()> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::path::PathBuf;
 
     use super::*;
     use crate::File;
 
-    fn song(id: &str) -> Song {
+    pub fn song(id: &str) -> Song {
         Song {
             id: id.into(),
             title: format!("Song {id}"),
@@ -622,11 +648,11 @@ mod tests {
         }
     }
 
-    fn songs(ids: &[&str]) -> Vec<Song> {
+    pub fn songs(ids: &[&str]) -> Vec<Song> {
         ids.iter().map(|id| song(id)).collect()
     }
 
-    fn ids(library: &Library, list: List) -> Vec<String> {
+    pub fn ids(library: &Library, list: List) -> Vec<String> {
         let songs: Vec<Song> = library.items(list);
         songs.into_iter().map(|song| song.id).collect()
     }
@@ -703,7 +729,10 @@ mod tests {
             title: "Other".into(),
             ..song("a")
         };
-        library.update(&[List::LikedSongs, List::SavedMusic], &[newer.clone()]);
+        library.update(
+            &[List::LikedSongs, List::SavedMusic],
+            std::slice::from_ref(&newer),
+        );
         assert_eq!(here(), 2);
         assert_eq!(library.items::<Song>(List::LikedSongs), [newer]);
 
@@ -733,7 +762,7 @@ mod tests {
         library.rename_playlist(false, &renamed);
         assert_eq!(
             library.items::<OwnPlaylist>(List::SongPlaylists),
-            [renamed.clone()]
+            std::slice::from_ref(&renamed)
         );
         library.delete_playlist(false, renamed.id);
         assert!(library.items::<OwnPlaylist>(List::SongPlaylists).is_empty());
