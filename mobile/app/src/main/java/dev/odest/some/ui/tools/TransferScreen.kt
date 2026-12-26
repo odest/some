@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -27,10 +28,12 @@ import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -65,9 +68,11 @@ import dev.odest.some.core.NearbyState
 import dev.odest.some.core.TransferStage
 import dev.odest.some.transfer.PickedText
 import dev.odest.some.transfer.Transfers
+import dev.odest.some.transfer.deviceName
 import dev.odest.some.transfer.hasEnded
 import dev.odest.some.transfer.missedText
 import dev.odest.some.transfer.statusText
+import dev.odest.some.ui.components.CoverCorner
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.ItemGap
@@ -167,7 +172,7 @@ internal fun TransferScreen(
             editing -> R.string.transfer_picked
             else -> R.string.transfer_title
         }
-        ToolHeader(stringResource(title), back)
+        ToolHeader(stringResource(title), back) { if (transfer == null && !editing && allowed) AboutButton(state) }
         val needed = Transfers.networkPermission
         when {
             needed != null && !allowed -> PermissionRequest(
@@ -244,6 +249,37 @@ internal fun TransferScreen(
     LaunchedEffect(transfer?.stage) { if (transfer?.stage != TransferStage.MOVING) stopping = false }
     if (stopping && transfer != null) {
         StopDialog(onStop = { viewModel.finish(transfer) }, onDismiss = { stopping = false })
+    }
+}
+
+/** Shows who this phone is to the others, and where they reach it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AboutButton(state: NearbyState) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
+            Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.transfer_about))
+        }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = RoundedCornerShape(CoverCorner),
+            // It stands out from the card it opens over.
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) {
+            val facts = buildList {
+                add(R.string.transfer_name to deviceName(context))
+                // The others are those that most devices don't reach.
+                state.addresses.firstOrNull()?.takeIf { state.visible }?.let {
+                    add(R.string.transfer_address to it)
+                    add(R.string.transfer_port to state.port.toString())
+                }
+            }
+            // With the menu's own room over and under what it holds, as far from every side.
+            Facts(facts, Modifier.padding(horizontal = EdgePadding, vertical = ItemGap))
+        }
     }
 }
 

@@ -210,10 +210,10 @@ internal fun MediaToolScreen(
 @Composable
 internal fun isLowWindow(): Boolean = LocalWindowInfo.current.containerDpSize.height < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
 
-/** The header of a tool's page. In a low window, such as a phone's on its side, a field that is typed in takes its room. */
+/** The header of a tool's page. In a low window, such as a phone's on its side, a field that is typed in takes its room. [trailing] is at its end. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ToolHeader(title: String, onBack: () -> Unit) {
+internal fun ToolHeader(title: String, onBack: () -> Unit, trailing: @Composable () -> Unit = {}) {
     if (isLowWindow() && WindowInsets.isImeVisible) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -227,8 +227,9 @@ internal fun ToolHeader(title: String, onBack: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = ItemGap).semantics { heading() },
+            modifier = Modifier.weight(1f).padding(start = ItemGap).semantics { heading() },
         )
+        trailing()
     }
 }
 
