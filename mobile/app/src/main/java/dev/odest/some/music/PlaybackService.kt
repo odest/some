@@ -150,6 +150,9 @@ class PlaybackService : MediaSessionService() {
         } catch (e: CoreException.Network) {
             // The player tries again after an IOException, but gives up after any other.
             throw IOException(e)
+        } catch (e: CoreException.Refused) {
+            // It passes, so trying again helps here, too.
+            throw IOException(e)
         }
         streams.put(videoId, CachedStream(url, System.currentTimeMillis()))
         return url

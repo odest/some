@@ -49,6 +49,8 @@ pub enum CoreException {
     Network { reason: String },
     /// YouTube doesn't let this be played or opened.
     Unavailable { reason: String },
+    /// YouTube takes the app for a bot, which passes.
+    Refused { reason: String },
     /// The answer can't be used.
     Unreadable { reason: String },
     /// It was told to stop.
@@ -60,6 +62,7 @@ impl fmt::Display for CoreException {
         match self {
             Self::Network { reason }
             | Self::Unavailable { reason }
+            | Self::Refused { reason }
             | Self::Unreadable { reason } => f.write_str(reason),
             Self::Stopped => f.write_str("stopped"),
         }
@@ -72,6 +75,7 @@ impl From<some_core::Error> for CoreException {
         match error {
             some_core::Error::Network(_) => Self::Network { reason },
             some_core::Error::Unavailable(_) => Self::Unavailable { reason },
+            some_core::Error::Refused(_) => Self::Refused { reason },
             some_core::Error::Status(_) | some_core::Error::Unreadable(_) => {
                 Self::Unreadable { reason }
             }
