@@ -7,7 +7,7 @@ use std::{
 };
 
 use gpui_base::{
-    input::{InputEvent, InputState},
+    input::{InputEvent, InputState, TextareaState},
     slider::SliderState,
 };
 use gpui_kit::{prelude::*, *};
@@ -100,6 +100,8 @@ pub enum Page {
     Kept(Kept),
     /// Sending files to devices nearby, and receiving theirs.
     Transfer,
+    /// What was picked to be sent.
+    PickedFiles,
     /// Making a new file of a song or a video.
     Bench(Tool),
 }
@@ -117,6 +119,7 @@ impl Page {
             Self::Saved => texts::library_saved(),
             Self::Kept(_) => "",
             Self::Transfer => texts::transfer_title(),
+            Self::PickedFiles => texts::transfer_picked(),
             Self::Bench(tool) => tool.name(),
         }
     }
@@ -229,6 +232,10 @@ pub enum Dialog {
     /// Corrects another song though something of the open one isn't saved
     DiscardDetails,
     Recognition,
+    /// Picks something to send
+    AddFiles,
+    /// Writes a text to send, or changes the one at this place among what is picked
+    WriteText(Option<usize>),
 }
 
 /// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.
@@ -368,8 +375,8 @@ pub struct SomeApp {
     pub subject: Items,
     /// The song that is listened to, while that dialog is open.
     pub recognizing: Option<Recognizing>,
-    /// Whether the dialog that just opened is typed in.
-    naming: bool,
+    /// The field in the dialog that just opened, if it is typed in.
+    typing: Option<FocusHandle>,
     /// The user closed the rail where the window's width would have it open.
     rail_closed: bool,
     /// The user opened the rail where the window's width would have it closed. It lasts until the
@@ -404,6 +411,8 @@ pub struct SomeApp {
     pub search: Entity<InputState>,
     pub channel_search: Entity<InputState>,
     pub name_input: Entity<InputState>,
+    /// A text that is written to be sent
+    pub text_input: Entity<TextareaState>,
     pub music_position: Entity<SliderState>,
     pub video_position: Entity<SliderState>,
     /// Has the keyboard while nothing else does.
@@ -424,6 +433,8 @@ impl SomeApp {
             // What is typed decides what can be pressed beside it.
             cx.observe(state, |_, _, cx| cx.notify()).detach();
         }
+        let text_input = cx.new(|cx| TextareaState::new(window, cx).auto_grow(5, 12));
+        cx.observe(&text_input, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(
             &search,
             window,
@@ -517,7 +528,7 @@ impl SomeApp {
             dialog: None,
             recognizing: None,
             subject: Items::default(),
-            naming: false,
+            typing: None,
             rail_closed: false,
             rail_opened: false,
             chapters_closed: false,
@@ -532,6 +543,7 @@ impl SomeApp {
             search,
             channel_search,
             name_input,
+            text_input,
             music_position: deck::seek_slider(cx),
             video_position: film::seek_slider(cx),
             focus,
@@ -951,7 +963,8 @@ impl SomeApp {
             "f" if held.secondary(cx) => self.focus_search(window, cx),
             "f5" => self.refresh(cx),
             "r" if held.secondary(cx) => self.refresh(cx),
-            "o" if held.secondary(cx) && self.shows_transfers() => self.pick_files(None, cx),
+            "o" if held.secondary(cx) && self.picks_files() => self.pick_files(false, cx),
+            "v" if held.secondary(cx) && self.picks_files() => self.paste(cx),
             "o" if held.secondary(cx) && self.shows_bench() => self.pick_media(cx),
             "s" if held.secondary(cx) && self.shows_bench() => self.make(cx),
             "a" if held.secondary(cx) => {
@@ -1028,7 +1041,12 @@ impl SomeApp {
         self.name_input
             .update(cx, |input, cx| input.set_value(name, window, cx));
         self.ask_about(dialog, items);
-        self.naming = true;
+        self.type_in(self.name_input.focus_handle(cx));
+    }
+
+    /// Gives the keyboard to `field` once the dialog it is in is open.
+    pub fn type_in(&mut self, field: FocusHandle) {
+        self.typing = Some(field);
     }
 
     /// What is typed as a name, unless it is blank.
@@ -1175,6 +1193,7 @@ impl SomeApp {
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
             Some(Page::Transfer) => screens::transfer::page(self, ui, window, cx),
+            Some(Page::PickedFiles) => screens::transfer::picked(self, ui),
             Some(Page::Bench(_)) => screens::bench::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
@@ -1458,6 +1477,11 @@ impl Render for SomeApp {
             self.recognizing = None;
         }
 
+        if !matches!(self.dialog, Some(Dialog::AddFiles | Dialog::WriteText(_))) {
+            // Nothing is picked for it any more.
+            self.transfers.waiting = None;
+        }
+
         let mut ui = self.ui.sized(width, height);
         ui.wide = wide;
         ui.has_mini = !wide && self.player.is_some();
@@ -1604,8 +1628,7 @@ impl Render for SomeApp {
         )
         .absolute();
 
-        if std::mem::take(&mut self.naming) {
-            let field = self.name_input.read(cx).focus_handle(cx);
+        if let Some(field) = self.typing.take() {
             // After the dialog, which takes the keyboard as it opens.
             window.defer(cx, move |window, cx| {
                 window.defer(cx, move |window, cx| window.focus(&field, cx));

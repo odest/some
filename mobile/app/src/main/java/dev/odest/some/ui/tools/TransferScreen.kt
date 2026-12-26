@@ -364,7 +364,7 @@ private fun FilesToSend(viewModel: TransferViewModel) {
     val pick = rememberPicker(viewModel)
     Column(RowWidth, verticalArrangement = Arrangement.spacedBy(SegmentGap)) {
         if (files.isEmpty()) {
-            GroupHeader(stringResource(R.string.transfer_files))
+            GroupHeader(stringResource(R.string.transfer_picked))
             TransferPanel(
                 title = null,
                 message = null,

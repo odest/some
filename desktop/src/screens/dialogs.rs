@@ -137,6 +137,27 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             .width(400.)
             .headline(texts::playlist_add())
             .content(body(playlists(app, ui))),
+        Some(Dialog::AddFiles) => base
+            .width(480.)
+            .headline(texts::transfer_add_title())
+            .supporting_text(texts::transfer_add_message())
+            .content(body(super::transfer::choices(ui, "add")))
+            .action(button("close-dialog", texts::close())),
+        Some(Dialog::WriteText(_)) => base
+            .width(480.)
+            .headline(texts::transfer_write_title())
+            .content(body(
+                TextField::multi_line("written-text", &app.text_input)
+                    .label(texts::transfer_write_label())
+                    .w_full(),
+            ))
+            .action(button("cancel", texts::cancel()))
+            .action(
+                material_button("text-done", ButtonVariant::Text)
+                    .child(texts::transfer_write_done())
+                    .disabled(app.text_input.read(cx).value().trim().is_empty())
+                    .on_click(ui.act(|app, _, cx| app.finish_text(cx))),
+            ),
         Some(Dialog::Recognition) => base.label(texts::recognition_button()).content(body(
             app.recognition()
                 .map_or_else(div, |state| recognition(state, ui)),

@@ -11,14 +11,14 @@ use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
-    nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Text, Transfer},
+    nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
 };
 
 #[cfg(feature = "capture")]
-use crate::transfers::Picked;
+use crate::transfers::{Picked, What};
 use crate::{
     app::{Kept, SomeApp},
     local::{self, Found},
@@ -117,8 +117,9 @@ pub fn an_offer(count: usize) -> Arc<Offer> {
 }
 
 /// `text` from a made-up device.
-pub fn a_text(text: &str) -> Arc<Text> {
-    Arc::new(Text {
+#[cfg(feature = "capture")]
+pub fn a_text(text: &str) -> Arc<nearby::Text> {
+    Arc::new(nearby::Text {
         id: text.into(),
         from: devices(1).remove(0),
         text: text.into(),
@@ -129,7 +130,7 @@ pub fn a_text(text: &str) -> Arc<Text> {
 #[cfg(feature = "capture")]
 pub fn picked(count: usize) -> Vec<Picked> {
     let file = |(index, file): (usize, Offered)| Picked {
-        path: format!("C:/Example/{index}").into(),
+        what: What::File(format!("C:/Example/{index}/{}", file.name).into()),
         name: file.name,
         size: file.size,
     };

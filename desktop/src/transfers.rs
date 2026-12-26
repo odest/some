@@ -1,11 +1,10 @@
 //! Files that go to the devices on the same network, and those that come from them.
 
 use std::{
-    collections::HashMap,
-    fs::File,
+    collections::{HashMap, HashSet},
+    fs::{DirEntry, File},
     io, mem,
     path::{Path, PathBuf},
-    rc::Rc,
     sync::{Arc, Mutex, PoisonError},
     thread,
 };
@@ -18,7 +17,7 @@ use some_core::{
 };
 
 use crate::{
-    app::{Page, Section, SomeApp, Tab},
+    app::{Dialog, Page, Section, SomeApp, Tab},
     downloads::{PartFile, folder_of_parts},
     feeds::away,
     language::texts,
@@ -26,12 +25,94 @@ use crate::{
     shell, system, words,
 };
 
-/// A file that was picked to be sent.
+/// Something that was picked to be sent.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Picked {
-    pub path: PathBuf,
+    /// What the other side calls it, with `/` between the folders it is in
     pub name: String,
     pub size: u64,
+    pub what: What,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum What {
+    File(PathBuf),
+    /// A picture that was copied. The file it is in is there for as long as this is.
+    Copied(Arc<PartFile>),
+    Text(SharedString),
+}
+
+impl Picked {
+    pub fn text(text: impl Into<SharedString>) -> Self {
+        let text = text.into();
+        let Outgoing { name, size, .. } = Outgoing::text(text.to_string());
+        Self {
+            name,
+            size,
+            what: What::Text(text),
+        }
+    }
+
+    /// What a copied picture is, unless it can't be put into a file.
+    fn copied(image: &Image) -> io::Result<Self> {
+        let ending = match image.format() {
+            ImageFormat::Jpeg => "jpg",
+            ImageFormat::Webp => "webp",
+            ImageFormat::Gif => "gif",
+            ImageFormat::Bmp => "bmp",
+            ImageFormat::Tiff => "tiff",
+            _ => "png",
+        };
+        let file = PartFile::ending_in(ending)?;
+        std::fs::write(file.path(), image.bytes())?;
+        Ok(Self {
+            name: format!("{}.{ending}", texts::transfer_copied_picture()),
+            size: image.bytes().len() as u64,
+            what: What::Copied(Arc::new(file)),
+        })
+    }
+
+    /// Where it is, unless it is a text.
+    pub fn path(&self) -> Option<&Path> {
+        match &self.what {
+            What::File(path) => Some(path),
+            What::Copied(file) => Some(file.path()),
+            What::Text(_) => None,
+        }
+    }
+
+    /// What it is called in a list: a text by how it begins.
+    pub fn title(&self) -> SharedString {
+        const SHOWN: usize = 40;
+        let What::Text(text) = &self.what else {
+            let name = self.name.rsplit('/').next();
+            return name.unwrap_or_default().to_owned().into();
+        };
+        let line = text.trim().lines().next().unwrap_or_default();
+        let begins: String = line.chars().take(SHOWN).collect();
+        let is_all = begins.len() == text.trim().len();
+        format!("“{begins}{}”", if is_all { "" } else { "…" }).into()
+    }
+
+    /// As it is now, which can be other than when it was picked. One that is gone fails later.
+    fn outgoing(&self) -> Outgoing {
+        if let What::Text(text) = &self.what {
+            return Outgoing::text(text.to_string());
+        }
+        let about = self.path().and_then(|path| path.metadata().ok());
+        Outgoing {
+            name: self.name.clone(),
+            size: about.as_ref().map_or(0, |about| about.len()),
+            modified: about.and_then(|about| about.modified().ok()),
+            text: None,
+        }
+    }
+
+    /// What is in it. Nobody asks for that of a text.
+    fn open(&self) -> io::Result<File> {
+        let path = self.path().ok_or(io::ErrorKind::Unsupported)?;
+        File::open(path)
+    }
 }
 
 /// Where a file that came is now.
@@ -52,8 +133,10 @@ pub struct Transfers {
     pub name: SharedString,
     /// Whether the page shows what others send, rather than sending
     pub receives: bool,
-    /// The files to send
-    pub files: Rc<Vec<Picked>>,
+    /// What is to be sent
+    pub files: Arc<Vec<Picked>>,
+    /// The device that was pressed without any files, while some are picked for it
+    pub waiting: Option<Device>,
     /// Whether this computer couldn't be put on the network
     pub failed: bool,
     /// How much room there is for what is offered, in bytes
@@ -150,51 +233,81 @@ pub fn status(transfer: &Transfer) -> (String, bool) {
     (said.into(), true)
 }
 
-/// The files at `paths`, and whether there were folders too.
-fn look_at(paths: Vec<PathBuf>) -> (Vec<Picked>, bool) {
-    let mut has_folders = false;
-    let files = paths.into_iter().filter_map(|path| {
-        let about = path.metadata().ok()?;
-        if about.is_dir() {
-            has_folders = true;
-            return None;
+/// The files at `paths`, and all that are in the folders there.
+fn look_at(paths: &[PathBuf]) -> Vec<Picked> {
+    let mut found = Vec::new();
+    for path in paths {
+        if let Some(name) = path.file_name() {
+            look_into(path, name.to_string_lossy().into(), &mut found);
         }
-        Some(Picked {
-            name: path.file_name()?.to_string_lossy().into_owned(),
-            size: about.len(),
-            path,
-        })
-    });
-    (files.collect(), has_folders)
+    }
+    found
 }
 
-/// Offers the files at `paths` to the device `id`, and sends those that it wants. Says whether it was
-/// there at all.
-fn send(nearby: &Nearby, id: &str, paths: &[PathBuf]) -> bool {
-    let outgoing = paths.iter().map(|path| {
-        // As it is now, which can be other than when it was picked. One that is gone fails later.
-        let about = path.metadata().ok();
-        let modified = about.as_ref().and_then(|about| about.modified().ok());
-        Outgoing {
-            name: path
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into(),
-            size: about.map_or(0, |about| about.len()),
-            modified,
-            text: None,
-        }
-    });
+/// Puts the file at `path`, whose name is `name`, or those in the folder there into `found`.
+fn look_into(path: &Path, name: String, found: &mut Vec<Picked>) {
+    let Ok(about) = path.metadata() else {
+        return;
+    };
+    if !about.is_dir() {
+        return found.push(Picked {
+            name,
+            size: about.len(),
+            what: What::File(path.to_owned()),
+        });
+    }
+    let Ok(inside) = path.read_dir() else {
+        return;
+    };
+    // A link could lead back to where it is.
+    let is_link = |entry: &DirEntry| entry.file_type().is_ok_and(|it| it.is_symlink());
+    let mut inside: Vec<_> = inside.flatten().filter(|entry| !is_link(entry)).collect();
+    inside.sort_by_key(DirEntry::file_name);
+    for entry in inside {
+        let name = format!("{name}/{}", entry.file_name().to_string_lossy());
+        look_into(&entry.path(), name, found);
+    }
+}
+
+/// Offers `files` to the device `id`, and sends those that it wants. Says whether it was there at all.
+fn send(nearby: &Nearby, id: &str, files: &[Picked]) -> bool {
+    let outgoing = files.iter().map(Picked::outgoing);
     let Some(sending) = nearby.send(id, outgoing.collect()) else {
         return false;
     };
     for index in sending.answer() {
-        if !sending.send(index, File::open(&paths[index])) {
+        if !sending.send(index, files[index].open()) {
             break;
         }
     }
     true
+}
+
+/// What there is to send of what was `copied`.
+fn look_through(copied: Vec<ClipboardEntry>) -> Vec<Picked> {
+    let (mut paths, mut picture, mut text) = (Vec::new(), None, None);
+    for entry in copied {
+        match entry {
+            ClipboardEntry::ExternalPaths(files) => paths.extend_from_slice(files.paths()),
+            ClipboardEntry::Image(image) => picture = Some(image),
+            ClipboardEntry::String(string) => text = Some(string.into_text()),
+        }
+    }
+    if !paths.is_empty() {
+        return look_at(&paths);
+    }
+    // A picture often comes with a text that only says where it is from.
+    let picture = picture.and_then(|picture| {
+        let picked = Picked::copied(&picture);
+        picked
+            .inspect_err(|error| log::warn!("couldn't keep a copied picture: {error}"))
+            .ok()
+    });
+    let text = text.filter(|text| !text.trim().is_empty());
+    picture
+        .or_else(|| text.map(Picked::text))
+        .into_iter()
+        .collect()
 }
 
 /// Where a file with this `name` goes, and where the library shows it then.
@@ -455,95 +568,164 @@ impl SomeApp {
         self.join_nearby(cx);
     }
 
-    /// Lets the user pick files to send, and offers them to `device` right away if there is one.
-    pub fn pick_files(&mut self, device: Option<Device>, cx: &mut Context<Self>) {
-        let files = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
+    /// Whether what is on screen takes files to send.
+    pub fn picks_files(&self) -> bool {
+        let page = self.pages.last();
+        !self.player_open && matches!(page, Some(Page::Transfer | Page::PickedFiles))
+    }
+
+    /// Lets the user pick files to send, or `folders` with all that is in them.
+    pub fn pick_files(&mut self, folders: bool, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: !folders,
+            directories: folders,
             multiple: true,
             prompt: Some(texts::transfer_choose().into()),
         });
+        self.add_found(cx, texts::transfer_no_files(), async move |cx| {
+            let Ok(Ok(Some(paths))) = paths.await else {
+                return None;
+            };
+            Some(away(cx, move || look_at(&paths)).await)
+        });
+    }
+
+    /// Picks what was copied last: files, a picture, or a text.
+    pub fn paste(&mut self, cx: &mut Context<Self>) {
+        let copied = cx.read_from_clipboard();
+        let copied = copied.into_iter().flat_map(ClipboardItem::into_entries);
+        let copied: Vec<_> = copied.collect();
+        self.add_found(cx, texts::transfer_nothing_copied(), async move |cx| {
+            Some(away(cx, move || look_through(copied)).await)
+        });
+    }
+
+    /// Adds what `find` gives to what is to be sent, or says that there was `nothing`. If a device waits
+    /// for it, it is sent there right away.
+    fn add_found(
+        &mut self,
+        cx: &mut Context<Self>,
+        nothing: &'static str,
+        find: impl AsyncFnOnce(&AsyncApp) -> Option<Vec<Picked>> + 'static,
+    ) {
+        let device = self.transfers.waiting.take();
+        if self.dialog == Some(Dialog::AddFiles) {
+            self.dialog = None;
+        }
         self.transfers.picking = Some(cx.spawn(async move |app, cx| {
-            let Ok(Ok(Some(files))) = files.await else {
+            let Some(files) = find(cx).await else {
                 return;
             };
-            let (files, _) = away(cx, move || look_at(files)).await;
             let _ = app.update(cx, |app, cx| {
-                app.add_files(files);
-                if let Some(device) = device {
-                    app.send_picked(&device, cx);
+                match (files.is_empty(), device) {
+                    (true, _) => app.say(nothing, cx),
+                    (false, None) => app.add_files(files),
+                    (false, Some(device)) => {
+                        app.add_files(files);
+                        app.send_picked(&device, cx);
+                    }
                 }
                 cx.notify();
             });
         }));
     }
 
-    /// Adds the files that were dropped on the page to those to send.
+    /// Adds the files that were dropped on the page to what is to be sent.
     pub fn drop_files(&mut self, paths: &ExternalPaths, cx: &mut Context<Self>) {
         let paths = paths.paths().to_vec();
-        cx.spawn(async move |app, cx| {
-            let (files, has_folders) = away(cx, move || look_at(paths)).await;
-            let _ = app.update(cx, |app, cx| {
-                app.transfers.receives = false;
-                app.add_files(files);
-                if has_folders {
-                    app.say(texts::transfer_no_folders(), cx);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
+        self.transfers.receives = false;
+        self.add_found(cx, texts::transfer_no_files(), async move |cx| {
+            Some(away(cx, move || look_at(&paths)).await)
+        });
     }
 
     /// Sends the files that were dropped on `device` there, and leaves the picked ones as they are.
     pub fn drop_on(&mut self, device: &Device, paths: &ExternalPaths, cx: &mut Context<Self>) {
         let (paths, device) = (paths.paths().to_vec(), device.clone());
         cx.spawn(async move |app, cx| {
-            let (files, has_folders) = away(cx, move || look_at(paths)).await;
-            let _ = app.update(cx, |app, cx| {
-                let paths: Vec<_> = files.into_iter().map(|file| file.path).collect();
-                if !paths.is_empty() {
-                    app.send_files(&device, paths, cx);
-                }
-                if has_folders {
-                    app.say(texts::transfer_no_folders(), cx);
-                }
+            let files = away(cx, move || look_at(&paths)).await;
+            let _ = app.update(cx, |app, cx| match files.is_empty() {
+                true => app.say(texts::transfer_no_files(), cx),
+                false => app.send_files(&device, files.into(), cx),
             });
         })
         .detach();
     }
 
-    /// Adds `files` to those to send, each once.
+    /// Adds `files` to what is to be sent, each once.
     pub fn add_files(&mut self, files: Vec<Picked>) {
-        let picked = Rc::make_mut(&mut self.transfers.files);
-        for file in files {
-            if !picked.iter().any(|other| other.path == file.path) {
-                picked.push(file);
-            }
-        }
+        let picked = Arc::make_mut(&mut self.transfers.files);
+        let mut known: HashSet<PathBuf> = picked
+            .iter()
+            .filter_map(|file| file.path().map(Path::to_owned))
+            .collect();
+        let is_new = |file: &Picked| file.path().is_none_or(|it| known.insert(it.to_owned()));
+        picked.extend(files.into_iter().filter(is_new));
     }
 
-    /// Leaves the file at `index` out, or all of them.
+    /// Leaves what is at `index` out, or all of it. Without anything there is nothing to look
+    /// through either.
     pub fn remove_file(&mut self, index: Option<usize>) {
-        let picked = Rc::make_mut(&mut self.transfers.files);
+        let picked = Arc::make_mut(&mut self.transfers.files);
         match index {
             Some(index) if index < picked.len() => _ = picked.remove(index),
             Some(_) => {}
             None => picked.clear(),
         }
+        if picked.is_empty() && self.pages.last() == Some(&Page::PickedFiles) {
+            self.back();
+        }
     }
 
-    /// Offers the picked files to `device`, or has some picked for it if there are none. They stay,
-    /// for another device to get them too.
+    /// Lets a text be written that is to be sent, or the one at `index` be changed.
+    pub fn write_text(
+        &mut self,
+        index: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let written = index.and_then(|index| self.transfers.files.get(index));
+        let written = written.and_then(|file| match &file.what {
+            What::Text(text) => Some(text.clone()),
+            _ => None,
+        });
+        self.text_input.update(cx, |input, cx| {
+            input.set_value(written.unwrap_or_default(), window, cx)
+        });
+        self.ask(Dialog::WriteText(index));
+        self.type_in(self.text_input.focus_handle(cx));
+    }
+
+    /// Picks the text that is written, or puts it in place of the one it was. If a device waits for it,
+    /// it is sent there right away.
+    pub fn finish_text(&mut self, cx: &mut Context<Self>) {
+        let text = self.text_input.read(cx).value();
+        let Some(Dialog::WriteText(index)) = self.dialog.filter(|_| !text.trim().is_empty()) else {
+            return;
+        };
+        self.dialog = None;
+        let written = Picked::text(text);
+        let picked = Arc::make_mut(&mut self.transfers.files);
+        match index.and_then(|index| picked.get_mut(index)) {
+            Some(file) => *file = written,
+            None => picked.push(written),
+        }
+        if let Some(device) = self.transfers.waiting.take() {
+            self.send_picked(&device, cx);
+        }
+    }
+
+    /// Offers what is picked to `device`, or asks for something first. It stays, for another device to
+    /// get it too.
     pub fn send_picked(&mut self, device: &Device, cx: &mut Context<Self>) {
         if self.transfers.files.is_empty() {
-            return self.pick_files(Some(device.clone()), cx);
+            self.transfers.waiting = Some(device.clone());
+            return self.ask(Dialog::AddFiles);
         }
-        let paths = self.transfers.files.iter().map(|file| file.path.clone());
-        self.send_files(device, paths.collect(), cx);
+        self.send_files(device, self.transfers.files.clone(), cx);
     }
 
-    fn send_files(&mut self, device: &Device, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+    fn send_files(&mut self, device: &Device, files: Arc<Vec<Picked>>, cx: &mut Context<Self>) {
         let last = self.transfers.to(&device.id);
         if last.is_some_and(|last| !last.has_ended()) {
             return;
@@ -556,7 +738,7 @@ impl SomeApp {
         }
         let (id, name) = (device.id.clone(), device.name.clone());
         cx.spawn(async move |app, cx| {
-            let was_there = away(cx, move || send(&nearby, &id, &paths)).await;
+            let was_there = away(cx, move || send(&nearby, &id, &files)).await;
             if !was_there {
                 let _ = app.update(cx, |app, cx| {
                     app.say(format!("{name}: {}", texts::transfer_unreachable()), cx);
@@ -728,9 +910,10 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn dropped_files_are_picked_once_and_folders_not(cx: &mut TestAppContext) {
+    fn dropped_files_and_folders_are_picked_once(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let folder = Folder::new();
+        std::fs::write(folder.0.join("inner").join("Other.txt"), "other").unwrap();
         app.update(cx, |app, cx| {
             app.open_transfers(true, cx);
             assert!(app.shows_transfers());
@@ -746,16 +929,139 @@ mod tests {
             cx.run_until_parked();
         }
         app.update(cx, |app, _| {
-            let file = Picked {
-                path: folder.0.join("Example.txt"),
-                name: "Example.txt".into(),
-                size: 7,
+            let file = |name: &str, size| Picked {
+                name: name.into(),
+                size,
+                what: What::File(folder.0.join(name)),
             };
-            assert_eq!(*app.transfers.files, [file]);
+            let files = [file("Example.txt", 7), file("inner/Other.txt", 5)];
+            assert_eq!(*app.transfers.files, files);
+            assert_eq!(files[1].title(), "Other.txt");
             assert!(!app.transfers.receives, "they are to be sent");
-            assert_eq!(app.message.as_deref(), Some("Folders can't be sent."));
+            assert!(app.message.is_none());
+
+            app.open(Page::PickedFiles);
+            app.remove_file(Some(0));
+            assert_eq!(app.pages.last(), Some(&Page::PickedFiles));
             app.remove_file(Some(0));
             assert!(app.transfers.files.is_empty());
+            assert_eq!(
+                app.pages,
+                [Page::Transfer],
+                "nothing is left to look through"
+            );
+        });
+    }
+
+    #[gpui_kit::test]
+    fn an_empty_folder_says_so(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let folder = Folder::new();
+        app.update(cx, |app, cx| {
+            let paths = ExternalPaths(vec![folder.0.join("inner")].into());
+            app.drop_files(&paths, cx);
+        });
+        cx.run_until_parked();
+        app.update(cx, |app, _| {
+            assert!(app.transfers.files.is_empty());
+            assert_eq!(app.message.as_deref(), Some("There are no files in it"));
+        });
+    }
+
+    #[gpui_kit::test]
+    fn what_was_copied_is_picked(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let folder = Folder::new();
+        let mut paste = |entries| {
+            cx.write_to_clipboard(ClipboardItem { entries });
+            app.update(cx, |app, cx| {
+                app.open_transfers(false, cx);
+                app.remove_file(None);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            cx.simulate_keystrokes("secondary-v");
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| app.transfers.files.clone())
+        };
+        let string = |text: &str| ClipboardItem::new_string(text.into()).into_entries();
+        let text = || string("https://example.com").next().unwrap();
+        let file = ExternalPaths(vec![folder.0.join("Example.txt")].into());
+
+        assert_eq!(*paste(vec![text()]), [Picked::text("https://example.com")]);
+        let pasted = paste(vec![text(), ClipboardEntry::ExternalPaths(file)]);
+        assert_eq!(pasted[0].name, "Example.txt");
+        assert_eq!(pasted.len(), 1);
+
+        let image = Image::from_bytes(ImageFormat::Png, b"picture".to_vec());
+        let pasted = paste(vec![ClipboardEntry::Image(image), text()]);
+        assert_eq!(pasted[0].name, "Pasted image.png");
+        let path = pasted[0].path().unwrap().to_owned();
+        assert_eq!(std::fs::read(&path).unwrap(), b"picture");
+        drop(pasted);
+
+        assert!(paste(string("  ").collect()).is_empty());
+        assert!(!path.exists(), "nobody needs it any more");
+    }
+
+    #[gpui_kit::test]
+    fn a_text_is_written_and_changed(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            app.open_transfers(false, cx);
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let mut write = |index, text: &str| {
+            app.update_in(cx, |app, window, cx| {
+                app.write_text(index, window, cx);
+                cx.notify();
+            });
+            cx.run_until_parked();
+            cx.simulate_input(text);
+            cx.run_until_parked();
+            app.update(cx, |app, cx| {
+                app.finish_text(cx);
+                (app.dialog, app.transfers.files.clone())
+            })
+        };
+        let (dialog, files) = write(None, " ");
+        assert_eq!(dialog, Some(Dialog::WriteText(None)), "there is no text");
+        assert!(files.is_empty());
+        let (dialog, files) = write(None, "Example");
+        assert_eq!(dialog, None);
+        assert_eq!(*files, [Picked::text("Example")]);
+        let (_, files) = write(Some(0), "s and more");
+        assert_eq!(files.len(), 1, "it is the same one");
+        assert_ne!(*files, [Picked::text("Example")]);
+    }
+
+    #[test]
+    fn a_text_is_called_by_how_it_begins() {
+        let title = |text: &'static str| Picked::text(text).title();
+        assert_eq!(title(" Example "), "“Example”");
+        assert_eq!(title("Example\nand more"), "“Example…”");
+        let long = "one two three four five six seven eight nine";
+        assert_eq!(title(long), format!("“{}…”", &long[..40]));
+    }
+
+    #[gpui_kit::test]
+    fn a_device_waits_while_something_is_picked_for_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let device = sample::devices(1).remove(0);
+        app.update(cx, |app, cx| {
+            app.open_transfers(false, cx);
+            app.send_picked(&device, cx);
+            assert_eq!(app.dialog, Some(Dialog::AddFiles));
+            assert_eq!(app.transfers.waiting.as_ref(), Some(&device));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        app.update(cx, |app, _| {
+            assert_eq!(app.dialog, None);
+            assert!(app.transfers.waiting.is_none(), "nothing was picked");
         });
     }
 

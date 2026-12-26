@@ -31,7 +31,7 @@ use crate::{
     source::{About, Query, Services},
     subscriptions::State,
     theme::Mode,
-    transfers::Saved,
+    transfers::{Picked, Saved},
     ui::{Item, Select, Selection},
 };
 
@@ -405,6 +405,9 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.transfers.state.visible = true;
         }
         "receive" => app.transfers.receives = true,
+        "picked-files" => app.open(Page::PickedFiles),
+        "add-files" => app.ask(Dialog::AddFiles),
+        "write-text" => app.write_text(None, window, cx),
         "dragging" => {
             let paths = ExternalPaths([PathBuf::from("Example.png")].into_iter().collect());
             app.dragged = Some(Rc::new(paths));
@@ -460,7 +463,9 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 let offer = sample::an_offer(count.parse().expect("a number"));
                 app.transfers.state.offer = Some(offer);
             }
-            // A text that came, with _ for spaces.
+            // A text to send, with _ for spaces.
+            Some(("text", text)) => app.add_files(vec![Picked::text(text.replace('_', " "))]),
+            // A text that came, the same.
             Some(("message", text)) => {
                 let text = sample::a_text(&text.replace('_', " "));
                 app.transfers.state.texts.push(text);

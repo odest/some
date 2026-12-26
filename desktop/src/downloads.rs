@@ -188,6 +188,7 @@ fn clear(folder: &Path, rested: Duration) {
 }
 
 /// A file that is put together, and deleted unless it is moved away.
+#[derive(Debug, PartialEq)]
 pub struct PartFile(PathBuf);
 
 impl PartFile {
@@ -195,6 +196,13 @@ impl PartFile {
         let folder = folder_of_parts();
         fs::create_dir_all(&folder)?;
         Ok(Self(folder.join(Self::name())))
+    }
+
+    /// One whose name ends in `ending`, for what goes by that.
+    pub fn ending_in(ending: &str) -> std::io::Result<Self> {
+        let mut file = Self::new()?;
+        file.0.set_extension(ending);
+        Ok(file)
     }
 
     /// One for a file that will be in `folder`. It is on the same drive, if it can be, so that even

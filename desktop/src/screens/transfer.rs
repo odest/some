@@ -1,21 +1,21 @@
+use std::path::Path;
+
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 use some_core::nearby::{Device, End, Kind, Offered, Stage, Text, Transfer};
 
 use crate::{
-    app::SomeApp,
+    app::{Dialog, Page, SomeApp},
     dimens::*,
-    local::{Form, form},
-    transfers::{Picked, status},
+    local::{self, Form, form},
+    pictures::{self, picture},
+    transfers::{Picked, What, status},
     ui::*,
     words,
 };
 
 /// How large the shape in an empty place is.
 const SIGN: f32 = 96.;
-
-/// Whether all of the picked files are shown.
-const ALL_PICKED: &str = "all-picked";
 
 /// How large an icon button is, for what stands in its place.
 const BUTTON: f32 = 40.;
@@ -39,7 +39,7 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
     let parts = if receives {
         [arrivals(app, ui), Some(readiness(app, ui))]
     } else {
-        [Some(files(app, ui)), Some(devices(app, ui))]
+        [Some(selection(app, ui)), Some(devices(app, ui))]
     };
     let content = column()
         .gap(rem(GROUP_GAP))
@@ -49,8 +49,68 @@ pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
         page_bar(ui, texts::transfer_title(), Some(switcher), None),
         scroll_page(ui, key, 0., content),
     );
-    // Files dropped beside what takes them are meant for it too.
+    takes_files(ui, page)
+}
+
+/// `page` with files that are dropped anywhere on it being meant for what is to be sent.
+fn takes_files(ui: &Ui, page: Div) -> Div {
     page.on_drop(ui.on(|app, paths: &ExternalPaths, _, cx| app.drop_files(paths, cx)))
+}
+
+/// All that was picked to be sent, to leave some of it out.
+pub fn picked(app: &SomeApp, ui: &Ui) -> Div {
+    let files = &app.transfers.files;
+    let clear = material_button("clear-files", ButtonVariant::Text)
+        .child(texts::transfer_remove_all())
+        .on_click(ui.act(|app, _, _| app.remove_file(None)));
+    let list = long_list(ui, "picked", files.len(), |index, corners| {
+        let file = &files[index];
+        let edit = matches!(file.what, What::Text(_)).then(|| {
+            icon_button(
+                ("edit-text", index),
+                "edit",
+                texts::transfer_edit(),
+                ui.act(move |app, window, cx| app.write_text(Some(index), window, cx)),
+            )
+        });
+        let remove = icon_button(
+            ("remove-file", index),
+            "close",
+            texts::remove(),
+            ui.act(move |app, _, _| app.remove_file(Some(index))),
+        );
+        Row::new(("picked", index), file.title(), thumb_of(file))
+            .details(words::size(file.size))
+            .corners(corners)
+            .trailing(row().children(edit).child(remove))
+            .still()
+    });
+    let content = column()
+        .child(header(summary(files.len(), app.transfers.size())).child(clear))
+        .child(list);
+    let page = scroll_page(ui, "picked-files", 0., content);
+    // The list can be longer than the window, which has to say where files go.
+    let page = div()
+        .relative()
+        .size_full()
+        .child(page)
+        .children(ui.dragged.is_some().then(|| {
+            let place = div().size_full().bg(color(ColorRole::SURFACE));
+            let place = place.child(
+                div()
+                    .relative()
+                    .size_full()
+                    .rounded(rem(CONTAINER_CORNER))
+                    .bg(color(ColorRole::SURFACE_CONTAINER))
+                    .child(drop_here(texts::transfer_drop(), CONTAINER_CORNER)),
+            );
+            let place = place.px(rem(ui.inset())).pb(rem(24.));
+            div().absolute().inset_0().child(place)
+        }));
+    takes_files(
+        ui,
+        under_bar(page_bar(ui, texts::transfer_picked(), None, None), page),
+    )
 }
 
 /// A title over a panel, with buttons at its end.
@@ -74,77 +134,163 @@ fn icon_button(
     tip(button, id, label).into_any_element()
 }
 
-/// The files that will be sent, or where to drop them.
-fn files(app: &SomeApp, ui: &Ui) -> Div {
-    let picked = &app.transfers.files;
-    let choose = ui.act(|app, _, cx| app.pick_files(None, cx));
-    if picked.is_empty() {
-        let button = primary_button("choose-files", ButtonVariant::Filled)
-            .icon(icon("add"))
-            .child(texts::transfer_choose())
-            .on_click(choose);
-        let place = drop_target("drop-files", texts::transfer_drop(), false)
-            .w_full()
-            .min_h(rem(PLACE))
-            .rounded(rem(CONTAINER_CORNER))
-            .p(rem(24.))
-            .gap(rem(16.))
-            .child(shaped_icon(
-                "drop-shape",
-                ShapeKind::Cookie4Sided,
-                "upload",
-                SIGN,
-            ))
-            .child(text(
+/// What is to be sent, or the buttons that pick something. Files are dropped here.
+fn selection(app: &SomeApp, ui: &Ui) -> Div {
+    let files = &app.transfers.files;
+    if files.is_empty() {
+        let content = column().p(rem(16.)).child(choices(ui, "pick"));
+        let card = drop_card(ui, texts::transfer_drop(), content);
+        return titled(texts::transfer_picked(), Vec::new(), card);
+    }
+    let edit = material_button("edit-files", ButtonVariant::Text)
+        .child(texts::transfer_edit())
+        .on_click(ui.open(Page::PickedFiles));
+    let add = material_button("add-files", ButtonVariant::Tonal)
+        .icon(icon("add"))
+        .child(texts::transfer_add())
+        .on_click(ui.act(|app, _, _| app.ask(Dialog::AddFiles)));
+    let buttons = row()
+        .justify_end()
+        .gap(rem(ITEM_GAP))
+        .child(edit)
+        .child(add);
+    let content = column()
+        .py(rem(16.))
+        .child(
+            text(
                 TypeRole::TitleMedium,
                 ColorRole::ON_SURFACE,
-                texts::transfer_drop(),
-            ))
-            .child(button)
-            .on_drop(ui.on(|app, paths: &ExternalPaths, _, cx| app.drop_files(paths, cx)));
-        return titled(texts::transfer_files(), Vec::new(), place);
-    }
-    let title = summary(picked.len(), app.transfers.size());
-    let buttons = vec![
-        icon_button("add-files", "add", texts::transfer_add(), choose),
-        icon_button(
-            "clear-files",
-            "close",
-            texts::clear(),
-            ui.act(|app, _, _| app.remove_file(None)),
-        ),
+                summary(files.len(), app.transfers.size()),
+            )
+            .px(rem(16.)),
+        )
+        .child(strip(ui, files).pt(rem(12.)).pb(rem(16.)))
+        .child(buttons.px(rem(16.)));
+    let clear = icon_button(
+        "clear-files",
+        "close",
+        texts::clear(),
+        ui.act(|app, _, _| app.remove_file(None)),
+    );
+    let card = drop_card(ui, texts::transfer_drop(), content);
+    titled(texts::transfer_picked(), vec![clear], card)
+}
+
+/// The buttons that pick something to send, `from` one of the places that have them.
+pub fn choices(ui: &Ui, from: &'static str) -> Div {
+    type Act = fn(&mut SomeApp, &mut Window, &mut Context<SomeApp>);
+    let choices: [(&str, &str, Act); 4] = [
+        ("description", texts::transfer_file(), |app, _, cx| {
+            app.pick_files(false, cx)
+        }),
+        ("folder", texts::transfer_folder(), |app, _, cx| {
+            app.pick_files(true, cx)
+        }),
+        ("subject", texts::transfer_message(), |app, window, cx| {
+            app.write_text(None, window, cx)
+        }),
+        ("content_paste", texts::transfer_paste(), |app, _, cx| {
+            app.paste(cx)
+        }),
     ];
-    // Many would push the devices out of the page.
-    const FEW: usize = 3;
-    let few = picked.len() > FEW + 1 && !app.is_on(ALL_PICKED);
-    let count = if few { FEW + 1 } else { picked.len() };
-    let list = long_list(ui, "picked", count, |index, corners| {
-        if few && index == FEW {
-            return icon_row(ALL_PICKED, "expand_more", texts::show_all())
-                .corners(corners)
-                .on_click(ui.act(|app, _, _| app.toggle(ALL_PICKED)));
-        }
-        let Picked { name, size, .. } = &picked[index];
-        let remove = icon_button(
-            ("remove-file", index),
-            "close",
-            texts::remove(),
-            ui.act(move |app, _, _| app.remove_file(Some(index))),
-        );
-        file_row(("picked", index), name, *size)
-            .corners(corners)
-            .trailing(div().mr(rem(-8.)).child(remove))
-            .still()
-    });
-    let list = div()
-        .id("picked-files")
+    row()
         .w_full()
-        .rounded(rem(CONTAINER_CORNER))
-        .drag_over::<ExternalPaths>(|style, _, _, _| {
-            style.bg(translucent(ColorRole::PRIMARY, 0.12))
-        })
-        .child(list);
-    titled(title, buttons, list)
+        .gap(rem(ITEM_GAP))
+        .children(choices.map(|(symbol, label, act)| {
+            let ink = ColorRole::ON_SECONDARY_CONTAINER;
+            column()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .h(rem(80.))
+                .px(rem(4.))
+                .items_center()
+                .justify_center()
+                .gap(rem(4.))
+                .rounded(rem(CONTAINER_CORNER))
+                .bg(color(ColorRole::SECONDARY_CONTAINER))
+                .child(tap(
+                    (ElementId::from(from), symbol),
+                    label,
+                    all(CONTAINER_CORNER),
+                    ui.act(act),
+                ))
+                .child(glyph(icon(symbol), 24., ink))
+                .child(
+                    text(TypeRole::LabelLarge, ink, label)
+                        .max_w_full()
+                        .truncate(),
+                )
+        }))
+}
+
+/// Pictures of `files` side by side, as many as anybody looks through this way.
+fn strip(ui: &Ui, files: &[Picked]) -> Div {
+    const KEY: &str = "picked-strip";
+    const MOST: usize = 100;
+    let scroller = ui.shelf_scroll(KEY);
+    let shown = files.len().min(MOST);
+    let others = (files.len() > shown).then(|| {
+        let count = format!("+{}", files.len() - shown);
+        tile().child(text(
+            TypeRole::LabelLarge,
+            ColorRole::ON_SECONDARY_CONTAINER,
+            count,
+        ))
+    });
+    let thumbs = div()
+        .id(KEY)
+        .flex()
+        .gap(rem(ITEM_GAP))
+        .px(rem(16.))
+        .overflow_x_scroll()
+        .restrict_scroll_to_axis()
+        .track_scroll(&scroller.handle)
+        .children(
+            (0..shown)
+                .map(|index| ui.lazy(KEY, 0, index, Some(ROW_COVER), || thumb_of(&files[index]))),
+        )
+        .children(others);
+    let strip = div().relative().w_full().child(thumbs);
+    column().child(strip.child(scroller.drag(ROW_COVER + ITEM_GAP)))
+}
+
+/// What stands for a file where it has no picture.
+fn tile() -> Div {
+    row()
+        .relative()
+        .size(rem(ROW_COVER))
+        .flex_shrink_0()
+        .justify_center()
+        .rounded(rem(COVER_CORNER))
+        .bg(color(ColorRole::SECONDARY_CONTAINER))
+}
+
+fn thumb_of(file: &Picked) -> Div {
+    match file.what {
+        What::Text(_) => tile().child(glyph(
+            icon("subject"),
+            24.,
+            ColorRole::ON_SECONDARY_CONTAINER,
+        )),
+        _ => thumb(&file.name, file.path()),
+    }
+}
+
+/// The picture of the file `name`, which is at `path` if it is on this computer, or its kind.
+fn thumb(name: &str, path: Option<&Path>) -> Div {
+    let path = path.filter(|path| form(path).is_some());
+    let picture = path.map(|path| {
+        let corners = Corners::all(COVER_CORNER);
+        let shown = picture(Some(&local::picture(path)), pictures::Form::Over, corners);
+        div().absolute().inset_0().child(shown)
+    });
+    let symbol = glyph(
+        icon(symbol_of(name)),
+        24.,
+        ColorRole::ON_SECONDARY_CONTAINER,
+    );
+    tile().child(symbol).children(picture)
 }
 
 /// How many files there are, and how large they are together.
@@ -162,11 +308,11 @@ fn file_row(id: impl Into<ElementId>, name: &str, size: u64) -> Row {
 
 /// The symbol of a file with this `name`.
 fn symbol_of(name: &str) -> &'static str {
-    match form(std::path::Path::new(name)) {
+    match form(Path::new(name)) {
         Some(Form::Song) => "music_note",
         Some(Form::Video) => "movie",
         Some(Form::Picture) => "image",
-        None => "draft",
+        None => "description",
     }
 }
 

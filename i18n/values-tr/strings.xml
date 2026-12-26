@@ -117,14 +117,28 @@
     <string name="open_settings">Ayarları aç</string>
 
     <!-- Sending files to the devices on the same network, and receiving theirs -->
-    <string name="transfer_title">Dosya aktarımı</string>
+    <string name="transfer_title">Transfer</string>
     <string name="transfer_summary">Yakındaki cihazlara dosya gönder, onlardan dosya al.</string>
     <!-- The two sides of the page -->
     <string name="transfer_send">Gönder</string>
     <string name="transfer_receive">Al</string>
-    <string name="transfer_files">Gönderilecek dosyalar</string>
     <string name="transfer_choose">Dosya seç</string>
-    <string name="transfer_add">Dosya ekle</string>
+    <string name="transfer_picked">Seçilenler</string>
+    <string name="transfer_file">Dosya</string>
+    <string name="transfer_folder">Klasör</string>
+    <string name="transfer_message">Metin</string>
+    <string name="transfer_paste">Yapıştır</string>
+    <string name="transfer_edit">Düzenle</string>
+    <string name="transfer_add">Ekle</string>
+    <string name="transfer_add_title">Seçime ekle</string>
+    <string name="transfer_add_message">Ne eklemek istersin?</string>
+    <string name="transfer_remove_all">Tümünü kaldır</string>
+    <string name="transfer_write_title">Mesaj yaz</string>
+    <string name="transfer_write_label">Mesaj</string>
+    <string name="transfer_write_done">Onayla</string>
+    <string name="transfer_copied_picture">Yapıştırılan resim</string>
+    <string name="transfer_no_files">İçinde dosya yok</string>
+    <string name="transfer_nothing_copied">Yapıştırılacak bir şey yok</string>
     <string name="transfer_devices">Yakındaki cihazlar</string>
     <string name="transfer_searching">Cihazlar aranıyor…</string>
     <string name="transfer_searching_message">Diğer cihazda, aynı ağdayken Some\'ı ya da LocalSend\'i aç.</string>

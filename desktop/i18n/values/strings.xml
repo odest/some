@@ -35,7 +35,6 @@
 
     <!-- Sending files to the devices on the same network -->
     <string name="transfer_drop">Drop files here</string>
-    <string name="transfer_no_folders">Folders can\'t be sent.</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <!-- These show while a file is dragged into the window -->

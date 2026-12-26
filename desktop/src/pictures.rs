@@ -48,6 +48,8 @@ const STEP: u32 = 32;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Form {
     Plain,
+    /// The same over what shows until it is there, or if it never is
+    Over,
     /// Cut to a shape, for covers in rows and for channels
     Shape(ShapeKind),
     /// Behind a page's content
@@ -469,7 +471,7 @@ pub fn decode(bytes: &[u8]) -> Option<RgbaImage> {
 
 fn render(source: RgbaImage, form: Form, (width, height): (u32, u32)) -> RenderImage {
     let pixels = match form {
-        Form::Plain => fill(&source, width, height),
+        Form::Plain | Form::Over => fill(&source, width, height),
         Form::Shape(shape) => cut(fill(&source, width, height), shape),
         // It is stretched back over the whole page, which a blur hides.
         Form::Blurred => imageops::blur(&fill(&source, 240, 240), 6.),
@@ -650,6 +652,10 @@ pub fn picture(url: Option<&str>, form: Form, corners: Corners<f32>) -> impl Int
             let radii = radii.clamp_radii_for_quad_size(bounds.size);
             match (image, form) {
                 (Some(image), _) => {
+                    if form == Form::Over {
+                        // It can be see-through.
+                        window.paint_quad(fill_quad(bounds, radii, ground));
+                    }
                     let _ = window.paint_image(bounds, bounds, radii, image, 0, false);
                 }
                 (None, Form::Plain) => window.paint_quad(fill_quad(bounds, radii, ground)),
@@ -670,7 +676,7 @@ pub fn picture(url: Option<&str>, form: Form, corners: Corners<f32>) -> impl Int
                         window.paint_path(path, ground);
                     }
                 }
-                (None, Form::Blurred | Form::Whole) => {}
+                (None, Form::Over | Form::Blurred | Form::Whole) => {}
             }
         },
     )

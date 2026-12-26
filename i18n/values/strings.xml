@@ -135,15 +135,38 @@
     <string name="open_settings">Open settings</string>
 
     <!-- Sending files to the devices on the same network, and receiving theirs -->
-    <string name="transfer_title">File transfer</string>
+    <string name="transfer_title">Transfer</string>
     <string name="transfer_summary">Send files to devices nearby and receive theirs.</string>
     <!-- The two sides of the page -->
     <string name="transfer_send">Send</string>
     <string name="transfer_receive">Receive</string>
-    <string name="transfer_files">Files to send</string>
     <string name="transfer_choose">Choose files</string>
-    <!-- Adds files to those that were chosen -->
-    <string name="transfer_add">Add files</string>
+    <!-- Over what was picked to be sent, and the buttons that pick it -->
+    <string name="transfer_picked">Selected</string>
+    <!-- What can be picked: files, a folder with all that is in it, or a text that is written then -->
+    <string name="transfer_file">File</string>
+    <string name="transfer_folder">Folder</string>
+    <string name="transfer_message">Text</string>
+    <!-- Picks what was copied last -->
+    <string name="transfer_paste">Paste</string>
+    <!-- Opens the list of what was picked, or a text that was written -->
+    <string name="transfer_edit">Edit</string>
+    <!-- Picks more -->
+    <string name="transfer_add">Add</string>
+    <string name="transfer_add_title">Add to selection</string>
+    <string name="transfer_add_message">What do you want to add?</string>
+    <string name="transfer_remove_all">Remove all</string>
+    <string name="transfer_write_title">Write a message</string>
+    <!-- The name of the field it is written in -->
+    <string name="transfer_write_label">Message</string>
+    <!-- Takes the text that was written -->
+    <string name="transfer_write_done">Confirm</string>
+    <!-- What a picture is called that was copied, as a file name without its ending -->
+    <string name="transfer_copied_picture">Pasted image</string>
+    <!-- The folder that was picked is empty -->
+    <string name="transfer_no_files">There are no files in it</string>
+    <!-- Nothing can be pasted -->
+    <string name="transfer_nothing_copied">Nothing to paste</string>
     <string name="transfer_devices">Nearby devices</string>
     <string name="transfer_searching">Looking for devices…</string>
     <string name="transfer_searching_message">Open Some or LocalSend on the other device, on the same network.</string>
