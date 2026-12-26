@@ -206,8 +206,10 @@ fn files_arrive_as_they_were() {
     for test in [&one, &other] {
         let (end, transfer) = test.end();
         assert_eq!(end, End::Done);
-        assert_eq!((transfer.arrived, transfer.failed), (4, 0));
-        assert_eq!((transfer.moved, transfer.progress()), (20_070_001, 1.));
+        assert_eq!((transfer.arrived(), transfer.failed()), (4, 0));
+        assert_eq!((transfer.moved(), transfer.progress()), (20_070_001, 1.));
+        let whole = |file: &Part| file.fate == Fate::Arrived && file.moved == file.size;
+        assert!(transfer.files.iter().all(whole), "{transfer:?}");
         assert_eq!(transfer.sending, std::ptr::eq(test, &one));
         test.nearby.forget(transfer.id);
         assert!(test.nearby.state().1.transfers.is_empty());
@@ -234,7 +236,7 @@ fn many_files_arrive() {
         scope.spawn(|| one.send_all(&files));
         other.take_all();
     });
-    assert_eq!(other.end().1.arrived, 500);
+    assert_eq!(other.end().1.arrived(), 500);
     assert_eq!(other.all_received().len(), 500);
     assert_eq!(hash(&files[499]), hash(&other.received("499.txt")));
 }
@@ -288,6 +290,17 @@ fn stopped_midway(one: &Test, other: &Test, stop: impl FnOnce() + Send) -> (End,
     ];
     let ends = stopped_at(one, other, &files, stop);
     assert_eq!(other.all_received(), ["first"]);
+    for test in [one, other] {
+        let (_, transfer) = test.end();
+        let [first, large, last] = &transfer.files[..] else {
+            panic!("{transfer:?}");
+        };
+        assert_eq!(first.fate, Fate::Arrived);
+        // It can break off before the word comes that it was stopped.
+        let broken = [Failure::Left, Failure::Damaged].map(Fate::Failed);
+        assert!(broken.contains(&large.fate) && large.moved > 0, "{large:?}");
+        assert_eq!(last.fate, Fate::Failed(Failure::Left));
+    }
     ends
 }
 
@@ -303,7 +316,7 @@ fn stopped_at(
         scope.spawn(|| other.take_all());
         other.until(|state| {
             let transfer = state.transfers.first();
-            transfer.is_some_and(|transfer| transfer.moved > 1_000_000)
+            transfer.is_some_and(|transfer| transfer.moved() > 1_000_000)
         });
         stop();
     });
@@ -362,7 +375,7 @@ fn a_transfer_goes_on_when_its_device_is_hidden() {
             state
                 .transfers
                 .first()
-                .is_some_and(|transfer| transfer.moved > 0)
+                .is_some_and(|transfer| transfer.moved() > 0)
         });
         other.nearby.hide();
         one.nearby.hide();
@@ -472,11 +485,36 @@ fn a_file_that_cant_be_read_or_saved_is_left_out() {
         }
     });
     assert_eq!(other.all_received(), ["a"]);
-    for test in [&one, &other] {
+    let fates = |test: &Test| {
         let (end, transfer) = test.end();
-        assert_eq!((end, transfer.arrived, transfer.failed), (End::Done, 1, 3));
+        assert_eq!(end, End::Done);
+        assert_eq!((transfer.arrived(), transfer.failed()), (1, 3));
         assert_eq!(transfer.progress(), 1.);
-    }
+        let files = transfer.files.into_iter();
+        files
+            .map(|file| (file.name.to_string(), file.fate))
+            .collect::<Vec<_>>()
+    };
+    let known = |fates: [(&str, Fate); 4]| fates.map(|(name, fate)| (name.to_owned(), fate));
+    // Each side only knows what it did itself.
+    let (unread, damaged) = (
+        Fate::Failed(Failure::Unread),
+        Fate::Failed(Failure::Damaged),
+    );
+    let sent = [
+        ("a", Fate::Arrived),
+        ("gone", unread),
+        ("z", Fate::Failed(Failure::Untaken)),
+        ("shorter", unread),
+    ];
+    assert_eq!(fates(&one), known(sent));
+    let received = [
+        ("a", Fate::Arrived),
+        ("gone", damaged),
+        ("shorter", damaged),
+        ("z", Fate::Failed(Failure::Unsaved)),
+    ];
+    assert_eq!(fates(&other), known(received));
 }
 
 #[test]

@@ -23,16 +23,16 @@ internal fun statusText(context: Context, transfer: Transfer): String = with(tra
         TransferStage.ASKING -> context.getString(R.string.transfer_waiting)
         // Short enough for a line of a phone, next to the bar that says it, too.
         TransferStage.MOVING -> listOfNotNull(
-            if (files > 1) {
-                context.getString(R.string.transfer_progress, arrived, files)
+            if (count > 1) {
+                context.getString(R.string.transfer_progress, arrived, count)
             } else {
                 "${Formatter.formatShortFileSize(context, moved)} / ${Formatter.formatShortFileSize(context, size)}"
             },
             secondsLeft?.let { context.getString(R.string.transfer_left, DateUtils.formatElapsedTime(it)) },
         ).joinToString(" · ")
         TransferStage.DONE -> when {
-            failed > 0 && sending -> context.getString(R.string.transfer_partly_sent, arrived, files)
-            failed > 0 -> context.getString(R.string.transfer_partly_received, arrived, files)
+            failed > 0 && sending -> context.getString(R.string.transfer_partly_sent, arrived, count)
+            failed > 0 -> context.getString(R.string.transfer_partly_received, arrived, count)
             sending -> counted(R.plurals.transfer_sent)
             else -> counted(R.plurals.transfer_received)
         }

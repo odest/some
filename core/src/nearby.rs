@@ -112,6 +112,79 @@ pub enum Stage {
     Ended(End),
 }
 
+/// Why a file didn't arrive.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failure {
+    /// It is gone from this device, or isn't as large as it was when it was offered.
+    Unread,
+    /// The other side couldn't take it.
+    Untaken,
+    /// It couldn't be saved here.
+    Unsaved,
+    /// Not all of it came, or something else than what was sent.
+    Damaged,
+    /// The transfer ended before it was there.
+    Left,
+}
+
+/// What has become of a file so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fate {
+    Waiting,
+    Moving,
+    Arrived,
+    Failed(Failure),
+    /// The other side only wants others.
+    Unwanted,
+}
+
+/// A file of a [`Transfer`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part {
+    pub name: Arc<str>,
+    pub size: u64,
+    pub moved: u64,
+    pub fate: Fate,
+}
+
+impl Part {
+    fn new(name: &str, size: u64) -> Self {
+        Self {
+            name: name.into(),
+            size,
+            moved: 0,
+            fate: Fate::Waiting,
+        }
+    }
+
+    /// How far it has come, from 0 to 1.
+    pub fn progress(&self) -> f32 {
+        match self.fate {
+            Fate::Arrived => 1.,
+            _ => share(self.moved, self.size),
+        }
+    }
+
+    /// Whether it is on its way or is going to be.
+    fn is_ahead(&self) -> bool {
+        matches!(self.fate, Fate::Waiting | Fate::Moving)
+    }
+
+    /// How much of the way is behind it. One that failed has nothing more ahead.
+    fn covered(&self) -> u64 {
+        match self.fate {
+            Fate::Unwanted => 0,
+            Fate::Waiting | Fate::Moving | Fate::Failed(Failure::Left) => self.moved,
+            Fate::Arrived | Fate::Failed(_) => self.size,
+        }
+    }
+}
+
+/// How much `done` is of `all`, from 0 to 1.
+fn share(done: u64, all: u64) -> f32 {
+    (done as f64 / all.max(1) as f64).min(1.) as f32
+}
+
 /// Files on their way to or from another device, or what became of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transfer {
@@ -120,37 +193,70 @@ pub struct Transfer {
     /// Whether they go there, rather than come from there
     pub sending: bool,
     pub stage: Stage,
-    /// The file that moves, or moved last
-    pub name: String,
-    /// How many files there are, and how many of them have arrived
-    pub files: usize,
-    pub arrived: usize,
-    /// How many didn't make it
-    pub failed: usize,
-    /// How large all of them are, and how much has moved
-    pub size: u64,
-    pub moved: u64,
+    /// In the order they were offered in, or by their names if they come from there
+    pub files: Vec<Part>,
     /// In bytes a second, or 0 while nobody knows
     pub speed: u64,
 }
 
 impl Transfer {
+    /// Those of the files that the other side wants, as far as that is known.
+    fn wanted(&self) -> impl Iterator<Item = &Part> {
+        let files = self.files.iter();
+        files.filter(|file| file.fate != Fate::Unwanted)
+    }
+
+    /// How many files there are to move.
+    pub fn count(&self) -> usize {
+        self.wanted().count()
+    }
+
+    pub fn arrived(&self) -> usize {
+        let files = self.files.iter();
+        files.filter(|file| file.fate == Fate::Arrived).count()
+    }
+
+    /// How many didn't make it.
+    pub fn failed(&self) -> usize {
+        let files = self.files.iter();
+        let failed = files.filter(|file| matches!(file.fate, Fate::Failed(_)));
+        failed.count()
+    }
+
+    /// How large all of them are together.
+    pub fn size(&self) -> u64 {
+        let files = self.wanted();
+        files.fold(0, |sum, file| sum.saturating_add(file.size))
+    }
+
+    /// How much of that has moved.
+    pub fn moved(&self) -> u64 {
+        self.files.iter().map(|file| file.moved).sum()
+    }
+
     /// How far it has come, from 0 to 1.
     pub fn progress(&self) -> f32 {
-        match self.size {
-            0 => self.arrived as f32 / self.files.max(1) as f32,
-            size => (self.moved as f64 / size as f64).min(1.) as f32,
+        match self.size() {
+            0 => share(self.arrived() as u64, self.count() as u64),
+            size => share(self.files.iter().map(Part::covered).sum(), size),
         }
     }
 
     /// The seconds until everything is there, if that can be told.
     pub fn seconds_left(&self) -> Option<u64> {
-        let left = self.size.saturating_sub(self.moved);
+        let ahead = self.files.iter().filter(|file| file.is_ahead());
+        let left: u64 = ahead.map(|file| file.size.saturating_sub(file.moved)).sum();
         (self.stage == Stage::Moving && self.speed > 0).then(|| left.div_ceil(self.speed))
     }
 
     pub fn has_ended(&self) -> bool {
         matches!(self.stage, Stage::Ended(_))
+    }
+
+    /// Whether the other side ever agreed to any of it.
+    pub fn has_begun(&self) -> bool {
+        let is_untouched = self.files.iter().all(|file| file.fate == Fate::Waiting);
+        self.stage == Stage::Moving || !is_untouched
     }
 }
 

@@ -2,7 +2,7 @@ use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
-use some_core::nearby::{self, End, Stage};
+use some_core::nearby::{self, End, Failure, Fate, Stage};
 
 use crate::{CoreException, Result, download::opened};
 
@@ -66,6 +66,36 @@ pub enum TransferStage {
     Unsupported,
 }
 
+/// What has become of a file so far. All after the first three are why it didn't arrive.
+#[derive(uniffi::Enum)]
+pub enum FileFate {
+    Waiting,
+    Moving,
+    Arrived,
+    /// The other side only wants others.
+    Unwanted,
+    /// It is gone from this phone, or isn't as large as it was when it was offered.
+    Unread,
+    /// The other side couldn't take it.
+    Untaken,
+    /// It couldn't be saved here.
+    Unsaved,
+    /// Not all of it came, or something else than what was sent.
+    Damaged,
+    /// The transfer ended before it was there.
+    Left,
+}
+
+/// A file of a transfer. The size is in bytes.
+#[derive(uniffi::Record)]
+pub struct TransferFile {
+    pub name: String,
+    pub size: i64,
+    /// From 0 to 1
+    pub progress: f32,
+    pub fate: FileFate,
+}
+
 /// Files on their way to or from another device, or what became of them.
 #[derive(uniffi::Record)]
 pub struct Transfer {
@@ -74,9 +104,11 @@ pub struct Transfer {
     /// Whether they go there, rather than come from there
     pub sending: bool,
     pub stage: TransferStage,
-    /// The file that moves, or moved last
-    pub name: String,
-    pub files: i32,
+    /// Whether the other side ever agreed to any of it
+    pub has_begun: bool,
+    pub files: Vec<TransferFile>,
+    /// How many of them there are to move
+    pub count: i32,
     pub arrived: i32,
     pub failed: i32,
     /// In bytes, of all of them
@@ -176,22 +208,52 @@ impl From<Stage> for TransferStage {
     }
 }
 
+impl From<Fate> for FileFate {
+    fn from(fate: Fate) -> Self {
+        match fate {
+            Fate::Waiting => Self::Waiting,
+            Fate::Moving => Self::Moving,
+            Fate::Arrived => Self::Arrived,
+            Fate::Unwanted => Self::Unwanted,
+            Fate::Failed(failure) => match failure {
+                Failure::Unread => Self::Unread,
+                Failure::Untaken => Self::Untaken,
+                Failure::Unsaved => Self::Unsaved,
+                Failure::Damaged => Self::Damaged,
+                Failure::Left => Self::Left,
+            },
+        }
+    }
+}
+
+impl From<&nearby::Part> for TransferFile {
+    fn from(file: &nearby::Part) -> Self {
+        Self {
+            name: file.name.to_string(),
+            size: long(file.size),
+            progress: file.progress(),
+            fate: file.fate.into(),
+        }
+    }
+}
+
 impl From<nearby::Transfer> for Transfer {
     fn from(transfer: nearby::Transfer) -> Self {
         Self {
             id: long(transfer.id),
             sending: transfer.sending,
             stage: transfer.stage.into(),
-            files: int(transfer.files),
-            arrived: int(transfer.arrived),
-            failed: int(transfer.failed),
-            size: long(transfer.size),
-            moved: long(transfer.moved),
+            has_begun: transfer.has_begun(),
+            files: transfer.files.iter().map(Into::into).collect(),
+            count: int(transfer.count()),
+            arrived: int(transfer.arrived()),
+            failed: int(transfer.failed()),
+            size: long(transfer.size()),
+            moved: long(transfer.moved()),
             progress: transfer.progress(),
             speed: long(transfer.speed),
             seconds_left: transfer.seconds_left().map(long),
             device: transfer.device.into(),
-            name: transfer.name,
         }
     }
 }

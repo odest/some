@@ -21,7 +21,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use uuid::Uuid;
 
 use super::{
-    Device, End, Outgoing, Stage, Transfer,
+    Device, End, Failure, Fate, Outgoing, Part, Stage, Transfer,
     engine::{Engine, Moving, Remote, pinned},
     names,
 };
@@ -67,14 +67,10 @@ impl Engine {
             device: device.clone(),
             sending: true,
             stage: Stage::Asking,
-            name: files
-                .first()
-                .map_or_else(String::new, |file| file.name.clone()),
-            files: files.len(),
-            arrived: 0,
-            failed: 0,
-            size: files.iter().map(|file| file.size).sum(),
-            moved: 0,
+            files: files
+                .iter()
+                .map(|file| Part::new(&file.name, file.size))
+                .collect(),
             speed: 0,
         };
         self.begin(moving.clone(), transfer);
@@ -103,7 +99,7 @@ type Answer = Result<(), ClientError>;
 /// What became of a file that was sent.
 enum Outcome {
     Arrived,
-    Failed,
+    Failed(Failure),
     /// Nothing more can be sent.
     Over(End),
 }
@@ -170,18 +166,22 @@ impl Sending {
             .collect();
         let mut indices: Vec<usize> = wanted.keys().copied().collect();
         indices.sort_unstable();
-        let size = indices.iter().map(|index| self.files[*index].size).sum();
+        if indices.is_empty() {
+            self.engine.end(self.moving.id, End::Refused);
+            return indices;
+        }
         self.engine.board.transfer(self.moving.id, |transfer| {
-            if !transfer.has_ended() {
-                transfer.stage = Stage::Moving;
-                transfer.files = indices.len();
-                transfer.size = size;
+            if transfer.has_ended() {
+                return;
+            }
+            transfer.stage = Stage::Moving;
+            for (index, file) in transfer.files.iter_mut().enumerate() {
+                if !wanted.contains_key(&index) {
+                    file.fate = Fate::Unwanted;
+                }
             }
         });
         _ = self.wanted.set(wanted);
-        if indices.is_empty() {
-            self.engine.end(self.moving.id, End::Refused);
-        }
         indices
     }
 
@@ -242,33 +242,36 @@ impl Sending {
             return false;
         }
         let outgoing = &self.files[index];
-        let moved = self.engine.board.transfer(self.moving.id, |transfer| {
-            transfer.name.clone_from(&outgoing.name);
-            transfer.moved
-        });
+        let id = self.moving.id;
+        self.engine
+            .board
+            .file(id, index, |file| file.fate = Fate::Moving);
         self.moving.busy.fetch_add(1, Ordering::Relaxed);
         let outcome = self
             .engine
             .runtime
-            .block_on(self.upload(wanted, remote, outgoing, file));
+            .block_on(self.upload(index, wanted, remote, file));
         self.moving.busy.fetch_sub(1, Ordering::Relaxed);
 
-        let is_last = self.engine.board.transfer(self.moving.id, |transfer| {
+        let is_last = self.engine.board.transfer(id, |transfer| {
             if transfer.has_ended() {
                 return false;
             }
+            let file = &mut transfer.files[index];
             match outcome {
-                Outcome::Arrived => transfer.arrived += 1,
-                Outcome::Failed => transfer.failed += 1,
+                Outcome::Arrived => {
+                    file.fate = Fate::Arrived;
+                    file.moved = outgoing.size;
+                }
+                Outcome::Failed(failure) => file.fate = Fate::Failed(failure),
                 Outcome::Over(_) => return false,
             }
-            transfer.moved = moved.unwrap_or_default() + outgoing.size;
-            transfer.arrived + transfer.failed >= transfer.files
+            !transfer.files.iter().any(Part::is_ahead)
         });
         if let Outcome::Over(end) = outcome {
-            self.engine.end(self.moving.id, end);
+            self.engine.end(id, end);
         } else if is_last == Some(true) {
-            self.engine.end(self.moving.id, End::Done);
+            self.engine.end(id, End::Done);
         }
         !self.moving.ended.is_cancelled()
     }
@@ -294,9 +297,9 @@ impl Sending {
 
     async fn upload(
         &self,
+        index: usize,
         wanted: &Wanted,
         remote: &Remote,
-        outgoing: &Outgoing,
         file: io::Result<File>,
     ) -> Outcome {
         let file = match file {
@@ -306,7 +309,7 @@ impl Sending {
         let (sender, pieces) = mpsc::channel(WAITING);
         let body = Body::wrap_stream(ReceiverStream::new(pieces));
         let mut request = self.put(wanted, remote, body);
-        let read = self.pour(file, outgoing.size, sender).await;
+        let read = self.pour(file, index, sender).await;
         let answer = match &read {
             Err(error) if error.kind() == ErrorKind::TimedOut => None,
             _ => timeout(PUT_AWAY, &mut request).await.ok(),
@@ -332,11 +335,11 @@ impl Sending {
                     return Outcome::Over(End::StoppedThere);
                 }
                 match self.engine.answers(remote).await {
-                    true => Outcome::Failed,
+                    true => Outcome::Failed(Failure::Untaken),
                     false => Outcome::Over(End::Lost),
                 }
             }
-            Err(_) => Outcome::Failed,
+            Err(_) => Outcome::Failed(Failure::Untaken),
         }
     }
 
@@ -346,17 +349,17 @@ impl Sending {
     async fn leave_out(&self, wanted: &Wanted, remote: &Remote, error: &io::Error) -> Outcome {
         log::warn!("a file couldn't be read: {error}");
         _ = timeout(STALLED, self.put(wanted, remote, Body::from(""))).await;
-        Outcome::Failed
+        Outcome::Failed(Failure::Unread)
     }
 
-    /// Reads `size` bytes of `file` into `pieces`, for as long as somebody takes them.
+    /// Reads `file`, the one at `index`, into `pieces`, for as long as somebody takes them.
     async fn pour(
         &self,
         file: File,
-        size: u64,
+        index: usize,
         pieces: mpsc::Sender<io::Result<Bytes>>,
     ) -> io::Result<()> {
-        let mut left = size;
+        let mut left = self.files[index].size;
         while left > 0 {
             let mut piece = Vec::with_capacity(PIECE);
             // This thread has nothing else to do, so it may wait for the disk.
@@ -372,7 +375,7 @@ impl Sending {
                         Err(_) => return Err(ErrorKind::TimedOut.into()),
                     }
                     left -= length;
-                    self.engine.moved(&self.moving, length);
+                    self.engine.moved(&self.moving, index, length);
                     continue;
                 }
                 Err(error) => error,

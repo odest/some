@@ -110,7 +110,7 @@ impl Transfers {
 
 /// How `transfer` goes or went, and whether that isn't as it should be.
 pub fn status(transfer: &Transfer) -> (String, bool) {
-    let (arrived, files) = (transfer.arrived as u64, transfer.files as u64);
+    let (arrived, files) = (transfer.arrived() as u64, transfer.count() as u64);
     let end = match transfer.stage {
         Stage::Asking => return (texts::transfer_waiting().into(), false),
         Stage::Moving => {
@@ -120,8 +120,8 @@ pub fn status(transfer: &Transfer) -> (String, bool) {
             }
             said.push(format!(
                 "{} / {}",
-                words::size(transfer.moved),
-                words::size(transfer.size)
+                words::size(transfer.moved()),
+                words::size(transfer.size())
             ));
             let left = transfer.seconds_left().map(words::length);
             said.extend(left.map(texts::transfer_left));
@@ -130,10 +130,10 @@ pub fn status(transfer: &Transfer) -> (String, bool) {
         Stage::Ended(end) => end,
     };
     let said = match end {
-        End::Done if transfer.failed > 0 && transfer.sending => {
+        End::Done if transfer.failed() > 0 && transfer.sending => {
             return (texts::transfer_partly_sent(arrived, files), true);
         }
-        End::Done if transfer.failed > 0 => {
+        End::Done if transfer.failed() > 0 => {
             return (texts::transfer_partly_received(arrived, files), true);
         }
         End::Done if transfer.sending => return (texts::transfer_sent(arrived), false),
@@ -572,6 +572,8 @@ impl SomeApp {
 
 #[cfg(test)]
 mod tests {
+    use some_core::nearby::{Failure, Fate};
+
     use super::*;
     use crate::{sample, theme};
     use core::prelude::v1::test;
@@ -621,22 +623,19 @@ mod tests {
     fn a_transfer_says_how_it_goes() {
         let said = |stage| status(&sample::a_transfer(0, true, stage));
         assert_eq!(said(Stage::Asking).0, "Waiting for an answer…");
-        let moving = "3 of 12 files · 96 MB / 240 MB · 2:00 left";
+        let moving = "3 of 12 files · 12 MB / 133 MB · 1:41 left";
         assert_eq!(said(Stage::Moving), (moving.into(), false));
         let (sent, failed) = said(Stage::Ended(End::Done));
         assert_eq!((sent.as_str(), failed), ("Sent 12 files", false));
         assert!(said(Stage::Ended(End::Refused)).1);
-        let one = Transfer {
-            files: 1,
-            speed: 0,
-            ..sample::a_transfer(0, true, Stage::Moving)
-        };
-        assert_eq!(status(&one).0, "96 MB / 240 MB");
-        let some = Transfer {
-            arrived: 10,
-            failed: 2,
-            ..sample::a_transfer(0, false, Stage::Ended(End::Done))
-        };
+        let mut one = sample::a_transfer(0, true, Stage::Moving);
+        one.files.truncate(1);
+        one.speed = 0;
+        assert_eq!(status(&one).0, "2 MB / 2 MB");
+        let mut some = sample::a_transfer(0, false, Stage::Ended(End::Done));
+        for file in &mut some.files[..2] {
+            file.fate = Fate::Failed(Failure::Damaged);
+        }
         assert_eq!(status(&some), ("Received 10 of 12 files".into(), true));
     }
 

@@ -11,7 +11,7 @@ use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
-    nearby::{Device, End, Kind, Offer, Offered, Stage, Transfer},
+    nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
     sponsorblock::{self, Skip},
     youtube::{Channel, ChannelPage, Chapter, Details, Newest, Playlist, Stream, Tab, Video},
@@ -62,25 +62,37 @@ pub fn devices(count: usize) -> Vec<Device> {
 
 /// Files of several kinds going to device `index`, or coming from it.
 pub fn a_transfer(index: usize, sending: bool, stage: Stage) -> Transfer {
-    let is_over = stage == Stage::Ended(End::Done);
-    let arrived = if is_over { 12 } else { 3 };
+    let file = |(index, file): (usize, Offered)| {
+        let fate = match (stage, index) {
+            (Stage::Asking, _) => Fate::Waiting,
+            (Stage::Ended(End::Done), _) | (_, 0..3) => Fate::Arrived,
+            (Stage::Moving, 3) => Fate::Moving,
+            (Stage::Moving, _) => Fate::Waiting,
+            _ => Fate::Failed(Failure::Left),
+        };
+        nearby::Part {
+            name: file.name.into(),
+            size: file.size,
+            moved: match fate {
+                Fate::Arrived => file.size,
+                Fate::Moving => file.size / 3,
+                _ => 0,
+            },
+            fate,
+        }
+    };
     Transfer {
         id: index as u64 + if sending { 0 } else { 100 },
         device: devices(index + 1).remove(index),
         sending,
         stage,
-        name: "Example.pdf".into(),
-        files: 12,
-        arrived,
-        failed: 0,
-        size: 240_000_000,
-        moved: if is_over { 240_000_000 } else { 96_000_000 },
+        files: files(12).enumerate().map(file).collect(),
         speed: 1_200_000,
     }
 }
 
-/// `count` files that a made-up device wants to send.
-pub fn an_offer(count: usize) -> Arc<Offer> {
+/// `count` files of several kinds.
+fn files(count: usize) -> impl Iterator<Item = Offered> {
     let names = [
         "Example report.pdf",
         "Example photo.jpg",
@@ -89,28 +101,30 @@ pub fn an_offer(count: usize) -> Arc<Offer> {
         "Example",
     ];
     let names = names.into_iter().cycle().take(count).enumerate();
-    let file = |(index, name): (usize, &str)| Offered {
+    names.map(|(index, name)| Offered {
         name: name.into(),
         size: 1_700_000 * (index as u64 + 1),
-    };
+    })
+}
+
+/// `count` files that a made-up device wants to send.
+pub fn an_offer(count: usize) -> Arc<Offer> {
     Arc::new(Offer {
         id: format!("offer-{count}"),
         from: devices(1).remove(0),
-        files: names.map(file).collect(),
+        files: files(count).collect(),
     })
 }
 
 /// `count` files that were picked to be sent.
 #[cfg(feature = "capture")]
 pub fn picked(count: usize) -> Vec<Picked> {
-    let offer = an_offer(count);
-    let files = offer.files.iter().enumerate();
-    let file = |(index, file): (usize, &Offered)| Picked {
+    let file = |(index, file): (usize, Offered)| Picked {
         path: format!("C:/Example/{index}").into(),
-        name: file.name.clone(),
+        name: file.name,
         size: file.size,
     };
-    files.map(file).collect()
+    files(count).enumerate().map(file).collect()
 }
 
 /// Follows made-up channels.

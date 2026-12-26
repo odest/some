@@ -46,7 +46,8 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use super::{
-    Arriving, Device, End, Kind, Me, Offer, Offered, Receiving, Stage, Transfer,
+    Arriving, Device, End, Failure, Fate, Kind, Me, Offer, Offered, Part, Receiving, Stage,
+    Transfer,
     board::{Board, Meter},
     identity::Identity,
     names,
@@ -104,8 +105,8 @@ struct Presence {
 /// An offer that waits for the user.
 struct Asked {
     offer: Arc<Offer>,
-    /// The files as the other side has them
-    files: HashMap<String, FileDto>,
+    /// What the other side calls each file of it
+    ids: Vec<String>,
     remote: Remote,
     answer: oneshot::Sender<PrepareUploadDecisionV2>,
 }
@@ -135,6 +136,8 @@ pub struct Moving {
     pub cut: AtomicBool,
     /// Where what arrives goes
     arriving: Option<mpsc::UnboundedSender<Arriving>>,
+    /// The places of what comes in the transfer, by what the other side calls each file
+    pub places: HashMap<String, usize>,
 }
 
 impl Moving {
@@ -148,6 +151,7 @@ impl Moving {
             busy: AtomicUsize::new(0),
             cut: AtomicBool::new(false),
             arriving: None,
+            places: HashMap::new(),
         })
     }
 }
@@ -857,20 +861,23 @@ impl Engine {
         }
         let model = info.device_model.as_deref();
         let from = device(&remote.id, &info.alias, model, info.device_type.as_ref());
-        let mut offered: Vec<Offered> = files
-            .values()
-            .map(|file| Offered {
-                name: names::file_name(&file.file_name),
-                size: file.size,
+        let is_unsupported = is_unsupported(&files);
+        let mut offered: Vec<(String, Offered)> = files
+            .into_iter()
+            .map(|(id, file)| {
+                let name = names::file_name(&file.file_name);
+                let size = file.size;
+                (id, Offered { name, size })
             })
             .collect();
-        offered.sort_by_cached_key(|file| file.name.to_lowercase());
+        offered.sort_by_cached_key(|(_, file)| file.name.to_lowercase());
+        let (ids, offered) = offered.into_iter().unzip();
         let offer = Offer {
             id: remote.session.clone(),
             from,
             files: offered,
         };
-        if is_unsupported(&files) {
+        if is_unsupported {
             _ = answer.send(PrepareUploadDecisionV2::Decline);
             let refused = Transfer {
                 stage: Stage::Ended(End::Unsupported),
@@ -889,7 +896,7 @@ impl Engine {
         let offer = Arc::new(offer);
         *lock(&self.asked) = Some(Asked {
             offer: offer.clone(),
-            files,
+            ids,
             remote,
             answer,
         });
@@ -906,15 +913,11 @@ impl Engine {
             device: offer.from.clone(),
             sending: false,
             stage: Stage::Moving,
-            name: offer
+            files: offer
                 .files
-                .first()
-                .map_or_else(String::new, |file| file.name.clone()),
-            files: offer.files.len(),
-            arrived: 0,
-            failed: 0,
-            size: offer.size(),
-            moved: 0,
+                .iter()
+                .map(|file| Part::new(&file.name, file.size))
+                .collect(),
             speed: 0,
         }
     }
@@ -938,6 +941,9 @@ impl Engine {
         let asked = self.taken_offer(Some(id))?;
         let transfer = self.incoming(&asked.offer);
         let (arriving, queue) = mpsc::unbounded_channel();
+        let all = asked.ids.iter().cloned().collect();
+        let places = asked.ids.into_iter().enumerate();
+        let places = places.map(|(index, id)| (id, index)).collect();
         let moving = Arc::new(Moving {
             id: transfer.id,
             sending: false,
@@ -947,9 +953,9 @@ impl Engine {
             busy: AtomicUsize::new(0),
             cut: AtomicBool::new(false),
             arriving: Some(arriving),
+            places,
         });
         self.begin(moving.clone(), transfer);
-        let all = asked.files.into_keys().collect();
         if asked
             .answer
             .send(PrepareUploadDecisionV2::Accept(all))
@@ -969,9 +975,10 @@ impl Engine {
             .change(|state| state.transfers.insert(0, transfer));
     }
 
-    /// Counts `bytes` more of `moving`.
-    pub fn moved(&self, moving: &Moving, bytes: u64) {
-        self.board.moved(moving.id, bytes, &mut lock(&moving.meter));
+    /// Counts `bytes` more of the file at `index` of `moving`.
+    pub fn moved(&self, moving: &Moving, index: usize, bytes: u64) {
+        let meter = &mut lock(&moving.meter);
+        self.board.moved(moving.id, index, bytes, meter);
     }
 
     /// Ends the transfer `id`, unless it has ended before, and tells the other side if it can't
@@ -983,6 +990,11 @@ impl Engine {
         moving.ended.cancel();
         *lock(&self.ended) = Some(Instant::now());
         self.board.transfer(id, |transfer| {
+            if transfer.has_begun() {
+                for file in transfer.files.iter_mut().filter(|file| file.is_ahead()) {
+                    file.fate = Fate::Failed(Failure::Left);
+                }
+            }
             transfer.stage = Stage::Ended(end);
             transfer.speed = 0;
         });
