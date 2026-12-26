@@ -514,6 +514,14 @@
     <string name="settings_sponsorblock" translatable="false">SponsorBlock</string>
     <string name="settings_sponsorblock_summary">Skip sponsors, self-promotion and reminders</string>
     <!-- A noun: the settings about having the same on several devices -->
+    <string name="settings_section_downloads">Downloads</string>
+    <!-- Goes over a choice of the two after it -->
+    <string name="settings_download_mode">When downloading a video</string>
+    <string name="settings_download_now">Download right away</string>
+    <!-- Asks for the quality first -->
+    <string name="settings_download_ask">Ask me</string>
+    <!-- Of the videos that are downloaded -->
+    <string name="settings_download_quality">Video quality</string>
     <string name="settings_section_sync">Sync</string>
     <string name="settings_sync">Sync your devices</string>
     <string name="settings_sync_summary">Likes, playlists, subscriptions, and where you left off in videos</string>

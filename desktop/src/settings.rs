@@ -11,6 +11,9 @@ use crate::{
     theme::Mode,
 };
 
+/// How many lines the picture of a video can be asked to have at most
+pub const QUALITIES: [u32; 8] = [2160, 1440, 1080, 720, 480, 360, 240, 144];
+
 /// What it is kept as.
 const SETTINGS: &str = "settings";
 
@@ -22,6 +25,10 @@ pub struct Settings {
     /// How many lines the picture of a video starts with at most, or `None` for what suits the
     /// connection
     pub quality: Option<u32>,
+    /// Whether the quality of a video is asked for before it is downloaded
+    pub asks_quality: bool,
+    /// How many lines the picture of a downloaded video has at most, unless that is asked for
+    pub download_quality: u32,
     /// Whether videos skip what SponsorBlock marks
     pub skips: bool,
     /// Whether the app looks for its new versions by itself, and says so
@@ -34,6 +41,9 @@ impl Default for Settings {
             theme: Mode::System,
             language: Language::System,
             quality: None,
+            asks_quality: false,
+            // YouTube has no more in H.264, which plays everywhere.
+            download_quality: 1080,
             skips: true,
             updates: true,
         }

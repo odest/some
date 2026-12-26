@@ -51,7 +51,7 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
 - SponsorBlock: parts of videos are skipped as playing reaches them, marked on the seek bar, and offered
   back for a moment. Tried with a real video that has ten, by playing into them, going into the middle
   of one, and undoing a skip.
-- Downloads: a video as MP4 in up to 1080p, a song or a video's sound as M4A with its title, artists,
+- Downloads: a video as MP4 in the quality set or asked for, a song or a video's sound as M4A with its title, artists,
   album, and cover, from menus, selections, and the video's page, three at once, with a ring that fills up
   in place of the cover, and canceling. Tried with real videos of 25, 30, and 60 frames a second, one
   upright, and seven songs: every file was read to its end by ffmpeg without an error, and played in the

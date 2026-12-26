@@ -27,7 +27,7 @@ use crate::{
     controls::Controls,
     deck::{self, Deck},
     dimens::*,
-    downloads::Downloads,
+    downloads::{Asking, Downloads},
     feeds::{Feeds, away},
     film::{self, Film},
     library::{Library, positions},
@@ -233,6 +233,8 @@ pub enum Dialog {
     RenamePlaylist(Kept),
     DeletePlaylist(Kept),
     AddToPlaylist,
+    /// Asks in which quality videos are downloaded
+    Quality,
     DeleteFiles,
     Unsubscribe,
     RemoveSubscriptions,
@@ -336,6 +338,8 @@ pub struct SomeApp {
     pub library: Rc<Library>,
     pub device: Device,
     pub downloads: Downloads,
+    /// What the dialog about their quality is asked for
+    pub asking: Option<Asking>,
     pub transfers: Transfers,
     pub bench: Bench,
     /// While it shows that the page is refreshed
@@ -516,6 +520,7 @@ impl SomeApp {
             library: Rc::new(Library::new(kept)),
             device: Device::default(),
             downloads: Downloads::default(),
+            asking: None,
             transfers: Transfers::default(),
             bench: Bench::new(window, cx),
             views: Views::new(&services.store),

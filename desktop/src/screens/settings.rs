@@ -7,6 +7,7 @@ use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
     language::Language,
+    settings::QUALITIES,
     subscriptions::Import,
     theme::Mode,
     ui::*,
@@ -14,26 +15,18 @@ use crate::{
     words,
 };
 
-/// What a video can start in at most, with the lines of it.
-const QUALITIES: [Option<u32>; 7] = [
-    None,
-    Some(2160),
-    Some(1440),
-    Some(1080),
-    Some(720),
-    Some(480),
-    Some(360),
-];
+fn quality_name(lines: u32) -> SharedString {
+    words::quality(&format!("{lines}p"), lines).into()
+}
 
 pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let ask = |dialog: Dialog| ui.act(move |app, _, _| app.ask(dialog));
     let menu = |key: &'static str| ui.act(move |app, _, _| app.open_menu = Some(key));
     let group = |title, entries| group(ui, title, entries);
     let list = &app.subscriptions;
-    let quality = QUALITIES
-        .iter()
-        .position(|lines| *lines == app.settings.quality)
-        .unwrap_or(0);
+    let place = |quality: u32| QUALITIES.iter().position(|lines| *lines == quality);
+    // Auto comes before them.
+    let quality = app.settings.quality.and_then(place).map_or(0, |at| at + 1);
     let language = Language::all()
         .position(|language| language == app.settings.language)
         .unwrap_or(0);
@@ -45,7 +38,11 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
         .child(group(
             texts::settings_section_appearance(),
             vec![
-                Entry::Theme(themes(app, ui).into_any_element()),
+                Entry::Choice {
+                    symbol: "contrast",
+                    title: texts::settings_theme(),
+                    choice: themes(app, ui).into_any_element(),
+                },
                 Entry::opens(
                     icon_row("language-row", "language", texts::settings_language()).trailing(
                         choice_menu(
@@ -78,12 +75,14 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                         app,
                         ui,
                         "quality",
-                        QUALITIES.map(|lines| match lines {
-                            Some(lines) => format!("{lines}p").into(),
-                            None => texts::player_quality_auto().into(),
-                        }),
+                        [texts::player_quality_auto().into()]
+                            .into_iter()
+                            .chain(QUALITIES.map(quality_name)),
                         quality,
-                        |app, index, _, _| app.set(|settings| settings.quality = QUALITIES[index]),
+                        |app, index, _, _| {
+                            let lines = index.checked_sub(1).map(|index| QUALITIES[index]);
+                            app.set(|settings| settings.quality = lines)
+                        },
                     )),
                     Box::new(menu("quality")),
                 ),
@@ -98,6 +97,10 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                     Box::new(ui.act(|app, _, _| app.set_skips(!app.settings.skips))),
                 ),
             ],
+        ))
+        .child(group(
+            texts::settings_section_downloads(),
+            downloads(app, ui),
         ))
         .child(group(texts::settings_section_sync(), syncing(app, ui)))
         .child(group(
@@ -178,8 +181,12 @@ enum Entry {
     Opens(Box<Row>, OnClick),
     /// Only what is on it can be pressed.
     Still(Box<Row>),
-    /// The choice of a theme, across the width of its row.
-    Theme(AnyElement),
+    /// A choice of a few, across the width of its row.
+    Choice {
+        symbol: &'static str,
+        title: &'static str,
+        choice: AnyElement,
+    },
 }
 
 impl Entry {
@@ -208,13 +215,23 @@ fn group(ui: &Ui, title: &'static str, entries: Vec<Entry>) -> Div {
                 match entry {
                     Entry::Opens(row, on_click) => row.corners(corners).on_click(on_click),
                     Entry::Still(row) => row.corners(corners).still(),
-                    Entry::Theme(themes) => theme_row(ui, themes, corners),
+                    Entry::Choice {
+                        symbol,
+                        title,
+                        choice,
+                    } => choice_row(ui, symbol, title, choice, corners),
                 }
             }),
         ))
 }
 
-fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
+fn choice_row(
+    ui: &Ui,
+    symbol: &'static str,
+    title: &'static str,
+    choice: AnyElement,
+    corners: Corners<Pixels>,
+) -> Div {
     let inline = ui.content() >= BESIDE;
     div()
         .flex()
@@ -237,18 +254,55 @@ fn theme_row(ui: &Ui, themes: AnyElement, corners: Corners<Pixels>) -> Div {
         .child(
             row()
                 .gap(rem(ROW_LEADING_GAP))
-                .child(glyph(icon("contrast"), 24., ColorRole::ON_SURFACE_VARIANT))
-                .child(text(
-                    TypeRole::TitleMedium,
-                    ColorRole::ON_SURFACE,
-                    texts::settings_theme(),
-                )),
+                .child(glyph(icon(symbol), 24., ColorRole::ON_SURFACE_VARIANT))
+                .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, title)),
         )
         .child(
             div()
-                .when(inline, |themes| themes.w(rem(300.)))
-                .child(themes),
+                .when(inline, |choice| choice.w(rem(300.)))
+                .child(choice),
         )
+}
+
+/// Whether a video's quality is asked for each time, or else which one it is downloaded in.
+fn downloads(app: &SomeApp, ui: &Ui) -> Vec<Entry> {
+    const KEY: &str = "download-quality";
+    let asks = app.settings.asks_quality;
+    let choice = ConnectedButtonGroup::new("download-mode", texts::settings_download_mode())
+        .options([
+            ("now", texts::settings_download_now()),
+            ("ask", texts::settings_download_ask()),
+        ])
+        .selected(if asks { "ask" } else { "now" })
+        .variant(ButtonVariant::Filled)
+        .full_width()
+        .on_change(ui.on(|app, key: &SharedString, _, _| {
+            let asks = key.as_ref() == "ask";
+            app.set(|settings| settings.asks_quality = asks);
+        }));
+    let mode = Entry::Choice {
+        symbol: "download",
+        title: texts::settings_download_mode(),
+        choice: choice.into_any_element(),
+    };
+    let most = app.settings.download_quality;
+    let picked = QUALITIES.iter().position(|lines| *lines == most);
+    let quality = (!asks).then(|| {
+        let title = texts::settings_download_quality();
+        let menu = choice_menu(
+            app,
+            ui,
+            KEY,
+            QUALITIES.map(quality_name),
+            picked.unwrap_or(0),
+            |app, index, _, _| app.set(|settings| settings.download_quality = QUALITIES[index]),
+        );
+        Entry::opens(
+            icon_row("download-quality-row", "smart_display", title).trailing(menu),
+            Box::new(ui.act(|app, _, _| app.open_menu = Some(KEY))),
+        )
+    });
+    [mode].into_iter().chain(quality).collect()
 }
 
 /// Tells of a new version, until the user closes it.
