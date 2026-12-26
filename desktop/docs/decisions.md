@@ -27,6 +27,9 @@ the end of its section.
 
 - **The `VISIONOS` client's HLS address plays everything.** It needs no JavaScript and no PO token.
   Direct `googlevideo.com` addresses stop with 403 after the first megabytes without a PO token.
+- **When YouTube takes the app for a bot, it waits and asks again** instead of going on to the next song. Of
+  120 requests 5 were refused this way, and the same songs came when they were asked for again. Going on
+  ran through a whole queue in seconds.
 - **mpv gets a list with one quality and one sound track**, written by us from YouTube's main list.
   With the main list mpv probes every quality, which took 9 to 19 s before the first frame.
 - **A dubbed video plays in its original sound** unless another is picked. YouTube's list marks no track

@@ -27,6 +27,9 @@ use crate::{
     words,
 };
 
+/// The ID of what YouTube never plays because it takes the app for a bot
+pub const REFUSED: &str = "refused";
+
 /// Answers everything with made-up content, and keeps nothing.
 struct Samples;
 
@@ -227,6 +230,9 @@ impl Source for Samples {
     }
 
     fn stream(&self, id: &str) -> some_core::Result<Stream> {
+        if id == REFUSED {
+            return Err(some_core::Error::Refused("not a bot".into()));
+        }
         let sound = |name: &str, language: &str| {
             format!(
                 "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"

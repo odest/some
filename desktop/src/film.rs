@@ -11,7 +11,7 @@ use gpui_base::slider::{SliderEvent, SliderState, SliderValue};
 use gpui_kit::{prelude::*, *};
 use serde::{Deserialize, Serialize};
 use some_core::{
-    Store,
+    Error, Store,
     hls::{Quality, Tracks},
     sponsorblock::Skip,
     youtube::{Chapter, Details, Stream, Video},
@@ -603,7 +603,7 @@ impl SomeApp {
                     Ok(stream) => app.take_stream((Instant::now(), Rc::new(stream)), cx),
                     Err(error) => {
                         log::warn!("couldn't get {}: {error}", app.film.video.id);
-                        if app.film.tries > 0 {
+                        if app.film.tries > 0 || matches!(error, Error::Refused(_)) {
                             app.try_later(cx);
                         } else {
                             app.film.phase = Phase::Failed;

@@ -372,7 +372,9 @@ impl SomeApp {
                         log::warn!("couldn't get the song {id}: {error}");
                         match error {
                             Error::Unavailable(_) => app.pass_song(cx),
-                            _ => app.play_song_later(cx),
+                            // The next song would be refused as well.
+                            Error::Refused(_) => app.play_song_later(texts::track_refused(), cx),
+                            _ => app.play_song_later(texts::track_play_failed(), cx),
                         }
                     }
                 }
@@ -498,17 +500,17 @@ impl SomeApp {
             // Waiting doesn't mend a file.
             return self.pass_song(cx);
         }
-        self.play_song_later(cx);
+        self.play_song_later(texts::track_play_failed(), cx);
     }
 
-    /// Loads the song again after a while, unless that was tried too often.
-    fn play_song_later(&mut self, cx: &mut Context<Self>) {
+    /// Loads the song again after a while, or says `otherwise` if that was tried too often.
+    fn play_song_later(&mut self, otherwise: &'static str, cx: &mut Context<Self>) {
         let playing = self.playing;
         let deck = &mut self.deck;
         let Some(wait) = rest_before(deck.tries + 1).filter(|_| playing) else {
             deck.phase = Phase::Failed;
             self.playing = false;
-            return self.say(texts::track_play_failed(), cx);
+            return self.say(otherwise, cx);
         };
         deck.phase = Phase::Loading;
         deck.tries += 1;

@@ -1805,6 +1805,33 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn a_song_youtube_refuses_is_waited_for(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let mut songs = sample::songs(3).to_vec();
+        if let Media::Song(song) = &mut songs[0] {
+            song.id = sample::REFUSED.into();
+        }
+        app.update(cx, |app, cx| app.play_songs(&songs, 0, None, cx));
+        cx.run_until_parked();
+        // The songs after it would be refused as well.
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.playing_song(), Some(sample::REFUSED));
+            assert!(app.playing && app.message.is_none());
+        });
+        for _ in 0..80 {
+            if app.read_with(cx, |app, _| app.playing) {
+                cx.executor().advance_clock(Duration::from_secs(1));
+                cx.run_until_parked();
+            }
+        }
+        app.read_with(cx, |app, _| {
+            assert_eq!(app.playing_song(), Some(sample::REFUSED));
+            assert!(!app.playing);
+            assert_eq!(app.message.as_deref(), Some(texts::track_refused()));
+        });
+    }
+
+    #[gpui_kit::test]
     fn an_empty_page_says_so_in_its_middle(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         let mut fills = |change: fn(&mut SomeApp), top: f32| {
