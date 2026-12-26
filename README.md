@@ -41,8 +41,9 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
 - **Song and video tools:** cut out the part you want, save a video's sound as a song, remove the sound of a video, and correct a song's title, artist, album and cover.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
+- **Sync:** likes, playlists, saved albums, Watch later, subscriptions and where you left off stay the same on your devices. Pair them once with a code, and they sync over your own network while Some is open on both.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
-- **Privacy:** no account, no sign-in, no ads. Subscriptions, search history and downloads stay on your device.
+- **Privacy:** no account, no sign-in, no ads. Search history and downloads stay on your device, and your library goes only to the devices you pair with it.
 - **Assistant (Android, optional):** a voice assistant for finding things and doing tasks in the app. Off by default; it needs your own Gemini API key.
 
 ## Desktop app
@@ -55,6 +56,8 @@ It runs on Windows only for now. Linux and macOS versions are planned, but there
   <a href="https://github.com/opensome/some/releases/latest"><img src="assets/badges/get-android.svg" alt="Get it for Android" height="60"></a>
   <a href="https://github.com/opensome/some/releases/tag/desktop-v0.4.0"><img src="assets/badges/get-windows.svg" alt="Get it for Windows" height="60"></a>
 </p>
+
+Some tells you when a new version is out, unless you turn that off in Settings.
 
 ### Android
 
@@ -89,7 +92,7 @@ Requires 64-bit Windows 10 or 11.
 
 **Both**
 
-- A shared core in Rust, which gets everything from YouTube and YouTube Music and moves files between devices. The Android app calls it through [UniFFI](https://github.com/mozilla/uniffi-rs).
+- A shared core in Rust, which gets everything from YouTube and YouTube Music, keeps your library, and moves files and syncs between devices. The Android app calls it through [UniFFI](https://github.com/mozilla/uniffi-rs).
 
 ## Building
 
@@ -220,7 +223,7 @@ Some is licensed under [GPL-3.0](LICENSE).
 - [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor): how YouTube is asked and its answers are read, ported to Rust
 - [mpv](https://mpv.io): playback in the desktop app
 - [SponsorBlock](https://sponsor.ajay.app): segment data, CC BY-NC-SA 4.0
-- [LocalSend](https://github.com/localsend/localsend): its core finds the devices nearby and moves the files, Apache-2.0
+- [LocalSend](https://github.com/localsend/localsend): its core finds the devices nearby and connects them for file transfer and sync, Apache-2.0
 - [SongRec](https://github.com/marin-m/SongRec) by way of [Audile](https://github.com/AudileTeam/Audile): music recognition fingerprinting.
 
 ## Disclaimer
