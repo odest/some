@@ -20,9 +20,6 @@ const SIGN: f32 = 96.;
 /// How large an icon button is, for what stands in its place.
 const BUTTON: f32 = 40.;
 
-/// How high the places are where there is nothing yet.
-const PLACE: f32 = 232.;
-
 /// Whether the card of a transfer says more about it than how far it is.
 pub const DETAILS: &str = "transfer-details";
 
@@ -139,7 +136,9 @@ fn icon_button(
 fn selection(app: &SomeApp, ui: &Ui) -> Div {
     let files = &app.transfers.files;
     if files.is_empty() {
-        let content = column().p(rem(16.)).child(choices(ui, "pick"));
+        let content = column()
+            .p(rem(16.))
+            .child(choices(ui, "pick").flex_grow(1.));
         let card = drop_card(ui, texts::transfer_drop(), content);
         return titled(texts::transfer_picked(), Vec::new(), card);
     }
@@ -156,6 +155,7 @@ fn selection(app: &SomeApp, ui: &Ui) -> Div {
         .child(edit)
         .child(add);
     let content = column()
+        .justify_between()
         .py(rem(16.))
         .child(
             text(
@@ -396,10 +396,10 @@ fn place(sign: Div, title: &'static str, message: Option<SharedString>) -> Div {
         }));
     column()
         .w_full()
-        .min_h(rem(PLACE))
+        .min_h(rem(PANEL_HEIGHT))
         .items_center()
         .justify_center()
-        .p(rem(24.))
+        .p(rem(16.))
         .gap(rem(16.))
         .rounded(rem(CONTAINER_CORNER))
         .bg(color(ColorRole::SURFACE_CONTAINER))

@@ -15,6 +15,10 @@ pub const DENSE_COVER: f32 = 40.;
 pub const ROW_LEADING_GAP: f32 = 16.;
 pub const DENSE_CORNER: f32 = 20.;
 
+/// The least that a card on the tools' pages is high: one that takes files, whether there are some in it
+/// or not, and one that only says how it is.
+pub const PANEL_HEIGHT: f32 = 240.;
+
 /// Cards and the ends of a segmented group.
 pub const CONTAINER_CORNER: f32 = 28.;
 /// Where the rows of a segmented group meet.

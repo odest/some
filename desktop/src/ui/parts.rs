@@ -245,8 +245,8 @@ pub fn drop_here(label: &'static str, corner: f32) -> Div {
         .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, label).text_center())
 }
 
-/// A card that takes files. While some are dragged into the window it only says `label`, as large as it
-/// was with its `content`.
+/// A card that takes files, as high on every page. While some are dragged into the window it only says
+/// `label`, as large as it was with its `content`.
 pub fn drop_card(ui: &Ui, label: &'static str, content: Div) -> Div {
     let is_over = ui.dragged.is_some();
     div()
@@ -257,6 +257,7 @@ pub fn drop_card(ui: &Ui, label: &'static str, content: Div) -> Div {
         .child(
             content
                 .w_full()
+                .min_h(rem(PANEL_HEIGHT))
                 .when(is_over, |content| content.opacity(0.)),
         )
         .children(is_over.then(|| drop_here(label, CONTAINER_CORNER)))

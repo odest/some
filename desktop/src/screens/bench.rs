@@ -20,9 +20,7 @@ use super::{
 };
 
 /// How large the shape in the place for a file is.
-const SIGN: f32 = 96.;
-/// How high that place is.
-const PLACE: f32 = 264.;
+const SIGN: f32 = 72.;
 /// How high the card with the timeline is, with its buttons in one row.
 const EDITOR: f32 = 196.;
 /// The least the timeline is wide where the buttons over it have labels.
@@ -129,10 +127,9 @@ fn place(app: &SomeApp, ui: &Ui) -> Div {
         .disabled(bench.opening.is_some())
         .on_click(ui.act(|app, _, cx| app.pick_media(cx)));
     let content = column()
-        .min_h(rem(PLACE))
         .items_center()
         .justify_center()
-        .p(rem(24.))
+        .p(rem(16.))
         .gap(rem(16.))
         .child(sign)
         .child(words)
