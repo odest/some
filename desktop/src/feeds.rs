@@ -119,7 +119,7 @@ impl Feeds {
         let part = match answer {
             Ok(part) => part,
             Err(error) => {
-                log::warn!("couldn't get {query:?}: {error}");
+                log::warn!("couldn't get {}: {error}", query.name());
                 entry.state = State::Failed;
                 return;
             }
@@ -179,7 +179,7 @@ impl Feeds {
             return true;
         };
         if let Err(error) = answer {
-            log::warn!("couldn't refresh {query:?}: {error}");
+            log::warn!("couldn't refresh {}: {error}", query.name());
             entry.task = None;
             return false;
         }

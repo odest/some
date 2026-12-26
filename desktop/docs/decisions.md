@@ -23,6 +23,17 @@ the end of its section.
 - **Pictures are decoded at the size they are drawn in**, away from the interface's thread, and only
   while something draws them.
 
+## Log
+
+- **What goes wrong is written to `%LOCALAPPDATA%\Some\logs\some.log`.** Started from the Start menu the app
+  has no terminal, so nobody could say afterwards why something failed. The folder is the one that
+  stays on the computer, and Zed, which is made with GPUI too, has its log in the same place.
+- **It holds up to 1 MB, and one older file stays**, `some.old.log`. It goes on from run to run, and each
+  line is written at once, so that a crash leaves its reason. Panics are written too.
+- **It is made to be shown to others.** Addresses are cut after their host, since YouTube's hold the user's
+  own, the user's folder is `~`, and what was searched for isn't named. Nothing is sent anywhere.
+- **No logging library.** All this takes is a file and a rule for when it is full.
+
 ## Playback
 
 - **The `VISIONOS` client's HLS address plays everything.** It needs no JavaScript and no PO token.

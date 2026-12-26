@@ -52,7 +52,8 @@ use crate::source::Services;
 use crate::{app::SomeApp, settings::Settings};
 
 fn main() {
-    logging::init();
+    // Pictures of the design say nothing of how the app does.
+    logging::init((!cfg!(feature = "capture")).then(logging::file).flatten());
     #[cfg(not(feature = "capture"))]
     let services = Services::new();
     #[cfg(feature = "capture")]

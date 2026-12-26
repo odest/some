@@ -48,6 +48,17 @@ pub enum Query {
     Live,
 }
 
+impl Query {
+    /// What the log calls it, which doesn't say what the user searched for.
+    pub fn name(&self) -> String {
+        match self {
+            Self::Videos(..) | Self::Music(..) | Self::AllMusic(_) => "a search".into(),
+            Self::Songs(list) => format!("the songs of {}", list.id),
+            _ => format!("{self:?}"),
+        }
+    }
+}
+
 /// Part of a list, and what to ask for the next part with.
 #[derive(Default)]
 pub struct Part {
