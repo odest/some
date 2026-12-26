@@ -17,6 +17,7 @@ use gpui_kit_material::{
 };
 use some_core::{
     music::{Artist, Collection},
+    nearby,
     youtube::{self, Channel, Playlist, Video},
 };
 
@@ -98,10 +99,12 @@ pub enum Page {
     /// Everything saved to the library.
     Saved,
     Kept(Kept),
-    /// Sending files to devices nearby, and receiving theirs.
+    /// Sending files to devices nearby.
     Transfer,
     /// What was picked to be sent.
     PickedFiles,
+    /// The transfer with this ID, from here or to here.
+    Moving(u64),
     /// Making a new file of a song or a video.
     Bench(Tool),
 }
@@ -120,6 +123,7 @@ impl Page {
             Self::Kept(_) => "",
             Self::Transfer => texts::transfer_title(),
             Self::PickedFiles => texts::transfer_picked(),
+            Self::Moving(_) => texts::transfer_title(),
             Self::Bench(tool) => tool.name(),
         }
     }
@@ -134,6 +138,7 @@ impl PartialEq for Page {
             (Self::Artist(a), Self::Artist(b)) => a.id == b.id,
             (Self::VideoPlaylist(a), Self::VideoPlaylist(b)) => a.id == b.id,
             (Self::Kept(a), Self::Kept(b)) => a == b,
+            (Self::Moving(a), Self::Moving(b)) => a == b,
             (Self::Bench(a), Self::Bench(b)) => a == b,
             _ => std::mem::discriminant(self) == std::mem::discriminant(other),
         }
@@ -236,6 +241,15 @@ pub enum Dialog {
     AddFiles,
     /// Writes a text to send, or changes the one at this place among what is picked
     WriteText(Option<usize>),
+    /// Asks whether the transfer with this ID is to be stopped
+    StopTransfer(u64),
+    /// Says why a file didn't arrive
+    WhyFailed(nearby::Failure),
+    /// Opens the file at the place `index` that came with the transfer `id`
+    OpenReceived {
+        id: u64,
+        index: usize,
+    },
 }
 
 /// What the wheel or the touchpad did last over the Shorts. One turn of either is one Short.
@@ -398,7 +412,7 @@ pub struct SomeApp {
     message_timer: Option<Task<()>>,
     /// The side of the transfers that a button on the message leads to: whether it is the one that
     /// receives.
-    message_leads: Option<bool>,
+    message_leads: Option<u64>,
     /// The search whose results show.
     pub query: Option<SharedString>,
     /// The past searches, the last one first.
@@ -593,6 +607,11 @@ impl SomeApp {
         Spot::new(self.tab, self.shortcut, self.pages.len())
     }
 
+    /// Whether `page` is open, in any tab.
+    pub fn has_page(&self, page: &Page) -> bool {
+        self.pages.contains(page) || self.left.values().any(|pages| pages.contains(page))
+    }
+
     /// Closes the pages that don't pass `keep`, in every tab.
     pub fn retain_pages(&mut self, keep: impl Fn(&Self, &Page) -> bool) {
         let mut pages = std::mem::take(&mut self.pages);
@@ -694,7 +713,7 @@ impl SomeApp {
             self.close_player();
         } else if self.selection.is_some() {
             self.selection = None;
-        } else {
+        } else if !self.leave_transfer() {
             self.back();
         }
         cx.notify();
@@ -1085,16 +1104,20 @@ impl SomeApp {
         }));
     }
 
-    /// As [`Self::say`], with a button that opens the side of the transfers that `receives`, or the one
-    /// that sends.
+    /// As [`Self::say`], with a button that opens the transfer `id`.
     pub fn say_of_transfer(
         &mut self,
         message: impl Into<SharedString>,
-        receives: bool,
+        id: u64,
         cx: &mut Context<Self>,
     ) {
         self.say(message, cx);
-        self.message_leads = Some(receives);
+        self.message_leads = Some(id);
+    }
+
+    /// Whether the message that shows has a button that opens the transfer `id`.
+    pub fn message_leads_to(&self, id: u64) -> bool {
+        self.message.is_some() && self.message_leads == Some(id)
     }
 
     #[cfg(feature = "capture")]
@@ -1192,8 +1215,9 @@ impl SomeApp {
             Some(Page::Playlists) => screens::library::all_playlists(self, ui),
             Some(Page::Saved) => screens::library::all_saved(self, ui),
             Some(Page::Kept(kept)) => screens::kept::page(self, ui, *kept),
-            Some(Page::Transfer) => screens::transfer::page(self, ui, window, cx),
+            Some(Page::Transfer) => screens::transfer::page(self, ui),
             Some(Page::PickedFiles) => screens::transfer::picked(self, ui),
+            Some(Page::Moving(id)) => screens::transfer::moving(self, ui, *id),
             Some(Page::Bench(_)) => screens::bench::page(self, ui, window, cx),
             None => {
                 let mut bar = |title: &'static str| {
@@ -1701,10 +1725,10 @@ impl Render for SomeApp {
                 let bottom = if wide { foot + 16. } else { MINI_PLAYER_AREA };
                 let snackbar = Snackbar::new("message", message);
                 let snackbar = match self.message_leads {
-                    Some(receives) => {
+                    Some(id) => {
                         let open = ui.act(move |app, _, cx| {
+                            app.open_transfer(id, cx);
                             app.message = None;
-                            app.open_transfers(receives, cx);
                         });
                         snackbar.action(texts::transfer_show(), open)
                     }

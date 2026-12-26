@@ -82,4 +82,13 @@
     <string name="transfer_permission">Ağındaki cihazları bulmak ve onlarla dosya alıp vermek için ağına erişim izni ver.</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Dosyaların bazıları okunamıyor</string>
+    <!-- The two sides of the page -->
+    <string name="transfer_send">Gönder</string>
+    <string name="transfer_receive">Al</string>
+    <!-- Other devices can send files to this one -->
+    <string name="transfer_ready">Almaya hazır</string>
+    <!-- %1$s is the name of this device -->
+    <string name="transfer_ready_message">Some açıkken diğer cihazlar bu cihazı “%1$s” adıyla görür. Bir şey kaydedilmeden önce sana sorulur.</string>
+    <string name="transfer_in_library">Kitaplık\'ta göster</string>
+    <string name="transfer_in_downloads">İndirilenler\'de göster</string>
 </resources>

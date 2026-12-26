@@ -24,7 +24,7 @@ pub fn page(ui: &Ui) -> Div {
         (ShapeKind::Cookie4Sided, "swap_horiz"),
         texts::transfer_title(),
         texts::transfer_summary(),
-        ui.act(|app: &mut SomeApp, _, cx| app.open_transfers(false, cx)),
+        ui.act(|app: &mut SomeApp, _, cx| app.open_transfers(cx)),
     );
     // As many as leave none of the four alone in a row, so their edges are those of the large ones.
     let columns = match card_columns(ui.content(), CARD_MIN) {

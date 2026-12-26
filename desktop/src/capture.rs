@@ -14,7 +14,7 @@ use gpui_kit::*;
 use some_core::{
     Saving, Store,
     music::{Artist, Collection, Song},
-    nearby::{End, Stage},
+    nearby::{self, End, Fate, Stage},
     youtube::{self, Channel, Playlist, Video},
 };
 
@@ -252,6 +252,13 @@ fn rest(app: &mut SomeApp, state: Recognition) {
     app.recognizing = Some(Recognizing::resting(state));
 }
 
+/// Opens a transfer of made-up files in `stage`, from here if it is `sending`.
+fn show_transfer(app: &mut SomeApp, sending: bool, stage: Stage) {
+    let transfer = sample::a_transfer(0, sending, stage);
+    app.open(Page::Moving(transfer.id));
+    app.transfers.state.transfers.push(transfer);
+}
+
 fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<SomeApp>) {
     let select =
         |select, list, items: Items| Selection::start(&Item::new(list, 1, &items).of(select));
@@ -404,7 +411,6 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.transfers.name = "Example computer".into();
             app.transfers.state.visible = true;
         }
-        "receive" => app.transfers.receives = true,
         "picked-files" => app.open(Page::PickedFiles),
         "add-files" => app.ask(Dialog::AddFiles),
         "write-text" => app.write_text(None, window, cx),
@@ -425,30 +431,40 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "nearby-failed" => app.transfers.failed = true,
         "offline" => app.transfers.state.offline = true,
         "refreshing" => app.transfers.state.refreshing = true,
-        "sending" => {
+        "asking" => show_transfer(app, true, Stage::Asking),
+        "sending" => show_transfer(app, true, Stage::Moving),
+        "receiving" => show_transfer(app, false, Stage::Moving),
+        "received" => {
+            let done = Stage::Ended(End::Done);
+            show_transfer(app, false, done);
+            let saved = Saved {
+                path: "C:/Example/file".into(),
+                section: None,
+            };
+            let id = sample::a_transfer(0, false, done).id;
+            app.transfers.save(id, 0, saved);
+        }
+        // Some of what was sent didn't arrive.
+        "partly-sent" => {
+            show_transfer(app, true, Stage::Ended(End::Done));
+            let files = &mut app.transfers.state.transfers[0].files;
+            files[1].fate = Fate::Failed(nearby::Failure::Untaken);
+            files[2].fate = Fate::Unwanted;
+        }
+        "transfer-details" => app.toggle(crate::screens::transfer::DETAILS),
+        "stop-transfer" => app.ask(Dialog::StopTransfer(0)),
+        "why-failed" => app.ask(Dialog::WhyFailed(nearby::Failure::Untaken)),
+        "open-received" => app.ask(Dialog::OpenReceived { id: 100, index: 0 }),
+        // Two that go on without being looked at.
+        "moving-along" => {
             let transfers = [Stage::Asking, Stage::Moving].into_iter().enumerate();
             let transfer = |(index, stage)| sample::a_transfer(index, true, stage);
-            app.transfers
-                .state
-                .transfers
-                .extend(transfers.map(transfer));
-        }
-        "receiving" => {
-            let transfer = sample::a_transfer(0, false, Stage::Moving);
-            app.transfers.state.transfers.push(transfer);
-        }
-        "received" => {
-            let transfer = sample::a_transfer(0, false, Stage::Ended(End::Done));
-            let saved = [Some(Section::Music), None].map(|section| Saved {
-                path: "C:/Example/file".into(),
-                section,
-            });
-            app.transfers.save(transfer.id, saved.to_vec());
-            app.transfers.state.transfers.push(transfer);
+            let state = &mut app.transfers.state;
+            state.transfers.extend(transfers.map(transfer));
         }
         "no-room" => app.transfers.room = Some(1_200_000),
         "receiving-elsewhere" => {
-            app.say_of_transfer(texts::transfer_receiving("Example phone"), true, cx);
+            app.say_of_transfer(texts::transfer_receiving("Example phone"), 100, cx);
         }
         "no-microphone" => rest(app, Recognition::Unheard(Failure::Missing)),
         "forbidden" => rest(app, Recognition::Unheard(Failure::Forbidden)),
@@ -470,19 +486,16 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
                 let text = sample::a_text(&text.replace('_', " "));
                 app.transfers.state.texts.push(text);
             }
-            // How what was sent to the first devices ended.
-            Some(("ended", ends)) => {
-                for (index, end) in ends.split('.').enumerate() {
-                    let end = match end {
-                        "done" => End::Done,
-                        "refused" => End::Refused,
-                        "locked" => End::Locked,
-                        "unreachable" => End::Unreachable,
-                        _ => End::Lost,
-                    };
-                    let transfer = sample::a_transfer(index, true, Stage::Ended(end));
-                    app.transfers.state.transfers.push(transfer);
-                }
+            // How what was sent ended.
+            Some(("ended", end)) => {
+                let end = match end {
+                    "done" => End::Done,
+                    "refused" => End::Refused,
+                    "busy" => End::Busy,
+                    "unreachable" => End::Unreachable,
+                    _ => End::Lost,
+                };
+                show_transfer(app, true, Stage::Ended(end));
             }
             // A file in the folder `SOME_MEDIA`, with _ for spaces, in the open tool.
             Some(("open-media", file)) => {

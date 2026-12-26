@@ -87,4 +87,15 @@
     <string name="transfer_permission">Allow access to your network to find the devices on it and exchange files with them.</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Not all of the files can be read</string>
+    <!-- The two sides of the page -->
+    <string name="transfer_send">Send</string>
+    <string name="transfer_receive">Receive</string>
+    <!-- Other devices can send files to this one -->
+    <string name="transfer_ready">Ready to receive</string>
+    <!-- %1$s is the name of this device -->
+    <string name="transfer_ready_message">Others see this device as “%1$s” while Some is open. You\'re asked before anything is saved.</string>
+    <!-- Opens the library, where the files are that were received -->
+    <string name="transfer_in_library">Show in Library</string>
+    <!-- Opens the folder where the files are that were received -->
+    <string name="transfer_in_downloads">Show in Downloads</string>
 </resources>

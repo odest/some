@@ -64,7 +64,9 @@ pub fn devices(count: usize) -> Vec<Device> {
 pub fn a_transfer(index: usize, sending: bool, stage: Stage) -> Transfer {
     let file = |(index, file): (usize, Offered)| {
         let fate = match (stage, index) {
-            (Stage::Asking, _) => Fate::Waiting,
+            (Stage::Asking | Stage::Ended(End::Refused | End::Busy | End::Unreachable), _) => {
+                Fate::Waiting
+            }
             (Stage::Ended(End::Done), _) | (_, 0..3) => Fate::Arrived,
             (Stage::Moving, 3) => Fate::Moving,
             (Stage::Moving, _) => Fate::Waiting,

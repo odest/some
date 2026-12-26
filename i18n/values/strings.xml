@@ -137,9 +137,6 @@
     <!-- Sending files to the devices on the same network, and receiving theirs -->
     <string name="transfer_title">Transfer</string>
     <string name="transfer_summary">Send files to devices nearby and receive theirs.</string>
-    <!-- The two sides of the page -->
-    <string name="transfer_send">Send</string>
-    <string name="transfer_receive">Receive</string>
     <string name="transfer_choose">Choose files</string>
     <!-- Over what was picked to be sent, and the buttons that pick it -->
     <string name="transfer_picked">Selected</string>
@@ -168,15 +165,13 @@
     <!-- Nothing can be pasted -->
     <string name="transfer_nothing_copied">Nothing to paste</string>
     <string name="transfer_devices">Nearby devices</string>
+    <!-- Looks for them once more -->
+    <string name="transfer_search">Look for devices</string>
     <string name="transfer_searching">Looking for devices…</string>
     <string name="transfer_searching_message">Open Some or LocalSend on the other device, on the same network.</string>
     <string name="transfer_offline">No network</string>
     <string name="transfer_offline_message">Connect to the network that the other device is on.</string>
     <string name="transfer_failed">Other devices can\'t see this one</string>
-    <!-- Other devices can send files to this one -->
-    <string name="transfer_ready">Ready to receive</string>
-    <!-- %1$s is the name of this device -->
-    <string name="transfer_ready_message">Others see this device as “%1$s” while Some is open. You\'re asked before anything is saved.</string>
     <!-- The other side is asked whether it wants the files -->
     <string name="transfer_waiting">Waiting for an answer…</string>
     <!-- How many of the files have arrived -->
@@ -214,10 +209,6 @@
     <string name="transfer_receiving">Receiving files from %1$s</string>
     <!-- Opens the page of the transfers -->
     <string name="transfer_show">Show</string>
-    <!-- Opens the library, where the files are that were received -->
-    <string name="transfer_in_library">Show in Library</string>
-    <!-- Opens the folder where the files are that were received -->
-    <string name="transfer_in_downloads">Show in Downloads</string>
 
     <!-- Under the name of the device it comes from, and over the text itself -->
     <string name="transfer_text">sent you a message:</string>
@@ -226,6 +217,51 @@
     <string name="transfer_copied">Copied to the clipboard</string>
     <!-- Opens what came: the link in the browser, or a file -->
     <string name="transfer_open">Open</string>
+
+    <!-- A transfer has a page of its own. This is over the two devices while the other one is asked -->
+    <string name="transfer_asking_title">Send files</string>
+    <string name="transfer_asking_declined">The recipient declined the request.</string>
+    <string name="transfer_asking_busy">The recipient is busy with another request.</string>
+    <!-- Over the files on their way, from this device and to it -->
+    <string name="transfer_sending_title">Sending files</string>
+    <string name="transfer_receiving_title">Receiving files</string>
+    <!-- How far all of the files have come. %1$s is a length of time, such as 2:05 -->
+    <string name="transfer_total">Total progress</string>
+    <string name="transfer_total_left">Total progress (%1$s)</string>
+    <!-- The transfer is over -->
+    <string name="transfer_finished">Finished</string>
+    <string name="transfer_finished_errors">Finished with errors</string>
+    <!-- Shows and hides the lines below -->
+    <string name="transfer_details">Advanced</string>
+    <string name="transfer_details_hide">Hide</string>
+    <string name="transfer_device">Device</string>
+    <string name="transfer_files">Files</string>
+    <string name="transfer_size">Size</string>
+    <string name="transfer_speed">Speed</string>
+    <!-- %1$s is a size, such as 12 MB -->
+    <string name="transfer_speed_value">%1$s/s</string>
+    <!-- Closes the page of a transfer that is over -->
+    <string name="transfer_done">Done</string>
+    <!-- Of a file: its turn is yet to come, or the other side didn't want it -->
+    <string name="transfer_queued">Queued</string>
+    <string name="transfer_skipped">Skipped</string>
+    <!-- Of a file that didn't arrive, and what opens the reason, which is one of the texts below -->
+    <string name="transfer_error">Error</string>
+    <string name="transfer_error_details">What went wrong</string>
+    <string name="transfer_error_unread">The file is gone, or it has changed since it was selected.</string>
+    <string name="transfer_error_untaken">The other device couldn\'t take the file.</string>
+    <string name="transfer_error_unsaved">The file couldn\'t be saved on this device.</string>
+    <string name="transfer_error_damaged">The file came incomplete or damaged.</string>
+    <string name="transfer_error_left">The transfer ended before the file was there.</string>
+    <!-- Asks before a transfer that goes on is stopped -->
+    <string name="transfer_stop_title">Cancel file transfer</string>
+    <string name="transfer_stop_message">Are you sure you want to cancel the transfer?</string>
+    <!-- Lets the transfer go on -->
+    <string name="transfer_stop_continue">Continue</string>
+    <string name="transfer_stop">Cancel transfer</string>
+    <!-- Asks what to do with a file that came -->
+    <string name="transfer_open_title">Open file</string>
+    <string name="transfer_open_message">Do you want to open the received file?</string>
 
     <!-- The tools that make a new file of one of the user's songs or videos -->
     <!-- Verbs: keeps a part of a song or a video -->

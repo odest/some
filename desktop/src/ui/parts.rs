@@ -441,13 +441,14 @@ pub fn page_bar(
         .min_w_0();
     // On a phone's layout the navigation names the page already.
     let titled = ui.wide || middle.is_none();
+    // As much room on both sides keeps the middle there.
+    let sides = middle.is_some();
     row()
         .w_full()
         .h(rem(PAGE_BAR))
         .flex_shrink_0()
         .px(rem(ui.inset()))
         .gap(rem(16.))
-        // As much room on both sides keeps the middle there.
         .child(
             row()
                 .flex_1()
@@ -455,7 +456,12 @@ pub fn page_bar(
                 .when(titled, |side| side.child(title)),
         )
         .children(middle)
-        .child(row().flex_1().justify_end().children(end))
+        .child(
+            row()
+                .when(sides, |end| end.flex_1())
+                .justify_end()
+                .children(end),
+        )
 }
 
 /// `bar` over `page`, which fills the rest.

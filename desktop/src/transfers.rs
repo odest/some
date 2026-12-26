@@ -5,14 +5,14 @@ use std::{
     fs::{DirEntry, File},
     io, mem,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     thread,
 };
 
 use gpui_kit::*;
 use some_core::{
     Saving,
-    nearby::{Arriving, Device, End, Nearby, Outgoing, Receiving, Stage, State, Transfer},
+    nearby::{Arriving, Device, End, Outgoing, Receiving, Sending, Stage, State, Transfer},
     place_file,
 };
 
@@ -21,12 +21,13 @@ use crate::{
     downloads::{PartFile, folder_of_parts},
     feeds::away,
     language::texts,
-    local::{Form, form},
+    local::{self, Form, form},
+    media::Media,
     shell, system, words,
 };
 
 /// Something that was picked to be sent.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Picked {
     /// What the other side calls it, with `/` between the folders it is in
     pub name: String,
@@ -34,7 +35,7 @@ pub struct Picked {
     pub what: What,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum What {
     File(PathBuf),
     /// A picture that was copied. The file it is in is there for as long as this is.
@@ -123,20 +124,31 @@ pub struct Saved {
     pub section: Option<Section>,
 }
 
-/// By the transfers they came with.
-type AllSaved = Arc<Mutex<HashMap<u64, Vec<Saved>>>>;
+/// By the transfers they came with, and their places in these.
+type AllSaved = Arc<Mutex<HashMap<(u64, usize), Saved>>>;
+
+/// What a transfer sends.
+#[derive(Clone)]
+struct Sent {
+    files: Arc<Vec<Picked>>,
+    sending: Arc<Sending>,
+}
 
 #[derive(Default)]
 pub struct Transfers {
     pub state: State,
     /// What the others see this computer as
     pub name: SharedString,
-    /// Whether the page shows what others send, rather than sending
-    pub receives: bool,
+    /// How new the state is
+    seen: u64,
     /// What is to be sent
     pub files: Arc<Vec<Picked>>,
     /// The device that was pressed without any files, while some are picked for it
     pub waiting: Option<Device>,
+    /// Whether files are being offered right now
+    beginning: bool,
+    /// By the transfers
+    sent: HashMap<u64, Sent>,
     /// Whether this computer couldn't be put on the network
     pub failed: bool,
     /// How much room there is for what is offered, in bytes
@@ -150,23 +162,24 @@ pub struct Transfers {
 }
 
 impl Transfers {
-    /// The last files that went to the device `id`, or go there.
-    pub fn to(&self, id: &str) -> Option<&Transfer> {
-        let mut transfers = self.state.transfers.iter();
-        transfers.find(|transfer| transfer.sending && transfer.device.id == id)
+    pub fn transfer(&self, id: u64) -> Option<&Transfer> {
+        self.state.transfers.iter().find(|it| it.id == id)
     }
 
-    /// Those that come from others, or came.
-    pub fn incoming(&self) -> impl Iterator<Item = &Transfer> {
+    /// What goes on with the device `id`.
+    pub fn with(&self, id: &str) -> Option<&Transfer> {
+        self.running().find(|transfer| transfer.device.id == id)
+    }
+
+    fn running(&self) -> impl Iterator<Item = &Transfer> {
         let transfers = self.state.transfers.iter();
-        transfers.filter(|transfer| !transfer.sending)
+        transfers.filter(|transfer| !transfer.has_ended())
     }
 
-    /// The devices that can be sent to, and those that are gone but whose last transfer says how it
-    /// ended.
+    /// The devices that can be sent to, and those that are gone but whose transfer still goes on.
     pub fn devices(&self) -> Vec<Device> {
         let mut devices = self.state.devices.clone();
-        for transfer in self.state.transfers.iter().filter(|it| it.sending) {
+        for transfer in self.running() {
             if !devices.iter().any(|device| device.id == transfer.device.id) {
                 devices.push(transfer.device.clone());
             }
@@ -174,21 +187,29 @@ impl Transfers {
         devices
     }
 
+    /// What was picked as the file at `index` of the transfer `id`, if it was sent from here.
+    pub fn sent(&self, id: u64, index: usize) -> Option<&Picked> {
+        self.sent.get(&id)?.files.get(index)
+    }
+
     /// How large the picked files are together.
     pub fn size(&self) -> u64 {
         self.files.iter().map(|file| file.size).sum()
     }
 
-    /// Where the files of the transfer `id` are.
-    pub fn saved(&self, id: u64) -> Vec<Saved> {
-        let saved = self.saved.lock().unwrap_or_else(PoisonError::into_inner);
-        saved.get(&id).cloned().unwrap_or_default()
+    /// Where the file at `index` of the transfer `id` is, if it came.
+    pub fn saved(&self, id: u64, index: usize) -> Option<Saved> {
+        lock(&self.saved).get(&(id, index)).cloned()
     }
 
     #[cfg(feature = "capture")]
-    pub fn save(&mut self, id: u64, saved: Vec<Saved>) {
-        self.saved.lock().unwrap().insert(id, saved);
+    pub fn save(&mut self, id: u64, index: usize, saved: Saved) {
+        lock(&self.saved).insert((id, index), saved);
     }
+}
+
+fn lock(saved: &AllSaved) -> MutexGuard<'_, HashMap<(u64, usize), Saved>> {
+    saved.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// How `transfer` goes or went, and whether that isn't as it should be.
@@ -269,18 +290,15 @@ fn look_into(path: &Path, name: String, found: &mut Vec<Picked>) {
     }
 }
 
-/// Offers `files` to the device `id`, and sends those that it wants. Says whether it was there at all.
-fn send(nearby: &Nearby, id: &str, files: &[Picked]) -> bool {
-    let outgoing = files.iter().map(Picked::outgoing);
-    let Some(sending) = nearby.send(id, outgoing.collect()) else {
-        return false;
-    };
-    for index in sending.answer() {
-        if !sending.send(index, files[index].open()) {
-            break;
+impl Sent {
+    /// Waits for the other side to say what it wants, and sends that.
+    fn send(&self) {
+        for index in self.sending.answer() {
+            if !self.sending.send(index, self.files[index].open()) {
+                break;
+            }
         }
     }
-    true
 }
 
 /// What there is to send of what was `copied`.
@@ -370,15 +388,16 @@ impl Folders {
     }
 }
 
-/// Saves what comes with `receiving` until it has ended, and gives `saved` each file that is there.
-fn receive(receiving: &Receiving, saved: impl Fn(Saved) + Sync) {
+/// Saves what comes with `receiving` until it has ended, and gives `saved` each file that is there with
+/// its place among them.
+fn receive(receiving: &Receiving, saved: impl Fn(usize, Saved) + Sync) {
     let folders = Folders::default();
     thread::scope(|scope| {
         while let Some(arriving) = receiving.next() {
             let (saved, folders) = (&saved, &folders);
             scope.spawn(move || {
                 let result = save(&arriving, folders);
-                arriving.end(result.map(saved));
+                arriving.end(result.map(|file| saved(arriving.index(), file)));
             });
         }
     });
@@ -450,9 +469,10 @@ impl SomeApp {
             return;
         }
         self.transfers.watching = Some(cx.spawn(async move |app, cx| {
-            let (mut seen, mut state) = nearby.state();
+            let mut now = nearby.state();
             loop {
-                let updated = app.update(cx, |app, cx| app.nearby_is(state, cx));
+                let seen = now.0;
+                let updated = app.update(cx, |app, cx| app.catch_up(now, cx));
                 if updated.is_err() {
                     return;
                 }
@@ -460,47 +480,53 @@ impl SomeApp {
                 let Some(next) = away(cx, move || nearby.state_after(seen)).await else {
                     return;
                 };
-                (seen, state) = next;
+                now = next;
             }
         }));
     }
 
-    /// Whether the transfers are on screen.
-    pub fn shows_transfers(&self) -> bool {
+    /// Shows the `state` there was at `seen`, unless a newer one is known.
+    fn catch_up(&mut self, (seen, state): (u64, State), cx: &mut Context<Self>) {
+        if seen >= self.transfers.seen {
+            self.transfers.seen = seen;
+            self.nearby_is(state, cx);
+        }
+    }
+
+    /// Whether the devices are on screen.
+    fn shows_devices(&self) -> bool {
         !self.player_open && self.pages.last() == Some(&Page::Transfer)
     }
 
-    /// Whether the side of the page that `transfer` is on can be seen.
-    fn shows(&self, transfer: &Transfer) -> bool {
-        self.shows_transfers() && self.transfers.receives != transfer.sending
+    /// Whether the transfer `id` is on screen.
+    fn shows(&self, id: u64) -> bool {
+        !self.player_open && self.pages.last() == Some(&Page::Moving(id))
     }
 
-    /// Has the devices looked for only while they are on screen. What ended is left out once it was
-    /// seen. Called once in every frame.
+    /// Has the devices looked for only while they are on screen, and leaves out what ended once there
+    /// is no way to it any more. Called once in every frame.
     pub fn look_nearby(&mut self) {
-        let looking = self.shows_transfers();
-        if mem::replace(&mut self.transfers.looking, looking) == looking {
-            return;
+        let looking = self.shows_devices();
+        if mem::replace(&mut self.transfers.looking, looking) != looking
+            && let Some(nearby) = &self.services.nearby
+        {
+            nearby.look(looking);
         }
-        let Some(nearby) = &self.services.nearby else {
-            return;
-        };
-        nearby.look(looking);
-        if !looking {
-            for transfer in self.transfers.state.transfers.iter() {
-                if transfer.has_ended() {
-                    nearby.forget(transfer.id);
-                }
-            }
+        let ended = self.transfers.state.transfers.iter();
+        let ended = ended.filter(|transfer| transfer.has_ended());
+        let left: Vec<u64> = ended
+            .map(|transfer| transfer.id)
+            .filter(|id| !self.has_page(&Page::Moving(*id)) && !self.message_leads_to(*id))
+            .collect();
+        for id in left {
+            self.forget_transfer(id);
         }
     }
 
     /// Whether the devices are on screen and can be looked for anew.
     pub fn can_refresh_devices(&self) -> bool {
-        let Transfers {
-            state, receives, ..
-        } = &self.transfers;
-        self.shows_transfers() && !receives && state.visible && !state.refreshing
+        let state = &self.transfers.state;
+        self.shows_devices() && state.visible && !state.refreshing
     }
 
     /// Looks for devices at every address, also if some are there already.
@@ -535,15 +561,25 @@ impl SomeApp {
         }
 
         for transfer in ended {
-            let in_library = |saved: &Saved| saved.section.is_some();
-            if self.transfers.saved(transfer.id).iter().any(in_library) && self.device.is_known() {
+            let id = transfer.id;
+            let in_library = |index| {
+                let saved = self.transfers.saved(id, index);
+                saved.is_some_and(|saved| saved.section.is_some())
+            };
+            if self.device.is_known() && (0..transfer.count()).any(in_library) {
                 self.look_through_device(cx);
             }
-            if !self.shows(&transfer) && transfer.stage != Stage::Ended(End::StoppedHere) {
+            if !self.shows(id) && transfer.stage != Stage::Ended(End::StoppedHere) {
                 let (said, _) = status(&transfer);
                 let message = format!("{}: {said}", transfer.device.name);
-                self.say_of_transfer(message, !transfer.sending, cx);
+                self.say_of_transfer(message, id, cx);
             }
+        }
+        // What was asked about is over.
+        if let Some(Dialog::StopTransfer(id)) = self.dialog
+            && self.transfers.transfer(id).is_none_or(Transfer::has_ended)
+        {
+            self.dialog = None;
         }
         if let Some(offer) = offer {
             self.transfers.room = None;
@@ -560,12 +596,19 @@ impl SomeApp {
         cx.notify();
     }
 
-    /// Opens the page of the transfers, over its tab, on the side that `receives` or the one that sends.
-    pub fn open_transfers(&mut self, receives: bool, cx: &mut Context<Self>) {
+    /// Opens the page that files are sent from, over its tab.
+    pub fn open_transfers(&mut self, cx: &mut Context<Self>) {
         self.go_to_root(Tab::Tools);
-        self.transfers.receives = receives;
         self.open(Page::Transfer);
         self.join_nearby(cx);
+    }
+
+    /// Opens the transfer `id` over that page.
+    pub fn open_transfer(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.open_transfers(cx);
+        if self.transfers.transfer(id).is_some() {
+            self.open(Page::Moving(id));
+        }
     }
 
     /// Whether what is on screen takes files to send.
@@ -633,7 +676,6 @@ impl SomeApp {
     /// Adds the files that were dropped on the page to what is to be sent.
     pub fn drop_files(&mut self, paths: &ExternalPaths, cx: &mut Context<Self>) {
         let paths = paths.paths().to_vec();
-        self.transfers.receives = false;
         self.add_found(cx, texts::transfer_no_files(), async move |cx| {
             Some(away(cx, move || look_at(&paths)).await)
         });
@@ -725,26 +767,60 @@ impl SomeApp {
         self.send_files(device, self.transfers.files.clone(), cx);
     }
 
+    /// Offers `files` to `device`, and shows how that goes.
     fn send_files(&mut self, device: &Device, files: Arc<Vec<Picked>>, cx: &mut Context<Self>) {
-        let last = self.transfers.to(&device.id);
-        if last.is_some_and(|last| !last.has_ended()) {
-            return;
-        }
         let Some(nearby) = self.services.nearby.clone() else {
             return;
         };
-        if let Some(last) = last {
-            nearby.forget(last.id);
+        if mem::replace(&mut self.transfers.beginning, true) {
+            return;
         }
-        let (id, name) = (device.id.clone(), device.name.clone());
+        let (id, name, offered) = (device.id.clone(), device.name.clone(), files.clone());
         cx.spawn(async move |app, cx| {
-            let was_there = away(cx, move || send(&nearby, &id, &files)).await;
-            if !was_there {
-                let _ = app.update(cx, |app, cx| {
+            let begun = away(cx, move || {
+                let outgoing = offered.iter().map(Picked::outgoing);
+                let sending = nearby.send(&id, outgoing.collect())?;
+                Some((Arc::new(sending), nearby.state()))
+            });
+            let begun = begun.await;
+            let _ = app.update(cx, |app, cx| {
+                app.transfers.beginning = false;
+                let Some((sending, now)) = begun else {
                     app.say(format!("{name}: {}", texts::transfer_unreachable()), cx);
-                    cx.notify();
-                });
-            }
+                    return cx.notify();
+                };
+                let id = sending.id();
+                app.catch_up(now, cx);
+                app.go_on(Sent { files, sending });
+                if app.picks_files() {
+                    app.open(Page::Moving(id));
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn go_on(&mut self, sent: Sent) {
+        self.transfers.sent.insert(sent.sending.id(), sent.clone());
+        blocking::unblock(move || sent.send()).detach();
+    }
+
+    /// Offers the file at `index` of the transfer `id` once more, which didn't arrive.
+    pub fn send_again(&mut self, id: u64, index: usize, cx: &mut Context<Self>) {
+        let Some(Sent { files, sending }) = self.transfers.sent.get(&id).cloned() else {
+            return;
+        };
+        cx.spawn(async move |app, cx| {
+            let Some(sending) = away(cx, move || sending.again(index)).await else {
+                return;
+            };
+            let sending = Arc::new(sending);
+            let _ = app.update(cx, |app, _| {
+                // It can have been left meanwhile.
+                if app.transfers.sent.contains_key(&id) {
+                    app.go_on(Sent { files, sending });
+                }
+            });
         })
         .detach();
     }
@@ -757,22 +833,23 @@ impl SomeApp {
         let Some(nearby) = self.services.nearby.clone() else {
             return;
         };
-        let (all, from) = (self.transfers.saved.clone(), offer.from.name.clone());
+        let receiving = nearby.accept(&offer.id);
+        self.catch_up(nearby.state(), cx);
+        let Some(receiving) = receiving else {
+            return;
+        };
+        let (id, saved) = (receiving.id(), self.transfers.saved.clone());
         let receiving = blocking::unblock(move || {
-            let Some(receiving) = nearby.accept(&offer.id) else {
-                return;
-            };
-            let id = receiving.id();
-            receive(&receiving, |saved| {
-                let mut all = all.lock().unwrap_or_else(PoisonError::into_inner);
-                all.entry(id).or_default().push(saved);
+            receive(&receiving, |index, file| {
+                lock(&saved).insert((id, index), file);
             });
         });
         receiving.detach();
-        if self.shows_transfers() {
-            self.transfers.receives = true;
+        let page = self.pages.last().filter(|_| !self.player_open);
+        if let Some(Page::Transfer | Page::PickedFiles | Page::Moving(_)) = page {
+            self.open(Page::Moving(id));
         } else {
-            self.say_of_transfer(texts::transfer_receiving(from), true, cx);
+            self.say_of_transfer(texts::transfer_receiving(&offer.from.name), id, cx);
         }
     }
 
@@ -780,6 +857,7 @@ impl SomeApp {
         let offer = self.transfers.state.offer.take();
         if let (Some(offer), Some(nearby)) = (offer, &self.services.nearby) {
             nearby.refuse(&offer.id);
+            self.transfers.seen = nearby.state().0;
         }
     }
 
@@ -797,26 +875,72 @@ impl SomeApp {
         let text = texts.remove(0);
         if let Some(nearby) = &self.services.nearby {
             nearby.close_text(&text.id);
+            self.transfers.seen = nearby.state().0;
         }
     }
 
-    /// Opens the part of the library that shows what came.
-    pub fn show_in_library(&mut self, section: Section) {
-        self.go_to_root(Tab::Library);
-        self.show_section(section);
+    /// Leaves the page of a transfer, if one is on top. One that still goes on is only left once the user
+    /// is sure. Says whether there was one.
+    pub fn leave_transfer(&mut self) -> bool {
+        let Some(Page::Moving(id)) = self.pages.last().cloned() else {
+            return false;
+        };
+        let transfer = self.transfers.transfer(id);
+        if transfer.is_some_and(|transfer| transfer.stage == Stage::Moving) {
+            self.ask(Dialog::StopTransfer(id));
+        } else {
+            self.finish_transfer(id);
+        }
+        true
     }
 
-    pub fn stop_transfer(&mut self, id: u64) {
+    /// Closes the transfer `id`, and stops it if it goes on. What was sent whole isn't picked any more.
+    pub fn finish_transfer(&mut self, id: u64) {
+        let transfer = self.transfers.transfer(id);
+        let is_done = |transfer: &Transfer| {
+            transfer.stage == Stage::Ended(End::Done) && transfer.failed() == 0
+        };
+        let sent = self.transfers.sent.get(&id);
+        if transfer.is_some_and(is_done)
+            && let Some(sent) = sent
+        {
+            let sent: HashSet<&Picked> = sent.files.iter().collect();
+            let picked = Arc::make_mut(&mut self.transfers.files);
+            picked.retain(|file| !sent.contains(file));
+        }
         if let Some(nearby) = &self.services.nearby {
             nearby.stop(id);
         }
+        self.forget_transfer(id);
+        self.retain_pages(|_, page| *page != Page::Moving(id));
     }
 
-    pub fn forget_transfer(&mut self, id: u64) {
+    fn forget_transfer(&mut self, id: u64) {
         self.transfers.state.transfers.retain(|it| it.id != id);
+        self.transfers.sent.remove(&id);
+        lock(&self.transfers.saved).retain(|(transfer, _), _| *transfer != id);
         if let Some(nearby) = &self.services.nearby {
             nearby.forget(id);
+            self.transfers.seen = nearby.state().0;
         }
+    }
+
+    /// Opens the file at `index` that came with the transfer `id`: a song or a video here, and any other
+    /// as Windows does.
+    pub fn open_received(&mut self, id: u64, index: usize, cx: &mut Context<Self>) {
+        let Some(Saved { path, .. }) = self.transfers.saved(id, index) else {
+            return;
+        };
+        cx.spawn(async move |app, cx| {
+            let file = path.clone();
+            let found = away(cx, move || local::read_one(&file)).await;
+            let _ = app.update(cx, |app, cx| match found {
+                Some(Media::Song(song)) => app.play_song(song, cx),
+                Some(Media::Video(video)) => app.play_video(video, cx),
+                _ => cx.open_with_system(&path),
+            });
+        })
+        .detach();
     }
 }
 
@@ -915,8 +1039,8 @@ mod tests {
         let folder = Folder::new();
         std::fs::write(folder.0.join("inner").join("Other.txt"), "other").unwrap();
         app.update(cx, |app, cx| {
-            app.open_transfers(true, cx);
-            assert!(app.shows_transfers());
+            app.open_transfers(cx);
+            assert!(app.shows_devices());
             cx.notify();
         });
         cx.run_until_parked();
@@ -937,7 +1061,6 @@ mod tests {
             let files = [file("Example.txt", 7), file("inner/Other.txt", 5)];
             assert_eq!(*app.transfers.files, files);
             assert_eq!(files[1].title(), "Other.txt");
-            assert!(!app.transfers.receives, "they are to be sent");
             assert!(app.message.is_none());
 
             app.open(Page::PickedFiles);
@@ -975,7 +1098,7 @@ mod tests {
         let mut paste = |entries| {
             cx.write_to_clipboard(ClipboardItem { entries });
             app.update(cx, |app, cx| {
-                app.open_transfers(false, cx);
+                app.open_transfers(cx);
                 app.remove_file(None);
                 cx.notify();
             });
@@ -1008,7 +1131,7 @@ mod tests {
     fn a_text_is_written_and_changed(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         app.update(cx, |app, cx| {
-            app.open_transfers(false, cx);
+            app.open_transfers(cx);
             cx.notify();
         });
         cx.run_until_parked();
@@ -1050,7 +1173,7 @@ mod tests {
         let (app, cx) = open(cx);
         let device = sample::devices(1).remove(0);
         app.update(cx, |app, cx| {
-            app.open_transfers(false, cx);
+            app.open_transfers(cx);
             app.send_picked(&device, cx);
             assert_eq!(app.dialog, Some(Dialog::AddFiles));
             assert_eq!(app.transfers.waiting.as_ref(), Some(&device));
@@ -1069,7 +1192,7 @@ mod tests {
     fn the_devices_can_be_refreshed_where_they_are(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
         app.update(cx, |app, cx| {
-            app.open_transfers(false, cx);
+            app.open_transfers(cx);
             cx.notify();
         });
         // What was drawn last is what is refreshed.
@@ -1081,8 +1204,8 @@ mod tests {
             app.transfers.state.refreshing = true;
             assert!(!app.can_refresh());
             app.transfers.state.refreshing = false;
-            app.transfers.receives = true;
-            assert!(!app.can_refresh(), "there are none on this side");
+            app.open(Page::PickedFiles);
+            assert!(!app.can_refresh(), "they aren't on screen");
         });
     }
 
@@ -1135,18 +1258,87 @@ mod tests {
             // Once is enough.
             app.nearby_is(with(Stage::Ended(End::Done)), cx);
             assert!(app.message.is_none());
+            assert_eq!(app.pages, [], "nothing opens by itself");
+
             // On its own page it says so itself.
-            app.open_transfers(false, cx);
             app.nearby_is(with(Stage::Moving), cx);
+            app.open_transfer(0, cx);
+            assert_eq!(app.pages, [Page::Transfer, Page::Moving(0)]);
             app.nearby_is(with(Stage::Ended(End::Lost)), cx);
             assert!(app.message.is_none());
-            // But not on the side of what is received.
-            app.open_transfers(true, cx);
+
+            // But not on the one before.
+            app.open_transfers(cx);
             app.nearby_is(with(Stage::Moving), cx);
+            assert_eq!(app.transfers.devices(), sample::devices(1));
             app.nearby_is(with(Stage::Ended(End::Lost)), cx);
             assert!(app.message.is_some());
-            // The device is gone, but not what became of the files.
-            assert_eq!(app.transfers.devices(), sample::devices(1));
+            assert_eq!(app.transfers.devices(), [], "the device is gone");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn what_ended_is_there_as_long_as_something_leads_to_it(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        app.update(cx, |app, cx| {
+            let ended = Stage::Ended(End::Done);
+            let state = State {
+                transfers: vec![
+                    sample::a_transfer(0, true, ended),
+                    sample::a_transfer(1, true, ended),
+                    sample::a_transfer(2, true, Stage::Moving),
+                ],
+                ..State::default()
+            };
+            app.open_transfers(cx);
+            app.open(Page::Moving(0));
+            app.nearby_is(state, cx);
+            let known = |app: &SomeApp| -> Vec<u64> {
+                let transfers = app.transfers.state.transfers.iter();
+                transfers.map(|transfer| transfer.id).collect()
+            };
+            app.look_nearby();
+            assert_eq!(known(app), [0, 1, 2], "a page and a message lead to them");
+            app.message = None;
+            app.go(Tab::Library);
+            app.look_nearby();
+            assert_eq!(known(app), [0, 2], "the page is only behind another tab");
+            app.go_to_root(Tab::Tools);
+            app.look_nearby();
+            assert_eq!(known(app), [2]);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_transfer_that_goes_on_is_left_only_if_the_user_is_sure(cx: &mut TestAppContext) {
+        let (app, cx) = open(cx);
+        let with = |stage| State {
+            transfers: vec![sample::a_transfer(0, true, stage)],
+            ..State::default()
+        };
+        let open = |app: &mut SomeApp, stage, cx: &mut Context<SomeApp>| {
+            app.nearby_is(with(stage), cx);
+            app.open_transfer(0, cx);
+            cx.notify();
+        };
+        let mut leave = |stage| {
+            app.update(cx, |app, cx| open(app, stage, cx));
+            cx.run_until_parked();
+            cx.simulate_keystrokes("escape");
+            cx.run_until_parked();
+            app.read_with(cx, |app, _| (app.dialog, app.pages.len()))
+        };
+        for stage in [Stage::Asking, Stage::Ended(End::Refused)] {
+            assert_eq!(leave(stage), (None, 1), "nothing is lost with it");
+        }
+        assert_eq!(leave(Stage::Moving), (Some(Dialog::StopTransfer(0)), 2));
+        app.update(cx, |app, cx| {
+            // There is nothing to stop any more.
+            app.nearby_is(with(Stage::Ended(End::Done)), cx);
+            assert_eq!((app.dialog, app.pages.len()), (None, 2));
+            app.finish_transfer(0);
+            assert_eq!(app.pages, [Page::Transfer]);
+            assert_eq!(app.transfers.state.transfers, []);
         });
     }
 }

@@ -2,7 +2,7 @@ use std::path::Path;
 
 use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
-use some_core::nearby::{Device, End, Kind, Offered, Stage, Text, Transfer};
+use some_core::nearby::{Device, End, Failure, Fate, Kind, Offered, Stage, Text, Transfer};
 
 use crate::{
     app::{Dialog, Page, SomeApp},
@@ -23,31 +23,18 @@ const BUTTON: f32 = 40.;
 /// How high the places are where there is nothing yet.
 const PLACE: f32 = 232.;
 
-/// Sending files to the devices nearby, and receiving theirs, a side each. To send, the files are
-/// picked first, and the device under them.
-pub fn page(app: &SomeApp, ui: &Ui, window: &mut Window, cx: &mut App) -> Div {
-    let receives = app.transfers.receives;
-    let sides = [
-        (false, "upload", texts::transfer_send()),
-        (true, "download", texts::transfer_receive()),
-    ];
-    let sides = sides.map(|(value, symbol, label)| {
-        let show = ui.act(move |app, _, _| app.transfers.receives = value);
-        (value == receives, symbol, label, show)
-    });
-    let switcher = switcher("transfer-side", sides, window, cx);
-    let parts = if receives {
-        [arrivals(app, ui), Some(readiness(app, ui))]
-    } else {
-        [Some(selection(app, ui)), Some(devices(app, ui))]
-    };
+/// Whether the card of a transfer says more about it than how far it is.
+pub const DETAILS: &str = "transfer-details";
+
+/// Sending files to the devices nearby: what is to be sent, and the devices under it.
+pub fn page(app: &SomeApp, ui: &Ui) -> Div {
     let content = column()
         .gap(rem(GROUP_GAP))
-        .children(parts.into_iter().flatten());
-    let key = if receives { "receive" } else { "send" };
+        .child(selection(app, ui))
+        .child(devices(app, ui));
     let page = under_bar(
-        page_bar(ui, texts::transfer_title(), Some(switcher), None),
-        scroll_page(ui, key, 0., content),
+        page_bar(ui, texts::transfer_title(), None, None),
+        scroll_page(ui, "transfer", 0., content),
     );
     takes_files(ui, page)
 }
@@ -346,7 +333,7 @@ fn devices(app: &SomeApp, ui: &Ui) -> Div {
     let panel = if !devices.is_empty() && !app.transfers.failed {
         segments(devices.len(), |index, corners| {
             let device = &devices[index];
-            device_row(ui, index, device, app.transfers.to(&device.id), corners)
+            device_row(ui, index, device, app.transfers.with(&device.id), corners)
         })
     } else {
         trouble(app, ui).unwrap_or_else(|| {
@@ -372,26 +359,7 @@ fn refresh_button(app: &SomeApp, ui: &Ui) -> AnyElement {
         return place.child(sign).into_any_element();
     }
     let refresh = ui.act(|app, _, cx| app.refresh_devices(cx));
-    icon_button("refresh-devices", "refresh", texts::refresh(), refresh)
-}
-
-/// Whether others can send to this computer now, and what happens when they do.
-fn readiness(app: &SomeApp, ui: &Ui) -> Div {
-    trouble(app, ui).unwrap_or_else(|| {
-        let sign = shaped_icon("nearby-ready", ShapeKind::Sunny, "computer", SIGN);
-        let message = texts::transfer_ready_message(&app.transfers.name);
-        place(sign, texts::transfer_ready(), Some(message.into()))
-    })
-}
-
-/// What others send, and what they have sent.
-fn arrivals(app: &SomeApp, ui: &Ui) -> Option<Div> {
-    let incoming: Vec<&Transfer> = app.transfers.incoming().collect();
-    (!incoming.is_empty()).then(|| {
-        segments(incoming.len(), |index, corners| {
-            received(app, ui, incoming[index], corners)
-        })
-    })
+    icon_button("refresh-devices", "sync", texts::transfer_search(), refresh)
 }
 
 /// A panel that says in words how it is, where there is nothing else to show.
@@ -416,57 +384,52 @@ fn place(sign: Div, title: &'static str, message: Option<SharedString>) -> Div {
         .child(words)
 }
 
-/// How far a transfer has come, under what is said about it.
-fn bar(transfer: &Transfer) -> Option<Div> {
-    let value = match transfer.stage {
-        Stage::Asking => None,
-        Stage::Moving => Some(transfer.progress()),
-        Stage::Ended(_) => return None,
-    };
-    let id = ElementId::from(("transfer-progress", transfer.id));
-    let (said, _) = status(transfer);
-    let bar = LinearProgress::new(id, said).wavy().value(value);
-    Some(div().w_full().pt(rem(8.)).child(bar))
+/// The picture of a device.
+fn device_picture(id: &str, kind: Kind) -> Div {
+    let shape = MaterialShape::new(ElementId::from(id.to_owned()), pictures::shape(id));
+    let shape = shape.size(ROW_COVER).color(ColorRole::SECONDARY_CONTAINER);
+    let ink = ColorRole::ON_SECONDARY_CONTAINER;
+    let symbol = glyph(filled(symbol(kind)), 24., ink);
+    div()
+        .relative()
+        .size(rem(ROW_COVER))
+        .flex_shrink_0()
+        .child(shape)
+        .child(row().absolute().inset_0().justify_center().child(symbol))
 }
 
-fn stop_button(ui: &Ui, id: u64) -> AnyElement {
-    icon_button(
-        ("stop-transfer", id),
-        "close",
-        texts::stop(),
-        ui.act(move |app, _, _| app.stop_transfer(id)),
-    )
+/// `device` as a row, which says what kind it is.
+fn row_of(id: impl Into<ElementId>, device: &Device) -> Row {
+    let row = Row::new(
+        id,
+        device.name.clone(),
+        device_picture(&device.id, device.kind),
+    );
+    match &device.model {
+        Some(model) => row.details(model.clone()),
+        None => row,
+    }
 }
 
-/// A device to send to, which also says how that goes. It takes files that are dropped on it.
+/// A device to send to, or how what goes on with it goes. It takes files that are dropped on it.
 fn device_row(
     ui: &Ui,
     index: usize,
     device: &Device,
-    last: Option<&Transfer>,
+    moving: Option<&Transfer>,
     corners: Corners<Pixels>,
 ) -> Div {
-    let picture = art(None, &device.id, symbol(device.kind), ROW_COVER);
-    let mut row = Row::new(("device", index), device.name.clone(), picture).corners(corners);
-    let said = last.map(status);
-    let (details, failed) =
-        said.unwrap_or_else(|| (device.model.clone().unwrap_or_default(), false));
-    if !details.is_empty() {
-        row = row.details(details);
-    }
-    row = row.failed(failed);
-    let moving = last.filter(|last| !last.has_ended());
+    let line = row_of(("device", index), device).corners(corners);
     if let Some(moving) = moving {
-        let row = row.trailing(stop_button(ui, moving.id));
-        return row.below(bar(moving)).still();
+        let sign = glyph(icon("chevron_right"), 24., ColorRole::ON_SURFACE_VARIANT);
+        return line
+            .details(status(moving).0)
+            .ending(div().px(rem(8.)).child(sign))
+            .on_click(ui.open(Page::Moving(moving.id)));
     }
-    let is_done = last.is_some_and(|last| last.stage == Stage::Ended(End::Done)) && !failed;
-    let sign = match is_done {
-        true => glyph(filled("check_circle"), 24., ColorRole::PRIMARY),
-        false => glyph(icon("send"), 24., ColorRole::ON_SURFACE_VARIANT),
-    };
+    let sign = glyph(icon("send"), 24., ColorRole::ON_SURFACE_VARIANT);
     let (sent_to, dropped_on) = (device.clone(), device.clone());
-    row.ending(div().px(rem(8.)).child(sign))
+    line.ending(div().px(rem(8.)).child(sign))
         .on_click(ui.act(move |app, _, cx| app.send_picked(&sent_to, cx)))
         .drag_over::<ExternalPaths>(|style, _, _, _| {
             style.bg(color(ColorRole::SECONDARY_CONTAINER))
@@ -476,62 +439,286 @@ fn device_row(
         }))
 }
 
-/// What another device sends, or where it is once it is there.
-fn received(app: &SomeApp, ui: &Ui, transfer: &Transfer, corners: Corners<Pixels>) -> Div {
-    let (id, device) = (transfer.id, &transfer.device);
-    let (details, failed) = status(transfer);
-    let picture = art(None, &device.id, symbol(device.kind), ROW_COVER);
-    let line = Row::new(("received", id), device.name.clone(), picture)
-        .corners(corners)
-        .details(details)
-        .failed(failed);
-    if !transfer.has_ended() {
-        return line
-            .trailing(stop_button(ui, id))
-            .below(bar(transfer))
-            .still();
-    }
-    let saved = app.transfers.saved(id);
-    let in_library = saved.iter().find_map(|saved| saved.section);
-    let in_downloads = saved.iter().rfind(|saved| saved.section.is_none());
-    let button = |id: ElementId, symbol, label| {
-        material_button(id, ButtonVariant::Tonal)
-            .icon(icon(symbol))
-            .child(label)
+/// The transfer `id`, from when it is offered until the user is done with it.
+pub fn moving(app: &SomeApp, ui: &Ui, id: u64) -> Div {
+    let Some(transfer) = app.transfers.transfer(id) else {
+        return div();
     };
-    let library = in_library.map(|section| {
-        button(
-            ("show-library", id).into(),
-            "folder",
-            texts::transfer_in_library(),
+    let is_done = transfer.stage == Stage::Ended(End::Done);
+    if transfer.has_begun() || is_done {
+        files_moving(app, ui, transfer)
+    } else {
+        asking(app, ui, transfer)
+    }
+}
+
+/// The two devices while the other one is asked, and what it said if it doesn't want anything.
+fn asking(app: &SomeApp, ui: &Ui, transfer: &Transfer) -> Div {
+    let id = transfer.id;
+    let here = Device {
+        id: app.transfers.name.to_string(),
+        name: app.transfers.name.to_string(),
+        model: Some("Windows".into()),
+        kind: Kind::Computer,
+    };
+    let arrow = glyph(icon("arrow_downward"), 24., ColorRole::ON_SURFACE_VARIANT);
+    let arrow = row().w_full().h(rem(56.)).justify_center().child(arrow);
+    let (said, ink) = match transfer.stage {
+        Stage::Ended(End::Refused) => (
+            texts::transfer_asking_declined().to_owned(),
+            ColorRole::ERROR,
+        ),
+        Stage::Ended(End::Busy) => (texts::transfer_asking_busy().to_owned(), ColorRole::ERROR),
+        Stage::Ended(_) => (status(transfer).0, ColorRole::ERROR),
+        _ => (status(transfer).0, ColorRole::ON_SURFACE),
+    };
+    let button = primary_button("leave-transfer", ButtonVariant::Tonal);
+    let button = match transfer.has_ended() {
+        true => button.child(texts::close()),
+        false => button.icon(icon("close")).child(texts::cancel()),
+    };
+    let foot = column()
+        .flex_1()
+        .items_center()
+        .justify_end()
+        .gap(rem(16.))
+        .pt(rem(32.))
+        .child(text(TypeRole::BodyLarge, ink, said).text_center())
+        .child(button.on_click(ui.act(move |app, _, _| app.finish_transfer(id))));
+    let content = column()
+        .child(row_of("this-device", &here).still())
+        .child(arrow)
+        .child(row_of("asked-device", &transfer.device).still())
+        .child(foot);
+    under_bar(
+        page_bar(ui, texts::transfer_asking_title(), None, None),
+        scroll_page(ui, "asking", 0., content),
+    )
+}
+
+/// How far a transfer is, over what becomes of each of its files.
+fn files_moving(app: &SomeApp, ui: &Ui, transfer: &Transfer) -> Div {
+    let title = match transfer.sending {
+        true => texts::transfer_sending_title(),
+        false => texts::transfer_receiving_title(),
+    };
+    // It stays while the files are scrolled under it.
+    let bar = column()
+        .w_full()
+        .flex_shrink_0()
+        .child(page_bar(ui, title, None, None))
+        .child(
+            div()
+                .px(rem(ui.inset()))
+                .pb(rem(ITEM_GAP))
+                .child(total(app, ui, transfer)),
+        );
+    let files = long_list(ui, "moving", transfer.count(), |index, corners| {
+        moving_row(app, ui, transfer, index, corners)
+    });
+    let content = column()
+        .pt(rem(GROUP_GAP - ITEM_GAP))
+        .child(header(texts::transfer_files()))
+        .child(files);
+    under_bar(bar, scroll_page(ui, "moving-files", 0., content))
+}
+
+/// How far all the files of a transfer are together.
+fn total(app: &SomeApp, ui: &Ui, transfer: &Transfer) -> Div {
+    let id = transfer.id;
+    let title = match transfer.stage {
+        Stage::Moving => match transfer.seconds_left() {
+            Some(left) => texts::transfer_total_left(words::length(left)),
+            None => texts::transfer_total().into(),
+        },
+        Stage::Ended(End::Done) if transfer.failed() > 0 => {
+            texts::transfer_finished_errors().into()
+        }
+        Stage::Ended(End::Done) => texts::transfer_finished().into(),
+        _ => status(transfer).0,
+    };
+    let bar = LinearProgress::new("transfer-total", title.clone());
+    let bar = match transfer.stage {
+        Stage::Asking => bar.wavy(),
+        Stage::Moving => bar.wavy().value(Some(transfer.progress())),
+        Stage::Ended(_) => bar.value(Some(transfer.progress())),
+    };
+    let detailed = app.is_on(DETAILS);
+    let facts = detailed.then(|| {
+        let mut facts = vec![
+            (texts::transfer_device(), transfer.device.name.clone()),
+            (
+                texts::transfer_files(),
+                format!("{} / {}", transfer.arrived(), transfer.count()),
+            ),
+            (
+                texts::transfer_size(),
+                format!(
+                    "{} / {}",
+                    words::size(transfer.moved()),
+                    words::size(transfer.size())
+                ),
+            ),
+        ];
+        if transfer.stage == Stage::Moving {
+            let speed = texts::transfer_speed_value(words::size(transfer.speed));
+            facts.push((texts::transfer_speed(), speed));
+        }
+        table(facts).pt(rem(12.))
+    });
+    let (symbol, label) = match detailed {
+        true => ("expand_less", texts::transfer_details_hide()),
+        false => ("expand_more", texts::transfer_details()),
+    };
+    let more = material_button(DETAILS, ButtonVariant::Text)
+        .icon(icon(symbol))
+        .child(label)
+        .on_click(ui.act(|app, _, _| app.toggle(DETAILS)));
+    let leave = match transfer.has_ended() {
+        true => material_button("finish-transfer", ButtonVariant::Filled)
+            .child(texts::transfer_done())
+            .on_click(ui.act(move |app, _, _| app.finish_transfer(id))),
+        false => material_button("stop-transfer", ButtonVariant::Tonal)
+            .icon(icon("close"))
+            .child(texts::cancel())
+            .on_click(ui.act(move |app, _, _| app.ask(Dialog::StopTransfer(id)))),
+    };
+    column()
+        .w_full()
+        .p(rem(16.))
+        .rounded(rem(CONTAINER_CORNER))
+        .bg(color(ColorRole::SURFACE_CONTAINER))
+        .child(text(TypeRole::TitleMedium, ColorRole::ON_SURFACE, title))
+        .child(div().w_full().pt(rem(12.)).child(bar))
+        .children(facts)
+        .child(
+            row()
+                .justify_end()
+                .gap(rem(ITEM_GAP))
+                .pt(rem(16.))
+                .child(more)
+                .child(leave),
         )
-        .on_click(ui.act(move |app, _, _| app.show_in_library(section)))
-    });
-    let downloads = in_downloads.map(|saved| {
-        let path = saved.path.clone();
-        button(
-            ("show-downloads", id).into(),
-            "download",
-            texts::transfer_in_downloads(),
+}
+
+/// What the `facts` are and what they say, in two columns.
+fn table(facts: Vec<(&'static str, String)>) -> Div {
+    let (names, values): (Vec<_>, Vec<_>) = facts.into_iter().unzip();
+    let lines =
+        |ink: ColorRole| move |said: SharedString| text(TypeRole::BodyMedium, ink, said).truncate();
+    let names = names.into_iter().map(SharedString::from);
+    let values = values.into_iter().map(SharedString::from);
+    let side = || column().gap(rem(4.));
+    row()
+        .w_full()
+        .gap(rem(16.))
+        .child(
+            side()
+                .flex_shrink_0()
+                .children(names.map(lines(ColorRole::ON_SURFACE_VARIANT))),
         )
-        .on_click(move |_, _, cx| cx.reveal_path(&path))
-    });
-    let has_any = library.is_some() || downloads.is_some();
-    let places = has_any.then(|| {
-        row()
-            .gap(rem(ITEM_GAP))
-            .flex_wrap()
-            .pt(rem(12.))
-            .children(library)
-            .children(downloads)
-    });
-    let close = icon_button(
-        ("forget-transfer", id),
-        "close",
-        texts::close(),
-        ui.act(move |app, _, _| app.forget_transfer(id)),
-    );
-    line.trailing(close).below(places).still()
+        .child(
+            side()
+                .min_w_0()
+                .children(values.map(lines(ColorRole::ON_SURFACE))),
+        )
+}
+
+/// What becomes of the file at `index` of a transfer.
+fn moving_row(
+    app: &SomeApp,
+    ui: &Ui,
+    transfer: &Transfer,
+    index: usize,
+    corners: Corners<Pixels>,
+) -> Div {
+    let (id, file) = (transfer.id, &transfer.files[index]);
+    let saved = app.transfers.saved(id, index);
+    let (title, picture) = match app.transfers.sent(id, index) {
+        Some(sent) => (sent.title(), thumb_of(sent)),
+        None => {
+            let name = file.name.rsplit('/').next().unwrap_or_default();
+            let path = saved.as_ref().map(|saved| saved.path.as_path());
+            (name.to_owned().into(), thumb(name, path))
+        }
+    };
+    let line = Row::new(("moving", index), title, picture).corners(corners);
+    let size = words::size(file.size);
+    match file.fate {
+        Fate::Waiting => line
+            .details(format!("{size} · {}", texts::transfer_queued()))
+            .still(),
+        Fate::Unwanted => line.details(texts::transfer_skipped()).still(),
+        Fate::Moving => {
+            let bar = LinearProgress::new(("file-progress", index), file.name.to_string())
+                .wavy()
+                .value(Some(file.progress()));
+            let bar = row()
+                .w_full()
+                .h(rem(20.))
+                .gap(rem(16.))
+                .child(div().flex_1().min_w_0().child(bar))
+                .child(text(
+                    TypeRole::BodyMedium,
+                    ColorRole::ON_SURFACE_VARIANT,
+                    size,
+                ));
+            line.below(Some(bar)).still()
+        }
+        Fate::Arrived => {
+            let sign = glyph(filled("check_circle"), 24., ColorRole::PRIMARY);
+            let line = line.details(size).ending(div().px(rem(8.)).child(sign));
+            match saved {
+                Some(_) => line
+                    .on_click(ui.act(move |app, _, _| app.ask(Dialog::OpenReceived { id, index }))),
+                None => line.still(),
+            }
+        }
+        Fate::Failed(failure) => {
+            let again = (transfer.sending && transfer.has_ended()).then(|| {
+                icon_button(
+                    ("send-again", index),
+                    "refresh",
+                    texts::retry(),
+                    ui.act(move |app, _, cx| app.send_again(id, index, cx)),
+                )
+            });
+            let why = ui.act(move |app, _, _| app.ask(Dialog::WhyFailed(failure)));
+            let error = row()
+                .relative()
+                .self_start()
+                .h(rem(20.))
+                .gap(rem(4.))
+                .child(text(
+                    TypeRole::BodyMedium,
+                    ColorRole::ERROR,
+                    texts::transfer_error(),
+                ))
+                .child(glyph(filled("info"), 18., ColorRole::ERROR))
+                .child(tap(
+                    ("why-failed", index),
+                    texts::transfer_error_details(),
+                    all(10.),
+                    why,
+                ));
+            let line = line.below(Some(error));
+            match again {
+                Some(again) => line.trailing(again).still(),
+                None => line.still(),
+            }
+        }
+    }
+}
+
+/// Why a file didn't arrive.
+pub fn reason(failure: Failure) -> &'static str {
+    match failure {
+        Failure::Unread => texts::transfer_error_unread(),
+        Failure::Untaken => texts::transfer_error_untaken(),
+        Failure::Unsaved => texts::transfer_error_unsaved(),
+        Failure::Damaged => texts::transfer_error_damaged(),
+        Failure::Left => texts::transfer_error_left(),
+    }
 }
 
 /// Who a dialog is about: the picture of `device` and its name.
@@ -543,7 +730,7 @@ fn sender(device: &Device) -> Div {
     row()
         .w_full()
         .gap(rem(ROW_LEADING_GAP))
-        .child(art(None, &device.id, symbol(device.kind), ROW_COVER))
+        .child(device_picture(&device.id, device.kind))
         .child(name)
 }
 

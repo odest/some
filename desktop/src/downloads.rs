@@ -188,7 +188,7 @@ fn clear(folder: &Path, rested: Duration) {
 }
 
 /// A file that is put together, and deleted unless it is moved away.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq, Hash)]
 pub struct PartFile(PathBuf);
 
 impl PartFile {

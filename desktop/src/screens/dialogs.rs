@@ -158,6 +158,40 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
                     .disabled(app.text_input.read(cx).value().trim().is_empty())
                     .on_click(ui.act(|app, _, cx| app.finish_text(cx))),
             ),
+        Some(Dialog::StopTransfer(id)) => ask(
+            ui,
+            "cancel",
+            texts::transfer_stop_title().into(),
+            texts::transfer_stop_message(),
+            [texts::transfer_stop_continue(), texts::transfer_stop()],
+            move |app, _| app.finish_transfer(id),
+        ),
+        Some(Dialog::WhyFailed(failure)) => base
+            .headline(texts::transfer_error())
+            .supporting_text(super::transfer::reason(failure))
+            .action(button("close-dialog", texts::close())),
+        Some(Dialog::OpenReceived { id, index }) => {
+            let path = app.transfers.saved(id, index).map(|saved| saved.path);
+            let open = material_button("open-received", ButtonVariant::Text)
+                .child(texts::transfer_open())
+                .on_click(ui.act(move |app, _, cx| {
+                    app.dialog = None;
+                    app.open_received(id, index, cx);
+                }));
+            let show = material_button("show-received", ButtonVariant::Text)
+                .child(texts::media_show_in_folder())
+                .on_click(ui.act(move |app, _, cx| {
+                    app.dialog = None;
+                    if let Some(path) = &path {
+                        cx.reveal_path(path);
+                    }
+                }));
+            base.headline(texts::transfer_open_title())
+                .supporting_text(texts::transfer_open_message())
+                .action(open)
+                .action(show)
+                .action(button("close-dialog", texts::close()))
+        }
         Some(Dialog::Recognition) => base.label(texts::recognition_button()).content(body(
             app.recognition()
                 .map_or_else(div, |state| recognition(state, ui)),
@@ -174,9 +208,21 @@ fn confirm(
     action: &'static str,
     done: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
 ) -> MaterialDialog {
+    ask(ui, symbol, title, message, [texts::cancel(), action], done)
+}
+
+/// The same with what both buttons say, first the one that leaves everything as it is.
+fn ask(
+    ui: &Ui,
+    symbol: &'static str,
+    title: String,
+    message: impl Into<SharedString>,
+    [leave, action]: [&'static str; 2],
+    done: impl Fn(&mut SomeApp, &mut Context<SomeApp>) + 'static,
+) -> MaterialDialog {
     let close = ui.on(|app, _: &(), _, _| app.dialog = None);
     let cancel = material_button("cancel", ButtonVariant::Text)
-        .child(texts::cancel())
+        .child(leave)
         .on_click(ui.act(|app, _, _| app.dialog = None));
     let confirm = material_button("confirm", ButtonVariant::Text)
         .child(action)

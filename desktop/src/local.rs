@@ -329,6 +329,25 @@ pub fn picture(path: &Path) -> String {
     format!("{PICTURE}{}", path.display())
 }
 
+/// The song or the video in the file at `path`, as the library has it, or `None` if it is neither.
+pub fn read_one(path: &Path) -> Option<Media> {
+    let about = path.metadata().ok()?;
+    let seen = Seen {
+        path: path.to_owned(),
+        form: form(path).filter(|form| *form != Form::Picture)?,
+        size: about.len(),
+        changed: since_1970(about.modified()),
+        added: since_1970(about.created()),
+        away: false,
+        cover: None,
+    };
+    let tags = read_all(&[&seen]).pop()??;
+    Some(match seen.form {
+        Form::Video => Media::Video(video(&seen, &tags)),
+        _ => Media::Song(track(&seen, tags).song),
+    })
+}
+
 fn file(seen: &Seen) -> Option<File> {
     Some(File {
         path: seen.path.clone(),
