@@ -88,9 +88,4 @@
     <string name="transfer_open_failed">Bu dosyayı açabilecek bir uygulama yok</string>
     <!-- Opens the library, where the new song or video is -->
     <string name="media_in_library">Kitaplık\'ta göster</string>
-    <plurals name="transfer_offer_title">
-        <item quantity="one">%2$s %1$d dosya göndermek istiyor</item>
-        <item quantity="other">%2$s %1$d dosya göndermek istiyor</item>
-    </plurals>
-    <string name="transfer_offer_message">Müzik ve videolar kitaplığa, diğer dosyalar İndirilenler\'e kaydedilir.</string>
 </resources>

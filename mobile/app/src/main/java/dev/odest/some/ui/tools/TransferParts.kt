@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Subject
@@ -73,8 +71,6 @@ import dev.odest.some.ui.components.CoverRowHorizontalPadding
 import dev.odest.some.ui.components.CoverRowVerticalPadding
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeaderHeight
-import dev.odest.some.ui.components.IconRowHorizontalPadding
-import dev.odest.some.ui.components.IconRowVerticalPadding
 import dev.odest.some.ui.components.ItemGap
 import dev.odest.some.ui.components.RowCoverSize
 import dev.odest.some.ui.components.RowLeadingGap
@@ -285,40 +281,6 @@ internal fun PictureRow(
         Surface(onClick = onClick, shape = shape, color = color, modifier = row, content = content)
     } else {
         Surface(shape = shape, color = color, modifier = row, content = content)
-    }
-}
-
-/** A file with its [size], in words, and what can be done with it at the end. */
-@Composable
-internal fun FileRow(
-    name: String,
-    size: String,
-    shape: Shape,
-    modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceContainer,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Surface(shape = shape, color = color, modifier = modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = IconRowHorizontalPadding, vertical = IconRowVerticalPadding),
-        ) {
-            Icon(fileIcon(name), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(RowLeadingGap))
-            Column(Modifier.weight(1f)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                Text(
-                    text = size,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = SupportingGap),
-                )
-            }
-            trailing?.let {
-                Spacer(Modifier.width(ItemGap))
-                it()
-            }
-        }
     }
 }
 

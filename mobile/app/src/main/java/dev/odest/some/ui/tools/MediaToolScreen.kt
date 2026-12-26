@@ -89,8 +89,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.window.core.layout.WindowSizeClass
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.window.core.layout.WindowSizeClass
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
 import dev.odest.some.media.MediaTool
@@ -206,12 +206,15 @@ internal fun MediaToolScreen(
     }
 }
 
+/** Whether the window is as low as a phone's on its side. */
+@Composable
+internal fun isLowWindow(): Boolean = LocalWindowInfo.current.containerDpSize.height < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
+
 /** The header of a tool's page. In a low window, such as a phone's on its side, a field that is typed in takes its room. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ToolHeader(title: String, onBack: () -> Unit) {
-    val isLow = LocalWindowInfo.current.containerDpSize.height < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
-    if (isLow && WindowInsets.isImeVisible) return
+    if (isLowWindow() && WindowInsets.isImeVisible) return
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = IconButtonEdgeInset, top = EdgePadding, end = EdgePadding).height(HeaderHeight),

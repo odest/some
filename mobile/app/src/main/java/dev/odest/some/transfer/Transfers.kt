@@ -83,6 +83,15 @@ internal object Transfers {
     /** The transfers that were accepted, and those that have ended, while the app is on screen. */
     val news: SharedFlow<Transfer> = _news.asSharedFlow()
 
+    private val _takenBack = MutableStateFlow<NearbyOffer?>(null)
+
+    /** What was offered last, if that was taken back before the user answered. */
+    val takenBack: StateFlow<NearbyOffer?> = _takenBack.asStateFlow()
+
+    /** The id of the offer the user answered last, which goes away with that. */
+    @Volatile
+    private var answered: String? = null
+
     private val _missed = MutableSharedFlow<NearbyDevice>(extraBufferCapacity = 16)
 
     /** The devices that were gone when something was to be sent to them. */
@@ -207,6 +216,12 @@ internal object Transfers {
             // Two threads can come with one at the same time.
             _state.value.also { if (next.count < it.count) return }.also { _state.value = next }
         }
+        val offered = before.offer
+        if (next.offer != null) {
+            _takenBack.value = null
+        } else if (offered != null && offered.id != answered && wanted.value.visible) {
+            _takenBack.value = offered
+        }
         next.transfers.filter { it.hasEnded }.forEach { transfer ->
             val was = before.transfers.firstOrNull { it.id == transfer.id }
             if (was?.hasEnded == true || transfer.stage == TransferStage.STOPPED_HERE) return@forEach
@@ -287,6 +302,7 @@ internal object Transfers {
     fun accept(context: Context, offer: NearbyOffer) {
         val app = context.applicationContext
         val nearby = nearby ?: return
+        answered = offer.id
         scope.launch {
             // Taken back meanwhile, if there is none.
             val receiving = nearby.accept(offer.id) ?: return@launch
@@ -331,7 +347,13 @@ internal object Transfers {
     }
 
     fun refuse(offer: NearbyOffer) {
+        answered = offer.id
         scope.launch { nearby?.refuse(offer.id) }
+    }
+
+    /** Closes the offer that was [takenBack], which was read. */
+    fun closeOffer() {
+        _takenBack.value = null
     }
 
     /** Closes the text [id], which was read. */

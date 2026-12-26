@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -64,6 +63,10 @@ import kotlinx.coroutines.launch
 private val DevicePictureSize = 128.dp
 private val DeviceIconSize = 48.dp
 
+// In a low window, where what is said has to fit as well.
+private val LowDevicePictureSize = 64.dp
+private val LowDeviceIconSize = 28.dp
+
 /**
  * Something another device asks or says, over whatever is open. It takes the whole screen, with who
  * it is and [content] in the middle, and [buttons] at the foot.
@@ -76,6 +79,8 @@ internal fun DeviceScreen(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val isLow = isLowWindow()
+    val gap = if (isLow) EdgePadding else GroupGap
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val view = LocalView.current
         SideEffect {
@@ -88,7 +93,7 @@ internal fun DeviceScreen(
         Surface(color = colors.surface, modifier = Modifier.fillMaxSize()) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.safeDrawingPadding().padding(horizontal = EdgePadding, vertical = GroupGap),
+                modifier = Modifier.safeDrawingPadding().padding(horizontal = EdgePadding, vertical = gap),
             ) {
                 Column(
                     verticalArrangement = Arrangement.Center,
@@ -97,15 +102,23 @@ internal fun DeviceScreen(
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(DevicePictureSize).clip(avatarShape(device.id)).background(colors.primaryContainer),
+                        modifier = Modifier
+                            .size(if (isLow) LowDevicePictureSize else DevicePictureSize)
+                            .clip(avatarShape(device.id))
+                            .background(colors.primaryContainer),
                     ) {
-                        Icon(device.kind.icon, contentDescription = null, Modifier.size(DeviceIconSize), tint = colors.onPrimaryContainer)
+                        Icon(
+                            imageVector = device.kind.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(if (isLow) LowDeviceIconSize else DeviceIconSize),
+                            tint = colors.onPrimaryContainer,
+                        )
                     }
                     Text(
                         text = device.name,
                         style = MaterialTheme.typography.headlineMedium,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = GroupGap).semantics { heading() },
+                        modifier = Modifier.padding(top = gap).semantics { heading() },
                     )
                     device.model?.takeIf { it.isNotBlank() }?.let {
                         Text(
@@ -120,7 +133,7 @@ internal fun DeviceScreen(
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(ItemGap),
-                    modifier = Modifier.padding(top = GroupGap).widthIn(max = ListMaxWidth).fillMaxWidth(),
+                    modifier = Modifier.padding(top = gap).widthIn(max = ListMaxWidth).fillMaxWidth(),
                     content = buttons,
                 )
             }
@@ -134,7 +147,7 @@ internal fun DeviceSays(text: String) = Text(
     text = text,
     style = MaterialTheme.typography.bodyLarge,
     textAlign = TextAlign.Center,
-    modifier = Modifier.padding(top = GroupGap),
+    modifier = Modifier.padding(top = if (isLowWindow()) EdgePadding else GroupGap),
 )
 
 /** Whether this is an address to be opened and nothing else. */

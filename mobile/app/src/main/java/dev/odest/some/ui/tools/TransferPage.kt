@@ -65,14 +65,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.window.core.layout.WindowSizeClass
 import dev.odest.some.R
 import dev.odest.some.core.DeviceKind
 import dev.odest.some.core.FileFate
@@ -140,7 +138,8 @@ internal fun TransferPage(
     // Notifications show how far it is while the app is away. They aren't needed, so any answer goes.
     val launcher = rememberLauncherForActivityResult(RequestPermission()) {}
     LaunchedEffect(transfer.id) {
-        val permission = Downloads.notificationPermission
+        // For what others send, they are asked for when it is accepted.
+        val permission = Downloads.notificationPermission?.takeIf { transfer.sending }
         if (permission != null && !context.isGranted(permission)) launcher.launch(permission)
     }
     if (transfer.wasTaken) Files(transfer, bottomPadding, onPlayFile, onStop, onFinish) else Asking(transfer, bottomPadding, onFinish)
@@ -208,7 +207,7 @@ private fun Files(
     var asked by remember { mutableStateOf<SavedFile?>(null) }
     var failure by rememberSaveable { mutableStateOf<Int?>(null) }
     // It stays while the files are scrolled under it, unless it leaves them no room.
-    val isLow = LocalWindowInfo.current.containerDpSize.height < WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND.dp
+    val isLow = isLowWindow()
     val total = @Composable { Total(transfer, onStop, onFinish) }
     // One of its own for each, as what comes above the files wouldn't be scrolled to.
     val list = key(isLow) { rememberLazyListState() }
