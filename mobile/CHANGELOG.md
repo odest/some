@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.30.0](https://github.com/opensome/some/compare/mobile-v0.29.0...mobile-v0.30.0) (2026-12-26)
+
+
+### Features
+
+* choose the quality of downloaded videos ([f043115](https://github.com/opensome/some/commit/f043115243a23ba466a447323473a87b9321d785))
+* **core:** find the newest release of each app ([764f3e0](https://github.com/opensome/some/commit/764f3e0830d4a144e95c29fb29611be7f0c79c99))
+* **core:** save videos in any quality up to 4K ([9a04c71](https://github.com/opensome/some/commit/9a04c71b7d3c2f8b2114e243f08f4366d6d41e69))
+* **mobile:** choose the quality of downloaded videos ([2fff55d](https://github.com/opensome/some/commit/2fff55d342abadc0ac3b6a28aa652464ee455bb1))
+* **mobile:** sync the library with paired devices ([71064e9](https://github.com/opensome/some/commit/71064e9cf054d51cc1f21f44ceb750401996cf11))
+* **mobile:** tell of new versions and add About to settings ([17b90a7](https://github.com/opensome/some/commit/17b90a7b8173ab6662eb4da85152002967a2e629))
+* sync the library between devices and tell of new versions ([9f65146](https://github.com/opensome/some/commit/9f651466ae508eef127116565e1fa00431377d22))
+
+
+### Bug Fixes
+
+* **core:** tell YouTube's bot check apart from videos that can't be played ([ae8b699](https://github.com/opensome/some/commit/ae8b699b18a650f9f26ca32a0a2189d4042cc184))
+* **mobile:** try a song again when YouTube takes the app for a bot ([6c20062](https://github.com/opensome/some/commit/6c20062677c70e70b06b280b8e6ecebc92045d1e))
+
+
+### Refactoring
+
+* **mobile:** keep the library in the shared database ([a33f6da](https://github.com/opensome/some/commit/a33f6da0e68439bee2b7a50ea1c2a873c5249ba0))
+
 ## [0.29.0](https://github.com/opensome/some/compare/mobile-v0.28.0...mobile-v0.29.0) (2026-12-26)
 
 
