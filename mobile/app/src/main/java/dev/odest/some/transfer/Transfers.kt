@@ -65,7 +65,7 @@ internal object Transfers {
     /** Files are saved apart from the other calls, so those don't wait for them. */
     private val saving = Dispatchers.IO.limitedParallelism(8)
 
-    private val _state = MutableStateFlow(NearbyState(0, false, false, emptyList(), false, null, emptyList(), emptyList()))
+    private val _state = MutableStateFlow(NearbyState(0, false, false, emptyList(), 0, emptyList(), false, null, emptyList(), emptyList()))
     val state: StateFlow<NearbyState> = _state.asStateFlow()
 
     private val _failed = MutableStateFlow(false)

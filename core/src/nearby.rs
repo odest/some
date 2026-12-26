@@ -16,7 +16,7 @@ mod sending;
 #[cfg(test)]
 mod tests;
 
-use std::{path::PathBuf, sync::Arc, time::SystemTime};
+use std::{net::Ipv4Addr, path::PathBuf, sync::Arc, time::SystemTime};
 
 use tokio::runtime::Runtime;
 
@@ -274,6 +274,10 @@ pub struct State {
     pub visible: bool,
     /// Whether there is no network that other devices could be on
     pub offline: bool,
+    /// The addresses of this device, the one that others most likely reach first
+    pub addresses: Vec<Ipv4Addr>,
+    /// Where it is reached there, or 0 before it was ever visible
+    pub port: u16,
     /// The devices that can be sent to, those that were found first at the start
     pub devices: Vec<Device>,
     /// Whether they are looked for because of [`Nearby::refresh`]

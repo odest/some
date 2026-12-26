@@ -683,6 +683,7 @@ fn a_taken_port_is_left_to_who_has_it() {
     nearby.show().unwrap();
     let port = nearby.engine.runtime.block_on(nearby.engine.port());
     assert_ne!(port, ports[0]);
+    assert_eq!(nearby.state().1.port, port);
     drop(nearby);
     fs::remove_dir_all(&folder).unwrap();
 }

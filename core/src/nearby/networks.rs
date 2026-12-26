@@ -52,16 +52,23 @@ impl Networks {
         }
     }
 
-    /// Our addresses on the networks that can be asked address by address: those at home or at work,
-    /// where a router gives the addresses. What virtual machines are on comes last.
-    pub fn to_ask(&self) -> Vec<Ipv4Addr> {
+    /// Our addresses, those first that others are most likely to reach: the ones at home or at work,
+    /// where a router gives them. What virtual machines are on comes after them.
+    pub fn likely_first(&self) -> Vec<Ipv4Addr> {
         let mut ours = self.ours.clone();
-        ours.retain(Ipv4Addr::is_private);
         ours.sort_by_key(|address| match address.octets()[0] {
-            192 => 0,
+            192 if address.is_private() => 0,
             10 => 1,
-            _ => 2,
+            _ if address.is_private() => 2,
+            _ => 3,
         });
+        ours
+    }
+
+    /// Our addresses on the networks that can be asked address by address.
+    pub fn to_ask(&self) -> Vec<Ipv4Addr> {
+        let mut ours = self.likely_first();
+        ours.retain(Ipv4Addr::is_private);
         ours.truncate(ASKED);
         ours
     }
@@ -82,5 +89,7 @@ mod tests {
         };
         let asked = ["192.168.1.5", "10.0.0.2", "172.20.0.1"].map(address);
         assert_eq!(networks.to_ask(), asked);
+        assert_eq!(networks.likely_first()[..3], asked);
+        assert_eq!(networks.likely_first().len(), 4);
     }
 }

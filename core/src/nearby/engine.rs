@@ -408,8 +408,12 @@ impl Engine {
         if let Some(error) = discovery.multicast_error() {
             log::info!("others can't be called: {error:#}");
         }
-        let offline = networks.ours.is_empty();
-        self.board.change(|state| state.offline = offline);
+        let addresses = networks.likely_first();
+        self.board.change(|state| {
+            state.offline = addresses.is_empty();
+            state.addresses = addresses;
+            state.port = port;
+        });
 
         let finder = Arc::new(Finder {
             discovery,

@@ -136,6 +136,10 @@ pub struct NearbyState {
     pub visible: bool,
     /// Whether there is no network that other devices could be on
     pub offline: bool,
+    /// The addresses of this phone, the one that others most likely reach first
+    pub addresses: Vec<String>,
+    /// Where it is reached there, or 0 before it was ever visible
+    pub port: i32,
     pub devices: Vec<NearbyDevice>,
     /// Whether they are looked for because of [`Nearby::refresh`]
     pub refreshing: bool,
@@ -300,6 +304,8 @@ impl From<(u64, nearby::State)> for NearbyState {
             count: long(count),
             visible: state.visible,
             offline: state.offline,
+            addresses: state.addresses.iter().map(ToString::to_string).collect(),
+            port: state.port.into(),
             devices: state.devices.into_iter().map(Into::into).collect(),
             refreshing: state.refreshing,
             offer: state.offer.as_deref().map(Into::into),
