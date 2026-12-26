@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="assets/badges/license.svg" alt="License: GPL-3.0" height="32"></a>
 </p>
 
-An Android and desktop media app that brings together some of the features of YouTube and YouTube Music clients and local music and video players, plus song recognition and file transfer between devices.
+An Android and desktop media app that brings together some of the features of YouTube and YouTube Music clients and local music and video players, plus many tools such as song recognition and file transfer between devices.
 
 <p align="center">
   <img src="assets/screenshots/banner.webp" alt="Some on a computer, showing the video home, and on a phone, playing a song">
@@ -38,7 +38,8 @@ It started on my phone, and now it is on my computer too. Some is shaped by how 
 - **Video player:** quality and speed selection, chapters and SponsorBlock, and it picks up where you left off. On Android, swipe for brightness and volume.
 - **Downloads:** one tap saves a video or a song as video or as music, tagged and ready in your library.
 - **Music recognition:** identify a song playing nearby through the microphone, then play, download or search for it.
-- **File transfer:** send any file to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
+- **File transfer:** send files, folders and text to a phone or computer on the same network and receive theirs, with Some or [LocalSend](https://localsend.org) on the other side.
+- **Song and video tools:** cut out the part you want, save a video's sound as a song, remove the sound of a video, and correct a song's title, artist, album and cover.
 - **Subscriptions without an account:** subscribe in the app, or import and export them as YouTube's `subscriptions.csv`.
 - **Around the phone (Android):** Now playing and Search widgets, app shortcuts, a Quick Settings tile for recognition, and Play and Download entries in the share menu.
 - **Privacy:** no account, no sign-in, no ads. Subscriptions, search history and downloads stay on your device.
