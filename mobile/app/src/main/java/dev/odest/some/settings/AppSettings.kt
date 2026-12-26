@@ -42,6 +42,9 @@ class AppSettings(context: Context) {
     /** Whether videos skip what SponsorBlock marks: sponsors, self-promotion and reminders. On unless turned off. */
     val skipSponsors: Flow<Boolean> = store.data.map { it[SKIP_SPONSORS] ?: true }
 
+    /** Whether the app looks for its new versions by itself, and tells of them. On unless turned off. */
+    val announcesUpdates: Flow<Boolean> = store.data.map { it[ANNOUNCES_UPDATES] ?: true }
+
     /**
      * The Gemini API key the assistant uses, or null while the assistant is off. It is kept only
      * once it has been checked, so the assistant is on exactly while there is one.
@@ -60,6 +63,10 @@ class AppSettings(context: Context) {
         store.edit { it[SKIP_SPONSORS] = skip }
     }
 
+    suspend fun setAnnouncesUpdates(announce: Boolean) {
+        store.edit { it[ANNOUNCES_UPDATES] = announce }
+    }
+
     /** Keeps [key], turning the assistant on, or removes it with null, turning it off. */
     suspend fun setAssistantKey(key: String?) {
         store.edit { if (key == null) it.remove(ASSISTANT_KEY) else it[ASSISTANT_KEY] = key }
@@ -69,6 +76,7 @@ class AppSettings(context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
         val SKIP_SPONSORS = booleanPreferencesKey("skip_sponsors")
+        val ANNOUNCES_UPDATES = booleanPreferencesKey("announces_updates")
         val ASSISTANT_KEY = stringPreferencesKey("assistant_key")
     }
 }

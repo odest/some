@@ -8,6 +8,7 @@ mod media;
 mod music;
 mod nearby;
 mod recognition;
+mod releases;
 mod youtube;
 
 use std::fmt;
@@ -19,12 +20,13 @@ use some_core::youtube::YouTube;
 
 uniffi::setup_scaffolding!();
 
-/// Reaches YouTube and YouTube Music for one language and region, and Shazam.
+/// Reaches YouTube and YouTube Music for one language and region, Shazam, and the app's releases.
 #[derive(uniffi::Object)]
 pub struct Core {
     youtube: YouTube,
     music: Music,
     shazam: Shazam,
+    http: Http,
 }
 
 #[uniffi::export]
@@ -37,7 +39,8 @@ impl Core {
         Self {
             youtube: YouTube::new(http.clone(), region),
             music: Music::new(http.clone(), region).speaking(language),
-            shazam: Shazam::new(http),
+            shazam: Shazam::new(http.clone()),
+            http,
         }
     }
 }

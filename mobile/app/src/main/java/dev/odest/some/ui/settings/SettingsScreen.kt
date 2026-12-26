@@ -119,6 +119,7 @@ fun SettingsScreen(
     val subscriptionCount by viewModel.subscriptionCount.collectAsStateWithLifecycle()
     val searchHistoryCount by viewModel.searchHistoryCount.collectAsStateWithLifecycle()
     val importState by viewModel.importState.collectAsStateWithLifecycle()
+    val updateNews by viewModel.updateNews.collectAsStateWithLifecycle()
     val importing = importState == ImportState.IMPORTING
     val channels = subscriptionCount ?: 0
     val searches = searchHistoryCount ?: 0
@@ -154,7 +155,10 @@ fun SettingsScreen(
             .wrapContentWidth()
             .widthIn(max = ListMaxWidth),
     ) {
-        SettingsSection(R.string.settings_section_appearance, isFirst = true) {
+        updateNews?.let { version ->
+            UpdateCard(version, onClose = { viewModel.closeUpdateNews(version) })
+        }
+        SettingsSection(R.string.settings_section_appearance, isFirst = updateNews == null) {
             // Before Android 13 the app can't have a language of its own.
             val count = if (AppLanguage.isSupported) 2 else 1
             ThemeItem(
@@ -194,18 +198,7 @@ fun SettingsScreen(
                 count = 2,
                 // The whole row toggles; the switch only shows the state.
                 onClick = { viewModel.setSkipSponsors(!skipping) },
-                trailing = {
-                    Switch(
-                        checked = skipping,
-                        onCheckedChange = null,
-                        thumbContent = if (skipping) {
-                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.padding(start = RowLeadingGap),
-                    )
-                },
+                trailing = { SettingsSwitch(skipping) },
             )
         }
 
@@ -295,20 +288,11 @@ fun SettingsScreen(
                 onClick = {
                     dialog = if (assistantOn) SettingsDialog.TURN_OFF_ASSISTANT else SettingsDialog.ASSISTANT_KEY
                 },
-                trailing = {
-                    Switch(
-                        checked = assistantOn,
-                        onCheckedChange = null,
-                        thumbContent = if (assistantOn) {
-                            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.padding(start = RowLeadingGap),
-                    )
-                },
+                trailing = { SettingsSwitch(assistantOn) },
             )
         }
+
+        AboutSection(viewModel)
     }
 
     val dismiss = { dialog = null }
@@ -373,7 +357,7 @@ private const val DISABLED_ALPHA = 0.38f
  * shelf headers. Groups after the first sit [GroupGap] below the one before.
  */
 @Composable
-private fun SettingsSection(@StringRes title: Int, isFirst: Boolean = false, content: @Composable () -> Unit) {
+internal fun SettingsSection(@StringRes title: Int, isFirst: Boolean = false, content: @Composable () -> Unit) {
     Column(Modifier.padding(top = if (isFirst) 0.dp else GroupGap)) {
         Box(
             modifier = Modifier
@@ -398,26 +382,24 @@ private fun SettingsSection(@StringRes title: Int, isFirst: Boolean = false, con
 /**
  * Row [index] of the [count] in its group, with an icon, a title, and the current value or a hint,
  * built like the app's other segmented rows.
+ *
+ * @param onClick Null for a row that only its [trailing] part takes a tap in.
  */
 @Composable
-private fun SettingsItem(
+internal fun SettingsItem(
     icon: ImageVector,
     title: String,
     summary: String?,
     index: Int,
     count: Int,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     enabled: Boolean = true,
     summaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = segmentedShape(index, count),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+    val shape = segmentedShape(index, count)
+    val color = MaterialTheme.colorScheme.surfaceContainer
+    val content = @Composable {
         Row(
             modifier = Modifier
                 .alpha(if (enabled) 1f else DISABLED_ALPHA)
@@ -435,6 +417,26 @@ private fun SettingsItem(
             trailing?.invoke()
         }
     }
+    if (onClick != null) {
+        Surface(onClick = onClick, enabled = enabled, shape = shape, color = color, modifier = Modifier.fillMaxWidth(), content = content)
+    } else {
+        Surface(shape = shape, color = color, modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** Shows at the end of a row whether it is [on]. The whole row toggles it. */
+@Composable
+internal fun SettingsSwitch(on: Boolean) {
+    Switch(
+        checked = on,
+        onCheckedChange = null,
+        thumbContent = if (on) {
+            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+        } else {
+            null
+        },
+        modifier = Modifier.padding(start = RowLeadingGap),
+    )
 }
 
 /**

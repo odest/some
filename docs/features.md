@@ -67,6 +67,18 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 
 What the app can do besides playing is a card in the Tools tab. How it is built and why is in [Tools](tools.md).
 
+### New versions
+
+Both apps work the same way: `settings/AppUpdates.kt` on Android, `desktop/src/updates.rs` on the desktop.
+
+- The app only tells of a new version and leads to its page on GitHub. It doesn't download or install one, and shows no release notes.
+- It looks once a day while it is open, unless "Announce new versions" is off in Settings. Then it looks only when Check is pressed.
+- One message tells of a version, once, and never over an open player. In Settings there is none, since the card is there.
+- Until the card on top of Settings is closed, a dot on the Settings tab leads to it. The version's row under About names the new version even after that.
+- A look that fails says so only where the user pressed Check. Otherwise it is only logged.
+- What was found is forgotten once the app itself is another version.
+- To see it all, build the app with an older version name, and don't commit that.
+
 ### App shortcuts
 
 Long-pressing the app's icon offers Search, Identify music, and Library (`AppShortcuts.kt`).
