@@ -212,7 +212,7 @@ private fun Files(
     // One of its own for each, as what comes above the files wouldn't be scrolled to.
     val list = key(isLow) { rememberLazyListState() }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxSize().padding(top = EdgePadding)) {
-        if (!isLow) Column(RowWidth.padding(start = EdgePadding, end = EdgePadding, bottom = ItemGap)) { total() }
+        if (!isLow) Column(Modifier.padding(start = EdgePadding, end = EdgePadding, bottom = ItemGap).then(RowWidth)) { total() }
         LazyColumn(
             state = list,
             contentPadding = PaddingValues(
