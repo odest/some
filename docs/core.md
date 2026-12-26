@@ -53,6 +53,12 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
 - **Downloads keep the parts that have come** in a folder of the app, so one goes on after a failure or
   after the app was closed, and the core writes the file from them once all are there. The desktop saves
   straight into the file and keeps none. The tags are still written in Kotlin, as before.
+- **A video is saved in the quality that is asked for, always as MP4** with AAC. YouTube has up to 1080p
+  in H.264, which plays everywhere, so that is taken wherever there is one; above it there is only VP9,
+  which goes into the file as it comes. Of two that are else the same, the one that isn't HDR is taken.
+  WebM and Opus aren't offered: YouTube has no Opus in HLS, and WebM can't hold AAC.
+- **How large a quality is stands in the address of its list**, so it can be shown before anything is
+  fetched. It is that of YouTube's own MP4 file, which ours comes within some KB of.
 - **R8 needs rules for JNA** (`mobile/app/src/main/keepRules/app.keep`), which ships none.
 - **The Android side keeps its own types** (`YouTubeVideo`, `SearchItem`, …), which screens and saved
   lists use, and only fills them differently. `YouTubeChannel` and `YouTubePlaylist` stand in for the

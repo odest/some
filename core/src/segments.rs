@@ -1,8 +1,9 @@
-//! Reads the parts of YouTube's HLS streams: H.264 in MPEG-TS (ISO/IEC 13818-1), and bare AAC with
-//! its headers (ADTS, ISO/IEC 13818-7) after an ID3 tag that says when it plays.
+//! Reads the parts of YouTube's HLS streams: H.264 in MPEG-TS (ISO/IEC 13818-1), VP9 in pieces of an
+//! MP4 file, and bare AAC with its headers (ADTS, ISO/IEC 13818-7) after an ID3 tag that says when it
+//! plays.
 
 use crate::mp4::{Chunk, FRAME, Format, Frame};
-use crate::{Error, Result};
+use crate::{Error, Result, media};
 
 /// The size of an MPEG-TS packet
 const PACKET: usize = 188;
@@ -23,8 +24,10 @@ fn unwrapped(stamp: u64, near: u64) -> u64 {
 pub(crate) struct Pictures {
     width: u16,
     height: u16,
-    /// Known from the first part on
+    /// Known from the first part with pictures on
     pub format: Option<Format>,
+    /// How the MP4 file starts whose pieces the parts are
+    start: Vec<u8>,
     /// When the last picture was decoded
     last: Option<u64>,
 }
@@ -35,6 +38,7 @@ impl Pictures {
             width: width as u16,
             height: height as u16,
             format: None,
+            start: Vec::new(),
             last: None,
         }
     }
@@ -42,8 +46,32 @@ impl Pictures {
     /// The pictures in `part`.
     pub fn read(&mut self, part: &[u8]) -> Result<Chunk> {
         let mut chunk = Chunk::default();
+        if part.get(4..8) == Some(b"ftyp") {
+            self.start = part.to_vec();
+            return Ok(chunk);
+        }
+        if !self.start.is_empty() {
+            return self.read_piece(part);
+        }
         for picture in packed(part)? {
             self.add(&picture, &mut chunk)?;
+        }
+        Ok(chunk)
+    }
+
+    /// The pictures in `piece` of an MP4 file.
+    fn read_piece(&mut self, piece: &[u8]) -> Result<Chunk> {
+        let file = [&self.start, piece].concat();
+        let read = media::pictures(&file);
+        let (format, chunk) = read.map_err(|error| Error::unreadable(error.to_string()))?;
+        if *self.format.get_or_insert_with(|| format.clone()) != format {
+            return Err(Error::unreadable("pictures that change on the way"));
+        }
+        for frame in &chunk.frames {
+            if self.last.is_some_and(|last| frame.time <= last) {
+                return Err(Error::unreadable("pictures out of order"));
+            }
+            self.last = Some(frame.time);
         }
         Ok(chunk)
     }
@@ -333,6 +361,43 @@ mod tests {
 
         // The same ones can't come again.
         assert!(pictures.read(&read("pictures.ts")).is_err());
+        assert!(pictures.read(b"<html>").is_err());
+    }
+
+    #[test]
+    fn pictures_come_in_pieces_of_a_file() {
+        let file = read("pictures_vp9.mp4");
+        let pieces: Vec<usize> = (4..file.len())
+            .filter(|at| file[*at..].starts_with(b"moof"))
+            .map(|at| at - 4)
+            .collect();
+        assert_eq!(pieces.len(), 2);
+        let mut pictures = Pictures::new(64, 48);
+        let start = pictures.read(&file[..pieces[0]]).unwrap();
+        assert!(start.frames.is_empty() && pictures.format.is_none());
+
+        let first = pictures.read(&file[pieces[0]..pieces[1]]).unwrap();
+        let second = pictures.read(&file[pieces[1]..]).unwrap();
+        let Some(Format::Described {
+            width,
+            height,
+            units,
+            entry,
+        }) = &pictures.format
+        else {
+            panic!("no format");
+        };
+        assert_eq!((*width, *height, &entry[4..8]), (64, 48, &b"vp09"[..]));
+        let frames: Vec<Frame> = [first.frames, second.frames].concat();
+        assert_eq!(frames.len(), 20);
+        for (number, frame) in (0..).zip(&frames) {
+            assert_eq!(frame.time, number * u64::from(*units) / 10);
+            assert_eq!(frame.key, number % 10 == 0);
+        }
+        let size: u32 = frames[..10].iter().map(|frame| frame.size).sum();
+        assert_eq!(first.bytes.len(), size as usize);
+        // The same ones can't come again.
+        assert!(pictures.read(&file[pieces[1]..]).is_err());
         assert!(pictures.read(b"<html>").is_err());
     }
 

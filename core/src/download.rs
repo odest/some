@@ -36,7 +36,7 @@ const WAITS: [u64; 5] = [1, 2, 4, 8, 16];
 pub enum Saving {
     /// Its sound alone, as M4A
     Sound,
-    /// The video in up to 1080p with its sound, as MP4
+    /// The video with its sound, as MP4, in the quality [`hls::Tracks::save_at_most`] chose
     Video,
 }
 
@@ -90,7 +90,7 @@ impl YouTube {
     ) -> Result<()> {
         let mut pictures = stream
             .tracks
-            .to_save
+            .saved
             .as_ref()
             .map(|quality| Pictures::new(quality.width, quality.height));
         let mut sound = Sound::default();
@@ -155,8 +155,15 @@ impl YouTube {
             match fetch(self.http(), rest, stop, take) {
                 Err(Error::Status(status)) if renewal < RENEWALS => {
                     log::info!("a part of {} answered {status}, asking anew", stream.id);
-                    let anew = self.pieces(&self.stream(&stream.id)?, saving, kept, stop)?;
-                    if anew.len() != pieces.len() {
+                    let mut again = self.stream(&stream.id)?;
+                    let same = |quality: &Quality| (quality.name(), quality.is_h264());
+                    let quality = stream.tracks.saved.as_ref();
+                    if let Some(quality) = quality {
+                        again.tracks.save_at_most(quality.lines());
+                    }
+                    let is_same = again.tracks.saved.as_ref().map(same) == quality.map(same);
+                    let anew = self.pieces(&again, saving, kept, stop)?;
+                    if !is_same || anew.len() != pieces.len() {
                         return Err(Error::unreadable("it isn't the same video anymore"));
                     }
                     pieces = anew;
@@ -190,8 +197,7 @@ impl YouTube {
         let parts = match saving {
             Saving::Sound => vec![(Of::Sound, list(tracks.sound_url(None).ok_or_else(none)?)?)],
             Saving::Video => {
-                let quality = tracks.to_save.as_ref().filter(|it| !it.has_sound());
-                let quality = quality.ok_or_else(none)?;
+                let quality = tracks.saved.as_ref().ok_or_else(none)?;
                 let (pictures, sound) = tracks.urls(quality, None);
                 let sound = sound.map(|sound| list(&sound)).transpose()?;
                 let sound = sound.map(|sound| (Of::Sound, sound));
@@ -199,7 +205,7 @@ impl YouTube {
                 [Some(pictures), sound].into_iter().flatten().collect()
             }
         };
-        let quality = tracks.to_save.as_ref().map(Quality::name);
+        let quality = tracks.saved.as_ref().map(Quality::name);
         let pieces = |(of, parts): (Of, Vec<Part>)| {
             // Parts of another quality, or cut elsewhere, don't fit together.
             let track = match of {
@@ -234,10 +240,11 @@ fn fetch(
     let over = AtomicBool::new(false);
     let stopped = || stop.load(Ordering::Relaxed) || over.load(Ordering::Relaxed);
     thread::scope(|scope| {
-        // Each thread fetches every fifth part, and gets at most two ahead.
+        // Each thread fetches every fifth part, and keeps one until it is taken. In 4K one can have
+        // more than 20 MB.
         let threads: Vec<mpsc::Receiver<Result<Vec<u8>>>> = (0..AT_ONCE)
             .map(|first| {
-                let (send, fetched) = mpsc::sync_channel(1);
+                let (send, fetched) = mpsc::sync_channel(0);
                 let stopped = &stopped;
                 scope.spawn(move || {
                     for piece in pieces.iter().skip(first).step_by(AT_ONCE) {
@@ -551,25 +558,32 @@ mod tests {
     #[ignore = "asks YouTube"]
     fn youtube_still_answers_what_is_saved_this_way() {
         let youtube = YouTube::new(Http::default(), "US");
-        // Or the video in $SAVE, which is then left in the folder there to look at
-        let (id, folder, _gone) = match std::env::var("SAVE") {
+        // Or the video in $SAVE, which is then left in the folder there to look at, in the most lines
+        // named after that
+        let (id, folder, lines, _gone) = match std::env::var("SAVE") {
             Ok(save) => {
-                let (id, folder) = save.split_once(',').unwrap();
-                (id.to_owned(), PathBuf::from(folder), None)
+                let mut save = save.split(',');
+                let mut next = || save.next().map(str::to_owned);
+                let (id, folder) = (next().unwrap(), next().unwrap().into());
+                (id, folder, next(), None)
             }
             Err(_) => {
                 let folder = Folder::new("saved");
-                ("jNQXAC9IVRw".to_owned(), folder.0.clone(), Some(folder))
+                let id = "jNQXAC9IVRw".to_owned();
+                (id, folder.0.clone(), None, Some(folder))
             }
         };
         fs::create_dir_all(&folder).unwrap();
-        let stream = youtube.stream(&id).unwrap();
+        let mut stream = youtube.stream(&id).unwrap();
+        if let Some(lines) = lines {
+            stream.tracks.save_at_most(lines.parse().unwrap());
+        }
         for (saving, ending) in [(Saving::Sound, "m4a"), (Saving::Video, "mp4")] {
             let path = folder.join(format!("{id}.{ending}"));
             let start = std::time::Instant::now();
             let last = std::cell::Cell::new(0.);
             let progress = |now: f32| {
-                assert!(now > last.get());
+                assert!(now >= last.get());
                 last.set(now);
             };
             let stop = AtomicBool::new(false);

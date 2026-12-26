@@ -2,12 +2,12 @@
 //! and sound are coded doesn't matter: what a file says of it goes into the new one as it is.
 
 use std::{
-    io::{Read, Seek, SeekFrom, Write},
+    io::{Cursor, Read, Seek, SeekFrom, Write},
     ops::Range,
 };
 
 use super::{About, Error, Fields, Keep, Make, Result, Sound, Work, copy};
-use crate::mp4::{boxed, full, table};
+use crate::mp4::{Chunk as Pictures, Format, Frame, boxed, full, table};
 
 /// The units of a second in which a new file says when its tracks play
 const UNITS: u32 = 90_000;
@@ -761,6 +761,37 @@ fn add(
     Ok(())
 }
 
+/// The pictures in `file`, a whole one that is held in memory, and how they are coded.
+pub(crate) fn pictures(file: &[u8]) -> Result<(Format, Pictures)> {
+    let movie = Movie::read(&mut Cursor::new(file))?;
+    let track = movie.pictures().ok_or(Error::Nothing)?;
+    let (kind, about) = track.formats().next().ok_or(TABLES)?;
+    let mut fields = Fields(about);
+    // What is the same in the description of all pictures
+    fields.bytes(24)?;
+    let format = Format::Described {
+        width: fields.number(2)? as u16,
+        height: fields.number(2)? as u16,
+        units: track.units,
+        entry: boxed(kind, &[about]),
+    };
+    let mut pictures = Pictures::default();
+    for sample in &track.samples {
+        let start = usize::try_from(sample.at).map_err(|_| TABLES)?;
+        let bytes = file
+            .get(start..)
+            .and_then(|it| it.get(..sample.size as usize));
+        pictures.bytes.extend(bytes.ok_or(SHORT)?);
+        pictures.frames.push(Frame {
+            size: sample.size,
+            time: sample.time.try_into().map_err(|_| TABLES)?,
+            delay: sample.delay.try_into().map_err(|_| TABLES)?,
+            key: sample.key,
+        });
+    }
+    Ok((format, pictures))
+}
+
 /// What of a track goes into a new file.
 struct Part<'a> {
     track: &'a Track,
@@ -1039,8 +1070,6 @@ fn describe(parts: &[Part], chunks: &[Chunk], made: [u64; 2], names: &[u8], medi
 
 #[cfg(test)]
 mod tests {
-    use std::io::Cursor;
-
     use super::*;
     use crate::media::tests::{data, made, withstands};
 

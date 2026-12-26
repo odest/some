@@ -1,5 +1,5 @@
-//! Writes MP4 files of pictures in H.264 and sound in AAC, without touching either. The layout is
-//! that of ISO/IEC 14496-12, -14 and -15.
+//! Writes MP4 files of pictures and sound in AAC, without touching either. The layout is that of
+//! ISO/IEC 14496-12, -14 and -15.
 
 use std::io::{Result, Seek, SeekFrom, Write};
 
@@ -21,6 +21,14 @@ pub(crate) enum Format {
         sps: Vec<u8>,
         /// The picture parameter set
         pps: Vec<u8>,
+    },
+    /// Pictures in any other way, such as VP9, which come with the box that describes them
+    Described {
+        width: u16,
+        height: u16,
+        /// How many units of a second their times are in
+        units: u32,
+        entry: Vec<u8>,
     },
     Aac {
         /// The AudioSpecificConfig
@@ -125,13 +133,14 @@ fn matrix() -> Vec<u8> {
 
 impl Format {
     fn is_picture(&self) -> bool {
-        matches!(self, Self::H264 { .. })
+        matches!(self, Self::H264 { .. } | Self::Described { .. })
     }
 
     /// How many units of a second its times are in
     fn units(&self) -> u32 {
         match self {
             Self::H264 { .. } => PICTURE_UNITS,
+            Self::Described { units, .. } => *units,
             Self::Aac { rate, .. } => *rate,
         }
     }
@@ -166,6 +175,7 @@ impl Format {
                 let config = boxed(b"avcC", &[&config]);
                 boxed(b"avc1", &[&start, &[0; 16], &sizes, &rest, &config])
             }
+            Self::Described { entry, .. } => entry.clone(),
             Self::Aac {
                 config,
                 rate,
@@ -206,7 +216,7 @@ impl Track {
     fn last(&self) -> u32 {
         match &self.frames[..] {
             [.., before, last] if self.format.is_picture() => (last.time - before.time) as u32,
-            _ if self.format.is_picture() => PICTURE_UNITS / 30,
+            _ if self.format.is_picture() => self.format.units() / 30,
             _ => FRAME,
         }
     }
@@ -234,7 +244,9 @@ impl Track {
         let start = start - first;
         let is_picture = self.format.is_picture();
         let sides = match self.format {
-            Format::H264 { width, height, .. } => [u32::from(width) << 16, u32::from(height) << 16],
+            Format::H264 { width, height, .. } | Format::Described { width, height, .. } => {
+                [u32::from(width) << 16, u32::from(height) << 16]
+            }
             Format::Aac { .. } => [0, 0],
         };
         let volume: [u8; 2] = if is_picture { [0, 0] } else { [1, 0] };
