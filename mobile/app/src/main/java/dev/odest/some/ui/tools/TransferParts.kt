@@ -59,12 +59,12 @@ import androidx.graphics.shapes.RoundedPolygon
 import coil3.compose.AsyncImage
 import dev.odest.some.R
 import dev.odest.some.core.DeviceKind
-import dev.odest.some.core.NearbyDevice
 import dev.odest.some.library.MediaThumbnail
 import dev.odest.some.transfer.Picked
 import dev.odest.some.transfer.PickedFile
 import dev.odest.some.transfer.PickedText
 import dev.odest.some.transfer.Transfers
+import dev.odest.some.transfer.hasEnded
 import dev.odest.some.transfer.mimeType
 import dev.odest.some.transfer.newsText
 import dev.odest.some.ui.components.ContainerCorner
@@ -201,7 +201,7 @@ private fun Picture(shape: Shape, icon: ImageVector, content: @Composable BoxSco
 }
 
 @Composable
-internal fun DevicePicture(device: NearbyDevice) = Picture(avatarShape(device.id), device.kind.icon)
+internal fun DevicePicture(id: String, kind: DeviceKind) = Picture(avatarShape(id), kind.icon)
 
 /** The picture of the file [name], which is at [uri] if it is here, or what kind of file it is. */
 @Composable
@@ -322,58 +322,6 @@ internal fun FileRow(
     }
 }
 
-/**
- * A device with what there is to say about it, and [below] that how far something is or where it went.
- *
- * @param onClick Null for a row that only its parts take a tap in.
- */
-@Composable
-internal fun DeviceRow(
-    device: NearbyDevice,
-    details: String?,
-    failed: Boolean,
-    shape: Shape,
-    onClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    below: (@Composable () -> Unit)? = null,
-    trailing: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val content = @Composable {
-        Column(Modifier.padding(horizontal = CoverRowHorizontalPadding, vertical = CoverRowVerticalPadding)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(RowCoverSize).clip(avatarShape(device.id)).background(colors.secondaryContainer),
-                ) {
-                    Icon(device.kind.icon, contentDescription = null, tint = colors.onSecondaryContainer)
-                }
-                Spacer(Modifier.width(RowLeadingGap))
-                Column(Modifier.weight(1f)) {
-                    Text(device.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    details?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (failed) colors.error else colors.onSurfaceVariant,
-                            modifier = Modifier.padding(top = SupportingGap),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(ItemGap))
-                trailing()
-            }
-            below?.invoke()
-        }
-    }
-    val row = modifier.fillMaxWidth()
-    if (onClick != null) {
-        Surface(onClick = onClick, shape = shape, color = colors.surfaceContainer, modifier = row, content = content)
-    } else {
-        Surface(shape = shape, color = colors.surfaceContainer, modifier = row, content = content)
-    }
-}
-
 /** What a row's end shows that isn't a button, as far from the edge as one's icon. */
 @Composable
 internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) =
@@ -382,23 +330,23 @@ internal fun RowSign(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.
 /**
  * Says what the user would miss off the page: that something arrives, and how a transfer ended.
  *
- * @param pageOpen Whether the page of the transfers is, which shows it all itself.
- * @param onShow Opens that page.
+ * @param toolOpen Whether the tool is, which opens what arrives itself.
+ * @param onShow Opens it, at the page of the transfer.
  */
 @Composable
-internal fun TransferNews(pageOpen: Boolean, onShow: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TransferNews(toolOpen: Boolean, onShow: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val host = remember { SnackbarHostState() }
-    val isPageOpen by rememberUpdatedState(pageOpen)
+    val isToolOpen by rememberUpdatedState(toolOpen)
     val show by rememberUpdatedState(onShow)
     val action by rememberUpdatedState(stringResource(R.string.transfer_show))
     LaunchedEffect(host) {
         // The last one takes the place of what is still said.
         Transfers.news.collectLatest { transfer ->
-            if (isPageOpen) return@collectLatest
+            if (isToolOpen && (!transfer.hasEnded || Transfers.opened.value == transfer.id)) return@collectLatest
             val result = host.showSnackbar(newsText(context, transfer), action, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) {
-                Transfers.receives.value = !transfer.sending
+                Transfers.opened.value = transfer.id
                 show()
             }
         }

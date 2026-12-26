@@ -459,7 +459,7 @@ private fun Saved(made: NewMedia, onPlay: (NewMedia) -> Unit, onOpenLibrary: (Sa
         ) {
             Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.transfer_in_library))
+            Text(stringResource(R.string.media_in_library))
         }
         Button(onClick = { onPlay(made) }, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = SheetButtonHeight)) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))

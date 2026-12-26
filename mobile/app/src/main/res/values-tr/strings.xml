@@ -84,15 +84,10 @@
     <string name="transfer_media">Medya</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Dosyaların bazıları okunamıyor</string>
-    <!-- The two sides of the page -->
-    <string name="transfer_send">Gönder</string>
-    <string name="transfer_receive">Al</string>
-    <!-- Other devices can send files to this one -->
-    <string name="transfer_ready">Almaya hazır</string>
-    <!-- %1$s is the name of this device -->
-    <string name="transfer_ready_message">Some açıkken diğer cihazlar bu cihazı “%1$s” adıyla görür. Bir şey kaydedilmeden önce sana sorulur.</string>
-    <string name="transfer_in_library">Kitaplık\'ta göster</string>
-    <string name="transfer_in_downloads">İndirilenler\'de göster</string>
+    <!-- About a file that was received -->
+    <string name="transfer_open_failed">Bu dosyayı açabilecek bir uygulama yok</string>
+    <!-- Opens the library, where the new song or video is -->
+    <string name="media_in_library">Kitaplık\'ta göster</string>
     <plurals name="transfer_offer_title">
         <item quantity="one">%2$s %1$d dosya göndermek istiyor</item>
         <item quantity="other">%2$s %1$d dosya göndermek istiyor</item>

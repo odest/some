@@ -1,12 +1,12 @@
 package dev.odest.some.transfer
 
 import android.content.Context
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import dev.odest.some.R
 import dev.odest.some.core.NearbyDevice
 import dev.odest.some.core.Transfer
 import dev.odest.some.core.TransferStage
+import dev.odest.some.player.formatTime
 
 /** Whether this didn't go as it should have. */
 internal val Transfer.hasFailed: Boolean
@@ -15,6 +15,10 @@ internal val Transfer.hasFailed: Boolean
         TransferStage.DONE -> failed > 0
         else -> true
     }
+
+/** How long this still takes, if that can be told yet. */
+internal val Transfer.timeLeft: String?
+    get() = secondsLeft?.let { formatTime(it * 1000) }
 
 /** How [transfer] goes, or how it ended. */
 internal fun statusText(context: Context, transfer: Transfer): String = with(transfer) {
@@ -28,7 +32,7 @@ internal fun statusText(context: Context, transfer: Transfer): String = with(tra
             } else {
                 "${Formatter.formatShortFileSize(context, moved)} / ${Formatter.formatShortFileSize(context, size)}"
             },
-            secondsLeft?.let { context.getString(R.string.transfer_left, DateUtils.formatElapsedTime(it)) },
+            timeLeft?.let { context.getString(R.string.transfer_left, it) },
         ).joinToString(" · ")
         TransferStage.DONE -> when {
             failed > 0 && sending -> context.getString(R.string.transfer_partly_sent, arrived, count)

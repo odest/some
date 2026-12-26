@@ -722,7 +722,7 @@ private fun TabsScaffold(
     var videoListJson by rememberSaveable { mutableStateOf<String?>(null) }
     // What a tool asked the Search tab to search for, until it does.
     var searchRequest by remember { mutableStateOf<String?>(null) }
-    // The side of the Library that received files are on, until it shows.
+    // The side of the Library that a new file is on, until it shows.
     var librarySide by remember { mutableStateOf<SavedKind?>(null) }
     val videoListOpen = remember(videoListJson) { videoListJson?.let { Json.decodeFromString<VideoListRoute>(it) } }
     // A tap on the tab already showing, which the tab answers itself, as by scrolling back to the top.
@@ -924,11 +924,7 @@ private fun TabsScaffold(
                         TransferScreen(
                             bottomPadding = miniPlayerHeight,
                             onBack = { transfersOpen = false },
-                            onOpenLibrary = { side ->
-                                transfersOpen = false
-                                librarySide = side
-                                onSelect(Destination.LIBRARY)
-                            },
+                            onPlayFile = onPlayFile,
                         )
                     }
                 }
@@ -996,7 +992,7 @@ private fun TabsScaffold(
                     miniPlayer()
                 }
                 TransferNews(
-                    pageOpen = transfersOpen,
+                    toolOpen = transfersOpen,
                     onShow = onOpenTransfers,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = miniPlayerHeight),
                 )

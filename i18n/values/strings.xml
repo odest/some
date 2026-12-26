@@ -332,6 +332,7 @@
     <!-- %1$s is the name of the new file. It comes last, since a long one is cut off at its end. -->
     <string name="media_saved_as">Saved as %1$s</string>
     <string name="media_save_failed">Couldn\'t save the file</string>
+    <string name="media_show_in_folder">Show in folder</string>
 
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Subscribe</string>

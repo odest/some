@@ -89,17 +89,10 @@
     <string name="transfer_media">Media</string>
     <!-- Of the files that were picked to be sent -->
     <string name="transfer_unreadable">Not all of the files can be read</string>
-    <!-- The two sides of the page -->
-    <string name="transfer_send">Send</string>
-    <string name="transfer_receive">Receive</string>
-    <!-- Other devices can send files to this one -->
-    <string name="transfer_ready">Ready to receive</string>
-    <!-- %1$s is the name of this device -->
-    <string name="transfer_ready_message">Others see this device as “%1$s” while Some is open. You\'re asked before anything is saved.</string>
-    <!-- Opens the library, where the files are that were received -->
-    <string name="transfer_in_library">Show in Library</string>
-    <!-- Opens the folder where the files are that were received -->
-    <string name="transfer_in_downloads">Show in Downloads</string>
+    <!-- About a file that was received -->
+    <string name="transfer_open_failed">No app can open this file</string>
+    <!-- Opens the library, where the new song or video is -->
+    <string name="media_in_library">Show in Library</string>
     <!-- %2$s is the device that asks -->
     <plurals name="transfer_offer_title">
         <item quantity="one">%2$s wants to send %1$d file</item>

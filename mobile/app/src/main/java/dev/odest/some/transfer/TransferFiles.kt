@@ -20,6 +20,7 @@ import dev.odest.some.download.SharedFolder
 import dev.odest.some.download.fileName
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 
 /** What is picked to be sent. */
@@ -233,6 +234,9 @@ internal class ReceivedFolders(private val downloads: File) {
     }
 }
 
+/** A file that came, which is called [name] unless that was taken, in the folder at [path] of the shared storage. */
+internal class SavedFile(val uri: Uri, val name: String, val path: String)
+
 /** How much room there is for received files, in bytes. */
 internal fun freeSpace(): Long? = try {
     @Suppress("DEPRECATION") // Only asked how full it is, which needs no access to it.
@@ -240,6 +244,9 @@ internal fun freeSpace(): Long? = try {
 } catch (_: IllegalArgumentException) {
     null
 }
+
+/** Who made this phone, which others see beside its name. */
+internal val maker: String get() = Build.MANUFACTURER.replaceFirstChar { it.titlecase(Locale.ROOT) }
 
 /** What the user calls this phone. */
 internal fun deviceName(context: Context): String =

@@ -259,6 +259,7 @@
     <string name="media_saving">Kaydediliyor…</string>
     <string name="media_saved_as">Kaydedildi: %1$s</string>
     <string name="media_save_failed">Dosya kaydedilemedi</string>
+    <string name="media_show_in_folder">Klasörde göster</string>
 
     <!-- Channels, artists, and subscriptions -->
     <string name="channel_subscribe">Abone ol</string>

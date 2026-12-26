@@ -476,6 +476,11 @@ pub struct Arriving {
 
 #[uniffi::export]
 impl Arriving {
+    /// Its place in the files of the transfer.
+    pub fn index(&self) -> i32 {
+        int(self.arriving.index())
+    }
+
     /// What it can be called here, with `/` between the folders it is in, if it is a part of one.
     pub fn name(&self) -> String {
         self.arriving.name().to_owned()

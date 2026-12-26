@@ -28,6 +28,7 @@ import dev.odest.some.widget.SearchWidget
 import dev.odest.some.widget.publishWidgetPreviews
 import dev.odest.some.media.SongCorrections
 import dev.odest.some.recognition.RecognitionTileService
+import dev.odest.some.transfer.Transfers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) {
             mediaToPlay = intent.mediaToPlay()
             appEntry = intent.appEntry()
+            intent.transfer()?.let { Transfers.opened.value = it }
         }
         lifecycleScope.launch { SongCorrections.finish(applicationContext) }
         lifecycleScope.launch { publishWidgetPreviews(applicationContext) }
@@ -107,6 +109,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         intent.mediaToPlay()?.let { mediaToPlay = it }
         intent.appEntry()?.let { appEntry = it }
+        intent.transfer()?.let { Transfers.opened.value = it }
     }
 
     private companion object {

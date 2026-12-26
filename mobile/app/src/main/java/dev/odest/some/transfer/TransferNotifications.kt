@@ -11,11 +11,10 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import dev.odest.some.AppEntry
 import dev.odest.some.R
 import dev.odest.some.core.Transfer
 import dev.odest.some.core.TransferStage
-import dev.odest.some.intent
+import dev.odest.some.transferIntent
 import kotlin.math.roundToInt
 
 /** The notifications of the transfers: how far they are while they last, and how each of them ended. */
@@ -44,7 +43,7 @@ internal class TransferNotifications(private val context: Context) {
             context, 0, TransferService.stopIntent(context), PendingIntent.FLAG_IMMUTABLE,
         )
         val icon = if (transfers.all { it.sending }) android.R.drawable.stat_sys_upload else android.R.drawable.stat_sys_download
-        return builder(icon, title)
+        return builder(icon, title, only?.id)
             .setContentText(only?.let { statusText(context, it) })
             .setProgress(100, percent ?: 0, percent == null)
             .setOngoing(true)
@@ -66,21 +65,23 @@ internal class TransferNotifications(private val context: Context) {
         if (!canShow()) return
         val done = transfer.stage == TransferStage.DONE
         val icon = if (done) android.R.drawable.stat_sys_download_done else android.R.drawable.stat_notify_error
-        val notification = builder(icon, transfer.device.name)
+        val notification = builder(icon, transfer.device.name, transfer.id)
             .setContentText(statusText(context, transfer))
             .setAutoCancel(true)
             .build()
         manager.notify("transfer:${transfer.id}".hashCode(), notification)
     }
 
-    private fun builder(icon: Int, title: String): NotificationCompat.Builder {
+    /** @param id The transfer whose page it opens, if it is about a single one. */
+    private fun builder(icon: Int, title: String, id: Long?): NotificationCompat.Builder {
         manager.createNotificationChannel(
             NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
                 .setName(context.getString(R.string.transfer_title))
                 .build(),
         )
         val open = PendingIntent.getActivity(
-            context, 0, AppEntry.TRANSFERS.intent(context), PendingIntent.FLAG_IMMUTABLE,
+            // One for each transfer, which would all have the first one's otherwise.
+            context, id?.toInt() ?: -1, transferIntent(context, id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(icon)

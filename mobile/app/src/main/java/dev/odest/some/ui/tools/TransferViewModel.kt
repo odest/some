@@ -9,6 +9,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.odest.some.R
 import dev.odest.some.core.NearbyDevice
+import dev.odest.some.core.Transfer
+import dev.odest.some.core.TransferStage
 import dev.odest.some.transfer.Found
 import dev.odest.some.transfer.Picked
 import dev.odest.some.transfer.PickedFile
@@ -99,5 +101,14 @@ internal class TransferViewModel(application: Application) : AndroidViewModel(ap
 
     fun send(device: NearbyDevice) {
         if (picked.value.isNotEmpty()) Transfers.send(getApplication(), device, picked.value)
+    }
+
+    /** Leaves [transfer], and stops it if it goes on. What it has sent as a whole isn't picked anymore. */
+    fun finish(transfer: Transfer) {
+        if (transfer.stage == TransferStage.DONE && transfer.failed == 0) {
+            val sent = Transfers.sentWith(transfer.id).orEmpty().toSet()
+            _picked.update { it - sent }
+        }
+        Transfers.close(transfer.id)
     }
 }
