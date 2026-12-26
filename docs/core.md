@@ -1,14 +1,14 @@
 # The shared core
 
-How both apps reach YouTube and YouTube Music, recognize songs, and exchange files with other devices,
-what was decided on the way, and where the work of moving the Android app onto it stands. Read this
-first after a break.
+How both apps reach YouTube and YouTube Music, recognize songs, exchange files with other devices, and
+keep what the user has, what was decided on the way, and where the work of moving the Android app onto
+it stands. Read this first after a break.
 
 ## Structure
 
 ```
-core/             some-core: YouTube, YouTube Music, song recognition, and file transfer, in Rust, for
-                  both apps
+core/             some-core: YouTube, YouTube Music, song recognition, file transfer, and the library, in
+                  Rust, for both apps
 core/localsend/   LocalSend's core, unchanged, which only core/src/nearby/ uses
 desktop/          uses it as a Rust dependency
 mobile/bridge/    some-bridge: what Kotlin sees of it, through UniFFI
@@ -82,6 +82,20 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   whenever the network changes. A device that stops answering disappears from the list.
 - **The media tools are in the core too**, in `core/src/media/`: cutting songs and videos and editing tags
   is the same work in both apps. [Media tools](media-tools.md) has the rest.
+- **What the user keeps is one SQLite database**, `library.db`, laid out the same in both apps
+  (`core/src/library.rs`): likes, Watch later, saved albums and playlists, playlists of the user's own,
+  subscriptions, and where videos were left. Two devices can only have the same if each entry says when it
+  was changed, which one file per list couldn't. SQLite is in the public domain and is built along.
+- **Every list is in one table**, an entry as the JSON of the core's own type. A new field of a song or a
+  new kind of list needs no new layout, and entries are only ever read as whole lists.
+- **An entry has the same ID everywhere**: YouTube's for what is there, a UUID for a playlist of the user's
+  own. A file is marked as being only on this device.
+- **A list is in the order things were added in**, each later than the last one whatever the clock says.
+  What is taken out and added again comes last.
+- **A database that can't be read is put aside** as `library.unreadable.db` and a new one begun. One of a
+  newer version isn't touched: what is changed then is gone once the app is closed.
+- **What belongs to one device stays out of it**, in the apps: settings, past searches, how lists are shown,
+  and the speed of the connection.
 - **The core has no version of its own**, since it is only released inside the apps. release-please
   looks for changes in `mobile/` and `desktop/`, so the release workflow repeats each `feat`, `fix`, and
   `perf` commit in `core/` alone as an empty one on `main`, which counts for both apps. A commit that
