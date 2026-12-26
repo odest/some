@@ -513,6 +513,10 @@
     <string name="settings_video_quality">Default video quality</string>
     <string name="settings_sponsorblock" translatable="false">SponsorBlock</string>
     <string name="settings_sponsorblock_summary">Skip sponsors, self-promotion and reminders</string>
+    <!-- A noun: the settings about having the same on several devices -->
+    <string name="settings_section_sync">Sync</string>
+    <string name="settings_sync">Sync your devices</string>
+    <string name="settings_sync_summary">Likes, playlists, subscriptions, and where you left off in videos</string>
     <string name="settings_import_subscriptions">Import YouTube subscriptions</string>
     <string name="settings_subscriptions_none">Choose subscriptions.csv or a Google Takeout zip</string>
     <string name="settings_subscriptions_importing">Importing…</string>
@@ -528,8 +532,8 @@
     <string name="settings_remove_subscriptions_summary">Home shows live streams again</string>
     <string name="settings_remove_subscriptions_title">Remove subscriptions?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">The channel you\'re subscribed to and its saved videos are removed from this device.</item>
-        <item quantity="other">The %1$d channels you\'re subscribed to and their saved videos are removed from this device.</item>
+        <item quantity="one">The channel you\'re subscribed to and its saved videos are removed.</item>
+        <item quantity="other">The %1$d channels you\'re subscribed to and their saved videos are removed.</item>
     </plurals>
     <!-- A noun: the settings about searching -->
     <string name="settings_section_search">Search</string>
@@ -541,6 +545,37 @@
     </plurals>
     <string name="settings_clear_search_history_title">Clear search history?</string>
     <string name="settings_clear_search_history_message">Your past searches are removed from this device.</string>
+
+    <!-- Syncing with other devices of the user's, and pairing them -->
+    <string name="sync_add">Add device</string>
+    <!-- A verb: the button that doesn't wait until something changes -->
+    <string name="sync_now">Sync now</string>
+    <string name="sync_syncing">Syncing…</string>
+    <string name="sync_just_now">Synced just now</string>
+    <!-- %1$s is how long ago, such as 2 days ago -->
+    <string name="sync_synced">Synced %1$s</string>
+    <string name="sync_away">Not connected</string>
+    <!-- %1$s is how long ago, such as 2 days ago -->
+    <string name="sync_away_since">Not connected, last synced %1$s</string>
+    <string name="sync_searching_message">Open Some on the other device too, on the same network.</string>
+    <!-- %1$s in these is the name of the other device -->
+    <string name="sync_pair_with">Pair with %1$s</string>
+    <string name="sync_asked">%1$s wants to pair</string>
+    <string name="sync_compare">Pair only if %1$s shows this code too.</string>
+    <!-- A verb: the button that has two devices know each other -->
+    <string name="sync_pair">Pair</string>
+    <string name="sync_waiting">Waiting for an answer…</string>
+    <string name="sync_waiting_message">Confirm it on %1$s too.</string>
+    <string name="sync_failed">Couldn\'t pair</string>
+    <string name="sync_failed_message">%1$s didn\'t answer, or declined.</string>
+    <string name="sync_old_there">The other Some is outdated</string>
+    <string name="sync_old_there_message">Update Some on %1$s, then try again.</string>
+    <string name="sync_old_here">This Some is outdated</string>
+    <string name="sync_old_here_message">Update Some on this device, then try again.</string>
+    <!-- A verb: the button that has two devices forget each other -->
+    <string name="sync_unpair">Unpair</string>
+    <string name="sync_unpair_title">Unpair this device?</string>
+    <string name="sync_unpair_message">%1$s no longer syncs with this device. Everything stays as it is on both.</string>
 
     <!-- About the app and its newest version -->
     <string name="settings_section_about">About</string>

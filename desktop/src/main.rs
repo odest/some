@@ -31,6 +31,7 @@ mod settings;
 mod shell;
 mod source;
 mod subscriptions;
+mod sync;
 mod system;
 mod theme;
 mod tracks;

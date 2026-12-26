@@ -67,6 +67,8 @@ break. Decisions and their reasons are in [decisions.md](decisions.md).
   that is missing or not allowed, were only tried in tests and pictures.
 - File transfer, from its card in Tools, with the devices nearby that have Some or LocalSend. What was tried is
   in [Tools](../../docs/tools.md#done).
+- Syncing what the user keeps with the phone or another computer, from Settings. How it works is in
+  [Features](../../docs/features.md#syncing-devices).
 - The media tools, a card each: cut a song or a video, take the sound out of a video, remove it, and edit a song's
   details. What was tried is in [Media tools](../../docs/media-tools.md#done). Dragging a file from Explorer onto the
   page was only tried in tests.

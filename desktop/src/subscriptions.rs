@@ -439,6 +439,14 @@ impl SomeApp {
         self.update_subscriptions(cx);
     }
 
+    /// Follows `channels` from now on, as another device says.
+    pub fn subscriptions_are(&mut self, channels: Vec<Subscription>, cx: &mut Context<Self>) {
+        if *self.subscriptions.subscribed != channels[..] {
+            self.subscriptions.subscribed = channels.into();
+            self.update_subscriptions(cx);
+        }
+    }
+
     fn work(&self) -> Work {
         Work {
             subscribed: self.subscriptions.subscribed.clone(),

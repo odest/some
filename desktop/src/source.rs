@@ -18,6 +18,7 @@ use some_core::{
     recognition::{Listening, Recognized, Shazam},
     releases::{self, Release},
     sponsorblock::{Skip, SponsorBlock},
+    sync::DeviceSync,
     youtube::{self, ChannelPage, Details, Newest, Playlist, Search, Stream, Tab, YouTube},
 };
 
@@ -196,6 +197,8 @@ pub struct Services {
     pub saved: Option<fn(Saving) -> Option<PathBuf>>,
     /// This computer among the devices nearby, if it can be
     pub nearby: Option<Arc<Nearby>>,
+    /// Keeps the library the same on the user's other devices, if this one can be among them
+    pub sync: Option<Arc<DeviceSync>>,
     /// Lets something hear the room until it has heard enough
     pub microphone: fn(&Listening) -> std::result::Result<(), microphone::Failure>,
 }
@@ -223,8 +226,12 @@ impl Services {
         let library = dirs::data_dir().map_or_else(Library::passing, |folder| {
             Library::open(&folder.join("Some").join("library.db"))
         });
+        let nearby = nearby.map(Arc::new);
+        let sync = nearby.clone();
+        let sync = sync.map(|nearby| DeviceSync::new(library.clone(), nearby));
         Self {
-            nearby: nearby.map(Arc::new),
+            nearby,
+            sync: sync.map(Arc::new),
             ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library)
         }
     }
@@ -240,6 +247,7 @@ impl Services {
             folders: Some(shell::media_folders),
             saved: Some(shell::save_folder),
             nearby: None,
+            sync: None,
             microphone: microphone::record,
         }
     }

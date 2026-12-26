@@ -2,6 +2,7 @@ use gpui_kit::{prelude::*, *};
 use gpui_kit_material::prelude::*;
 use some_core::releases::Release;
 
+use super::sync;
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
@@ -98,6 +99,7 @@ pub fn page(app: &SomeApp, ui: &Ui) -> Div {
                 ),
             ],
         ))
+        .child(group(texts::settings_section_sync(), syncing(app, ui)))
         .child(group(
             texts::subscriptions(),
             vec![
@@ -324,6 +326,25 @@ fn about(app: &SomeApp, ui: &Ui) -> Vec<Entry> {
             Box::new(ui.act(|app, _, _| app.ask(Dialog::Report))),
         ),
     ]
+}
+
+/// Whether the user's devices are synced, and which these are.
+fn syncing(app: &SomeApp, ui: &Ui) -> Vec<Entry> {
+    let state = &app.sync.state;
+    let mut entries = vec![Entry::opens(
+        sync::switch(app, ui),
+        Box::new(ui.act(|app, _, _| app.set_sync(!app.sync.state.on))),
+    )];
+    if state.on {
+        let devices = state.devices.iter().enumerate();
+        let devices = devices.map(|(index, device)| sync::paired(ui, index, device));
+        entries.extend(devices.map(|row| Entry::Still(Box::new(row))));
+        entries.push(Entry::opens(
+            icon_row("add-device", "add", texts::sync_add()),
+            Box::new(ui.act(|app, _, _| app.add_device(true))),
+        ));
+    }
+    entries
 }
 
 fn skip_switch(app: &SomeApp, ui: &Ui) -> impl IntoElement {

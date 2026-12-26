@@ -225,6 +225,15 @@ what only concerns Windows.
   no library for sound is added for it.
 - **It is open only while the dialog listens.** Closing the dialog lets go of it at once.
 
+## Syncing
+
+- **What another device has changed is read whole**, on the thread that writes, so it is read after
+  everything that was changed here. If something changes here meanwhile, it is read once more.
+- **Syncing puts the computer on the network**, as opening the file transfer does, so it is there the next
+  time the app is opened. Turning it on is when Windows' firewall asks.
+- **Another device's wish to be paired opens a dialog over any page**, as files that are offered do, and
+  flashes the taskbar's button.
+
 ## Requests
 
 - **YouTube is asked in English (`hl=en`)** and the app words counts and dates itself. YouTube only

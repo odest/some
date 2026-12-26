@@ -20,6 +20,9 @@ use some_core::{
 };
 
 #[cfg(feature = "capture")]
+use some_core::sync;
+
+#[cfg(feature = "capture")]
 use crate::transfers::{Picked, What};
 use crate::{
     app::{Kept, SomeApp},
@@ -46,6 +49,7 @@ pub fn services() -> Services {
         folders: None,
         saved: None,
         nearby: None,
+        sync: None,
         microphone: |_| Ok(()),
     }
 }
@@ -66,6 +70,49 @@ pub fn devices(count: usize) -> Vec<Device> {
         runs_some: model.is_some(),
     };
     devices.map(device).collect()
+}
+
+/// Devices the library is the same on, in each state one can be in.
+#[cfg(feature = "capture")]
+pub fn synced() -> sync::State {
+    use sync::Link as Synced;
+    let ago = |minutes: i64| Some((words::now() - 60 * minutes) * 1000);
+    let states = [
+        (Synced::Here, ago(0)),
+        (Synced::Syncing, ago(5)),
+        (Synced::Away, ago(3000)),
+        (Synced::Old { here: false }, None),
+    ];
+    let devices = devices(states.len()).into_iter().zip(states);
+    let device = |(device, (link, synced)): (Device, _)| sync::Paired {
+        id: device.id,
+        name: device.name,
+        kind: device.kind,
+        link,
+        synced,
+    };
+    sync::State {
+        on: true,
+        devices: devices.map(device).collect(),
+        ..Default::default()
+    }
+}
+
+/// Adding a device while `count` are around, the first of which is at `step`.
+#[cfg(feature = "capture")]
+pub fn adding(count: usize, step: Option<sync::Step>) -> sync::State {
+    let device = devices(1).remove(0);
+    let pairing = |step| sync::Pairing {
+        device,
+        asked_there: false,
+        step,
+    };
+    sync::State {
+        adding: true,
+        around: devices(count),
+        pairing: step.map(pairing),
+        ..Default::default()
+    }
 }
 
 /// Files of several kinds going to device `index`, or coming from it.

@@ -30,7 +30,7 @@ use crate::{
     downloads::Downloads,
     feeds::{Feeds, away},
     film::{self, Film},
-    library::Library,
+    library::{Library, positions},
     local::Device,
     media::{self, Items, Media},
     pictures::{self, logo},
@@ -39,6 +39,7 @@ use crate::{
     settings::Settings,
     source::Services,
     subscriptions::Subscriptions,
+    sync::Syncing,
     system, theme,
     transfers::Transfers,
     ui::*,
@@ -254,6 +255,8 @@ pub enum Dialog {
     },
     /// Says how a problem with the app is reported
     Report,
+    /// Asks whether a paired device is to be forgotten
+    Unpair,
 }
 
 /// Where the button on a message leads.
@@ -327,6 +330,7 @@ const PAST_SEARCHES: usize = 50;
 
 pub struct SomeApp {
     pub services: Services,
+    pub sync: Syncing,
     pub feeds: Feeds,
     pub subscriptions: Subscriptions,
     pub library: Rc<Library>,
@@ -493,8 +497,7 @@ impl SomeApp {
             .detach();
         cx.on_release(|app, _| app.keep_position()).detach();
         let kept = &services.library.library;
-        let positions = kept.all_left().into_iter();
-        let positions = positions.map(|left| (left.key, left.seconds)).collect();
+        let positions = positions(kept);
         let rate = film::known_rate(&services.store);
         let lines = window.display(cx).map_or(1080, |display| {
             (f32::from(display.bounds().size.height) * window.scale_factor()) as u32
@@ -508,6 +511,7 @@ impl SomeApp {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
             suggesting: None,
+            sync: Syncing::default(),
             subscriptions: Subscriptions::new(kept),
             library: Rc::new(Library::new(kept)),
             device: Device::default(),
@@ -584,6 +588,7 @@ impl SomeApp {
             app.use_controls(window, cx);
         }
         app.rejoin_nearby(cx);
+        app.follow_sync(cx);
         app.look_for_updates(cx);
         app
     }
@@ -1616,6 +1621,7 @@ impl Render for SomeApp {
         });
         self.load_feeds(cx);
         self.look_nearby();
+        self.look_synced();
         self.watch_subscriptions(cx);
         // After the page, which says what there is to refresh.
         let top = (wide && !covers).then(|| self.top_bar(&ui, width, cx));
@@ -1741,6 +1747,7 @@ impl Render for SomeApp {
             .children(player)
             .child(screens::video_player::panel(self, &ui))
             .child(screens::dialogs::dialog(self, &ui, cx))
+            .child(screens::sync::dialog(self, &ui))
             // Over all of it, as somebody waits for the answer.
             .child(screens::transfer::addressed(self, &ui))
             // A press outside an open menu closes it, and shouldn't open what lies there too.

@@ -121,6 +121,17 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             texts::clear(),
             |app, _| app.forget_searches(),
         ),
+        Some(Dialog::Unpair) => {
+            let name = app.sync.leaving.as_ref().map(|device| device.name.as_str());
+            confirm(
+                ui,
+                "link_off",
+                texts::sync_unpair_title().into(),
+                texts::sync_unpair_message(name.unwrap_or_default()),
+                texts::remove(),
+                |app, _| app.unpair(),
+            )
+        }
         Some(Dialog::DiscardDetails) => confirm(
             ui,
             "edit_note",

@@ -406,6 +406,9 @@
     <string name="settings_section_playback">Oynatma</string>
     <string name="settings_video_quality">Varsayılan video kalitesi</string>
     <string name="settings_sponsorblock_summary">Sponsorları, tanıtımları ve hatırlatmaları atla</string>
+    <string name="settings_section_sync">Eşitleme</string>
+    <string name="settings_sync">Cihazlarını eşitle</string>
+    <string name="settings_sync_summary">Beğeniler, listeler, abonelikler ve videoda kaldığın yer</string>
     <string name="settings_import_subscriptions">YouTube aboneliklerini içe aktar</string>
     <string name="settings_subscriptions_none">subscriptions.csv dosyasını ya da Google Takeout zip\'ini seç</string>
     <string name="settings_subscriptions_importing">İçe aktarılıyor…</string>
@@ -421,8 +424,8 @@
     <string name="settings_remove_subscriptions_summary">Ana sayfa yeniden canlı yayınları gösterir</string>
     <string name="settings_remove_subscriptions_title">Abonelikler kaldırılsın mı?</string>
     <plurals name="settings_remove_subscriptions_message">
-        <item quantity="one">Abone olduğun kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
-        <item quantity="other">Abone olduğun %1$d kanal ve kayıtlı videoları bu cihazdan kaldırılır.</item>
+        <item quantity="one">Abone olduğun kanal ve kayıtlı videoları kaldırılır.</item>
+        <item quantity="other">Abone olduğun %1$d kanal ve kayıtlı videoları kaldırılır.</item>
     </plurals>
     <string name="settings_section_search">Arama</string>
     <string name="settings_clear_search_history">Arama geçmişini temizle</string>
@@ -435,6 +438,30 @@
     <string name="settings_clear_search_history_message">Geçmiş aramaların bu cihazdan kaldırılır.</string>
 
     <!-- About the app and its newest version -->
+    <string name="sync_add">Cihaz ekle</string>
+    <string name="sync_now">Şimdi eşitle</string>
+    <string name="sync_syncing">Eşitleniyor…</string>
+    <string name="sync_just_now">Az önce eşitlendi</string>
+    <string name="sync_synced">%1$s eşitlendi</string>
+    <string name="sync_away">Bağlı değil</string>
+    <string name="sync_away_since">Bağlı değil, en son %1$s eşitlendi</string>
+    <string name="sync_searching_message">Diğer cihazda da Some\'ı aç. İkisi aynı ağda olmalı.</string>
+    <string name="sync_pair_with">%1$s ile eşleş</string>
+    <string name="sync_asked">%1$s eşleşmek istiyor</string>
+    <string name="sync_compare">%1$s da bu kodu gösteriyorsa eşleş.</string>
+    <string name="sync_pair">Eşleş</string>
+    <string name="sync_waiting">Yanıt bekleniyor…</string>
+    <string name="sync_waiting_message">%1$s üzerinde de onayla.</string>
+    <string name="sync_failed">Eşleşilemedi</string>
+    <string name="sync_failed_message">%1$s yanıt vermedi ya da reddetti.</string>
+    <string name="sync_old_there">Diğer Some eski</string>
+    <string name="sync_old_there_message">%1$s üzerindeki Some\'ı güncelleyip tekrar dene.</string>
+    <string name="sync_old_here">Bu Some eski</string>
+    <string name="sync_old_here_message">Bu cihazdaki Some\'ı güncelleyip tekrar dene.</string>
+    <string name="sync_unpair">Eşleşmeyi kaldır</string>
+    <string name="sync_unpair_title">Eşleşme kaldırılsın mı?</string>
+    <string name="sync_unpair_message">%1$s ile artık eşitlenmez. İki cihazdaki veriler de olduğu gibi kalır.</string>
+
     <string name="settings_section_about">Hakkında</string>
     <string name="about_website">Web sitesi</string>
     <string name="about_report">Hata bildir</string>

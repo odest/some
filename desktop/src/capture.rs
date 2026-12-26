@@ -16,6 +16,7 @@ use some_core::{
     library::Library,
     music::{Artist, Collection, Song},
     nearby::{self, End, Fate, Stage},
+    sync::Step,
     youtube::{self, Channel, Playlist, Video},
 };
 
@@ -439,6 +440,27 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "make" => app.make(cx),
         "stop-making" => app.stop_making(),
         "damaged" => app.bench.trouble = Some(Trouble::Damaged),
+        "sync" => app.sync.state = sample::synced(),
+        "sync-unpair" => {
+            app.sync.state = sample::synced();
+            app.ask_to_unpair(app.sync.state.devices[0].clone());
+        }
+        "sync-search" => app.sync.state = sample::adding(0, None),
+        "sync-found" => app.sync.state = sample::adding(2, None),
+        "sync-asking" => app.sync.state = sample::adding(2, Some(Step::Asking)),
+        "sync-code" => app.sync.state = sample::adding(2, Some(Step::Compare("482 915".into()))),
+        "sync-waiting" => app.sync.state = sample::adding(2, Some(Step::Waiting)),
+        "sync-failed" => app.sync.state = sample::adding(2, Some(Step::Failed)),
+        "sync-old" => app.sync.state = sample::adding(2, Some(Step::Old { here: false })),
+        // Another device wants to be added.
+        "sync-asked" => {
+            let state = sample::adding(0, Some(Step::Compare("482 915".into())));
+            app.sync.state = state;
+            app.sync.state.adding = false;
+            if let Some(pairing) = &mut app.sync.state.pairing {
+                pairing.asked_there = true;
+            }
+        }
         "nearby-failed" => app.transfers.failed = true,
         "offline" => app.transfers.state.offline = true,
         "refreshing" => app.transfers.state.refreshing = true,

@@ -4,12 +4,17 @@
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
-    sync::mpsc::{Sender, channel},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+        mpsc::{Receiver, Sender, channel},
+    },
     thread,
 };
 
 use gpui_kit::SharedString;
 use some_core::{
+    Subscription,
     library::{self, Item, List, OwnPlaylist, Uuid},
     music::Collection,
     youtube,
@@ -59,7 +64,7 @@ const MOSAIC: usize = 4;
 
 /// Everything in it is in the order it was added in. It is drawn from as it was when a frame
 /// started, so a copy is cheap.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct Library {
     liked_songs: Items,
     liked_videos: Items,
@@ -71,11 +76,27 @@ pub struct Library {
     videos: Vec<Playlist>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 pub struct Playlist {
     id: Uuid,
     name: SharedString,
     items: Items,
+}
+
+/// All of the library, read at once.
+pub struct Everything {
+    lists: Lists,
+    pub subscriptions: Vec<Subscription>,
+    pub positions: HashMap<String, f64>,
+    /// How many times something had been written by then
+    writes: u64,
+}
+
+impl Everything {
+    /// What there is to show, once nothing else of this is needed.
+    pub fn library(self) -> Library {
+        Library::of(self.lists)
+    }
 }
 
 type Job = Box<dyn FnOnce(&library::Library) + Send>;
@@ -85,6 +106,8 @@ type Job = Box<dyn FnOnce(&library::Library) + Send>;
 pub struct Keeper {
     pub library: library::Library,
     jobs: Sender<Job>,
+    /// How many times something was written
+    writes: Arc<AtomicU64>,
 }
 
 impl Keeper {
@@ -94,12 +117,38 @@ impl Keeper {
             let library = library.clone();
             move || queue.into_iter().for_each(|job| job(&library))
         });
-        Self { library, jobs }
+        Self {
+            library,
+            jobs,
+            writes: Arc::default(),
+        }
     }
 
     /// Has `job` done once those before it are.
     pub fn write(&self, job: impl FnOnce(&library::Library) + Send + 'static) {
+        self.writes.fetch_add(1, Ordering::Relaxed);
         _ = self.jobs.send(Box::new(job));
+    }
+
+    /// Reads all of it once everything so far is written.
+    pub fn read(&self) -> Receiver<Everything> {
+        let (done, reading) = channel();
+        let writes = self.writes.load(Ordering::Relaxed);
+        let job = move |library: &library::Library| {
+            _ = done.send(Everything {
+                lists: Lists::new(library),
+                subscriptions: library.items(List::Subscriptions),
+                positions: positions(library),
+                writes,
+            });
+        };
+        _ = self.jobs.send(Box::new(job));
+        reading
+    }
+
+    /// Whether nothing was written since `everything` was asked for.
+    pub fn is_latest(&self, everything: &Everything) -> bool {
+        everything.writes == self.writes.load(Ordering::Relaxed)
     }
 
     /// Puts `items` in `list`, or takes them out of it.
@@ -121,20 +170,50 @@ impl Keeper {
     }
 }
 
-fn read<T: Item>(library: &library::Library, list: List, media: fn(T) -> Media) -> Items {
-    Items::new(library.items(list).into_iter().map(media).collect())
+/// Where videos were left, in seconds, by what [`crate::film`] knows them by.
+pub fn positions(library: &library::Library) -> HashMap<String, f64> {
+    let left = library.all_left().into_iter();
+    left.map(|left| (left.key, left.seconds)).collect()
+}
+
+/// What [`Library`] is made of, as it is read on another thread.
+struct Lists {
+    liked_songs: Vec<Media>,
+    liked_videos: Vec<Media>,
+    later: Vec<Media>,
+    saved_music: Vec<Media>,
+    saved_videos: Vec<Media>,
+    songs: Vec<(OwnPlaylist, Vec<Media>)>,
+    videos: Vec<(OwnPlaylist, Vec<Media>)>,
+}
+
+impl Lists {
+    fn new(library: &library::Library) -> Self {
+        Self {
+            liked_songs: read(library, List::LikedSongs, Media::Song),
+            liked_videos: read(library, List::LikedVideos, Media::Video),
+            later: read(library, List::WatchLater, Media::Video),
+            saved_music: read(library, List::SavedMusic, Media::Music),
+            saved_videos: read(library, List::SavedVideos, Media::Videos),
+            songs: read_playlists(library, false, Media::Song),
+            videos: read_playlists(library, true, Media::Video),
+        }
+    }
+}
+
+fn read<T: Item>(library: &library::Library, list: List, media: fn(T) -> Media) -> Vec<Media> {
+    library.items(list).into_iter().map(media).collect()
 }
 
 fn read_playlists<T: Item>(
     library: &library::Library,
     videos: bool,
     media: fn(T) -> Media,
-) -> Vec<Playlist> {
+) -> Vec<(OwnPlaylist, Vec<Media>)> {
     let lists: Vec<OwnPlaylist> = library.items(List::playlists(videos));
-    let list = |OwnPlaylist { id, name }| Playlist {
-        id,
-        name: name.into(),
-        items: read(library, List::Playlist(id), media),
+    let list = |list: OwnPlaylist| {
+        let items = read(library, List::Playlist(list.id), media);
+        (list, items)
     };
     lists.into_iter().map(list).collect()
 }
@@ -202,14 +281,23 @@ fn changed(list: &[Media], items: &[Media], keep: bool) -> Items {
 
 impl Library {
     pub fn new(library: &library::Library) -> Self {
+        Self::of(Lists::new(library))
+    }
+
+    fn of(lists: Lists) -> Self {
+        let playlist = |(list, items): (OwnPlaylist, _)| Playlist {
+            id: list.id,
+            name: list.name.into(),
+            items: Items::new(items),
+        };
         Self {
-            liked_songs: read(library, List::LikedSongs, Media::Song),
-            liked_videos: read(library, List::LikedVideos, Media::Video),
-            later: read(library, List::WatchLater, Media::Video),
-            saved_music: read(library, List::SavedMusic, Media::Music),
-            saved_videos: read(library, List::SavedVideos, Media::Videos),
-            songs: read_playlists(library, false, Media::Song),
-            videos: read_playlists(library, true, Media::Video),
+            liked_songs: Items::new(lists.liked_songs),
+            liked_videos: Items::new(lists.liked_videos),
+            later: Items::new(lists.later),
+            saved_music: Items::new(lists.saved_music),
+            saved_videos: Items::new(lists.saved_videos),
+            songs: lists.songs.into_iter().map(playlist).collect(),
+            videos: lists.videos.into_iter().map(playlist).collect(),
         }
     }
 

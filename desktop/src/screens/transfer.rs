@@ -326,7 +326,7 @@ fn symbol_of(name: &str) -> &'static str {
     }
 }
 
-fn symbol(kind: Kind) -> &'static str {
+pub fn symbol(kind: Kind) -> &'static str {
     match kind {
         Kind::Phone => "smartphone",
         Kind::Computer => "computer",
@@ -334,20 +334,28 @@ fn symbol(kind: Kind) -> &'static str {
     }
 }
 
-/// What keeps this computer from the others, if anything does.
-fn trouble(app: &SomeApp, ui: &Ui) -> Option<Div> {
+/// What keeps this computer from the others, if anything does: a sign as large as `side`, and its
+/// words.
+pub fn trouble_of(app: &SomeApp, side: f32) -> Option<(Div, &'static str, Option<&'static str>)> {
     if app.transfers.failed {
-        let retry = primary_button("retry", ButtonVariant::Tonal)
-            .child(texts::retry())
-            .on_click(ui.act(|app, _, cx| app.join_nearby(cx)));
-        let sign = shaped_icon("nearby-failed", ShapeKind::SoftBurst, "error", SIGN);
-        return Some(place(sign, texts::transfer_failed(), None).child(retry));
+        let sign = shaped_icon("nearby-failed", ShapeKind::SoftBurst, "error", side);
+        return Some((sign, texts::transfer_failed(), None));
     }
     app.transfers.state.offline.then(|| {
-        let sign = shaped_icon("nearby-offline", ShapeKind::Ghostish, "wifi_off", SIGN);
+        let sign = shaped_icon("nearby-offline", ShapeKind::Ghostish, "wifi_off", side);
         let message = texts::transfer_offline_message();
-        place(sign, texts::transfer_offline(), Some(message.into()))
+        (sign, texts::transfer_offline(), Some(message))
     })
+}
+
+fn trouble(app: &SomeApp, ui: &Ui) -> Option<Div> {
+    let retry = app.transfers.failed.then(|| {
+        primary_button("retry", ButtonVariant::Tonal)
+            .child(texts::retry())
+            .on_click(ui.act(|app, _, cx| app.join_nearby(cx)))
+    });
+    let (sign, title, message) = trouble_of(app, SIGN)?;
+    Some(place(sign, title, message.map(Into::into)).children(retry))
 }
 
 /// The devices nearby, or why there are none.
@@ -422,7 +430,7 @@ fn device_picture(id: &str, kind: Kind) -> Div {
 }
 
 /// `device` as a row, which says what kind it is.
-fn row_of(id: impl Into<ElementId>, device: &Device) -> Row {
+pub fn row_of(id: impl Into<ElementId>, device: &Device) -> Row {
     let row = Row::new(
         id,
         device.name.clone(),
