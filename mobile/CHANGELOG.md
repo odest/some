@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.29.0](https://github.com/opensome/some/compare/mobile-v0.28.0...mobile-v0.29.0) (2026-12-26)
+
+
+### Features
+
+* add media editing tools and improve nearby transfers ([18c3196](https://github.com/opensome/some/commit/18c31968d31f6163a3362de2170ca34d6cfb6122))
+* **core:** correct what songs say about themselves ([3ff1928](https://github.com/opensome/some/commit/3ff192888796695b2ec0e13c02aba119da9e95c8))
+* **core:** cut FLAC and WAV files ([5723b7d](https://github.com/opensome/some/commit/5723b7d572d07daac78ee1857978b14e12bce37b))
+* **core:** cut MKV, WebM, and Opus files ([cab17cd](https://github.com/opensome/some/commit/cab17cde2deb6e166eaa3ca86349e160bd147c14))
+* **core:** cut MP3 files to the sample ([c5458dd](https://github.com/opensome/some/commit/c5458ddf86a13cac686560c9b8feb4758c813c77))
+* **core:** cut videos and take their sound without coding them anew ([3b5c6d5](https://github.com/opensome/some/commit/3b5c6d5512c6486bd960d23897c7960a37bcd268))
+* **core:** follow every file of a transfer by itself ([cf3e844](https://github.com/opensome/some/commit/cf3e844890d662acf3d576b6e9a8205c88bad43c))
+* **core:** send a file again that didn't arrive ([6f401dd](https://github.com/opensome/some/commit/6f401dd4fb3b4debd368fb652d7b9c54f6d50360))
+* **core:** tell every place a video can be cut at ([af9be3c](https://github.com/opensome/some/commit/af9be3c5e4af57604376bb90d80d4c78560d2160))
+* **core:** tell the place of an arriving file in its transfer ([cac7611](https://github.com/opensome/some/commit/cac76115b7ea0fb9d7f208218676b96c320eba9b))
+* **core:** tell where others reach this device ([f1418bf](https://github.com/opensome/some/commit/f1418bff00b45499a497bb6fae6e7af2e55592e8))
+* **desktop:** ask about an offer in few words and say when it's taken back ([d728194](https://github.com/opensome/some/commit/d728194da1c78eebd1254d19dd4614faccbc0b0f))
+* **desktop:** pick folders, texts and copied things to send ([771cc4a](https://github.com/opensome/some/commit/771cc4a56b0260ba27616f932a7398e140732294))
+* **desktop:** show each transfer on a page of its own ([5cb91e4](https://github.com/opensome/some/commit/5cb91e4e7f57c9d9528ae20cd4f03fa247443c6d))
+* exchange texts with devices nearby ([89e4130](https://github.com/opensome/some/commit/89e4130961b5bd92ae79c2dc494946022615ebfa))
+* **mobile:** ask about an offer on the whole screen and say when it's taken back ([16ba9f4](https://github.com/opensome/some/commit/16ba9f427d7d643bb1dbfe6d9b83bb03ad9500de))
+* **mobile:** correct what a song says about itself, and its cover ([ea0aeb3](https://github.com/opensome/some/commit/ea0aeb3f15a76373d02d60ebb7e1066fb02e6579))
+* **mobile:** cut songs and videos, and take or remove a video's sound ([25dc94f](https://github.com/opensome/some/commit/25dc94f2c752d2bf5c35d092c3e9fcd07b410958))
+* **mobile:** give the file choice of the tools the transfer's look ([2aad529](https://github.com/opensome/some/commit/2aad5292ea85078e32489d11e778fb2046af3224))
+* **mobile:** let the app reach the media tools of the core ([8bd9e22](https://github.com/opensome/some/commit/8bd9e223db24377e4e41a4df89b365723a1a967f))
+* **mobile:** let the library and the player follow a song that is rewritten ([9f9d1ad](https://github.com/opensome/some/commit/9f9d1ad0ed7eeda1e3568ae378bbe1afbb5c3c05))
+* **mobile:** make new files of parts and sounds with the core ([2b3c9ad](https://github.com/opensome/some/commit/2b3c9ad69a6f7cdeb0545992055a279d861bbcf6))
+* **mobile:** make the cards of all tools equally high ([5b9027e](https://github.com/opensome/some/commit/5b9027ec3e196ee66c7d1a2a033cf24a97ab8c73))
+* **mobile:** pick folders, media, texts and copied things to send ([e4dd40f](https://github.com/opensome/some/commit/e4dd40f59aedc14914eddeed973f6e0679960ab0))
+* **mobile:** put music recognition and file transfer first in Tools ([a3aa136](https://github.com/opensome/some/commit/a3aa136df6d9aa150d3d87f27125d798b8cb1f6f))
+* **mobile:** show each transfer on a page of its own ([bd80311](https://github.com/opensome/some/commit/bd8031163462de9b7f9d1147b91006941b86b55c))
+* **mobile:** tell where others reach this phone ([71c361f](https://github.com/opensome/some/commit/71c361fdb916bc209ff1be3afd1c11e516998594))
+* receive folders from devices nearby ([e6ba9aa](https://github.com/opensome/some/commit/e6ba9aae563733fcb340dd2bd01323d02e948f76))
+* tidy the media tools' pages, close an open file, and save a cover ([24d24a4](https://github.com/opensome/some/commit/24d24a4d5275c2d5ce1ef0d4a1c59ef4ad7e0d15))
+
+
+### Bug Fixes
+
+* **core:** count the channels of Dolby sound in MP4 files ([b85f837](https://github.com/opensome/some/commit/b85f837a2ed23d1f807b4c50df4d5e43ed2801a7))
+* **core:** make an error of what damaged tags do to lofty ([dc49587](https://github.com/opensome/some/commit/dc49587328de1597a57604a3804a88e327919cca))
+* **mobile:** give the room of a tool's header to typing in low windows ([d94a480](https://github.com/opensome/some/commit/d94a480e0f42d2feaedfb241084c02f4ed6c33bb))
+* **mobile:** keep the total of a transfer as wide as its files ([71ae6fd](https://github.com/opensome/some/commit/71ae6fd006f38644ca63555a1ebaaecbe123d63b))
+* **mobile:** show a part as long as its ends say ([aa97a6b](https://github.com/opensome/some/commit/aa97a6b79152d58a88369aba38d89e0b95927df6))
+* **mobile:** show all of a video's timeline on the lowest pages ([baa8167](https://github.com/opensome/some/commit/baa816759ad059fd6c95d399432021e1678aaac8))
+
+
+### Performance
+
+* **core:** write media files in larger pieces ([16dcd0d](https://github.com/opensome/some/commit/16dcd0d6890322ba2648688f7b34cfaa2941f1e5))
+
+
+### Refactoring
+
+* **i18n:** name two texts so that every tool can use them ([eaae592](https://github.com/opensome/some/commit/eaae5921d5250c43b9c254b56cc7e7692a68f12d))
+* **mobile:** drop the unused length and size of a new file ([fc00a3e](https://github.com/opensome/some/commit/fc00a3eaac9f9d9d8f5be64b911675bc2f098dae))
+* **mobile:** drop the unused size of an open file ([e254ee5](https://github.com/opensome/some/commit/e254ee5aa7ffe893845988001ebd8a822516c1e4))
+* **mobile:** say where a saved file is ([5bdf96e](https://github.com/opensome/some/commit/5bdf96ecf2c511e9a84e6edaedcc3cde8fa37e34))
+
 ## [0.28.0](https://github.com/opensome/some/compare/mobile-v0.27.0...mobile-v0.28.0) (2026-12-25)
 
 
