@@ -139,6 +139,11 @@ mobile/app/       .../youtube/ keeps the app's own types, filled from the bridge
   nanojson, desugaring, JitPack, and their keep rules.
 - File transfer in both apps. How it was tried is in [Tools](tools.md#done). LocalSend's core makes each
   APK about 3 MB larger: it has an HTTP client and server and cryptography of its own.
+- Syncing in both apps. Tried between the desktop's real window and the app on an emulator, and between that
+  and a program on the computer that uses the same core: pairing from either side, a refusal, changes on
+  both sides, 2500 songs at once, changes made while the app was in the background, a device that leaves
+  and comes back, and unpairing. The shrunk release build was tried then, too. An emulator is on a network
+  of its own, so two devices finding each other over real Wi-Fi is still to be tried.
 - The release workflow installs Rust and the NDK for the APKs. It couldn't be tried before a release.
 
 ## Stuck

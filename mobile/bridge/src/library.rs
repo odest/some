@@ -6,7 +6,7 @@ use crate::youtube::{Playlist, Subscription, Video};
 
 /// What the user keeps. See `some_core::library`. Not called `Library`, which JNA has already.
 #[derive(uniffi::Object)]
-pub struct UserLibrary(library::Library);
+pub struct UserLibrary(pub(crate) library::Library);
 
 /// Which list something is in.
 #[derive(uniffi::Enum)]

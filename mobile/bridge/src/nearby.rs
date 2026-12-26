@@ -8,7 +8,7 @@ use crate::{CoreException, Result, download::opened};
 
 /// This phone among the devices on its network. See `some_core::nearby`.
 #[derive(uniffi::Object)]
-pub struct Nearby(nearby::Nearby);
+pub struct Nearby(pub(crate) Arc<nearby::Nearby>);
 
 #[derive(uniffi::Enum)]
 pub enum DeviceKind {
@@ -172,17 +172,23 @@ fn int(number: usize) -> i32 {
     i32::try_from(number).unwrap_or(i32::MAX)
 }
 
+impl From<nearby::Kind> for DeviceKind {
+    fn from(kind: nearby::Kind) -> Self {
+        match kind {
+            nearby::Kind::Phone => Self::Phone,
+            nearby::Kind::Computer => Self::Computer,
+            nearby::Kind::Other => Self::Other,
+        }
+    }
+}
+
 impl From<nearby::Device> for NearbyDevice {
     fn from(device: nearby::Device) -> Self {
         Self {
             id: device.id,
             name: device.name,
             model: device.model,
-            kind: match device.kind {
-                nearby::Kind::Phone => DeviceKind::Phone,
-                nearby::Kind::Computer => DeviceKind::Computer,
-                nearby::Kind::Other => DeviceKind::Other,
-            },
+            kind: device.kind.into(),
         }
     }
 }
@@ -334,7 +340,7 @@ impl Nearby {
             model,
             kind: nearby::Kind::Phone,
         };
-        Ok(Self(nearby::Nearby::new(folder, me)?))
+        Ok(Self(nearby::Nearby::new(folder, me)?.into()))
     }
 
     /// Whether the phone was on the network before.

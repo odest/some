@@ -6,9 +6,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import dev.odest.some.core.Collection
+import dev.odest.some.core.DeviceSync
 import dev.odest.some.core.KeptClip
 import dev.odest.some.core.KeptSong
 import dev.odest.some.core.Link
+import dev.odest.some.core.Nearby
 import dev.odest.some.core.Playlist
 import dev.odest.some.core.Song
 import dev.odest.some.core.UserLibrary
@@ -60,6 +62,9 @@ internal object SharedLibrary {
             }
         }
     }
+
+    /** Keeps the library the same on the user's devices that are among those of [nearby]. */
+    fun syncOver(context: Context, nearby: Nearby): DeviceSync = DeviceSync(of(context), nearby)
 
     /** What [read] finds, now and whenever that is something else. */
     fun <T> watch(context: Context, read: UserLibrary.() -> T): Flow<T> =

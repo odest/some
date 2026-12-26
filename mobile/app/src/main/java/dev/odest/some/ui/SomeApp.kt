@@ -96,6 +96,7 @@ import dev.odest.some.ui.library.DeviceSelection
 import dev.odest.some.ui.library.LibraryScreen
 import dev.odest.some.ui.library.rememberDeviceSelection
 import dev.odest.some.ui.search.SearchScreen
+import dev.odest.some.ui.settings.PairingSheet
 import dev.odest.some.ui.settings.SettingsScreen
 import dev.odest.some.media.MediaTool
 import dev.odest.some.ui.tools.Addressed
@@ -536,6 +537,7 @@ private fun Tabs(
             ShortsPlayer(viewModel = shortsViewModel, session = session, onClose = shortsViewModel::close)
         }
         // Wherever the app is, over whatever is open.
+        PairingSheet()
         Addressed()
         if (assistantOpen) {
             AssistantSheet(

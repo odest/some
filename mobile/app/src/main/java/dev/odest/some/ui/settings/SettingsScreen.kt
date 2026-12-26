@@ -202,6 +202,8 @@ fun SettingsScreen(
             )
         }
 
+        SyncSection()
+
         SettingsSection(R.string.subscriptions) {
             SettingsItem(
                 icon = Icons.Outlined.Subscriptions,

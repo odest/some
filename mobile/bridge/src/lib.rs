@@ -10,6 +10,7 @@ mod music;
 mod nearby;
 mod recognition;
 mod releases;
+mod sync;
 mod youtube;
 
 use std::fmt;
