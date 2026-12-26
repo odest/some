@@ -57,7 +57,7 @@ pub struct Device {
 /// A file that another device wants to send.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Offered {
-    /// What it will be called here
+    /// What it will be called here, with `/` between the folders it is in
     pub name: String,
     pub size: u64,
 }
@@ -100,7 +100,7 @@ pub enum End {
     StoppedThere,
     /// There is no room left for it here.
     Full,
-    /// The other side sent a folder or a text, neither of which is received here. It was refused.
+    /// The other side sent a text, which isn't received here. It was refused.
     Unsupported,
 }
 
@@ -141,6 +141,7 @@ pub enum Fate {
 /// A file of a [`Transfer`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part {
+    /// With `/` between the folders it is in
     pub name: Arc<str>,
     pub size: u64,
     pub moved: u64,
@@ -279,6 +280,7 @@ pub struct State {
 /// A file to send.
 #[derive(Clone, Debug)]
 pub struct Outgoing {
+    /// With `/` between the folders it is in, if it is sent as a part of one
     pub name: String,
     /// In bytes. Exactly as much is sent, or it fails.
     pub size: u64,

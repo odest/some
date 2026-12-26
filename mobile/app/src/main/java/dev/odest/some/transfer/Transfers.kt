@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Environment
 import android.util.Log
 import androidx.core.content.ContextCompat
 import dev.odest.some.core.Arriving
@@ -265,22 +266,27 @@ internal object Transfers {
                 TransferService.start(app)
                 val id = receiving.id()
                 state.value.transfers.firstOrNull { it.id == id && !it.hasEnded }?.let(_news::tryEmit)
+                val folders = ReceivedFolders(Environment.getExternalStoragePublicDirectory(SharedFolder.DOWNLOADS.path))
                 coroutineScope {
                     while (true) {
                         val arriving = receiving.next() ?: break
-                        launch(saving) { arriving.use { save(app, id, it) } }
+                        launch(saving) { arriving.use { save(app, id, it, folders) } }
                     }
                 }
             }
         }
     }
 
-    private suspend fun save(context: Context, id: Long, file: Arriving) {
-        val name = file.name()
+    private suspend fun save(context: Context, id: Long, file: Arriving, folders: ReceivedFolders) {
+        val path = file.name().split('/')
+        val name = path.last()
         val type = mimeType(name)
-        val folder = sharedFolder(type)
+        // A folder stays together among the downloads, whatever is in it.
+        val isInFolder = path.size > 1
+        val folder = if (isInFolder) SharedFolder.DOWNLOADS else sharedFolder(type)
         val saved = try {
-            saveFile(context, folder, name, type) { file.write(it.detachFd()) }
+            val within = if (isInFolder) (listOf(folders.nameOf(path.first())) + path.subList(1, path.size - 1)).joinToString("/") else null
+            saveFile(context, folder, name, type, within) { file.write(it.detachFd()) }
             true
         } catch (e: CancellationException) {
             throw e

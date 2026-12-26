@@ -152,7 +152,7 @@ impl Arriving {
             index: moving.places.get(&file.id).copied().unwrap_or(usize::MAX),
             engine,
             moving,
-            name: names::file_name(&file.file_name),
+            name: names::file_path(&file.file_name),
             size: file.size,
             modified: file.metadata.and_then(|metadata| metadata.modified_time()),
             hash: file.sha256,
@@ -164,8 +164,8 @@ impl Arriving {
         }
     }
 
-    /// What it can be called here. It has no folders in it, and there may be a file of that name
-    /// already.
+    /// What it can be called here, with `/` between the folders it is in, if it is a part of one.
+    /// There may be a file of that name already.
     pub fn name(&self) -> &str {
         &self.name
     }

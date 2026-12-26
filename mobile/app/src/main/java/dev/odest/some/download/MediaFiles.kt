@@ -44,13 +44,14 @@ internal suspend fun saveMedia(
     name: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
 ) {
-    saveFile(context, kind.folder, "$name.${kind.extension}", kind.mimeType, write)
+    saveFile(context, kind.folder, "$name.${kind.extension}", kind.mimeType, write = write)
 }
 
 /**
  * Saves a new file named [name] into the shared [folder], letting [write] fill it through a
  * readable and writable descriptor, which MP4 muxing needs. If [write] fails, the file is removed. A
- * file of that name stays, and the new one gets a number.
+ * file of that name stays, and the new one gets a number. With [within], it goes into that folder in
+ * there, which is made if it isn't there.
  *
  * @return Where the file is in MediaStore, or null if it couldn't be found there.
  */
@@ -59,13 +60,16 @@ internal suspend fun saveFile(
     folder: SharedFolder,
     name: String,
     mimeType: String,
+    within: String? = null,
     write: suspend (ParcelFileDescriptor) -> Unit,
-): Uri? =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        saveToMediaStore(context, folder, name, mimeType, write)
+): Uri? {
+    val path = listOfNotNull(folder.path, within).joinToString("/")
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        saveToMediaStore(context, folder, path, name, mimeType, write)
     } else {
-        saveToFolder(context, folder, name, mimeType, write)
+        saveToFolder(context, path, name, mimeType, write)
     }
+}
 
 /**
  * Adds the file through MediaStore, which needs no permission since Android 10, and keeps it
@@ -75,6 +79,7 @@ internal suspend fun saveFile(
 private suspend fun saveToMediaStore(
     context: Context,
     folder: SharedFolder,
+    path: String,
     name: String,
     mimeType: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
@@ -88,7 +93,7 @@ private suspend fun saveToMediaStore(
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-        put(MediaStore.MediaColumns.RELATIVE_PATH, folder.path)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, path)
         put(MediaStore.MediaColumns.IS_PENDING, 1)
     }
     val uri = resolver.insert(collection, values) ?: throw IOException("MediaStore didn't add $name")
@@ -103,16 +108,16 @@ private suspend fun saveToMediaStore(
     return uri
 }
 
-/** Writes the file into the shared folder directly, then has the media scanner add it. */
+/** Writes the file into the shared folder at [path] directly, then has the media scanner add it. */
 @Suppress("DEPRECATION")
 private suspend fun saveToFolder(
     context: Context,
-    folder: SharedFolder,
+    path: String,
     name: String,
     mimeType: String,
     write: suspend (ParcelFileDescriptor) -> Unit,
 ): Uri? {
-    val directory = Environment.getExternalStoragePublicDirectory(folder.path)
+    val directory = Environment.getExternalStoragePublicDirectory(path)
     if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Can't create $directory")
     // Keeps an earlier file of the same name, as MediaStore does.
     val file = numberedNames(name).map { File(directory, it) }.first { !it.exists() }

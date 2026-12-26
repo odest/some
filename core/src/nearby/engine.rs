@@ -204,14 +204,10 @@ fn is_reachable(device: &StatefulDevice) -> bool {
     channels.any(|channel| matches!(channel.outbound, Outbound::Reachable(_)))
 }
 
-/// Whether `files` is something else than files: a folder, whose files are named with where they are
-/// in it, or a text that LocalSend shows instead of saving it.
+/// Whether `files` is a text that LocalSend shows instead of saving it.
 pub fn is_unsupported(files: &HashMap<String, FileDto>) -> bool {
     let is_text = |file: &FileDto| file.file_type.starts_with("text") && file.preview.is_some();
-    files
-        .values()
-        .any(|file| file.file_name.contains(['/', '\\']))
-        || files.len() == 1 && files.values().all(is_text)
+    files.len() == 1 && files.values().all(is_text)
 }
 
 impl Engine {
@@ -865,7 +861,7 @@ impl Engine {
         let mut offered: Vec<(String, Offered)> = files
             .into_iter()
             .map(|(id, file)| {
-                let name = names::file_name(&file.file_name);
+                let name = names::file_path(&file.file_name);
                 let size = file.size;
                 (id, Offered { name, size })
             })

@@ -88,8 +88,12 @@ impl Test {
 
     /// Offers `files` to the only device there is, called what they are here.
     fn offer_all(&self, files: &[PathBuf]) -> Sending {
+        let name = |path: &Path| {
+            let name = path.strip_prefix(&self.folder).unwrap();
+            name.to_str().unwrap().replace('\\', "/")
+        };
         let outgoing = files.iter().map(|path| Outgoing {
-            name: path.file_name().unwrap().to_str().unwrap().into(),
+            name: name(path),
             size: path.metadata().unwrap().len(),
             modified: path.metadata().unwrap().modified().ok(),
         });
@@ -119,6 +123,7 @@ impl Test {
 
     fn save(&self, arriving: &Arriving) -> io::Result<()> {
         let path = self.received(arriving.name());
+        fs::create_dir_all(path.parent().unwrap())?;
         let written = arriving.write(File::create_new(&path)?);
         if written.is_err() {
             fs::remove_file(&path)?;
@@ -590,27 +595,27 @@ fn nothing_more_comes_once_there_is_no_room() {
 }
 
 #[test]
-fn folders_and_texts_are_refused() {
-    use localsend::model::transfer::FileDto;
-
+fn a_folder_arrives_as_one() {
     let (one, other) = Test::pair();
-    let device = one.nearby.state().1.devices.remove(0);
-    for _ in 0..2 {
-        let names = ["file", "folder/file"];
-        let files = names.map(|name| Outgoing {
-            name: name.into(),
-            size: 1,
-            modified: None,
-        });
-        let sending = one.nearby.send(&device.id, files.to_vec()).unwrap();
-        assert!(sending.answer().is_empty());
-        assert_eq!(one.end().0, End::Refused);
-        let (_, state) = other.nearby.state();
-        assert!(state.offer.is_none());
-        assert_eq!(state.transfers.len(), 1);
-        assert_eq!(state.transfers[0].stage, Stage::Ended(End::Unsupported));
-        assert_eq!(state.transfers[0].device.name, "One");
-    }
+    fs::create_dir_all(one.folder.join("Folder/inner")).unwrap();
+    let files = ["Folder/a.txt", "Folder/inner/a.txt", "alone.txt"];
+    let files = files.map(|name| one.file(name, name.as_bytes()));
+    thread::scope(|scope| {
+        scope.spawn(|| one.send_all(&files));
+        let offer = other.offer();
+        let names: Vec<&str> = offer.files.iter().map(|file| &*file.name).collect();
+        assert_eq!(names, ["alone.txt", "Folder/a.txt", "Folder/inner/a.txt"]);
+        other.take_all();
+    });
+    assert_eq!(other.end().1.arrived(), 3);
+    assert_eq!(other.all_received(), ["Folder", "alone.txt"]);
+    let inner = fs::read(other.received("Folder/inner/a.txt")).unwrap();
+    assert_eq!(inner, b"Folder/inner/a.txt");
+}
+
+#[test]
+fn texts_are_refused() {
+    use localsend::model::transfer::FileDto;
 
     let text = |preview: Option<&str>| {
         let file = FileDto {

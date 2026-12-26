@@ -199,34 +199,83 @@ fn send(nearby: &Nearby, id: &str, paths: &[PathBuf]) -> bool {
 
 /// Where a file with this `name` goes, and where the library shows it then.
 fn destination(name: &str) -> (Option<PathBuf>, Option<Section>) {
-    match form(Path::new(name)) {
+    let form = form(Path::new(name)).filter(|_| !name.contains('/'));
+    match form {
         Some(Form::Song) => (shell::save_folder(Saving::Sound), Some(Section::Music)),
         Some(Form::Video) => (shell::save_folder(Saving::Video), Some(Section::Video)),
         _ => (dirs::download_dir(), None),
     }
 }
 
+/// The folders that came with one transfer, by what they are called there. Each is put in a new one,
+/// so that nothing gets mixed up with what is in a folder of that name already.
+#[derive(Default)]
+struct Folders(Mutex<HashMap<String, PathBuf>>);
+
+impl Folders {
+    /// Where the folder `name` is, which is made in `within` when its first file comes.
+    fn of(&self, name: &str, within: &Path) -> io::Result<PathBuf> {
+        let mut made = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(folder) = made.get(name) {
+            return Ok(folder.clone());
+        }
+        std::fs::create_dir_all(within)?;
+        let mut number = 1;
+        let folder = loop {
+            let folder = within.join(match number {
+                1 => name.to_owned(),
+                _ => format!("{name} ({number})"),
+            });
+            match std::fs::create_dir(&folder) {
+                Ok(()) => break folder,
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => number += 1,
+                Err(error) => return Err(error),
+            }
+        };
+        made.insert(name.to_owned(), folder.clone());
+        Ok(folder)
+    }
+
+    /// Puts the file `part` where one goes that came as `name`: a folder stays together among the
+    /// downloads, whatever is in it.
+    fn place(&self, part: &Path, name: &str) -> io::Result<Saved> {
+        let nowhere = || io::Error::other("there is no folder for it");
+        let Some((folder, within)) = name.split_once('/') else {
+            let (folder, section) = destination(name);
+            let path = place_file(part, &folder.ok_or_else(nowhere)?, name)?;
+            return Ok(Saved { path, section });
+        };
+        let folder = self.of(folder, &dirs::download_dir().ok_or_else(nowhere)?)?;
+        let (folder, name) = match within.rsplit_once('/') {
+            Some((inner, name)) => (folder.join(inner), name),
+            None => (folder, within),
+        };
+        Ok(Saved {
+            path: place_file(part, &folder, name)?,
+            section: None,
+        })
+    }
+}
+
 /// Saves what comes with `receiving` until it has ended, and gives `saved` each file that is there.
 fn receive(receiving: &Receiving, saved: impl Fn(Saved) + Sync) {
+    let folders = Folders::default();
     thread::scope(|scope| {
         while let Some(arriving) = receiving.next() {
-            let saved = &saved;
+            let (saved, folders) = (&saved, &folders);
             scope.spawn(move || {
-                let result = save(&arriving);
+                let result = save(&arriving, folders);
                 arriving.end(result.map(saved));
             });
         }
     });
 }
 
-fn save(arriving: &Arriving) -> io::Result<Saved> {
+fn save(arriving: &Arriving, folders: &Folders) -> io::Result<Saved> {
     // It isn't seen where it goes before all of it is there.
     let part = PartFile::new()?;
     arriving.write(File::create(part.path())?)?;
-    let (folder, section) = destination(arriving.name());
-    let folder = folder.ok_or_else(|| io::Error::other("there is no folder for it"))?;
-    let path = place_file(part.path(), &folder, arriving.name())?;
-    Ok(Saved { path, section })
+    folders.place(part.path(), arriving.name())
 }
 
 /// The least room there is on the way of files with these `names`.
@@ -572,6 +621,8 @@ impl SomeApp {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use some_core::nearby::{Failure, Fate};
 
     use super::*;
@@ -597,7 +648,10 @@ mod tests {
 
     impl Folder {
         fn new() -> Self {
-            let folder = std::env::temp_dir().join(format!("some-drop-{}", std::process::id()));
+            static NUMBER: AtomicU32 = AtomicU32::new(0);
+            let number = NUMBER.fetch_add(1, Ordering::Relaxed);
+            let folder = format!("some-drop-{}-{number}", std::process::id());
+            let folder = std::env::temp_dir().join(folder);
             std::fs::create_dir_all(folder.join("inner")).unwrap();
             std::fs::write(folder.join("Example.txt"), "example").unwrap();
             Self(folder)
@@ -614,9 +668,24 @@ mod tests {
     fn files_go_where_they_are_looked_for() {
         assert_eq!(destination("Example.MP3").1, Some(Section::Music));
         assert_eq!(destination("Example.mkv").1, Some(Section::Video));
-        for name in ["Example.jpg", "Example.exe", "Example", ".mp3"] {
+        for name in ["Example.jpg", "Example", ".mp3", "Folder/Example.mp3"] {
             assert_eq!(destination(name), (dirs::download_dir(), None), "{name}");
         }
+    }
+
+    #[test]
+    fn a_folder_that_came_is_a_new_one() {
+        let within = Folder::new();
+        std::fs::create_dir_all(within.0.join("Example (2)")).unwrap();
+        let named = |folders: &Folders, name| {
+            let folder = folders.of(name, &within.0).unwrap();
+            folder.file_name().unwrap().to_owned()
+        };
+        let folders = Folders::default();
+        assert_eq!(named(&folders, "Example"), "Example");
+        assert_eq!(named(&folders, "Example"), "Example");
+        assert_eq!(named(&folders, "Other"), "Other");
+        assert_eq!(named(&Folders::default(), "Example"), "Example (3)");
     }
 
     #[test]

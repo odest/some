@@ -13,6 +13,7 @@ import android.provider.Settings
 import android.util.Log
 import android.webkit.MimeTypeMap
 import dev.odest.some.download.SharedFolder
+import java.io.File
 import java.io.IOException
 
 /** A file picked to be sent. */
@@ -85,6 +86,22 @@ internal fun sharedFolder(mimeType: String): SharedFolder = when {
     mimeType.startsWith("audio/") -> SharedFolder.MUSIC
     mimeType.startsWith("video/") -> SharedFolder.MOVIES
     else -> SharedFolder.DOWNLOADS
+}
+
+/**
+ * The folders that came with one transfer, by what they are called there. Each is put in a new one
+ * in [downloads], so that nothing gets mixed up with what is in a folder of that name already.
+ */
+internal class ReceivedFolders(private val downloads: File) {
+
+    private val made = HashMap<String, String>()
+
+    /** What the folder is called here in which the files are that came in one called [name]. */
+    @Synchronized
+    fun nameOf(name: String): String = made.getOrPut(name) {
+        val names = generateSequence(1) { it + 1 }.map { if (it == 1) name else "$name ($it)" }
+        names.first { !File(downloads, it).exists() }
+    }
 }
 
 /** How much room there is for received files, in bytes. */

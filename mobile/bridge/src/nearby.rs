@@ -434,7 +434,7 @@ pub struct Arriving {
 
 #[uniffi::export]
 impl Arriving {
-    /// What it can be called here. It has no folders in it.
+    /// What it can be called here, with `/` between the folders it is in, if it is a part of one.
     pub fn name(&self) -> String {
         self.arriving.name().to_owned()
     }
