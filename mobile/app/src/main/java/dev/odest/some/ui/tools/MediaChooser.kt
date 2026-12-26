@@ -14,21 +14,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +63,6 @@ import dev.odest.some.library.VideoSort
 import dev.odest.some.library.sortSongs
 import dev.odest.some.library.sortVideos
 import dev.odest.some.media.MediaTool
-import dev.odest.some.ui.components.ContainerCorner
 import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.GroupGap
 import dev.odest.some.ui.components.HeaderHeight
@@ -147,7 +149,10 @@ private fun Files(kind: FileKind, tool: MediaTool, top: Dp, bottomPadding: Dp, o
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "elsewhere") {
-            ElsewhereCard { picker.launch(arrayOf(if (isVideos) "video/*" else "audio/*")) }
+            ElsewhereCard(tool) {
+                val kinds = listOfNotNull("video/*".takeIf { tool.takesVideos }, "audio/*".takeIf { tool.takesSongs })
+                picker.launch(kinds.toTypedArray())
+            }
         }
         if (!allowed) {
             item(key = "permission") {
@@ -226,20 +231,27 @@ private fun <T> LazyListScope.files(
 }
 
 /** Opens the system's picker, for files that aren't in the library. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ElsewhereCard(onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(ContainerCorner),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = RowWidth.fillMaxWidth(),
-    ) {
-        ChoiceButton(
-            icon = Icons.Outlined.FolderOpen,
-            label = stringResource(R.string.media_choose),
-            onClick = onClick,
-            modifier = Modifier.padding(EdgePadding).fillMaxWidth(),
-        )
-    }
+private fun ElsewhereCard(tool: MediaTool, onClick: () -> Unit) {
+    TransferPanel(
+        title = null,
+        message = stringResource(tool.kinds),
+        modifier = RowWidth,
+        action = {
+            val height = ButtonDefaults.MediumContainerHeight
+            Button(
+                onClick = onClick,
+                shapes = ButtonDefaults.shapesFor(height),
+                contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true),
+                modifier = Modifier.heightIn(min = height),
+            ) {
+                Icon(Icons.Outlined.FolderOpen, contentDescription = null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                Spacer(Modifier.size(ButtonDefaults.iconSpacingFor(height)))
+                Text(stringResource(R.string.media_choose), style = ButtonDefaults.textStyleFor(height))
+            }
+        },
+    ) { PanelSign(tool.icon, tool.shape, small = true) }
 }
 
 @Composable

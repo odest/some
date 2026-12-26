@@ -309,6 +309,10 @@
     <string name="media_discard_message">Your changes to %1$s aren\'t saved.</string>
     <string name="media_discard">Discard</string>
     <string name="media_choose">Choose file</string>
+    <!-- The kinds of files that can be opened -->
+    <string name="media_kinds" translatable="false">MP4, MOV, MKV, WebM, MP3, M4A, Opus, FLAC, WAV</string>
+    <string name="media_video_kinds" translatable="false">MP4, MOV, MKV, WebM</string>
+    <string name="media_song_kinds" translatable="false">MP3, M4A, Opus, OGG, FLAC, WAV, AAC, AIFF</string>
     <string name="media_unsupported">This kind of file isn\'t supported</string>
     <string name="media_damaged">This file is damaged</string>
     <string name="media_closed">Couldn\'t open the file</string>

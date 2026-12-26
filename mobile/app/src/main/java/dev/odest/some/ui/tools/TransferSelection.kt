@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVis
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -98,10 +97,13 @@ internal enum class Source(@param:StringRes val label: Int, val icon: ImageVecto
     FOLDER(R.string.transfer_folder, Icons.Outlined.Folder),
 }
 
+/** How many of the buttons are in the first of their two rows. */
+private const val FirstRow = 3
+
 private val ChoiceHeight = 80.dp
 
-/** The least each of the buttons needs for all of them to be side by side. */
-private val ChoiceMinWidth = 96.dp
+/** Where the two rows fill a card. */
+private val CardChoiceHeight = (PanelMinHeight - EdgePadding * 2 - ItemGap) / 2
 
 /** Above the button that adds more. */
 private val StripGap = 12.dp
@@ -151,7 +153,7 @@ internal fun rememberPicker(viewModel: TransferViewModel, onWrite: () -> Unit): 
 /** A button with its [icon] over the [label], one of a few that something begins with. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun ChoiceButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChoiceButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilledTonalButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapes(
@@ -159,7 +161,7 @@ internal fun ChoiceButton(icon: ImageVector, label: String, onClick: () -> Unit,
             pressedShape = RoundedCornerShape(CoverCorner),
         ),
         contentPadding = PaddingValues(ItemGap),
-        modifier = modifier.heightIn(min = ChoiceHeight),
+        modifier = modifier,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(SupportingGap), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, contentDescription = null)
@@ -168,18 +170,19 @@ internal fun ChoiceButton(icon: ImageVector, label: String, onClick: () -> Unit,
     }
 }
 
-/** A button for each [Source], in one row where there is room for that, and in two on a phone. */
+/** A button for each [Source], in two rows that are each at least [rowHeight] high. */
 @Composable
-internal fun Choices(onChoose: (Source) -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        val all = Source.entries
-        val rows = if (maxWidth >= (ChoiceMinWidth + ItemGap) * all.size) listOf(all) else all.chunked((all.size + 1) / 2)
-        Column(verticalArrangement = Arrangement.spacedBy(ItemGap)) {
-            rows.forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
-                    row.forEach { source ->
-                        ChoiceButton(source.icon, stringResource(source.label), { onChoose(source) }, Modifier.weight(1f))
-                    }
+private fun Choices(onChoose: (Source) -> Unit, modifier: Modifier = Modifier, rowHeight: Dp = ChoiceHeight) {
+    Column(verticalArrangement = Arrangement.spacedBy(ItemGap), modifier = modifier.fillMaxWidth()) {
+        Source.entries.chunked(FirstRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(ItemGap)) {
+                row.forEach { source ->
+                    ChoiceButton(
+                        icon = source.icon,
+                        label = stringResource(source.label),
+                        onClick = { onChoose(source) },
+                        modifier = Modifier.weight(1f).heightIn(min = rowHeight),
+                    )
                 }
             }
         }
@@ -203,10 +206,13 @@ internal fun SelectionCard(picked: List<Picked>, onChoose: (Source) -> Unit, onE
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (picked.isEmpty()) {
-            Choices(onChoose, Modifier.padding(EdgePadding))
+            Choices(onChoose, Modifier.padding(EdgePadding), CardChoiceHeight)
             return@Surface
         }
-        Column(Modifier.padding(vertical = EdgePadding)) {
+        Column(
+            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.heightIn(min = PanelMinHeight).padding(vertical = EdgePadding),
+        ) {
             Text(summaryOf(picked), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = EdgePadding))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = EdgePadding),

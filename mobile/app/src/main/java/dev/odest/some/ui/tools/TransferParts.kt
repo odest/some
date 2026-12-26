@@ -69,7 +69,7 @@ import dev.odest.some.ui.components.ContainerCorner
 import dev.odest.some.ui.components.CoverCorner
 import dev.odest.some.ui.components.CoverRowHorizontalPadding
 import dev.odest.some.ui.components.CoverRowVerticalPadding
-import dev.odest.some.ui.components.GroupGap
+import dev.odest.some.ui.components.EdgePadding
 import dev.odest.some.ui.components.HeaderHeight
 import dev.odest.some.ui.components.ItemGap
 import dev.odest.some.ui.components.RowCoverSize
@@ -78,12 +78,12 @@ import dev.odest.some.ui.components.SupportingGap
 import dev.odest.some.ui.components.avatarShape
 import kotlinx.coroutines.flow.collectLatest
 
-/** A panel that says how it is where there is nothing else to show, as high whatever it says. */
-private val PanelMinHeight = 240.dp
+/** What a card on the tools' pages is high, whether files are chosen in it, or are in it, or it says how it is. */
+internal val PanelMinHeight = 240.dp
 private val PanelShapeSize = 96.dp
 private val PanelIconSize = 40.dp
 
-/** What is on top of other things leaves them room, on a small phone too. */
+/** Where a button and more lines are under it. */
 private val SmallPanelShapeSize = 72.dp
 private val SmallPanelIconSize = 32.dp
 
@@ -104,10 +104,7 @@ private fun fileIcon(name: String): ImageVector {
     }
 }
 
-/**
- * A [sign] over a [title], a [message], and an [action], in a card where rows would be. Without a
- * title it is only as high as it has to be.
- */
+/** A [sign] over a [title], a [message], and an [action], in a card where rows would be. */
 @Composable
 internal fun TransferPanel(
     title: String?,
@@ -124,7 +121,7 @@ internal fun TransferPanel(
         Column(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.heightIn(min = if (title != null) PanelMinHeight else 0.dp).padding(GroupGap),
+            modifier = Modifier.heightIn(min = PanelMinHeight).padding(EdgePadding),
         ) {
             sign()
             title?.let {
@@ -141,7 +138,7 @@ internal fun TransferPanel(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = SupportingGap),
+                    modifier = Modifier.padding(top = if (title == null) RowLeadingGap else SupportingGap),
                 )
             }
             action?.let { Box(Modifier.padding(top = RowLeadingGap)) { it() } }

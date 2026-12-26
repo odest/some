@@ -141,6 +141,15 @@ internal val MediaTool.summary: Int
         MediaTool.DETAILS -> R.string.media_details_summary
     }
 
+/** The kinds of files it can open. */
+@get:StringRes
+internal val MediaTool.kinds: Int
+    get() = when (this) {
+        MediaTool.CUT -> R.string.media_kinds
+        MediaTool.SOUND, MediaTool.SILENT -> R.string.media_video_kinds
+        MediaTool.DETAILS -> R.string.media_song_kinds
+    }
+
 internal val MediaTool.icon: ImageVector
     get() = when (this) {
         MediaTool.CUT -> Icons.Outlined.ContentCut

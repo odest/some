@@ -44,10 +44,6 @@
     <string name="media_drop_song">Drop a song here</string>
     <!-- On a song's cover, while a picture is dragged into the window -->
     <string name="media_drop_cover">Drop a picture here</string>
-    <!-- The kinds of files that can be opened -->
-    <string name="media_kinds" translatable="false">MP4, MOV, MKV, WebM, MP3, M4A, Opus, FLAC, WAV</string>
-    <string name="media_video_kinds" translatable="false">MP4, MOV, MKV, WebM</string>
-    <string name="media_song_kinds" translatable="false">MP3, M4A, Opus, OGG, FLAC, WAV, AAC, AIFF</string>
     <string name="media_choose_other">Choose another file</string>
     <string name="media_put_away">Close file</string>
 
