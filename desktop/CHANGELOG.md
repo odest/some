@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.4.0](https://github.com/opensome/some/compare/desktop-v0.3.0...desktop-v0.4.0) (2026-12-26)
+
+
+### Features
+
+* add media editing tools and improve nearby transfers ([18c3196](https://github.com/opensome/some/commit/18c31968d31f6163a3362de2170ca34d6cfb6122))
+* **core:** correct what songs say about themselves ([3ff1928](https://github.com/opensome/some/commit/3ff192888796695b2ec0e13c02aba119da9e95c8))
+* **core:** cut FLAC and WAV files ([5723b7d](https://github.com/opensome/some/commit/5723b7d572d07daac78ee1857978b14e12bce37b))
+* **core:** cut MKV, WebM, and Opus files ([cab17cd](https://github.com/opensome/some/commit/cab17cde2deb6e166eaa3ca86349e160bd147c14))
+* **core:** cut MP3 files to the sample ([c5458dd](https://github.com/opensome/some/commit/c5458ddf86a13cac686560c9b8feb4758c813c77))
+* **core:** cut videos and take their sound without coding them anew ([3b5c6d5](https://github.com/opensome/some/commit/3b5c6d5512c6486bd960d23897c7960a37bcd268))
+* **core:** follow every file of a transfer by itself ([cf3e844](https://github.com/opensome/some/commit/cf3e844890d662acf3d576b6e9a8205c88bad43c))
+* **core:** tell the place of an arriving file in its transfer ([cac7611](https://github.com/opensome/some/commit/cac76115b7ea0fb9d7f208218676b96c320eba9b))
+* **desktop:** ask about an offer in few words and say when it's taken back ([d728194](https://github.com/opensome/some/commit/d728194da1c78eebd1254d19dd4614faccbc0b0f))
+* **desktop:** correct what a song says about itself, and its cover ([719d063](https://github.com/opensome/some/commit/719d063910276f2033c51237a907717a15ed232d))
+* **desktop:** cut a part out of a song or a video ([1af3210](https://github.com/opensome/some/commit/1af3210a56a011961004b90fa03bc1d0643e1e04))
+* **desktop:** lay out the buttons of a transfer like the phone in a narrow window ([57b5167](https://github.com/opensome/some/commit/57b516717df59b1eb91a457e2563d4da32c890cb))
+* **desktop:** let every list say of a song what its file does ([2937b8e](https://github.com/opensome/some/commit/2937b8e8739f1a2dacc9f2195c0f927ee62ad444))
+* **desktop:** let every page fill the window's width ([513270d](https://github.com/opensome/some/commit/513270dec131ec4f41e65bd06b4c48b03a16db9e))
+* **desktop:** let the player tell the shape of its picture ([9421142](https://github.com/opensome/some/commit/9421142d7f95922e58d9f40a8596873846872c32))
+* **desktop:** make the cards of all tools equally high ([83511f0](https://github.com/opensome/some/commit/83511f0bc6053c056f882c10fdb4950e3711ddf9))
+* **desktop:** pick folders, texts and copied things to send ([771cc4a](https://github.com/opensome/some/commit/771cc4a56b0260ba27616f932a7398e140732294))
+* **desktop:** put music recognition and file transfer first in Tools ([c47dac6](https://github.com/opensome/some/commit/c47dac665f2df3fedabc4e44b51d48b13f52cd6f))
+* **desktop:** show each transfer on a page of its own ([5cb91e4](https://github.com/opensome/some/commit/5cb91e4e7f57c9d9528ae20cd4f03fa247443c6d))
+* **desktop:** show where files go once they are dragged into the window ([5db78b8](https://github.com/opensome/some/commit/5db78b865de8a8d666be108ed59616541c53cd0a))
+* **desktop:** split the page of a song's details into two cards ([0bca410](https://github.com/opensome/some/commit/0bca4103d927d38463893dd07fed2a08c25636c8))
+* **desktop:** take the sound out of a video, or remove it ([1382cf8](https://github.com/opensome/some/commit/1382cf8ee78f638498ddfdaa3209f9798f88ee80))
+* **desktop:** tell where others reach this computer ([7cc18b9](https://github.com/opensome/some/commit/7cc18b9ed3c50159b442a461382ca5df7aec0662))
+* exchange texts with devices nearby ([89e4130](https://github.com/opensome/some/commit/89e4130961b5bd92ae79c2dc494946022615ebfa))
+* **mobile:** make the cards of all tools equally high ([5b9027e](https://github.com/opensome/some/commit/5b9027ec3e196ee66c7d1a2a033cf24a97ab8c73))
+* **mobile:** pick folders, media, texts and copied things to send ([e4dd40f](https://github.com/opensome/some/commit/e4dd40f59aedc14914eddeed973f6e0679960ab0))
+* **mobile:** show each transfer on a page of its own ([bd80311](https://github.com/opensome/some/commit/bd8031163462de9b7f9d1147b91006941b86b55c))
+* receive folders from devices nearby ([e6ba9aa](https://github.com/opensome/some/commit/e6ba9aae563733fcb340dd2bd01323d02e948f76))
+* tidy the media tools' pages, close an open file, and save a cover ([24d24a4](https://github.com/opensome/some/commit/24d24a4d5275c2d5ce1ef0d4a1c59ef4ad7e0d15))
+
+
+### Bug Fixes
+
+* **core:** count the channels of Dolby sound in MP4 files ([b85f837](https://github.com/opensome/some/commit/b85f837a2ed23d1f807b4c50df4d5e43ed2801a7))
+* **core:** make an error of what damaged tags do to lofty ([dc49587](https://github.com/opensome/some/commit/dc49587328de1597a57604a3804a88e327919cca))
+* **desktop:** lay the interface out from left to right in every language ([c4385fd](https://github.com/opensome/some/commit/c4385fd297fc7a75e758b9df6b04021734eb6e67))
+* **desktop:** measure a page's height at the size of the text ([60515e1](https://github.com/opensome/some/commit/60515e1910ac7bc83bae003cf840455bc887c3db))
+* **desktop:** show no scrollbar on a page that fits ([14e1c45](https://github.com/opensome/some/commit/14e1c4556242ccd17b36e1dcfdda336adce4aa6d))
+* **desktop:** take files that are dropped after a key was pressed ([4a98f6d](https://github.com/opensome/some/commit/4a98f6d60655f7a2c4b7b88cd097b4ddc36e6c2d))
+* **desktop:** take files that are dropped on a tool's button ([f0f7b1a](https://github.com/opensome/some/commit/f0f7b1ac0e362f26faa15f8be06ea4b4b4b70a00))
+
+
+### Performance
+
+* **core:** write media files in larger pieces ([16dcd0d](https://github.com/opensome/some/commit/16dcd0d6890322ba2648688f7b34cfaa2941f1e5))
+
+
+### Refactoring
+
+* **i18n:** keep a text that only the desktop has with the desktop's ([85ae38a](https://github.com/opensome/some/commit/85ae38af8c842713ab618bb068d107ca3afa9e44))
+* **i18n:** name two texts so that every tool can use them ([eaae592](https://github.com/opensome/some/commit/eaae5921d5250c43b9c254b56cc7e7692a68f12d))
+* **i18n:** share the name of the player's position ([1b3e3d0](https://github.com/opensome/some/commit/1b3e3d063b4893cf731e7d6ec03eb17f843b850d))
+
 ## [0.3.0](https://github.com/opensome/some/compare/desktop-v0.2.0...desktop-v0.3.0) (2026-12-25)
 
 
