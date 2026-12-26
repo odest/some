@@ -72,7 +72,8 @@ impl YouTube {
     pub fn stream_without_tracks(&self, id: &str) -> Result<Stream> {
         match self.player(id) {
             // YouTube may have stopped trusting the visitor. A new one costs a request once.
-            Err(Error::Unavailable(_)) => {
+            Err(error @ (Error::Unavailable(_) | Error::Refused(_))) => {
+                log::info!("asking for {id} again as another visitor: {error}");
                 self.0.forget_visitor();
                 self.player(id)
             }
@@ -102,7 +103,13 @@ fn player(answer: &Value) -> Result<Stream> {
             .words("reason")
             .or_else(|| status.string("messages.0"))
             .or_else(|| status.string("status"));
-        return Err(Error::Unavailable(reason.unwrap_or_default()));
+        let reason = reason.unwrap_or_default();
+        // Videos for adults ask to sign in, too, but always do.
+        return Err(if reason.contains("not a bot") {
+            Error::Refused(reason)
+        } else {
+            Error::Unavailable(reason)
+        });
     }
     let about = answer.at("videoDetails");
     let live = about.at("isLive").as_bool() == Some(true);
@@ -215,6 +222,15 @@ mod tests {
             player(&answer),
             Err(Error::Unavailable("This video is unavailable".into()))
         );
+    }
+
+    #[test]
+    fn being_taken_for_a_bot_says_nothing_of_the_video() {
+        let answer = |reason: &str| json!({"playabilityStatus": {"status": "LOGIN_REQUIRED", "reason": reason}});
+        let bot = "Sign in to confirm you\u{2019}re not a bot";
+        assert_eq!(player(&answer(bot)), Err(Error::Refused(bot.into())));
+        let age = "Sign in to confirm your age";
+        assert_eq!(player(&answer(age)), Err(Error::Unavailable(age.into())));
     }
 
     #[test]
