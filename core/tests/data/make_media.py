@@ -1,4 +1,4 @@
-"""Makes the files that the tests of `src/media.rs` work on. Requires ffmpeg on PATH.
+"""Makes the files that the tests of `src/media.rs` and `src/segments.rs` work on. Requires ffmpeg on PATH.
 
 Run it in this folder: python make_media.py
 """
@@ -51,6 +51,9 @@ def main() -> None:
     # As a recording that is written while it goes on
     pieces = "-movflags frag_keyframe+empty_moov+default_base_moof"
     ffmpeg(f"-i film.mp4 -map 0:v -map 0:a -map_chapters -1 -c copy {pieces} film_pieces.mp4")
+    # As YouTube sends VP9: a start, and pieces that can't be read without it
+    vp9 = "-map 0:v -map_chapters -1 -c:v libvpx-vp9 -crf 60 -b:v 0 -g 10 -pix_fmt yuv420p"
+    ffmpeg(f"-i film.mp4 {vp9} -t 2 {pieces} pictures_vp9.mp4")
     subtitles = Path("subtitles.srt")
     subtitles.write_text(SUBTITLES)
     mkv = "-map 0:v -map 0:a -map 1 -c copy -c:a:1 libopus -b:a:1 16k -c:s srt"

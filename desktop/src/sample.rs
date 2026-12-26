@@ -287,7 +287,7 @@ impl Source for Samples {
         }
         let sound = |name: &str, language: &str| {
             format!(
-                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s\"\n"
+                "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"234\",LANGUAGE=\"{language}\",NAME=\"{name}\",URI=\"s/clen%3D12000000\"\n"
             )
         };
         let subtitles = |name: &str, language: &str| {
@@ -298,9 +298,10 @@ impl Source for Samples {
         let qualities = [(2160, 60), (1080, 60), (720, 30), (480, 30), (360, 30)].map(
             |(lines, rate)| {
                 format!(
-                    "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"avc1.4D401F\",RESOLUTION={}x{lines},FRAME-RATE={rate},AUDIO=\"234\"\nq\n",
+                    "#EXT-X-STREAM-INF:BANDWIDTH={},CODECS=\"avc1.4D401F\",RESOLUTION={}x{lines},FRAME-RATE={rate},AUDIO=\"234\"\nq/clen%3D{}\n",
                     lines * 3_000,
                     lines * 16 / 9,
+                    lines * 197_000,
                 )
             },
         );

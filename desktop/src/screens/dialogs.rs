@@ -7,12 +7,13 @@ use some_core::{Saving, recognition::Recognized};
 use crate::{
     app::{Dialog, SomeApp},
     dimens::*,
+    downloads::Asking,
     logging,
-    media::{Items, Media},
+    media::{Items, Media, artists},
     microphone::Failure,
     recognition::{Match, Recognition, words as words_of},
     ui::*,
-    updates,
+    updates, words,
 };
 
 /// The open dialog, if one is.
@@ -150,6 +151,19 @@ pub fn dialog(app: &SomeApp, ui: &Ui, cx: &App) -> MaterialDialog {
             .width(400.)
             .headline(texts::playlist_add())
             .content(body(playlists(app, ui))),
+        Some(Dialog::Quality) => base
+            .width(480.)
+            .headline(texts::track_download_video())
+            .content(body(
+                app.asking.as_ref().map_or_else(div, |it| qualities(it, ui)),
+            ))
+            .action(button("cancel", texts::cancel()))
+            .action(
+                material_button("quality-done", ButtonVariant::Text)
+                    .child(texts::download())
+                    .disabled(app.asking.as_ref().is_none_or(|it| it.choices.is_none()))
+                    .on_click(ui.act(|app, _, cx| app.download_asked(cx))),
+            ),
         Some(Dialog::AddFiles) => base
             .width(480.)
             .headline(texts::transfer_add_title())
@@ -324,6 +338,75 @@ fn playlists(app: &SomeApp, ui: &Ui) -> Div {
             app.keep(kept, &items, !has_all);
         }))
     })
+}
+
+/// What is to be downloaded, and the qualities there are of it.
+fn qualities(asking: &Asking, ui: &Ui) -> Div {
+    let about = match asking.items.as_slice() {
+        [media] => {
+            let by = match media {
+                Media::Song(song) => Some(artists(song)),
+                Media::Video(video) => video.channel.clone().map(Into::into),
+                _ => None,
+            };
+            let words = column()
+                .flex_1()
+                .min_w_0()
+                .child(line(
+                    TypeRole::TitleMedium,
+                    ColorRole::ON_SURFACE,
+                    media.title(),
+                ))
+                .children(
+                    by.map(|by| line(TypeRole::BodyMedium, ColorRole::ON_SURFACE_VARIANT, by)),
+                );
+            row()
+                .w_full()
+                .gap(rem(ROW_LEADING_GAP))
+                .child(row_cover(&Face::of(media), ROW_COVER))
+                .child(words)
+        }
+        items => row().child(text(
+            TypeRole::BodyMedium,
+            ColorRole::ON_SURFACE_VARIANT,
+            texts::video_count(items.len() as u64),
+        )),
+    };
+    let choices = match &asking.choices {
+        None => row()
+            .w_full()
+            .h(rem(160.))
+            .justify_center()
+            .child(LoadingIndicator::new("qualities", texts::loading())),
+        Some(choices) => segments(choices.len(), |index, corners| {
+            let (choice, picked) = (&choices[index], index == asking.picked);
+            let symbol = if picked {
+                "radio_button_checked"
+            } else {
+                "radio_button_unchecked"
+            };
+            let name = words::quality(&choice.name, choice.lines);
+            let size = choice.size.map(words::size);
+            let row = icon_row(("download-quality", index), symbol, name)
+                .title_role(TypeRole::BodyLarge)
+                .corners(corners)
+                .selected(picked);
+            match size {
+                Some(size) => row.ending(text(
+                    TypeRole::BodyMedium,
+                    ColorRole::ON_SURFACE_VARIANT,
+                    size,
+                )),
+                None => row,
+            }
+            .on_click(ui.act(move |app, _, _| {
+                if let Some(asking) = &mut app.asking {
+                    asking.picked = index;
+                }
+            }))
+        }),
+    };
+    column().w_full().gap(rem(16.)).child(about).child(choices)
 }
 
 /// Listening to the music in the room, and what it turned out to be.

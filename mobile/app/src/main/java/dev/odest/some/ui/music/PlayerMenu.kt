@@ -34,9 +34,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.media3.common.MediaItem
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.toVideoToDownload
 import dev.odest.some.music.toLikedSong
 import dev.odest.some.music.toLocalSong
 import dev.odest.some.music.toTrack
+import dev.odest.some.ui.components.LocalVideoDownloader
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.rememberLike
 import dev.odest.some.ui.components.SheetBottomPadding
@@ -73,6 +75,7 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
         action()
         close()
     }
+    val videos = LocalVideoDownloader.current
     val requestDownload = rememberDownloadRequest(onFinished = { close() })
     val openArtist = LocalOpenArtist.current
     val liked = remember(item) { item?.toLikedSong() }
@@ -102,7 +105,7 @@ internal fun PlayerMenu(item: MediaItem?, onDismiss: () -> Unit) {
             // The song itself if it is a video, or its music video; a song that is only audio has
             // none, which the download says once it has looked.
             PlayerMenuAction(Icons.Outlined.SmartDisplay, stringResource(R.string.track_download_video)) {
-                requestDownload { Downloads.downloadSongVideo(context, track.videoId) }
+                requestDownload { videos.download(track.toVideoToDownload()) }
             },
         ) + track.artistLinks.map { link ->
             PlayerMenuAction(Icons.Outlined.Person, stringResource(R.string.artist_open_named, link.name)) {

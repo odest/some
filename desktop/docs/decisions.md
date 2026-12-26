@@ -175,11 +175,16 @@ the end of its section.
 
 - **They come through the same HLS streams as for playing.** The addresses of whole files that the phone
   uses break off after the first megabyte without a token that only a browser can make.
-- **The app writes the MP4 files itself.** The streams have H.264 in MPEG-TS and AAC with ADTS headers,
-  and both only need another wrapping, which `mp4.rs` and `segments.rs` in `some-core` do. ffmpeg would
+- **The app writes the MP4 files itself.** The streams have H.264 in MPEG-TS, VP9 in pieces of MP4, and AAC
+  with ADTS headers, and all only need another wrapping, which `mp4.rs` and `segments.rs` in `some-core` do. ffmpeg would
   add tens of megabytes to the app, and mpv can only record what it plays.
-- **Videos are saved in H.264 in up to 1080p**, as on the phone: Windows' own player and the
-  thumbnails in the Explorer can read it. Above that YouTube only has VP9 and AV1.
+- **Videos are saved in up to 1080p unless more is asked for**, as on the phone: up to there YouTube has
+  H.264, which Windows' own player and the thumbnails in the Explorer can read. Above that it only has VP9.
+- **A quality is set once in Settings, or asked for with each video.** The dialog waits for what the video
+  has, with the size of each. For several videos at once nothing is looked up: it offers every quality, and
+  each video is saved in the best one it has up to there. Music has nothing to pick, as YouTube's only
+  other sound is worse and saves some 2 MB a song.
+- **Every list of qualities has all of them**, from 2160p to 144p, and names them alike (`words::quality`).
 - **Five parts of a stream are fetched at once, and three downloads.** A part is asked for again for half
   a minute, and if its address has expired the stream is asked for anew, up to three times, and goes on
   where it was.

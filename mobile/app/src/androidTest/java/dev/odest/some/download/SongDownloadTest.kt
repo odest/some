@@ -42,7 +42,7 @@ class SongDownloadTest {
         val track = YouTubeMusic.explore().filterIsInstance<MusicShelf.Songs>().first().tracks.first()
         val parts = File(folder, "parts").apply { mkdirs() }
         val audio = File(folder, "song.m4a")
-        startDownload(track.videoId, Saving.SOUND).use { download ->
+        startDownload(track.videoId, Saving.Sound).use { download ->
             download.fetchInto(parts)
             val mode = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
             ParcelFileDescriptor.open(audio, mode).use { download.writeTo(it, parts) }

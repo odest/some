@@ -91,6 +91,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.VideoToDownload
 import dev.odest.some.ui.components.PermissionRequest
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.components.EdgePadding
@@ -187,14 +188,15 @@ fun AssistantSheet(
     }
 
     // The downloads the assistant starts, once the permissions they use are settled, as from a menu.
+    // It doesn't stop the conversation for a video's quality: that is the one picked in Settings.
     val requestDownload = rememberDownloadRequest(onFinished = {})
     LaunchedEffect(viewModel) {
         viewModel.downloads.collect { download ->
             requestDownload {
                 when (download) {
                     is AssistantDownload.Song -> Downloads.downloadSong(context, download.track)
-                    is AssistantDownload.SongVideo -> Downloads.downloadSongVideo(context, download.videoId)
-                    is AssistantDownload.Video -> Downloads.downloadVideo(context, download.videoId, download.title)
+                    is AssistantDownload.SongVideo -> Downloads.downloadVideo(context, VideoToDownload(download.videoId, title = null, isSong = true))
+                    is AssistantDownload.Video -> Downloads.downloadVideo(context, VideoToDownload(download.videoId, download.title))
                     is AssistantDownload.VideoAudio -> Downloads.downloadSong(context, download.videoId)
                 }
             }

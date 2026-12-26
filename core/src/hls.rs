@@ -1,7 +1,8 @@
 //! YouTube's HLS lists. Its main list names every quality and sound track of a video. mpv would look
 //! into each of them before the first frame, so it gets a list with one of each instead.
 
-/// Saved videos have at most this many lines, which YouTube has in H.264. That plays everywhere.
+/// Saved videos have at most this many lines unless more are asked for. YouTube has no more in H.264,
+/// which plays everywhere.
 const SAVED: u32 = 1080;
 
 /// A quality of a video.
@@ -14,6 +15,8 @@ pub struct Quality {
     /// At most this many bits per second, with sound
     pub bits: u64,
     codecs: String,
+    /// Whether it is made for screens that are brighter than usual
+    hdr: bool,
     /// Which group of sound tracks goes with it
     sounds: String,
     line: String,
@@ -82,8 +85,10 @@ pub struct Tracks {
     pub subtitles: Vec<Subtitles>,
     /// Every sound track of every group, to find the one that goes with a quality.
     all_sounds: Vec<Sound>,
-    /// The best quality in H.264 of at most 1080 lines
-    pub(crate) to_save: Option<Quality>,
+    /// What can be saved, the best first, one for each number of lines
+    pub to_save: Vec<Quality>,
+    /// Which of them is
+    pub(crate) saved: Option<Quality>,
 }
 
 /// A part of a stream, which is a file of its own.
@@ -100,7 +105,14 @@ pub(crate) fn parts(list: &str) -> Vec<Part> {
     let mut parts = Vec::new();
     let (mut start, mut seconds) = (0., 0.);
     for line in list.lines() {
-        if let Some(info) = line.strip_prefix("#EXTINF:") {
+        if line.starts_with("#EXT-X-MAP:") {
+            // What the parts after it can't be read without is a part, too, but takes no time.
+            parts.extend(attribute(line, "URI").map(|url| Part {
+                start,
+                seconds: 0.,
+                url: url.to_owned(),
+            }));
+        } else if let Some(info) = line.strip_prefix("#EXTINF:") {
             let length = info.split(',').next().unwrap_or_default();
             seconds = length.trim().parse().unwrap_or(0.);
         } else if !line.starts_with('#') && !line.is_empty() {
@@ -164,8 +176,14 @@ impl Tracks {
                 quality.is_h264(),
             ))
         });
-        let fits = |quality: &&Quality| quality.is_h264() && quality.lines() <= SAVED;
-        tracks.to_save = tracks.qualities.iter().find(fits).cloned();
+        tracks.to_save = tracks.qualities.clone();
+        tracks.to_save.retain(|quality| !quality.has_sound());
+        // What plays in most places wins here. The ones that are left are in order already.
+        tracks.to_save.sort_by_key(|quality| {
+            std::cmp::Reverse((quality.lines(), quality.is_h264(), !quality.hdr))
+        });
+        tracks.to_save.dedup_by_key(|quality| quality.lines());
+        tracks.save_at_most(SAVED);
         tracks.qualities.dedup_by_key(|quality| quality.name());
 
         let best = tracks
@@ -217,10 +235,20 @@ impl Tracks {
 
     /// The sharpest quality of at most `lines`, or the least sharp one if all are above it.
     pub fn at_most(&self, lines: u32) -> Option<&Quality> {
-        self.qualities
-            .iter()
-            .find(|quality| quality.lines() <= lines)
-            .or(self.qualities.last())
+        at_most(&self.qualities, lines)
+    }
+
+    /// Has the video saved in the sharpest quality of at most `lines`, or the least sharp one if all
+    /// are above it.
+    pub fn save_at_most(&mut self, lines: u32) {
+        self.saved = at_most(&self.to_save, lines).cloned();
+    }
+
+    /// How many bytes the video has in `quality` with the sound that goes with it, if YouTube says so
+    pub fn size(&self, quality: &Quality) -> Option<u64> {
+        let sound = self.sound_of(quality, None);
+        let sound = sound.map_or(Some(0), |sound| size(&sound.url));
+        Some(size(&quality.url)? + sound?)
     }
 
     /// A list for the player with `quality` and `sound` alone, or the video's own sound.
@@ -272,6 +300,18 @@ impl Tracks {
     }
 }
 
+fn at_most(qualities: &[Quality], lines: u32) -> Option<&Quality> {
+    let fits = |quality: &&Quality| quality.lines() <= lines;
+    qualities.iter().find(fits).or(qualities.last())
+}
+
+/// How many bytes the file has whose parts the list at `url` names, which stands in the address.
+fn size(url: &str) -> Option<u64> {
+    let (_, size) = url.split_once("clen%3D")?;
+    let end = size.find(|letter: char| !letter.is_ascii_digit());
+    size[..end.unwrap_or(size.len())].parse().ok()
+}
+
 fn quality(line: &str, url: &str) -> Option<Quality> {
     let (width, height) = attribute(line, "RESOLUTION")?.split_once('x')?;
     Some(Quality {
@@ -283,6 +323,7 @@ fn quality(line: &str, url: &str) -> Option<Quality> {
             .round() as u32,
         bits: attribute(line, "BANDWIDTH")?.parse().ok()?,
         codecs: attribute(line, "CODECS").unwrap_or_default().to_owned(),
+        hdr: attribute(line, "VIDEO-RANGE").is_some_and(|range| range != "SDR"),
         sounds: attribute(line, "AUDIO").unwrap_or_default().to_owned(),
         line: line.to_owned(),
         url: url.to_owned(),
@@ -322,10 +363,50 @@ mod tests {
         );
         assert_eq!(tracks.at_most(1080).unwrap().name(), "1080p60");
         assert_eq!(tracks.at_most(100).unwrap().name(), "144p");
-        let to_save = tracks.to_save.unwrap();
-        assert!(to_save.is_h264());
-        assert_eq!(to_save.name(), "1080p60");
         assert_eq!(tracks.sounds.len(), 1);
+    }
+
+    #[test]
+    fn what_is_saved_plays_in_most_places() {
+        let mut tracks = read("master");
+        let names: Vec<String> = tracks.to_save.iter().map(Quality::name).collect();
+        assert_eq!(
+            names,
+            [
+                "2160p60", "1440p60", "1080p60", "720p60", "480p", "360p", "240p", "144p"
+            ]
+        );
+        for quality in &tracks.to_save {
+            assert_eq!(quality.is_h264(), quality.lines() <= 1080);
+        }
+        assert_eq!(tracks.saved.as_ref().unwrap().name(), "1080p60");
+        for (lines, name) in [(2160, "2160p60"), (500, "480p"), (100, "144p")] {
+            tracks.save_at_most(lines);
+            assert_eq!(tracks.saved.as_ref().unwrap().name(), name);
+        }
+
+        // The brighter one has more bits, but looks pale on most screens.
+        let line = |bits, range| {
+            format!(
+                "#EXT-X-STREAM-INF:BANDWIDTH={bits},CODECS=\"vp09\",RESOLUTION=3840x2160,VIDEO-RANGE={range}\n{range}\n"
+            )
+        };
+        let tracks = Tracks::read(&(line(9, "PQ") + &line(5, "SDR")));
+        assert_eq!((tracks.to_save.len(), tracks.to_save[0].bits), (1, 5));
+    }
+
+    #[test]
+    fn a_quality_says_how_large_it_is() {
+        let list = |pictures: &str| {
+            Tracks::read(&format!(
+                "#EXT-X-MEDIA:URI=\"https://a/sgoap/clen%3D50%3Bdur%3D9/b\",TYPE=AUDIO,GROUP-ID=\"234\",NAME=\"Default\"\n\
+                 #EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360,AUDIO=\"234\"\n{pictures}\n"
+            ))
+        };
+        let tracks = list("https://a/sgovp/clen%3D1200%3Bdur%3D9/b");
+        assert_eq!(tracks.size(&tracks.to_save[0]), Some(1250));
+        let tracks = list("https://a/b");
+        assert_eq!(tracks.size(&tracks.to_save[0]), None);
     }
 
     #[test]
@@ -432,6 +513,14 @@ mod tests {
         assert_eq!(
             parts(list),
             [part(0., 4.5, "https://a/0"), part(4.5, 6.25, "https://a/1")]
+        );
+        // Pieces of an MP4 file come after its start.
+        assert_eq!(
+            parts("#EXTM3U\n#EXT-X-MAP:URI=\"https://a/start\"\n#EXTINF:4.5,\nhttps://a/0\n"),
+            [
+                part(0., 0., "https://a/start"),
+                part(0., 4.5, "https://a/0")
+            ]
         );
     }
 

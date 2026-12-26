@@ -66,6 +66,15 @@ pub fn size(bytes: u64) -> String {
     format!("{} {unit}", icu::full(amount))
 }
 
+/// The quality that is called `name` and has `lines`, with what else it goes by: "2160p60 (4K)".
+pub fn quality(name: &str, lines: u32) -> String {
+    match lines {
+        2160 => format!("{name} (4K)"),
+        1440 => format!("{name} (2K)"),
+        _ => name.to_owned(),
+    }
+}
+
 /// Seconds since 1970.
 pub fn now() -> i64 {
     SystemTime::now()

@@ -348,6 +348,7 @@
     <string name="collection_unsave">Kaydedilenlerden kaldır</string>
 
     <!-- Downloads -->
+    <string name="download">İndir</string>
     <string name="track_download_music">Müzik olarak indir</string>
     <string name="track_download_video">Video olarak indir</string>
     <string name="download_notification_progress">İndiriliyor</string>
@@ -406,6 +407,11 @@
     <string name="settings_section_playback">Oynatma</string>
     <string name="settings_video_quality">Varsayılan video kalitesi</string>
     <string name="settings_sponsorblock_summary">Sponsorları, tanıtımları ve hatırlatmaları atla</string>
+    <string name="settings_section_downloads">İndirme</string>
+    <string name="settings_download_mode">Video indirirken</string>
+    <string name="settings_download_now">Hemen indir</string>
+    <string name="settings_download_ask">Bana sor</string>
+    <string name="settings_download_quality">Video kalitesi</string>
     <string name="settings_section_sync">Eşitleme</string>
     <string name="settings_sync">Cihazlarını eşitle</string>
     <string name="settings_sync_summary">Beğeniler, listeler, abonelikler ve videoda kaldığın yer</string>

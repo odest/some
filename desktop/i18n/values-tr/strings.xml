@@ -46,7 +46,6 @@
     <string name="playlists_all">Tüm oynatma listeleri</string>
     <string name="subscriptions_import">İçe aktar</string>
     <string name="open_page">%1$s sayfasına git</string>
-    <string name="download">İndir</string>
     <string name="download_cancel">İndirmeyi iptal et</string>
 
     <!-- Short messages after something was done -->

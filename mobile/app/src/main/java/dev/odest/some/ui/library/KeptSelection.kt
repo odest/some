@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
 import dev.odest.some.download.Downloads
+import dev.odest.some.download.VideoToDownload
 import dev.odest.some.music.LikedSong
 import dev.odest.some.music.LikedSongs
 import dev.odest.some.music.toLocalSong
@@ -32,6 +33,7 @@ import dev.odest.some.player.WatchLater
 import dev.odest.some.player.canWatchLater
 import dev.odest.some.player.isLocal
 import dev.odest.some.share.parseYouTubeLink
+import dev.odest.some.ui.components.LocalVideoDownloader
 import dev.odest.some.ui.components.rememberDownloadRequest
 import dev.odest.some.ui.home.MenuCollection
 import dev.odest.some.ui.home.link
@@ -144,7 +146,8 @@ internal fun KeptVideoSelectionToolbar(
     val watchLaterStore = remember(context) { WatchLater(context) }
     val watchLater by watchLaterStore.items.collectAsStateWithLifecycle(initialValue = null)
     val allSaved = watchLater.containsAll(selection.ids)
-    val requestDownload = rememberDownloadRequest(onFinished = selection::clear)
+    val downloader = LocalVideoDownloader.current
+    val requestDownload = rememberDownloadRequest(onFinished = {})
 
     var adding by remember { mutableStateOf(false) }
     var added by remember { mutableStateOf(false) }
@@ -175,11 +178,14 @@ internal fun KeptVideoSelectionToolbar(
                 added = false
                 adding = true
             },
-            // Ends the selection once the permissions it asks for are answered.
+            // Ends the selection once the downloads have started.
             youTubeIds?.let { ids ->
                 LibraryAction(Icons.Outlined.SmartDisplay, R.string.track_download_video, opensPanel = true) {
                     requestDownload {
-                        ids.zip(selected) { id, video -> Downloads.downloadVideo(context, id, video.title) }
+                        val wanted = ids.zip(selected) { id, video ->
+                            VideoToDownload(id, video.title, video.channelName, video.thumbnailUrl)
+                        }
+                        downloader.download(wanted, onStarted = selection::clear)
                     }
                 }
             },

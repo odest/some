@@ -55,7 +55,6 @@
     <string name="subscriptions_import">Import</string>
     <!-- %1$s is an artist -->
     <string name="open_page">Go to %1$s</string>
-    <string name="download">Download</string>
     <string name="download_cancel">Cancel download</string>
 
     <!-- Short messages after something was done -->

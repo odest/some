@@ -27,12 +27,14 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FastForward
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -71,8 +73,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.odest.some.R
+import dev.odest.some.player.qualityName
 import dev.odest.some.settings.AppLanguage
 import dev.odest.some.settings.DefaultVideoQuality
+import dev.odest.some.settings.DownloadQualities
 import dev.odest.some.settings.ThemeMode
 import dev.odest.some.settings.nativeName
 import dev.odest.some.ui.components.ConfirmDialog
@@ -101,7 +105,7 @@ private val SubscriptionFileTypes = arrayOf(
 private const val EXPORT_FILE_NAME = "subscriptions.csv"
 
 /** The sheet or dialog open over the settings. */
-private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY, ASSISTANT_KEY, TURN_OFF_ASSISTANT }
+private enum class SettingsDialog { LANGUAGE, VIDEO_QUALITY, DOWNLOAD_QUALITY, REMOVE_SUBSCRIPTIONS, CLEAR_SEARCH_HISTORY, ASSISTANT_KEY, TURN_OFF_ASSISTANT }
 
 /**
  * The settings, in groups of segmented list items under section headings. The ones changed most
@@ -115,6 +119,8 @@ fun SettingsScreen(
 ) {
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val videoQuality by viewModel.videoQuality.collectAsStateWithLifecycle()
+    val asksDownloadQuality by viewModel.asksDownloadQuality.collectAsStateWithLifecycle()
+    val downloadQuality by viewModel.downloadQuality.collectAsStateWithLifecycle()
     val skipSponsors by viewModel.skipSponsors.collectAsStateWithLifecycle()
     val subscriptionCount by viewModel.subscriptionCount.collectAsStateWithLifecycle()
     val searchHistoryCount by viewModel.searchHistoryCount.collectAsStateWithLifecycle()
@@ -161,8 +167,12 @@ fun SettingsScreen(
         SettingsSection(R.string.settings_section_appearance, isFirst = updateNews == null) {
             // Before Android 13 the app can't have a language of its own.
             val count = if (AppLanguage.isSupported) 2 else 1
-            ThemeItem(
-                mode = themeMode,
+            ButtonChoiceItem(
+                icon = Icons.Outlined.Contrast,
+                title = stringResource(R.string.settings_theme),
+                options = ThemeMode.entries,
+                selected = themeMode,
+                label = { stringResource(it.label) },
                 onSelect = viewModel::setThemeMode,
                 shape = segmentedShape(0, count),
             )
@@ -200,6 +210,30 @@ fun SettingsScreen(
                 onClick = { viewModel.setSkipSponsors(!skipping) },
                 trailing = { SettingsSwitch(skipping) },
             )
+        }
+
+        SettingsSection(R.string.settings_section_downloads) {
+            val asks = asksDownloadQuality ?: false
+            val count = if (asks) 1 else 2
+            ButtonChoiceItem(
+                icon = Icons.Outlined.Download,
+                title = stringResource(R.string.settings_download_mode),
+                options = listOf(false, true),
+                selected = asksDownloadQuality,
+                label = { stringResource(if (it) R.string.settings_download_ask else R.string.settings_download_now) },
+                onSelect = viewModel::setAsksDownloadQuality,
+                shape = segmentedShape(0, count),
+            )
+            if (!asks) {
+                SettingsItem(
+                    icon = Icons.Outlined.SmartDisplay,
+                    title = stringResource(R.string.settings_download_quality),
+                    summary = downloadQuality?.let { resolutionLabel(it) },
+                    index = 1,
+                    count = count,
+                    onClick = { dialog = SettingsDialog.DOWNLOAD_QUALITY },
+                )
+            }
         }
 
         SyncSection()
@@ -308,6 +342,14 @@ fun SettingsScreen(
             selected = videoQuality,
             label = { qualityLabel(it) },
             onSelect = viewModel::setVideoQuality,
+            onDismiss = dismiss,
+        )
+        SettingsDialog.DOWNLOAD_QUALITY -> ChoiceSheet(
+            title = stringResource(R.string.settings_download_quality),
+            options = DownloadQualities,
+            selected = downloadQuality,
+            label = { resolutionLabel(it) },
+            onSelect = viewModel::setDownloadQuality,
             onDismiss = dismiss,
         )
         SettingsDialog.REMOVE_SUBSCRIPTIONS -> ConfirmDialog(
@@ -442,40 +484,48 @@ internal fun SettingsSwitch(on: Boolean) {
 }
 
 /**
- * The theme, picked with connected buttons right in the item, since its three choices fit in a
- * row and switching between them shows at once. The row itself takes no tap.
+ * A setting such as the theme, picked with connected buttons right in the item, since its few
+ * [options] fit in a row and switching between them shows at once. The row itself takes no tap.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ThemeItem(mode: ThemeMode?, onSelect: (ThemeMode) -> Unit, shape: Shape) {
+private fun <T> ButtonChoiceItem(
+    icon: ImageVector,
+    title: String,
+    options: List<T>,
+    selected: T?,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    shape: Shape,
+) {
     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = IconRowHorizontalPadding, vertical = IconRowVerticalPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Contrast, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(RowLeadingGap))
-                Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
             }
             Spacer(Modifier.height(IconRowVerticalPadding))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                ThemeMode.entries.forEachIndexed { index, option ->
+                options.forEachIndexed { index, option ->
                     ToggleButton(
-                        checked = option == mode,
+                        checked = option == selected,
                         onCheckedChange = { onSelect(option) },
                         shapes = when (index) {
                             0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            ThemeMode.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
-                        // Three buttons share the row; the default padding left no room for "System".
-                        contentPadding = PaddingValues(horizontal = ThemeButtonPadding),
+                        // The buttons share the row; the default padding left no room for "System".
+                        contentPadding = PaddingValues(horizontal = ChoiceButtonPadding),
                         modifier = Modifier
                             .weight(1f)
                             .semantics { role = Role.RadioButton },
                     ) {
-                        Text(stringResource(option.label), maxLines = 1)
+                        Text(label(option), maxLines = 1)
                     }
                 }
             }
@@ -483,8 +533,8 @@ private fun ThemeItem(mode: ThemeMode?, onSelect: (ThemeMode) -> Unit, shape: Sh
     }
 }
 
-/** Inside each theme button, narrower than the default so "System" fits beside the others. */
-private val ThemeButtonPadding = 8.dp
+/** Inside each of these buttons, narrower than the default so "System" fits beside the others. */
+private val ChoiceButtonPadding = 8.dp
 
 @get:StringRes
 private val ThemeMode.label: Int
@@ -497,8 +547,12 @@ private val ThemeMode.label: Int
 /** "Auto, adapts to your connection", or a resolution such as "720p". */
 @Composable
 private fun qualityLabel(quality: DefaultVideoQuality): String =
-    quality.resolution?.let { stringResource(R.string.player_quality_resolution, it) }
-        ?: stringResource(R.string.settings_video_quality_auto)
+    quality.resolution?.let { resolutionLabel(it) } ?: stringResource(R.string.settings_video_quality_auto)
+
+/** "720p", or "2160p (4K)". */
+@Composable
+private fun resolutionLabel(lines: Int): String =
+    qualityName(stringResource(R.string.player_quality_resolution, lines), lines)
 
 /**
  * The device's language and the languages the app offers, each named in itself. Picking one

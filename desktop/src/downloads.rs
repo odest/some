@@ -20,14 +20,16 @@ use some_core::{
     Error, Saving, Tags,
     music::{Song, names},
     place, write_tags,
+    youtube::Stream,
 };
 
 use crate::{
-    app::SomeApp,
+    app::{Dialog, SomeApp},
     feeds::away,
     language::texts,
     media::{Items, Media},
     pictures::largest,
+    settings::QUALITIES,
     source::{Services, Source},
 };
 
@@ -93,6 +95,56 @@ impl Turn {
 impl Drop for Turn {
     fn drop(&mut self) {
         _ = self.0.try_recv();
+    }
+}
+
+/// Videos whose quality is asked for before they are saved.
+pub struct Asking {
+    pub items: Items,
+    /// What can be picked, the best first, or `None` until YouTube has said it
+    pub choices: Option<Vec<Choice>>,
+    /// The place of the picked one
+    pub picked: usize,
+    /// Set once nobody waits for the answer anymore
+    stop: Arc<AtomicBool>,
+}
+
+impl Drop for Asking {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// A quality a video can be saved in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Choice {
+    pub lines: u32,
+    /// Such as "1080p60"
+    pub name: String,
+    /// How many bytes the file will have, if that is known
+    pub size: Option<u64>,
+}
+
+impl Choice {
+    /// Those `stream` can be saved in.
+    fn of(stream: &Stream) -> Vec<Self> {
+        let tracks = &stream.tracks;
+        let choices = tracks.to_save.iter().map(|quality| Self {
+            lines: quality.lines(),
+            name: quality.name(),
+            size: tracks.size(quality),
+        });
+        choices.collect()
+    }
+
+    /// Those for several videos, each of which is saved in the best it has up to there.
+    fn for_all() -> Vec<Self> {
+        let choice = |lines: u32| Self {
+            lines,
+            name: format!("{lines}p"),
+            size: None,
+        };
+        QUALITIES.map(choice).into()
     }
 }
 
@@ -293,10 +345,26 @@ fn about(source: &dyn Source, song: &Song) -> (Tags, Option<Vec<u8>>) {
     (tags, cover)
 }
 
-/// Saves `wanted` in `folder`, and says what it is called there.
+/// The stream `wanted` is saved from.
+fn stream(source: &dyn Source, wanted: &Wanted, stop: &AtomicBool) -> Result<Stream, Failure> {
+    let id = match wanted {
+        Wanted::Song(Song { id, .. }) | Wanted::SoundOf(id) | Wanted::Video(id) => id.clone(),
+        Wanted::VideoOf(song) => {
+            patiently(stop, || source.video_of(song))?.ok_or(Failure::NoVideo)?
+        }
+    };
+    let stream = patiently(stop, || source.stream(&id))?;
+    if stream.live {
+        return Err(Failure::Live);
+    }
+    Ok(stream)
+}
+
+/// Saves `wanted` in `folder`, a video with at most `lines`, and says what it is called there.
 fn save(
     source: &dyn Source,
     wanted: &Wanted,
+    lines: u32,
     folder: &Path,
     stop: &AtomicBool,
     progress: &dyn Fn(f32),
@@ -312,16 +380,8 @@ fn save(
         })?),
         _ => None,
     };
-    let id = match wanted {
-        Wanted::Song(Song { id, .. }) | Wanted::SoundOf(id) | Wanted::Video(id) => id.clone(),
-        Wanted::VideoOf(song) => {
-            patiently(stop, || source.video_of(song))?.ok_or(Failure::NoVideo)?
-        }
-    };
-    let stream = patiently(stop, || source.stream(&id))?;
-    if stream.live {
-        return Err(Failure::Live);
-    }
+    let mut stream = stream(source, wanted, stop)?;
+    stream.tracks.save_at_most(lines);
     let failed = |error: std::io::Error| Failure::Other(error.to_string());
     let file = PartFile::new().map_err(failed)?;
     source.save(&stream, wanted.saving(), &file.0, stop, progress)?;
@@ -351,10 +411,92 @@ impl SomeApp {
         if wanted.is_empty() {
             return self.say(texts::download_live_unsupported(), cx);
         }
+        if saving == Saving::Video && self.settings.asks_quality {
+            return self.ask_quality(wanted, cx);
+        }
+        let lines = self.settings.download_quality;
+        self.start_downloads(wanted, lines, cx);
+    }
+
+    fn start_downloads(
+        &mut self,
+        wanted: Vec<(&Media, Wanted)>,
+        lines: u32,
+        cx: &mut Context<Self>,
+    ) {
         for (media, wanted) in wanted {
-            self.start_download(media, wanted, cx);
+            self.start_download(media, wanted, lines, cx);
         }
         self.say(texts::download_notification_progress(), cx);
+    }
+
+    /// Asks in which quality the videos `wanted` are to be saved. What a single one has is looked up
+    /// first.
+    fn ask_quality(&mut self, wanted: Vec<(&Media, Wanted)>, cx: &mut Context<Self>) {
+        let items = wanted.iter().map(|(media, _)| (*media).clone()).collect();
+        let stop = Arc::new(AtomicBool::new(false));
+        self.asking = Some(Asking {
+            items: Items::new(items),
+            choices: None,
+            picked: 0,
+            stop: stop.clone(),
+        });
+        self.ask(Dialog::Quality);
+        let [(media, wanted)] = &wanted[..] else {
+            return self.offer(Choice::for_all());
+        };
+        let (title, wanted) = (media.title(), wanted.clone());
+        let source = self.services.source.clone();
+        cx.spawn(async move |app, cx| {
+            let found = away(cx, {
+                let stop = stop.clone();
+                move || Ok(Choice::of(&stream(source.as_ref(), &wanted, &stop)?))
+            });
+            let found = found.await.and_then(|choices| match choices[..] {
+                [] => Err(Failure::Other("nothing that can be saved".into())),
+                _ => Ok(choices),
+            });
+            let _ = app.update(cx, |app, cx| {
+                // Another one may be asked about by now, or none.
+                if app.dialog != Some(Dialog::Quality) || stop.load(Ordering::Relaxed) {
+                    return;
+                }
+                match found {
+                    Ok(choices) => app.offer(choices),
+                    Err(failure) => {
+                        (app.dialog, app.asking) = (None, None);
+                        app.finish_download(&title, Err(failure), cx);
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// Lets the user pick one of `choices`, at first the one that would be saved without asking.
+    fn offer(&mut self, choices: Vec<Choice>) {
+        let most = self.settings.download_quality;
+        if let Some(asking) = &mut self.asking {
+            let fits = choices.iter().position(|choice| choice.lines <= most);
+            asking.picked = fits.unwrap_or(choices.len() - 1);
+            asking.choices = Some(choices);
+        }
+    }
+
+    /// Saves what was asked about in the quality that is picked.
+    pub fn download_asked(&mut self, cx: &mut Context<Self>) {
+        self.dialog = None;
+        let Some(asking) = self.asking.take() else {
+            return;
+        };
+        let choice = asking.choices.as_ref().and_then(|it| it.get(asking.picked));
+        let Some(lines) = choice.map(|choice| choice.lines) else {
+            return;
+        };
+        let wanted = asking.items.iter();
+        let wanted = wanted.filter_map(|media| Some((media, Wanted::of(media, Saving::Video)?)));
+        self.start_downloads(wanted.collect(), lines, cx);
     }
 
     /// Ends the downloads of `items`, which leaves nothing of them behind.
@@ -367,7 +509,13 @@ impl SomeApp {
         }
     }
 
-    fn start_download(&mut self, media: &Media, wanted: Wanted, cx: &mut Context<Self>) {
+    fn start_download(
+        &mut self,
+        media: &Media,
+        wanted: Wanted,
+        lines: u32,
+        cx: &mut Context<Self>,
+    ) {
         let Some(folder) = self.services.saved else {
             return;
         };
@@ -419,7 +567,7 @@ impl SomeApp {
                             _ = sender.try_send(progress);
                         }
                     };
-                    save(source.as_ref(), &wanted, &folder, &stop, &progress)
+                    save(source.as_ref(), &wanted, lines, &folder, &stop, &progress)
                 }
             })
             .await;
@@ -524,6 +672,7 @@ mod tests {
         save(
             source.as_ref(),
             wanted,
+            1080,
             &folder.0,
             &AtomicBool::new(false),
             &|_| {},
@@ -596,6 +745,60 @@ mod tests {
         clear(&folder.0, Duration::ZERO);
         assert_eq!(folder.files(), ["open"]);
         drop(being_written);
+    }
+
+    #[gpui_kit::test]
+    fn a_video_is_saved_in_the_quality_that_is_picked(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        let videos = sample::videos(3);
+        let one = Items::new(vec![videos[0].clone()]);
+        let picked = |app: &SomeApp| {
+            let asking = app.asking.as_ref().unwrap();
+            asking.choices.as_ref().unwrap()[asking.picked].lines
+        };
+        app.update(cx, |app, cx| {
+            app.act(Action::AsVideo, one.clone(), cx);
+            assert_eq!(app.dialog, None);
+            app.set(|settings| (settings.asks_quality, settings.download_quality) = (true, 1440));
+            // Only videos have a quality to pick.
+            app.act(Action::AsMusic, one.clone(), cx);
+            assert_eq!(app.dialog, None);
+            app.act(Action::AsVideo, one.clone(), cx);
+            assert_eq!(app.dialog, Some(Dialog::Quality));
+            assert!(app.asking.as_ref().unwrap().choices.is_none());
+        });
+        cx.run_until_parked();
+        app.update(cx, |app, cx| {
+            // The video has no 1440p.
+            assert_eq!(picked(app), 1080);
+            assert_eq!(
+                app.asking.as_ref().unwrap().choices.as_ref().unwrap().len(),
+                5
+            );
+            app.download_asked(cx);
+            assert!(app.dialog.is_none() && app.asking.is_none());
+
+            // What several have isn't looked up.
+            app.act(Action::AsVideo, videos.clone(), cx);
+            assert_eq!(picked(app), 1440);
+            assert_eq!(app.asking.as_ref().unwrap().items.len(), 3);
+
+            let gone = Media::Song(Song {
+                id: "song-1".into(),
+                ..sample::a_song(1)
+            });
+            app.act(Action::AsVideo, Items::new(vec![gone]), cx);
+        });
+        cx.run_until_parked();
+        app.update(cx, |app, _| {
+            assert!(app.dialog.is_none() && app.asking.is_none());
+            assert_eq!(app.message.as_deref(), Some("This song has no video."));
+        });
     }
 
     static SAVED: LazyLock<Folder> = LazyLock::new(|| Folder::new("saved"));

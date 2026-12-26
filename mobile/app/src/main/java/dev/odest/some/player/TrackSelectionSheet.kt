@@ -137,12 +137,21 @@ internal fun speedLabel(speed: Float): String =
 
 /** "720p", or "1080p60" above [STANDARD_FRAME_RATE]. */
 @Composable
-internal fun qualityLabel(quality: VideoQuality): String =
-    if (quality.frameRate > 0) {
+internal fun qualityLabel(quality: VideoQuality): String {
+    val name = if (quality.frameRate > 0) {
         stringResource(R.string.player_quality_resolution_fps, quality.resolution, quality.frameRate)
     } else {
         stringResource(R.string.player_quality_resolution, quality.resolution)
     }
+    return qualityName(name, quality.resolution)
+}
+
+/** The quality [name] of a picture with [lines], with what else it goes by: "2160p60 (4K)". */
+internal fun qualityName(name: String, lines: Int): String = when (lines) {
+    2160 -> "$name (4K)"
+    1440 -> "$name (2K)"
+    else -> name
+}
 
 @Composable
 private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {

@@ -67,6 +67,17 @@ Home screen widgets live in `widget/` and are written with Glance (`libs.android
 
 What the app can do besides playing is a card in the Tools tab. How it is built and why is in [Tools](tools.md).
 
+### Quality of downloaded videos
+
+Both apps work the same way: `ui/components/DownloadQuality.kt` on Android, `desktop/src/downloads.rs` on the desktop.
+
+- Settings says whether a video is downloaded right away, in the quality set there, or whether the app asks each time. The quality is hidden in Settings while it asks, and is the one the panel starts with.
+- A single video offers the qualities it has, with the size of each. For several at once nothing is looked up: every quality is offered, and each video is saved in its best one up to there.
+- On Android, download videos through `LocalVideoDownloader`, which asks if it should. The players show the choices in their own panel (`DownloadQualityPanel`), and a share shows the sheet over the app it came from.
+- The voice assistant never asks: it takes the quality set in Settings.
+- Music has nothing to pick, and there is no choice of format: videos are MP4, music is M4A.
+- Every list of qualities, the players' and the default one for playing too, goes from 2160p to 144p.
+
 ### New versions
 
 Both apps work the same way: `settings/AppUpdates.kt` on Android, `desktop/src/updates.rs` on the desktop.

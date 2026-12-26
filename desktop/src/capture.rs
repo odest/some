@@ -396,6 +396,8 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "later" => app.act(Action::Later, playing(app), cx),
         "save-music" => app.act(Action::AsMusic, playing(app), cx),
         "save-video" => app.act(Action::AsVideo, playing(app), cx),
+        "ask-quality" => app.set(|settings| settings.asks_quality = true),
+        "save-videos" => app.act(Action::AsVideo, sample::videos(4), cx),
         "downloads" => {
             app.show_downloads(&sample::songs(4));
             app.show_downloads(&sample::videos(4));

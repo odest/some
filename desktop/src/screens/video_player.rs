@@ -632,11 +632,12 @@ fn settings(app: &SomeApp) -> Vec<Setting> {
     if tracks.qualities.len() > 1 {
         let auto = match film.playing_quality() {
             Some(quality) if film.quality.is_none() => {
-                texts::player_quality_auto_at(quality.name())
+                texts::player_quality_auto_at(words::quality(&quality.name(), quality.lines()))
             }
             _ => texts::player_quality_auto().into(),
         };
-        let qualities = tracks.qualities.iter().map(|quality| quality.name());
+        let qualities = tracks.qualities.iter();
+        let qualities = qualities.map(|quality| words::quality(&quality.name(), quality.lines()));
         settings.push(Setting {
             panel: Panel::Quality,
             symbol: "high_quality",
