@@ -16,6 +16,7 @@ use gpui_kit_material::{
     prelude::*,
 };
 use some_core::{
+    library::Uuid,
     music::{Artist, Collection},
     nearby,
     youtube::{self, Channel, Playlist, Video},
@@ -28,7 +29,7 @@ use crate::{
     dimens::*,
     downloads::Downloads,
     feeds::{Feeds, away},
-    film::{self, Film, Left},
+    film::{self, Film},
     library::Library,
     local::Device,
     media::{self, Items, Media},
@@ -153,9 +154,9 @@ pub enum Kept {
     LikedVideos,
     WatchLater,
     /// The user's own playlist of songs with this ID
-    Songs(u64),
+    Songs(Uuid),
     /// The same of videos
-    Videos(u64),
+    Videos(Uuid),
     /// Songs on this computer that are of the same album
     Album(u64),
     Artist(u64),
@@ -366,7 +367,7 @@ pub struct SomeApp {
     /// The Shorts that may be opened next.
     pub ahead: Vec<film::Asked>,
     /// Where videos were left, the last one first.
-    pub positions: Vec<Left>,
+    pub positions: HashMap<String, f64>,
     /// The connection's speed, in bits a second.
     pub rate: f64,
     /// How many lines the screen has.
@@ -491,7 +492,10 @@ impl SomeApp {
         cx.on_focus_lost(window, |app, window, cx| window.focus(&app.focus, cx))
             .detach();
         cx.on_release(|app, _| app.keep_position()).detach();
-        let (positions, rate) = film::known(&services.store);
+        let kept = &services.library.library;
+        let positions = kept.all_left().into_iter();
+        let positions = positions.map(|left| (left.key, left.seconds)).collect();
+        let rate = film::known_rate(&services.store);
         let lines = window.display(cx).map_or(1080, |display| {
             (f32::from(display.bounds().size.height) * window.scale_factor()) as u32
         });
@@ -504,8 +508,8 @@ impl SomeApp {
             searches: services.store.read(SEARCHES),
             suggestions: Vec::new(),
             suggesting: None,
-            subscriptions: Subscriptions::new(&services.store),
-            library: Rc::new(Library::new(&services.store)),
+            subscriptions: Subscriptions::new(kept),
+            library: Rc::new(Library::new(kept)),
             device: Device::default(),
             downloads: Downloads::default(),
             transfers: Transfers::default(),
@@ -3057,7 +3061,7 @@ mod tests {
                 Some("Morning".into())
             );
         });
-        let made = Kept::Songs(33);
+        let made = app.read_with(cx, |app, _| sample::playlist(app, false, 16));
         assert_eq!(kept(&app, cx, made), ["song-0", "song-1"]);
         // It is the first in the list the next time, and takes them out again.
         app.update(cx, |app, cx| {
@@ -3090,7 +3094,7 @@ mod tests {
     #[gpui_kit::test]
     fn a_deleted_playlists_page_closes(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        let list = Kept::Videos(2);
+        let list = app.read_with(cx, |app, _| sample::playlist(app, true, 0));
         app.update_in(cx, |app, window, cx| {
             app.open(Page::Playlists);
             app.open(Page::Kept(list));
@@ -3112,7 +3116,7 @@ mod tests {
     #[gpui_kit::test]
     fn what_is_selected_leaves_its_list(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        let list = Kept::Songs(1);
+        let list = app.read_with(cx, |app, _| sample::playlist(app, false, 0));
         app.update(cx, |app, cx| {
             app.open(Page::Kept(list));
             let songs = app.kept_items(list);
@@ -3343,7 +3347,11 @@ mod tests {
     #[gpui_kit::test]
     fn every_page_draws_at_every_size(cx: &mut TestAppContext) {
         let (app, cx) = open(cx);
-        let folder = app.read_with(cx, |app, _| app.device.groups(2)[0].page());
+        let (folder, songs, videos) = app.read_with(cx, |app, _| {
+            let folder = app.device.groups(2)[0].page();
+            let own = |videos, index| sample::playlist(app, videos, index);
+            (folder, own(false, 0), own(true, 2))
+        });
         for (width, height) in [
             (400., 480.),
             (700., 900.),
@@ -3364,8 +3372,8 @@ mod tests {
                     Some(Page::Saved),
                     Some(Page::Kept(Kept::LikedSongs)),
                     Some(Page::Kept(Kept::WatchLater)),
-                    Some(Page::Kept(Kept::Songs(1))),
-                    Some(Page::Kept(Kept::Videos(6))),
+                    Some(Page::Kept(songs)),
+                    Some(Page::Kept(videos)),
                     folder.clone(),
                 ] {
                     app.update(cx, |app, cx| {

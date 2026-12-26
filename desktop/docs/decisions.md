@@ -18,8 +18,10 @@ the end of its section.
   after the frame, in one place for every page. Lists stay for half an hour, so going back is instant.
 - **Everything outside the app is behind the `Source` trait.** Tests and screenshots run on made-up
   content and never ask YouTube. `sample.rs` is there for them only; the app itself is to end up without it.
-- **What the user keeps is one JSON file per list**, written by a thread of its own and replaced as a
-  whole, so a crash can't leave half a file. The lists are small, and a database would add more than it saves.
+- **What the user keeps is in the [library of the core](../../docs/core.md)**, `library.db`, which the phone has
+  too. The app has all of it in memory, where pages read it, and a thread of its own writes each change.
+- **What only this computer needs is one JSON file each**: settings, past searches, how lists are shown.
+  They are replaced as a whole, so a crash can't leave half a file.
 - **Pictures are decoded at the size they are drawn in**, away from the interface's thread, and only
   while something draws them.
 

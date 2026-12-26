@@ -10,6 +10,7 @@ use image::RgbaImage;
 use some_core::{
     File, Page, Saving, Store, Subscription,
     hls::{Subtitles, Tracks},
+    library::Library,
     music::{Artist, ArtistPage, Biography, Collection, Link, Mood, Song, TopSongs, Watch},
     nearby::{self, Device, End, Failure, Fate, Kind, Offer, Offered, Stage, Transfer},
     recognition::{Listening, Recognized},
@@ -22,6 +23,7 @@ use some_core::{
 use crate::transfers::{Picked, What};
 use crate::{
     app::{Kept, SomeApp},
+    library::Keeper,
     local::{self, Found},
     media::{Items, Media},
     source::{About, Part, Query, Services, Shelf, Source},
@@ -39,6 +41,7 @@ pub fn services() -> Services {
         source: Arc::new(Samples),
         store: Store::default(),
         cache: Store::default(),
+        library: Keeper::new(Library::passing()),
         plays: false,
         folders: None,
         saved: None,
@@ -762,6 +765,15 @@ pub fn keep(app: &mut SomeApp) {
         let name = collection(index);
         app.make_playlist(false, name.into(), &songs(count));
         app.make_playlist(true, name.into(), &videos(count));
+    }
+}
+
+/// The one at `index` of the user's own playlists of videos or of songs.
+#[cfg(any(test, feature = "capture"))]
+pub fn playlist(app: &SomeApp, videos: bool, index: usize) -> Kept {
+    match &app.library.playlists(videos)[index] {
+        Media::Own(own) => own.kept,
+        _ => unreachable!("only those are listed"),
     }
 }
 

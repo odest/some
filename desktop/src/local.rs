@@ -914,7 +914,8 @@ mod tests {
         assert!(!folder.0.join("one.wav").exists());
         app.read_with(cx, |app, _| {
             assert!(app.library.items(Kept::LikedSongs).unwrap().is_empty());
-            assert_eq!(app.library.items(Kept::Songs(1)).unwrap().len(), 1);
+            let list = sample::playlist(app, false, 0);
+            assert_eq!(app.library.items(list).unwrap().len(), 1);
             assert_eq!(app.message, None);
         });
     }
@@ -951,7 +952,7 @@ mod tests {
                 titles(Kept::LikedSongs),
                 ["New name".into(), other.title().to_string()]
             );
-            assert_eq!(titles(Kept::Songs(1)), ["New name"]);
+            assert_eq!(titles(sample::playlist(app, false, 0)), ["New name"]);
             assert_eq!(app.deck.queue.song().unwrap().title, "New name");
         });
     }

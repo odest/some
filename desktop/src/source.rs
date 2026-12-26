@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use some_core::{
     Error, Http, Page, Result, Saving, Store,
     hls::Subtitles,
+    library::Library,
     music::{self, ArtistPage, Collection, Mood, Music, Song, Watch},
     nearby::{Kind, Me, Nearby},
     recognition::{Listening, Recognized, Shazam},
@@ -22,6 +23,7 @@ use some_core::{
 
 use crate::{
     language,
+    library::Keeper,
     media::{Items, Media},
     microphone, shell, system, updates, words,
 };
@@ -183,6 +185,7 @@ pub trait Source: Send + Sync {
 pub struct Services {
     pub source: Arc<dyn Source>,
     pub store: Store,
+    pub library: Keeper,
     /// What can be asked for again, and is only kept to have it sooner
     pub cache: Store,
     /// Whether anything is really played, rather than only shown
@@ -217,15 +220,19 @@ impl Services {
             let failed = |error: &_| log::error!("no devices nearby: {error}");
             nearby.inspect_err(failed).ok()
         });
+        let library = dirs::data_dir().map_or_else(Library::passing, |folder| {
+            Library::open(&folder.join("Some").join("library.db"))
+        });
         Self {
             nearby: nearby.map(Arc::new),
-            ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()))
+            ..Self::keeping(store(dirs::data_dir()), store(dirs::cache_dir()), library)
         }
     }
 
-    /// YouTube itself, and what is kept in `store` and `cache`.
-    pub fn keeping(store: Store, cache: Store) -> Self {
+    /// YouTube itself, and what is kept in `store`, `cache`, and `library`.
+    pub fn keeping(store: Store, cache: Store, library: Library) -> Self {
         Self {
+            library: Keeper::new(library),
             source: Arc::new(Online::new(cache.clone())),
             store,
             cache,

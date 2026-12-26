@@ -13,6 +13,7 @@ use std::{path::PathBuf, rc::Rc, time::Duration};
 use gpui_kit::*;
 use some_core::{
     Saving, Store,
+    library::Library,
     music::{Artist, Collection, Song},
     nearby::{self, End, Fate, Stage},
     youtube::{self, Channel, Playlist, Video},
@@ -117,10 +118,14 @@ pub fn run(app: &Entity<SomeApp>, window: &mut Window, cx: &mut App) {
                                 let folder = folder.as_ref().map(|folder| folder.join(name));
                                 folder.map_or_else(Store::default, Store::new)
                             };
+                            let library =
+                                folder.as_ref().map(|folder| folder.join("data/library.db"));
+                            let library =
+                                library.map_or_else(Library::passing, |file| Library::open(&file));
                             Services {
                                 folders: std::env::var_os("SOME_MEDIA").map(|_| media as _),
                                 saved: std::env::var_os("SOME_MEDIA").map(|_| saved as _),
-                                ..Services::keeping(store("data"), store("cache"))
+                                ..Services::keeping(store("data"), store("cache"), library)
                             }
                         } else {
                             sample::services()
@@ -299,9 +304,9 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
         "saved" => app.open(Page::Saved),
         "liked-songs" => app.open(Page::Kept(Kept::LikedSongs)),
         "watch-later" => app.open(Page::Kept(Kept::WatchLater)),
-        "own-playlist" => app.open(Page::Kept(Kept::Videos(2))),
-        "own-songs" => app.open(Page::Kept(Kept::Songs(1))),
-        "empty-playlist" => app.open(Page::Kept(Kept::Songs(5))),
+        "own-playlist" => app.open(Page::Kept(sample::playlist(app, true, 0))),
+        "own-songs" => app.open(Page::Kept(sample::playlist(app, false, 0))),
+        "empty-playlist" => app.open(Page::Kept(sample::playlist(app, false, 2))),
         "albums" => app.pick("library-kind", 1),
         "artists" => app.pick("library-kind", 2),
         "folders" => app.pick("library-kind", 3),
@@ -381,7 +386,7 @@ fn show(app: &mut SomeApp, state: &str, window: &mut Window, cx: &mut Context<So
             app.ask_name(dialog, Items::default(), "".into(), window, cx);
         }
         "rename-playlist" => {
-            let dialog = Dialog::RenamePlaylist(Kept::Songs(1));
+            let dialog = Dialog::RenamePlaylist(sample::playlist(app, false, 0));
             app.ask_name(dialog, Items::default(), "Example mix".into(), window, cx);
         }
         "add-to-playlist" => app.ask_about(Dialog::AddToPlaylist, sample::songs(2)),

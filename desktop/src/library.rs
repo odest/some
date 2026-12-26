@@ -4,14 +4,15 @@
 use std::{
     collections::{HashMap, HashSet},
     rc::Rc,
+    sync::mpsc::{Sender, channel},
+    thread,
 };
 
 use gpui_kit::SharedString;
-use serde::{Deserialize, Serialize};
 use some_core::{
-    Store,
+    library::{self, Item, List, OwnPlaylist, Uuid},
     music::Collection,
-    youtube::{self, Video},
+    youtube,
 };
 
 use crate::{
@@ -20,15 +21,6 @@ use crate::{
     media::{Items, Media, Own},
     views::{Listing, Order, Sort},
 };
-
-/// What each list is kept as.
-const LIKED_SONGS: &str = "liked-songs";
-const LIKED_VIDEOS: &str = "liked-videos";
-const WATCH_LATER: &str = "watch-later";
-const SAVED_MUSIC: &str = "saved-music";
-const SAVED_VIDEOS: &str = "saved-videos";
-const MUSIC_PLAYLISTS: &str = "music-playlists";
-const VIDEO_PLAYLISTS: &str = "video-playlists";
 
 const SONG_SORTS: &[Sort] = &[Sort::Added, Sort::Title, Sort::Artist, Sort::Length];
 const VIDEO_SORTS: &[Sort] = &[Sort::Added, Sort::Title, Sort::Channel, Sort::Length];
@@ -81,55 +73,88 @@ pub struct Library {
 
 #[derive(Clone)]
 pub struct Playlist {
-    id: u64,
+    id: Uuid,
     name: SharedString,
     items: Items,
 }
 
-/// A playlist as it is written.
-#[derive(Serialize, Deserialize)]
-struct Written<T> {
-    id: u64,
-    name: String,
-    items: Vec<T>,
+type Job = Box<dyn FnOnce(&library::Library) + Send>;
+
+/// The library on the disk. It is written on another thread, in the order things change in.
+#[derive(Clone)]
+pub struct Keeper {
+    pub library: library::Library,
+    jobs: Sender<Job>,
 }
 
-/// The songs, the videos, or whatever `pick` takes from `items`, to be written.
-fn picked<T>(items: &[Media], pick: fn(&Media) -> Option<&T>) -> Vec<&T> {
-    items.iter().filter_map(pick).collect()
+impl Keeper {
+    pub fn new(library: library::Library) -> Self {
+        let (jobs, queue) = channel::<Job>();
+        thread::spawn({
+            let library = library.clone();
+            move || queue.into_iter().for_each(|job| job(&library))
+        });
+        Self { library, jobs }
+    }
+
+    /// Has `job` done once those before it are.
+    pub fn write(&self, job: impl FnOnce(&library::Library) + Send + 'static) {
+        _ = self.jobs.send(Box::new(job));
+    }
+
+    /// Puts `items` in `list`, or takes them out of it.
+    fn keep(&self, list: List, items: &[Media], keep: bool) {
+        if keep {
+            let items = items.to_vec();
+            self.write(move |library| put(library, list, &items));
+        } else {
+            let ids = ids(items);
+            self.write(move |library| library.take(&[list], &ids));
+        }
+    }
+
+    /// Waits until everything is written, before the app closes.
+    pub fn flush(&self) {
+        let (done, written) = channel();
+        self.write(move |_| _ = done.send(()));
+        _ = written.recv();
+    }
 }
 
-fn read<T: for<'de> Deserialize<'de>>(store: &Store, name: &str, media: fn(T) -> Media) -> Items {
-    let list: Vec<T> = store.read(name);
-    Items::new(list.into_iter().map(media).collect())
+fn read<T: Item>(library: &library::Library, list: List, media: fn(T) -> Media) -> Items {
+    Items::new(library.items(list).into_iter().map(media).collect())
 }
 
-fn read_playlists<T: for<'de> Deserialize<'de>>(
-    store: &Store,
-    name: &str,
+fn read_playlists<T: Item>(
+    library: &library::Library,
+    videos: bool,
     media: fn(T) -> Media,
 ) -> Vec<Playlist> {
-    let lists: Vec<Written<T>> = store.read(name);
-    let list = |list: Written<T>| Playlist {
-        id: list.id,
-        name: list.name.into(),
-        items: Items::new(list.items.into_iter().map(media).collect()),
+    let lists: Vec<OwnPlaylist> = library.items(List::playlists(videos));
+    let list = |OwnPlaylist { id, name }| Playlist {
+        id,
+        name: name.into(),
+        items: read(library, List::Playlist(id), media),
     };
     lists.into_iter().map(list).collect()
 }
 
-fn write_playlists<T: Serialize>(
-    store: &Store,
-    name: &str,
-    lists: &[Playlist],
-    pick: fn(&Media) -> Option<&T>,
-) {
-    let lists = lists.iter().map(|list| Written {
-        id: list.id,
-        name: list.name.to_string(),
-        items: picked(&list.items, pick),
-    });
-    store.write(name, &lists.collect::<Vec<_>>());
+/// Puts `items` in `list`. All of them are of the kind that goes there.
+fn put(library: &library::Library, list: List, items: &[Media]) {
+    fn picked<T: Clone>(items: &[Media], pick: fn(&Media) -> Option<&T>) -> Vec<T> {
+        items.iter().filter_map(pick).cloned().collect()
+    }
+    match items.first() {
+        Some(Media::Song(_)) => library.put(list, &picked(items, Media::song)),
+        Some(Media::Video(_)) => library.put(list, &picked(items, Media::video)),
+        Some(Media::Music(_)) => library.put(list, &picked(items, collection)),
+        Some(Media::Videos(_)) => library.put(list, &picked(items, playlist)),
+        _ => {}
+    }
+}
+
+fn ids(items: &[Media]) -> Vec<String> {
+    items.iter().map(|item| item.id().to_owned()).collect()
 }
 
 fn collection(media: &Media) -> Option<&Collection> {
@@ -158,13 +183,7 @@ fn holds_all(list: &[Media], items: &[Media]) -> bool {
 /// `item` as it is kept: without what changes by the day.
 fn lasting(item: &Media) -> Media {
     match item {
-        Media::Video(video) => Media::Video(Video {
-            avatar: None,
-            views: None,
-            published: None,
-            remark: None,
-            ..video.clone()
-        }),
+        Media::Video(video) => Media::Video(video.lasting()),
         item => item.clone(),
     }
 }
@@ -182,15 +201,15 @@ fn changed(list: &[Media], items: &[Media], keep: bool) -> Items {
 }
 
 impl Library {
-    pub fn new(store: &Store) -> Self {
+    pub fn new(library: &library::Library) -> Self {
         Self {
-            liked_songs: read(store, LIKED_SONGS, Media::Song),
-            liked_videos: read(store, LIKED_VIDEOS, Media::Video),
-            later: read(store, WATCH_LATER, Media::Video),
-            saved_music: read(store, SAVED_MUSIC, Media::Music),
-            saved_videos: read(store, SAVED_VIDEOS, Media::Videos),
-            songs: read_playlists(store, MUSIC_PLAYLISTS, Media::Song),
-            videos: read_playlists(store, VIDEO_PLAYLISTS, Media::Video),
+            liked_songs: read(library, List::LikedSongs, Media::Song),
+            liked_videos: read(library, List::LikedVideos, Media::Video),
+            later: read(library, List::WatchLater, Media::Video),
+            saved_music: read(library, List::SavedMusic, Media::Music),
+            saved_videos: read(library, List::SavedVideos, Media::Videos),
+            songs: read_playlists(library, false, Media::Song),
+            videos: read_playlists(library, true, Media::Video),
         }
     }
 
@@ -287,7 +306,7 @@ impl Library {
 
     /// The user's own playlists of videos or of songs.
     pub fn playlists(&self, videos: bool) -> Items {
-        let (lists, kept): (_, fn(u64) -> Kept) = if videos {
+        let (lists, kept): (_, fn(Uuid) -> Kept) = if videos {
             (&self.videos, Kept::Videos)
         } else {
             (&self.songs, Kept::Songs)
@@ -313,27 +332,16 @@ impl Library {
         };
         lists.iter_mut().find(|list| list.id == id)
     }
+}
 
-    /// Writes the list `kept` is, or is one of.
-    fn write(&self, kept: Kept, store: &Store) {
-        match kept {
-            Kept::LikedSongs => store.write(LIKED_SONGS, &picked(&self.liked_songs, Media::song)),
-            Kept::LikedVideos => {
-                store.write(LIKED_VIDEOS, &picked(&self.liked_videos, Media::video))
-            }
-            Kept::WatchLater => store.write(WATCH_LATER, &picked(&self.later, Media::video)),
-            Kept::Songs(_) => write_playlists(store, MUSIC_PLAYLISTS, &self.songs, Media::song),
-            Kept::Videos(_) => write_playlists(store, VIDEO_PLAYLISTS, &self.videos, Media::video),
-            Kept::Album(_) | Kept::Artist(_) | Kept::Folder(_) => {}
-        }
-    }
-
-    fn write_saved(&self, videos: bool, store: &Store) {
-        if videos {
-            store.write(SAVED_VIDEOS, &picked(&self.saved_videos, playlist));
-        } else {
-            store.write(SAVED_MUSIC, &picked(&self.saved_music, collection));
-        }
+/// What `kept` is on the disk, unless it is made of the files on this computer.
+fn place(kept: Kept) -> Option<List> {
+    match kept {
+        Kept::LikedSongs => Some(List::LikedSongs),
+        Kept::LikedVideos => Some(List::LikedVideos),
+        Kept::WatchLater => Some(List::WatchLater),
+        Kept::Songs(id) | Kept::Videos(id) => Some(List::Playlist(id)),
+        Kept::Album(_) | Kept::Artist(_) | Kept::Folder(_) => None,
     }
 }
 
@@ -348,18 +356,18 @@ impl SomeApp {
         self.views.sorted(listing(kept), &items)
     }
 
-    fn change_library(&mut self, change: impl FnOnce(&mut Library, &Store)) {
+    fn change_library(&mut self, change: impl FnOnce(&mut Library, &Keeper)) {
         // What was selected may be at another place, or gone.
         self.selection = None;
-        change(Rc::make_mut(&mut self.library), &self.services.store);
+        change(Rc::make_mut(&mut self.library), &self.services.library);
     }
 
     /// Puts `items` in `kept`, or takes them out of it.
     pub fn keep(&mut self, kept: Kept, items: &[Media], keep: bool) {
-        self.change_library(|library, store| {
-            if let Some(list) = library.items_mut(kept) {
-                *list = changed(list, items, keep);
-                library.write(kept, store);
+        self.change_library(|library, keeper| {
+            if let (Some(shown), Some(list)) = (library.items_mut(kept), place(kept)) {
+                *shown = changed(shown, items, keep);
+                keeper.keep(list, items, keep);
             }
         });
     }
@@ -372,35 +380,33 @@ impl SomeApp {
 
     /// Saves albums or playlists, or forgets them.
     pub fn save(&mut self, lists: &[Media], save: bool) {
-        self.change_library(|library, store| {
-            let videos = matches!(lists.first(), Some(Media::Videos(_)));
-            let saved = if videos {
-                &mut library.saved_videos
+        self.change_library(|library, keeper| {
+            let (saved, list) = if matches!(lists.first(), Some(Media::Videos(_))) {
+                (&mut library.saved_videos, List::SavedVideos)
             } else {
-                &mut library.saved_music
+                (&mut library.saved_music, List::SavedMusic)
             };
             *saved = changed(saved, lists, save);
-            library.write_saved(videos, store);
+            keeper.keep(list, lists, save);
         });
     }
 
     /// Takes `items`, which don't exist any more, out of every list.
     pub fn forget_everywhere(&mut self, items: &[Media]) {
-        self.change_library(|library, store| {
+        self.change_library(|library, keeper| {
             let playlists = library.songs.iter().map(|list| Kept::Songs(list.id));
             let playlists =
                 playlists.chain(library.videos.iter().map(|list| Kept::Videos(list.id)));
             let own = [Kept::LikedSongs, Kept::LikedVideos, Kept::WatchLater];
-            for kept in playlists.chain(own).collect::<Vec<_>>() {
-                let Some(list) = library.items_mut(kept) else {
-                    continue;
-                };
-                let rest = changed(list, items, false);
-                if rest.len() < list.len() {
-                    *list = rest;
-                    library.write(kept, store);
+            let all: Vec<Kept> = playlists.chain(own).collect();
+            for kept in &all {
+                if let Some(list) = library.items_mut(*kept) {
+                    *list = changed(list, items, false);
                 }
             }
+            let (lists, ids) = (all.into_iter().filter_map(place), ids(items));
+            let lists: Vec<List> = lists.collect();
+            keeper.write(move |library| library.take(&lists, &ids));
         });
     }
 
@@ -422,59 +428,68 @@ impl SomeApp {
         if lists.is_empty() {
             return;
         }
-        self.change_library(|library, store| {
-            for kept in lists {
-                if let Some(songs) = library.items_mut(kept) {
+        self.change_library(|library, keeper| {
+            for kept in &lists {
+                if let Some(songs) = library.items_mut(*kept) {
                     let song = |song: &Media| newer(song).unwrap_or_else(|| song.clone());
                     *songs = Items::new(songs.iter().map(song).collect());
-                    library.write(kept, store);
                 }
             }
+            let lists: Vec<List> = lists.into_iter().filter_map(place).collect();
+            let songs = files.values().filter_map(|file| file.song()).cloned();
+            let songs: Vec<_> = songs.collect();
+            keeper.write(move |library| library.update(&lists, &songs));
         });
     }
 
     /// Makes a playlist of videos or of songs called `name` with `items` in it.
     pub fn make_playlist(&mut self, videos: bool, name: SharedString, items: &[Media]) {
-        self.change_library(|library, store| {
-            let ids = library
-                .songs
-                .iter()
-                .chain(&library.videos)
-                .map(|list| list.id);
-            let id = ids.max().unwrap_or(0) + 1;
-            let list = Playlist {
-                id,
+        self.change_library(|library, keeper| {
+            let list = OwnPlaylist {
+                id: Uuid::new_v4(),
+                name: name.to_string(),
+            };
+            let lists = if videos {
+                &mut library.videos
+            } else {
+                &mut library.songs
+            };
+            lists.push(Playlist {
+                id: list.id,
                 name,
                 items: changed(&[], items, true),
-            };
-            if videos {
-                library.videos.push(list);
-                library.write(Kept::Videos(id), store);
-            } else {
-                library.songs.push(list);
-                library.write(Kept::Songs(id), store);
-            }
+            });
+            let items = items.to_vec();
+            keeper.write(move |library| {
+                library.make_playlist(videos, &list);
+                put(library, List::Playlist(list.id), &items);
+            });
         });
     }
 
     pub fn rename_playlist(&mut self, kept: Kept, name: SharedString) {
-        self.change_library(|library, store| {
+        self.change_library(|library, keeper| {
             if let Some(list) = library.playlist_mut(kept) {
+                let renamed = OwnPlaylist {
+                    id: list.id,
+                    name: name.to_string(),
+                };
                 list.name = name;
-                library.write(kept, store);
+                keeper.write(move |library| library.rename_playlist(kept.holds_videos(), &renamed));
             }
         });
     }
 
     /// Deletes the playlist `kept`, and leaves its page.
     pub fn delete_playlist(&mut self, kept: Kept) {
-        self.change_library(|library, store| {
-            match kept {
-                Kept::Songs(id) => library.songs.retain(|list| list.id != id),
-                Kept::Videos(id) => library.videos.retain(|list| list.id != id),
-                _ => {}
-            }
-            library.write(kept, store);
+        self.change_library(|library, keeper| {
+            let (lists, id) = match kept {
+                Kept::Songs(id) => (&mut library.songs, id),
+                Kept::Videos(id) => (&mut library.videos, id),
+                _ => return,
+            };
+            lists.retain(|list| list.id != id);
+            keeper.write(move |library| library.delete_playlist(kept.holds_videos(), id));
         });
         self.retain_pages(|_, page| *page != Page::Kept(kept));
     }
@@ -485,10 +500,7 @@ mod tests {
     use super::*;
     use crate::sample;
     use core::prelude::v1::test;
-
-    fn ids(list: &[Media]) -> Vec<&str> {
-        list.iter().map(Media::id).collect()
-    }
+    use gpui_kit::TestAppContext;
 
     #[test]
     fn nothing_is_in_a_list_twice() {
@@ -501,52 +513,48 @@ mod tests {
         assert!(!holds_all(&list, &[]));
     }
 
-    #[test]
-    fn a_library_is_the_same_the_next_time() {
-        let folder = std::env::temp_dir().join(format!("some-library-{}", std::process::id()));
-        let store = Store::new(folder.clone());
-        let mut library = Library {
-            liked_songs: sample::songs(2),
-            later: changed(&[], &sample::videos(2), true),
-            saved_music: sample::collections(0, 2),
-            saved_videos: sample::playlists(0, 2),
-            ..Library::default()
-        };
-        for (id, count) in [(3, 5), (7, 0)] {
-            library.songs.push(Playlist {
-                id,
-                name: format!("List {id}").into(),
-                items: sample::songs(count),
-            });
-        }
-        for kept in [Kept::LikedSongs, Kept::WatchLater, Kept::Songs(3)] {
-            library.write(kept, &store);
-        }
-        library.write_saved(false, &store);
-        library.write_saved(true, &store);
-        store.flush();
+    #[gpui_kit::test]
+    fn a_library_is_the_same_the_next_time(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit_material::init(cx);
+        });
+        let (app, cx) =
+            cx.add_window_view(|window, cx| SomeApp::new(sample::services(), window, cx));
+        app.update(cx, |app, _| {
+            sample::keep(app);
+            app.keep(Kept::LikedSongs, &sample::songs(3), false);
+            app.save(&sample::collections(1, 2), false);
+            let list = |index| sample::playlist(app, false, index);
+            let (first, second, last) = (list(0), list(1), list(15));
+            app.rename_playlist(first, "Other".into());
+            app.delete_playlist(second);
+            app.keep(last, &sample::songs(1), false);
+            app.forget_everywhere(&sample::videos(2));
 
-        let read = Library::new(&store);
-        for videos in [false, true] {
-            assert_eq!(read.saved(videos), library.saved(videos));
-            assert_eq!(read.playlists(videos), library.playlists(videos));
-        }
-        assert_eq!(read.items(Kept::LikedSongs), Some(&library.liked_songs));
-        assert_eq!(read.items(Kept::WatchLater), Some(&library.later));
-        assert_eq!(read.title(Kept::Songs(7)), "List 7");
-        assert_eq!(read.items(Kept::Songs(4)), None);
-        // What a video had when it was kept says nothing about it later.
-        let video = read.later[0].video().unwrap();
-        assert_eq!((video.views, video.published), (None, None));
-        assert_eq!(video.title, sample::video(0));
-        std::fs::remove_dir_all(folder).unwrap();
+            app.services.library.flush();
+            let read = Library::new(&app.services.library.library);
+            for videos in [false, true] {
+                assert_eq!(read.saved(videos), app.library.saved(videos));
+                assert_eq!(read.playlists(videos), app.library.playlists(videos));
+            }
+            for kept in [Kept::LikedSongs, Kept::LikedVideos, Kept::WatchLater, last] {
+                assert!(!read.items(kept).unwrap().is_empty());
+                assert_eq!(read.items(kept), app.library.items(kept));
+            }
+            assert_eq!(read.title(first), "Other");
+            assert_eq!(read.items(second), None);
+            // What a video had when it was kept says nothing about it later.
+            let video = read.later[0].video().unwrap();
+            assert_eq!((video.views, video.published), (None, None));
+        });
     }
 
     #[test]
     fn a_cover_is_made_of_four_songs_or_one() {
         let list = |items| Library {
             songs: vec![Playlist {
-                id: 1,
+                id: Uuid::nil(),
                 name: "List".into(),
                 items,
             }],
@@ -554,7 +562,7 @@ mod tests {
         };
         let covers = |count| {
             list(sample::songs(count))
-                .shown(Kept::Songs(1))
+                .shown(Kept::Songs(Uuid::nil()))
                 .covers
                 .len()
         };

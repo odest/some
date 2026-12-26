@@ -60,6 +60,7 @@ fn main() {
     #[cfg(feature = "capture")]
     let services = capture::services();
     let stores = [services.store.clone(), services.cache.clone()];
+    let library = services.library.clone();
     if services.saved.is_some() {
         std::thread::spawn(downloads::clear_parts);
     }
@@ -101,4 +102,5 @@ fn main() {
             cx.activate(true);
         });
     stores.iter().for_each(Store::flush);
+    library.flush();
 }
